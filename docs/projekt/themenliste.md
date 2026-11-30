@@ -76,13 +76,16 @@ Vier Nischen für TikTok, die mit der Engine machbar sind, plus True Crime als e
 ### Größenvergleiche GV1–GV8 (Kategorie Erklärung, 30–45 s)
 Du stehst als Maßstab im Bild, die Kamera fährt hoch/runter, ein Zähler (METERS / KM) läuft mit, jede Stufe bekommt ein Callout am Objekt, die Pointe kommt am Ende. Braucht Vergleichsobjekte als wiederverwendbare Funktionen (Leiter aus Objekten, `kind`).
 - ★ GV1 How high can you go before you die? – Höhenleiter: Everest 8.849 m (Todeszone ab 8.000 m) → Linienflug ~11 km → Armstrong-Grenze ~19 km (Blut kocht) → Sprungrekord ~41 km → ISS 408 km. Zähler ALTITUDE. ✅ auf GitHub (how-high-can-you-go, 17.11.)
-- ★ GV2 How deep can you dive before your body gives up? – Taucher ohne Gerät (Freitauchrekord ~214 m) → Gerätetauchrekord 332 m → Pottwal ~2.000 m → Titanic 3.800 m → Challenger Deep 10.935 m. Zähler DEPTH, Druck-Zähler daneben.
+- ★ GV2 How deep can you dive before your body gives up? – Taucher ohne Gerät (Freitauchrekord ~214 m) → Gerätetauchrekord 332 m → Pottwal ~2.000 m → Titanic 3.800 m → Challenger Deep 10.935 m. Zähler DEPTH, Druck-Zähler daneben. ✅ auf GitHub (deep-dive, 30.11.)
 - GV3 How deep is the deepest hole ever dug? – Kola-Bohrung 12.262 m, Durchmesser nur 23 cm, Gestein 180 °C; Vergleich mit Burj Khalifa, Everest, Mariana-Graben; Mythos „Höllengeräusche“ → FALSE.
 - GV4 How big was the biggest animal ever, next to you? – Blauwal ~30 m, Herz so groß wie ein Kleinwagen (Callout), Argentinosaurus, Megalodon; Pointe: du passt durch seine Hauptschlagader nicht, aber fast (Mythos → FALSE).
 - GV5 How tall was the tallest man ever? – Robert Wadlow 2,72 m neben dir, Türrahmen, Bett, Schuhgröße; ernst und respektvoll, keine Gags über ihn.
 - GV6 How big can a hailstone get? – Erbse → Golfball → Grapefruit → Rekord Vivian 2010, ~20 cm, ~0,9 kg; Fallgeschwindigkeit als Zähler; Autodach als Maßstab.
 - GV7 How big was the biggest wave ever surfed? – Nazaré, ~26 m (Rekord 2020), neben einem 8-stöckigen Haus; danach Tsunami-Vergleich.
 - GV8 How small is the smallest thing you can see? – Haar ~70 µm → Staubmilbe → Blutzelle → Virus; Zoom-Fahrt, Zähler SIZE (µm).
+- GV9 How fast can you go before you black out? – Zentrifuge 1 → 9 g (Grau, Tunnel, Blackout), Raumstation, Raketenschlitten 1954 46 g ✅ auf GitHub (g-force, 30.11.)
+- GV10 How hot can it get before your body gives up? – Death Valley 54 °C, Sauna 90 °C, schwüle 35 °C (Feuchtkugel ~31 °C, Penn State 2022) ✅ auf GitHub (how-hot, 30.11.)
+- Idee GV11 How cold can it get before your body gives up? (Spiegel zu GV10, bis −273 °C)
 
 ### Worst Jobs in History WJ1–WJ8 (Kategorie History, Du-Perspektive, 38–45 s)
 „What if you had this job for one day?“ Schicht-Uhr als Zähler (SHIFT ENDS IN), Faktenkarte mit Quelle, Mythos-Karte nur bei echtem Mythos. Leicht humorvoll, wo es passt (Erzähler genervt), ernst bei Kindern und Tod. Braucht Mittelalter-/Viktorianik-Bausteine (Kleidung, Gassen, Kanäle).
