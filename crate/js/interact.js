@@ -25,6 +25,7 @@ export class Interact {
     dom.addEventListener('contextmenu', e => e.preventDefault());
     addEventListener('keydown', e => {
       if (!app.player.locked || e.repeat) return;
+      if (this._hook('key', e.code)) return;
       if (e.code === 'KeyE') this.use();
       else if (e.code === 'KeyG') this.throwOne();
       else if (e.code === 'KeyQ') this.pour = this.hand.length;
@@ -32,6 +33,8 @@ export class Interact {
       else if (e.code === 'KeyT') this.tidy();
     });
   }
+  // Erweiterungen zuerst fragen (app.hooks); true = erledigt
+  _hook(fn, arg) { for (const h of this.app.hooks) if (h[fn] && (arg !== undefined ? h[fn](arg, this) : h[fn](this))) return true; return false; }
   handWeight() { return this.hand.reduce((s, it) => s + kindOf(it.key).hand, 0); }
   handKind() { return this.hand[0] || null; }
   // ---------- Zielen ----------
@@ -54,6 +57,7 @@ export class Interact {
   }
   // ---------- Linke Maus: aufheben / schießen ----------
   primary() {
+    if (this._hook('primary')) return;
     const S = this.app.stations, h = this.handKind();
     if (h && h.key.startsWith('w:') && S.canShoot(this.app.player.pos) && !this.tItem()) { S.shoot(this.origin, this.dir, h); this.rep = -.12; return; }
     if (this.carry) return;
@@ -76,6 +80,7 @@ export class Interact {
   }
   // ---------- Rechte Maus: ablegen / einsetzen ----------
   secondary() {
+    if (this._hook('secondary')) return;
     if (this.carry) return this.placeCase();
     const h = this.handKind(); if (!h) return;
     const S = this.app.stations, b = this.benchFor(), st = this.tStation(), k = kindOf(h.key);
@@ -122,6 +127,7 @@ export class Interact {
   }
   // ---------- Tasten ----------
   use() {
+    if (this._hook('use')) return;
     const S = this.app.stations, st = this.tStation(), C = this.tCase(), T = this.tTruck(), b = this.benchFor();
     if (b && b.asm && !b.asm.auto) return S.stepKit(b);
     if (C) {
@@ -175,6 +181,7 @@ export class Interact {
   prompt() {
     const t = this.app.t, S = this.app.stations, h = this.handKind(), it = this.tItem(), C = this.tCase(), T = this.tTruck(), st = this.tStation(), b = this.benchFor();
     const keys = [], P = { title: '', sub: '', keys };
+    for (const hk of this.app.hooks) if (hk.prompt && hk.prompt(this, P)) return P;
     if (this.carry) { P.title = t('hud.carrying'); keys.push(['RMB', t('key.placeCase')]); return P; }
     if (h && h.key.startsWith('w:') && S.canShoot(p(this.app))) keys.push(['LMB', t('key.shoot')]);
     if (it) {

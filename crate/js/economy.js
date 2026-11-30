@@ -2,7 +2,8 @@
 // Zustand S ist reines JSON (Speicherstand). Jede Zeitabhängigkeit hängt an S.time; Zufall über Seed + Zähler in S.
 import {
   WEAPONS, MODS, ALL_KEYS, kindOf, valueOf, fitsMod, footprint,
-  REGIONS, CLIENTS, CLIENT_IDS, LEVELS, UPGRADES, UPGRADE_IDS,
+  REGIONS, CLIENTS, CLIENT_IDS, LEVELS, UPGRADES, UPGRADE_IDS, needsOf, STAFF, STAFF_IDS,
+  TRUCK_EVENTS, INSURE_PREMIUM, INSURE_REFUND, TURBO_FACTOR, FAIL_XP, BULK,
   START_MONEY, HAND_CAP, DELIVERY_DELAY, TRUCK_FUEL, OFFER_COUNT, OFFER_REFRESH, OFFER_LIFE, CRATE_IN, SAVE_VERSION,
 } from './data.js';
 import { fits, expand } from './layout.js';
@@ -12,6 +13,15 @@ const TRUCK_RAMP = 8;          // s: Ausfahrt / Einfahrt am Tor
 const EXTRA_STOP = 10;         // s je weiterem Ziel
 const MAX_LINES = 4;
 const LOG_MAX = 50;
+const FLOW_WIN = 300;          // s: Fenster für perMinute()
+const RULES0 = () => ({ autoDispatch: { on: false, wait: 60 }, reorder: {}, accept: { on: false, minPay: 0, maxDist: 999, clients: [] }, insure: false });
+const STATS0 = () => ({ earned: 0, spent: 0, delivered: 0, contracts: 0, built: 0, modded: 0, ordered: 0, wages: 0, lost: 0, refunds: 0 });
+// v1 → v2: wer schon Ausbauten hinter einer Zone hatte, bekommt die Zone; Tragen wird nie schlechter (alt: 10 / 16)
+const V1_GRANTS = {
+  rack3: ['z_racks'], rack4: ['z_racks'], rack5: ['z_racks'], rack6: ['z_racks'], bench2: ['z_workshop'],
+  pack2: ['z_dock2'], truck2: ['z_dock2'], pack3: ['z_dock2', 'z_dock3'], truck3: ['z_dock2', 'z_dock3'],
+  wall2: ['z_showroom'], neon: ['z_showroom'], range: ['z_range'], carry1: ['carry2'], carry2: ['carry1', 'carry3'],
+};
 
 const TUTORIAL = {
   client: 'blackridge', region: 'ironhall',
@@ -55,7 +65,8 @@ export class Economy {
       upgrades: {}, orders: [], offers: [], active: [], refill: [],
       trucks: [Economy.newTruck(0)],
       log: [],
-      stats: { earned: 0, spent: 0, delivered: 0, contracts: 0, built: 0, modded: 0, ordered: 0 },
+      stats: STATS0(),
+      staff: {}, pay: { acc: 0, at: 60 }, strike: false, rules: RULES0(), labels: {}, flow: [],
     };
     const e = Object.create(Economy.prototype); e.S = S;
     const tut = { id: S.nextId++, ...structuredClone(TUTORIAL), exp: null, tutorial: true };
@@ -66,13 +77,19 @@ export class Economy {
     return S;
   }
 
-  static newTruck(i) { return { id: i, bay: i, status: 'dock', load: [], t0: 0, dur: 0, dest: null, stops: [], fuelDue: 0 }; }
+  static newTruck(i) { return { id: i, bay: i, status: 'dock', load: [], t0: 0, dur: 0, dest: null, stops: [], fuelDue: 0, delay: 0, ev: null, insured: 0 }; }
 
   // Ältere/unvollständige Stände auffüllen (nichts löschen)
   static migrate(S) {
-    const d = { v: SAVE_VERSION, seed: 1, rc: 0, nextId: 1, time: 0, money: START_MONEY, xp: 0, upgrades: {}, orders: [], offers: [], active: [], refill: [], trucks: [], log: [] };
+    const v0 = Number(S.v) || 0;
+    const d = { v: SAVE_VERSION, seed: 1, rc: 0, nextId: 1, time: 0, money: START_MONEY, xp: 0, upgrades: {}, orders: [], offers: [], active: [], refill: [], trucks: [], log: [],
+      staff: {}, pay: { acc: 0, at: 60 }, strike: false, labels: {}, flow: [] };
     for (const k in d) if (S[k] === undefined) S[k] = d[k];
-    S.stats = { earned: 0, spent: 0, delivered: 0, contracts: 0, built: 0, modded: 0, ordered: 0, ...(S.stats || {}) };
+    S.stats = { ...STATS0(), ...(S.stats || {}) };
+    const R = RULES0(), r = S.rules || {};
+    S.rules = { autoDispatch: { ...R.autoDispatch, ...(r.autoDispatch || {}) }, reorder: { ...(r.reorder || {}) }, accept: { ...R.accept, ...(r.accept || {}) }, insure: !!r.insure };
+    if (v0 < 2) for (const id of Object.keys(S.upgrades)) for (const g of V1_GRANTS[id] || []) S.upgrades[g] = true;
+    for (const t of S.trucks) { t.delay = t.delay || 0; if (t.ev === undefined) t.ev = null; t.insured = t.insured || 0; }
     const ids = [...S.orders, ...S.offers, ...S.active].map(o => o.id).filter(Number.isFinite);
     S.nextId = Math.max(S.nextId, 1 + Math.max(0, ...ids));
     S.v = SAVE_VERSION;
@@ -103,33 +120,167 @@ export class Economy {
 
   // ---------- Ausbauten ----------
   has(id) { return !!this.S.upgrades[id]; }
-  handCap() { return HAND_CAP[(this.has('carry1') ? 1 : 0) + (this.has('carry2') ? 1 : 0)]; }
+  zone(id) { return this.has(id) || this.has('z_' + id); }                 // zone('racks') == zone('z_racks'); hall2 ebenso
+  handCap() { return HAND_CAP[['carry1', 'carry2', 'carry3'].filter(u => this.has(u)).length]; }
   deliveryDelay() { return DELIVERY_DELAY[this.has('express') ? 1 : 0]; }
-  truckCap() { return this.has('bigtruck') ? 4 : 2; }
+  truckCap() { return this.has('heavytruck') ? 6 : this.has('bigtruck') ? 4 : 2; }
+  truckKind() { return this.has('heavytruck') ? 'heavy' : this.has('armor') ? 'armor' : 'std'; }   // Modell; Panzerung zählt immer (armored)
+  armored() { return this.has('armor'); }
+  tripFactor() { return this.has('turbo') ? TURBO_FACTOR : 1; }
   rackCount() { return 2 + ['rack3', 'rack4', 'rack5', 'rack6'].filter(u => this.has(u)).length; }
+  hrackCount() { let n = 0; for (let i = 1; i <= 8; i++) if (this.has('hrack' + i)) n++; return n; }
   benchCount() { return 1 + (this.has('bench2') ? 1 : 0); }
   packCount() { return 1 + (this.has('pack2') ? 1 : 0) + (this.has('pack3') ? 1 : 0); }
   truckCount() { return 1 + (this.has('truck2') ? 1 : 0) + (this.has('truck3') ? 1 : 0); }
   wallCount() { return 1 + (this.has('wall2') ? 1 : 0); }
-  upgradeList() {
+  upgradeList(cat) {
     const L = this.level();
-    return UPGRADE_IDS.map(id => { const u = UPGRADES[id]; return { id, cost: u.cost, lvl: u.lvl, owned: this.has(id), locked: u.lvl > L, needOk: !u.need || this.has(u.need) }; });
+    return UPGRADE_IDS.filter(id => !cat || UPGRADES[id].cat === cat).map(id => {
+      const u = UPGRADES[id], need = needsOf(id), missing = need.filter(n => !this.has(n));
+      return { id, cat: u.cat, cost: u.cost, lvl: u.lvl, owned: this.has(id), locked: u.lvl > L, needOk: !missing.length, need, missing };
+    });
   }
   buyUpgrade(id) {
     const u = UPGRADES[id];
     if (!u) return { ok: false, err: 'unknown' };
     if (this.has(id)) return { ok: false, err: 'owned' };
     if (u.lvl > this.level()) return { ok: false, err: 'level' };
-    if (u.need && !this.has(u.need)) return { ok: false, err: 'need' };
+    if (needsOf(id).some(n => !this.has(n))) return { ok: false, err: 'need' };
     if (!this.spend(u.cost, 'upgrade:' + id)) return { ok: false, err: 'money' };
     this.S.upgrades[id] = true;
     while (this.S.trucks.length < this.truckCount()) this.S.trucks.push(Economy.newTruck(this.S.trucks.length));
     return { ok: true };
   }
 
+  // ---------- Personal ----------
+  staffCount(role) { return role ? (this.S.staff[role] | 0) : STAFF_IDS.reduce((s, r) => s + (this.S.staff[r] | 0), 0); }
+  wagePerMin() { return STAFF_IDS.reduce((s, r) => s + (this.S.staff[r] | 0) * STAFF[r].wage, 0); }
+  // Arbeitet das Personal? (Geld < 0 → Streik). Mit Rolle: nur wenn diese Rolle besetzt ist.
+  staffActive(role) { return this.S.money >= 0 && (!role || this.staffCount(role) > 0); }
+  staff() {
+    const L = this.level(), on = this.staffActive();
+    return STAFF_IDS.map(role => {
+      const s = STAFF[role], n = this.staffCount(role), need = s.need ? [].concat(s.need) : [];
+      return { role, n, max: s.max, hire: s.hire, wage: s.wage, lvl: s.lvl, locked: s.lvl > L, needOk: need.every(x => this.has(x)), active: n > 0 && on };
+    });
+  }
+  hire(role) {
+    const s = STAFF[role];
+    if (!s) return { ok: false, err: 'unknown' };
+    if (this.staffCount(role) >= s.max) return { ok: false, err: 'owned' };
+    if (s.lvl > this.level()) return { ok: false, err: 'level' };
+    if (s.need && [].concat(s.need).some(x => !this.has(x))) return { ok: false, err: 'need' };
+    if (!this.spend(s.hire, 'hire:' + role)) return { ok: false, err: 'money' };
+    this.S.staff[role] = this.staffCount(role) + 1;
+    if (this.S.pay.at <= this.S.time) this.S.pay.at = (Math.floor(this.S.time / 60) + 1) * 60;
+    return { ok: true };
+  }
+  fire(role) {
+    if (!STAFF[role]) return { ok: false, err: 'unknown' };
+    const n = this.staffCount(role);
+    if (!n) return { ok: false, err: 'none' };
+    if (n > 1) this.S.staff[role] = n - 1; else delete this.S.staff[role];
+    return { ok: true };
+  }
+
+  // ---------- Software-Regeln (wirken nur mit sw_dispatch / sw_reorder / sw_accept / insurance) ----------
+  rules() { return this.S.rules; }
+  ruleActive(name) {
+    const R = this.S.rules, up = { autoDispatch: 'sw_dispatch', reorder: 'sw_reorder', accept: 'sw_accept', insure: 'insurance' }[name];
+    if (!up || !this.has(up)) return false;
+    return name === 'reorder' ? Object.keys(R.reorder).length > 0 : name === 'insure' ? !!R.insure : !!R[name].on;
+  }
+  setRule(name, value) {
+    const R = this.S.rules, num = (x, lo, hi) => Number.isFinite(Number(x)) ? Math.min(hi, Math.max(lo, Number(x))) : null;
+    if (name === 'insure') { R.insure = !!value; return { ok: true, rule: R.insure }; }
+    if (!value || typeof value !== 'object') {
+      if (name === 'reorder' && value === null) { R.reorder = {}; return { ok: true, rule: R.reorder }; }
+      return { ok: false, err: R[name] === undefined ? 'unknown' : 'value' };
+    }
+    if (name === 'autoDispatch') {
+      if ('on' in value) R.autoDispatch.on = !!value.on;
+      if ('wait' in value) { const w = num(value.wait, 0, 600); if (w === null) return { ok: false, err: 'value' }; R.autoDispatch.wait = w; }
+      return { ok: true, rule: R.autoDispatch };
+    }
+    if (name === 'reorder') {            // mischt ein: {key: Mindestbestand}; 0/null entfernt die Ware
+      const set = [];
+      for (const [k, v] of Object.entries(value)) {           // erst alles prüfen, dann übernehmen
+        if (!isKey(k)) return { ok: false, err: 'unknown' };
+        const n = v == null ? 0 : Number(v);
+        if (!Number.isFinite(n) || n < 0) return { ok: false, err: 'value' };
+        set.push([k, Math.min(999, Math.floor(n))]);
+      }
+      for (const [k, n] of set) if (n) R.reorder[k] = n; else delete R.reorder[k];
+      return { ok: true, rule: R.reorder };
+    }
+    if (name === 'accept') {
+      const A = R.accept;
+      if ('on' in value) A.on = !!value.on;
+      if ('minPay' in value) { const x = num(value.minPay, 0, 1e9); if (x === null) return { ok: false, err: 'value' }; A.minPay = x; }
+      if ('maxDist' in value) { const x = num(value.maxDist, 0, 1e9); if (x === null) return { ok: false, err: 'value' }; A.maxDist = x; }
+      if ('clients' in value) { if (!Array.isArray(value.clients)) return { ok: false, err: 'value' }; A.clients = [...new Set(value.clients.filter(c => CLIENTS[c]))]; }
+      return { ok: true, rule: A };
+    }
+    return { ok: false, err: 'unknown' };
+  }
+  // Lkw automatisch losschicken? n = versiegelte Kisten auf der Ladefläche, waited = s seit der ersten
+  shouldDispatch(n, waited = 0) {
+    if (!this.ruleActive('autoDispatch') || !(n > 0)) return false;
+    return n >= this.truckCap() || waited >= this.S.rules.autoDispatch.wait;
+  }
+  // Warenkorb, der den Mindestbestand wieder herstellt (unterwegs Bestelltes zählt mit). stockCounts = {key: Anzahl im Lager}
+  reorderNeeds(stockCounts = {}) {
+    const cart = {};
+    if (!this.has('sw_reorder')) return cart;
+    for (const [key, min] of Object.entries(this.S.rules.reorder)) {
+      if (!this.unlocked(key)) continue;
+      const coming = this.S.orders.reduce((s, o) => s + o.lines.reduce((a, l) => a + (l.key === key ? l.qty : 0), 0), 0);
+      const n = min - (Number(stockCounts[key]) || 0) - coming;
+      if (n > 0) cart[key] = n;
+    }
+    return cart;
+  }
+  // Bestes passendes Angebot nach Filter (höchster Lohn) oder null. freeStations = Liste freier Packplätze oder Anzahl
+  autoAcceptPick(freeStations) {
+    if (!this.ruleActive('accept')) return null;
+    const free = Array.isArray(freeStations) ? freeStations.length : Number(freeStations) || 0;
+    if (free <= 0) return null;
+    const A = this.S.rules.accept;
+    const ok = this.S.offers.filter(o => o.pay >= A.minPay && REGIONS[o.region].dist <= A.maxDist && (!A.clients.length || A.clients.includes(o.client)));
+    if (!ok.length) return null;
+    return ok.reduce((a, o) => o.pay > a.pay ? o : a).id;
+  }
+
+  // ---------- Regal-Etiketten ----------
+  labels() { return this.S.labels; }
+  setLabel(slotId, key) {
+    if (typeof slotId !== 'string' || !slotId) return { ok: false, err: 'slot' };
+    if (key == null || key === '') { delete this.S.labels[slotId]; return { ok: true, key: null }; }
+    if (!isKey(key)) return { ok: false, err: 'unknown' };
+    this.S.labels[slotId] = key;
+    return { ok: true, key };
+  }
+  slotsFor(key) { return Object.keys(this.S.labels).filter(s => this.S.labels[s] === key); }
+
   // ---------- Geld ----------
   canAfford(n) { return Number.isFinite(n) && n >= 0 && this.S.money >= n - 1e-9; }
-  _log(n, why) { this.S.log.push({ t: this.S.time, n, why }); if (this.S.log.length > LOG_MAX) this.S.log.splice(0, this.S.log.length - LOG_MAX); }
+  _log(n, why) {
+    const S = this.S;
+    S.log.push({ t: S.time, n, why }); if (S.log.length > LOG_MAX) S.log.splice(0, S.log.length - LOG_MAX);
+    if (!/^(upgrade|hire):/.test(why)) {             // Investitionen zählen nicht zum Durchsatz
+      S.flow.push([S.time, n]);
+      while (S.flow.length && S.flow[0][0] < S.time - FLOW_WIN) S.flow.shift();
+    }
+  }
+  // Abbuchung ohne Deckung (Lohn): Geld darf negativ werden
+  _charge(n, why) { this.S.money -= n; this.S.stats.spent += n; this._log(-n, why); }
+  // Durchsatz in $ je Minute über die letzten 5 min Spielzeit: Einnahmen (net = true: abzüglich laufender Kosten ohne Investitionen)
+  perMinute(net = false) {
+    const S = this.S, win = Math.min(FLOW_WIN, Math.max(60, S.time));
+    let sum = 0;
+    for (const [t, n] of S.flow) if (t > S.time - win && (net || n > 0)) sum += n;
+    return sum * 60 / win;
+  }
   spend(n, why = '') {
     if (!this.canAfford(n)) return false;
     this.S.money -= n; this.S.stats.spent += n; this._log(-n, why);
@@ -144,7 +295,9 @@ export class Economy {
   noteBuilt() { this.S.stats.built++; }
   noteModded() { this.S.stats.modded++; }
 
-  // ---------- Bestellen ----------
+  // ---------- Bestellen (Großhandel mit Mengenrabatt je Ware) ----------
+  bulkOff(qty) { const b = BULK.find(x => qty >= x.min); return b ? b.off : 0; }
+  price(key, qty = 1) { const q = Math.max(0, Math.floor(Number(qty)) || 0); return isKey(key) ? Math.round(kindOf(key).buy * q * (1 - this.bulkOff(q))) : NaN; }
   order(cart) {
     const lines = [];
     for (const [key, q] of Object.entries(cart || {})) {
@@ -155,7 +308,7 @@ export class Economy {
       lines.push({ key, qty });
     }
     if (!lines.length) return { ok: false, err: 'empty' };
-    const total = lines.reduce((s, l) => s + kindOf(l.key).buy * l.qty, 0);
+    const total = lines.reduce((s, l) => s + this.price(l.key, l.qty), 0);
     if (!this.spend(total, 'order')) return { ok: false, err: 'money' };
     const order = { id: this.S.nextId++, lines, total, at: this.S.time + this.deliveryDelay() };
     this.S.orders.push(order);
@@ -278,12 +431,20 @@ export class Economy {
 
   // ---------- Lkw ----------
   truck(id) { return this.S.trucks.find(t => t.id === id); }
-  tripTime(contractIds) {
+  // Fahrzeit einfach (mit turbo); raw = ohne turbo (Grundlage für Sprit)
+  tripTime(contractIds, raw = false) {
     const regs = [...new Set(contractIds.map(id => this.contract(id)?.region).filter(Boolean))];
     if (!regs.length) return 0;
-    return Math.max(...regs.map(r => REGIONS[r].dist)) + EXTRA_STOP * (regs.length - 1);
+    const d = Math.max(...regs.map(r => REGIONS[r].dist)) + EXTRA_STOP * (regs.length - 1);
+    return raw ? d : d * this.tripFactor();
   }
-  fuelCost(contractIds) { return Math.round(TRUCK_FUEL * this.tripTime(contractIds) * 2); }
+  fuelCost(contractIds) { return Math.round(TRUCK_FUEL * this.tripTime(contractIds, true) * 2); }
+  insurePremium(contractIds) {
+    if (!this.ruleActive('insure')) return 0;
+    return Math.round(INSURE_PREMIUM * contractIds.reduce((s, id) => s + (this.contract(id)?.pay || 0), 0));
+  }
+  // Ankunft am Ziel / zurück am Tor (Spielzeit), Verzögerung eingerechnet
+  eta(t) { const d = t.delay || 0; return { arrive: t.t0 + t.dur + d, back: t.t0 + 2 * t.dur + d }; }
   dispatch(truckId, contractIds) {
     const t = this.truck(truckId);
     if (!t) return { ok: false, err: 'unknown' };
@@ -301,43 +462,99 @@ export class Economy {
     const regs = [...new Set(ids.map(id => this.contract(id).region))];
     // Sprit sofort; reicht das Geld nicht, wird er bei Ankunft vom Erlös abgezogen (kein Festfahren ohne Geld)
     const paid = this.spend(fuel, 'fuel');
-    Object.assign(t, { status: 'out', load: ids, t0: this.S.time, dur, dest: regs.reduce((a, r) => REGIONS[r].dist > REGIONS[a].dist ? r : a), stops: regs, fuelDue: paid ? 0 : fuel });
-    return { ok: true, dur, fuel };
+    // Versicherung: Prämie jetzt (nur wenn bezahlbar, sonst unversichert)
+    let premium = this.insurePremium(ids);
+    if (premium && !this.spend(premium, 'insurance')) premium = 0;
+    // Ereignis der Fahrt (Seed): Tutorial-Fahrt bleibt ruhig, gepanzert → kein Überfall
+    const r = this.rand();
+    let acc = 0, E = TRUCK_EVENTS[0];
+    for (const x of TRUCK_EVENTS) { acc += x.p; if (r < acc) { E = x; break; } }
+    let kind = E.kind;
+    if (ids.some(id => this.contract(id).tutorial) || (kind === 'robbery' && this.armored())) kind = 'none';
+    const delay = kind === 'none' ? 0 : (TRUCK_EVENTS.find(x => x.kind === kind).delay || 0);
+    Object.assign(t, { status: 'out', load: ids, t0: this.S.time, dur, dest: regs.reduce((a, r) => REGIONS[r].dist > REGIONS[a].dist ? r : a), stops: regs, fuelDue: paid ? 0 : fuel,
+      delay, ev: kind === 'none' ? null : { kind, at: this.S.time + dur / 2, done: false }, insured: premium });
+    return { ok: true, dur, fuel, premium };
   }
+  // Reine Funktion der Zeit. Verzögerung = Halt auf halber Hinfahrt (p bleibt stehen, hold = Art), p erreicht 0,5 bei Ankunft.
   truckPhase(t) {
     if (!t || t.status === 'dock' || !(t.dur > 0)) return { phase: 'dock', p: 0 };
-    const e = this.S.time - t.t0, T = 2 * t.dur;
+    const d = t.delay || 0, e = this.S.time - t.t0, T = 2 * t.dur + d, hs = t.dur / 2;
     if (e >= T) return { phase: 'dock', p: 0 };
     if (e < TRUCK_RAMP) return { phase: 'leaving', p: Math.max(0, e / TRUCK_RAMP) };
     if (e >= T - TRUCK_RAMP) return { phase: 'arriving', p: Math.min(1, (e - (T - TRUCK_RAMP)) / TRUCK_RAMP) };
-    return { phase: 'away', p: e / T };
+    const hold = d > 0 && e >= hs && e < hs + d;
+    const em = e < hs ? e : hold ? hs : e - d;
+    return hold ? { phase: 'away', p: em / (2 * t.dur), hold: t.ev?.kind || 'hold' } : { phase: 'away', p: em / (2 * t.dur) };
   }
 
   // ---------- Zeit ----------
   // Ereignisse werden in zeitlicher Reihenfolge an ihrem genauen Zeitpunkt abgearbeitet → update(10) == 10 × update(1).
+  // Lohn läuft anteilig mit (nicht im Streik) und wird je volle Spielminute gebucht.
   update(dt) {
     const ev = [], end = this.S.time + Math.max(0, Number(dt) || 0), S = this.S;
+    this._strikeCheck(ev);
     for (let guard = 0; guard < 10000; guard++) {
       let next = Infinity;
       for (const o of S.orders) next = Math.min(next, o.at);
-      for (const t of S.trucks) if (t.status === 'out') next = Math.min(next, t.t0 + t.dur); else if (t.status === 'back') next = Math.min(next, t.t0 + 2 * t.dur);
+      for (const t of S.trucks) {
+        if (t.status === 'out') { next = Math.min(next, this.eta(t).arrive); if (t.ev && !t.ev.done) next = Math.min(next, t.ev.at); }
+        else if (t.status === 'back') next = Math.min(next, this.eta(t).back);
+      }
       for (const r of S.refill) next = Math.min(next, r);
       for (const o of S.offers) if (o.exp != null) next = Math.min(next, o.exp);
       if (S.offers.length + S.refill.length < OFFER_COUNT) next = Math.min(next, S.time);
+      if (this.staffCount() > 0 || S.pay.acc > 0) next = Math.min(next, S.pay.at);
       if (!(next <= end)) break;
+      this._accrue(next);
       S.time = Math.max(S.time, next);
       this._process(ev);
+      this._strikeCheck(ev);
     }
+    this._accrue(end);
     S.time = end;
     return ev;
   }
+  _accrue(to) {
+    const S = this.S, dt = to - S.time;
+    if (dt > 0 && S.money >= 0) S.pay.acc += this.wagePerMin() * dt / 60;
+  }
+  _strikeCheck(ev) {
+    const on = this.staffCount() > 0 && this.S.money < 0;
+    if (on !== !!this.S.strike) { this.S.strike = on; ev.push({ type: 'strike', on }); }
+  }
   _process(ev) {
     const S = this.S, now = S.time;
+    // Lohn je volle Minute (Rest bleibt stehen → keine Rundungsdrift)
+    if (S.pay.at <= now) {
+      const n = Math.round(S.pay.acc);
+      if (n > 0) { S.pay.acc -= n; this._charge(n, 'wage'); S.stats.wages += n; ev.push({ type: 'wage', n }); }
+      S.pay.at = (Math.floor(now / 60 + 1e-9) + 1) * 60;
+    }
     // Lieferungen
     for (const o of S.orders.filter(o => o.at <= now)) { S.orders.splice(S.orders.indexOf(o), 1); ev.push({ type: 'delivery', order: o }); }
     // Lkw
     for (const t of S.trucks) {
-      if (t.status === 'out' && t.t0 + t.dur <= now) {
+      if (t.status === 'out' && t.ev && !t.ev.done && t.ev.at <= now) {
+        t.ev.done = true;
+        const x = { type: 'tripEvent', truck: t, kind: t.ev.kind };
+        if (t.ev.kind === 'robbery') {
+          const lost = [], floor = LEVELS[this.level() - 1];
+          for (const id of t.load) {
+            const i = S.active.findIndex(c => c.id === id);
+            if (i < 0) continue;
+            const [c] = S.active.splice(i, 1);
+            c.status = 'lost'; lost.push(c);
+            S.xp = Math.max(floor, S.xp - Math.round(c.xp * FAIL_XP));
+          }
+          const value = lost.reduce((s, c) => s + c.pay, 0), refund = t.insured ? Math.round(value * INSURE_REFUND) : 0;
+          if (refund) { this.earn(refund, 'insurance'); S.stats.refunds += refund; }
+          S.stats.lost += lost.length;
+          Object.assign(x, { contracts: lost, value, refund });
+        } else x.delay = t.delay;
+        ev.push(x);
+      }
+      if (t.status === 'out' && this.eta(t).arrive <= now) {
         const lvl0 = this.level(), contracts = [];
         let pay = 0;
         for (const id of t.load) {
@@ -349,13 +566,13 @@ export class Economy {
           contracts.push(c);
         }
         this.earn(pay, 'delivery');
-        if (t.fuelDue) { const f = Math.min(t.fuelDue, S.money); this.spend(f, 'fuel'); t.fuelDue = 0; }
+        if (t.fuelDue) { const f = Math.max(0, Math.min(t.fuelDue, S.money)); this.spend(f, 'fuel'); t.fuelDue = 0; }
         t.status = 'back';
         ev.push({ type: 'truckArrived', truck: t, contracts, pay });
         for (let l = lvl0 + 1; l <= this.level(); l++) ev.push({ type: 'levelUp', level: l });
       }
-      if (t.status === 'back' && t.t0 + 2 * t.dur <= now) {
-        Object.assign(t, { status: 'dock', load: [], stops: [], dest: null, fuelDue: 0 });
+      if (t.status === 'back' && this.eta(t).back <= now) {
+        Object.assign(t, { status: 'dock', load: [], stops: [], dest: null, fuelDue: 0, delay: 0, ev: null, insured: 0 });
         ev.push({ type: 'truckBack', truck: t });
       }
     }

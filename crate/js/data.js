@@ -124,34 +124,95 @@ export const CLIENT_IDS = Object.keys(CLIENTS);
 
 export const LEVELS = [0, 150, 450, 1000, 1900, 3300, 5300, 8000, 12000, 17500];
 
-// Ausbauten (Orte im Lager: Marken spot_<id> in hall.glb)
+// Ausbauten (Plan: crate/AUSBAU.md). cat = Reiter im Laptop: hall | carry | tools | auto | fleet.
+// need: id oder Liste von ids (alle nötig). Orte im Lager: Marken spot_<id> / zone_<id>_<n> in hall.glb.
+const hr = n => ({ cat: 'hall', cost: 2500, lvl: 5, need: n === 1 ? 'hall2' : ['hall2', 'hrack' + (n - 1)] });
 export const UPGRADES = {
-  rack3:    { cost: 700,  lvl: 1 },
-  rack4:    { cost: 1100, lvl: 2, need: 'rack3' },
-  rack5:    { cost: 1600, lvl: 3, need: 'rack4' },
-  rack6:    { cost: 2200, lvl: 4, need: 'rack5' },
-  carry1:   { cost: 600,  lvl: 1 },
-  carry2:   { cost: 1800, lvl: 3, need: 'carry1' },
-  express:  { cost: 1000, lvl: 2 },
-  driver:   { cost: 1400, lvl: 2 },
-  bench2:   { cost: 1500, lvl: 2 },
-  pack2:    { cost: 1200, lvl: 2 },
-  pack3:    { cost: 2600, lvl: 4, need: 'pack2' },
-  wall2:    { cost: 900,  lvl: 2 },
-  range:    { cost: 2000, lvl: 2 },
-  bigtruck: { cost: 3800, lvl: 3 },
-  truck2:   { cost: 6000, lvl: 3 },
-  truck3:   { cost: 9500, lvl: 5, need: 'truck2' },
-  neon:     { cost: 2500, lvl: 2 },
+  // ---------- Halle ----------
+  z_racks:    { cat: 'hall',  cost: 1500,  lvl: 1 },
+  rack3:      { cat: 'hall',  cost: 700,   lvl: 1, need: 'z_racks' },
+  rack4:      { cat: 'hall',  cost: 1100,  lvl: 2, need: ['z_racks', 'rack3'] },
+  rack5:      { cat: 'hall',  cost: 1600,  lvl: 3, need: ['z_racks', 'rack4'] },
+  rack6:      { cat: 'hall',  cost: 2200,  lvl: 4, need: ['z_racks', 'rack5'] },
+  z_workshop: { cat: 'hall',  cost: 3000,  lvl: 2 },
+  bench2:     { cat: 'hall',  cost: 1500,  lvl: 2, need: 'z_workshop' },
+  z_dock2:    { cat: 'hall',  cost: 5000,  lvl: 2 },
+  pack2:      { cat: 'hall',  cost: 1200,  lvl: 2, need: 'z_dock2' },
+  z_dock3:    { cat: 'hall',  cost: 8000,  lvl: 4, need: 'z_dock2' },
+  pack3:      { cat: 'hall',  cost: 2600,  lvl: 4, need: ['z_dock3', 'pack2'] },
+  z_showroom: { cat: 'hall',  cost: 4000,  lvl: 2 },
+  wall2:      { cat: 'hall',  cost: 900,   lvl: 2, need: 'z_showroom' },
+  neon:       { cat: 'hall',  cost: 2500,  lvl: 2, need: 'z_showroom' },
+  z_range:    { cat: 'hall',  cost: 3500,  lvl: 3 },
+  range:      { cat: 'hall',  cost: 2000,  lvl: 3, need: 'z_range' },
+  hall2:      { cat: 'hall',  cost: 40000, lvl: 5, need: 'z_racks' },
+  hrack1: hr(1), hrack2: hr(2), hrack3: hr(3), hrack4: hr(4), hrack5: hr(5), hrack6: hr(6), hrack7: hr(7), hrack8: hr(8),
+  gallery:    { cat: 'hall',  cost: 12000, lvl: 6, need: 'hall2' },
+  // ---------- Tragen & Transport ----------
+  carry1:     { cat: 'carry', cost: 400,   lvl: 1 },
+  carry2:     { cat: 'carry', cost: 1500,  lvl: 2, need: 'carry1' },
+  carry3:     { cat: 'carry', cost: 4000,  lvl: 3, need: 'carry2' },
+  cart:       { cat: 'carry', cost: 1200,  lvl: 2 },
+  jack:       { cat: 'carry', cost: 4500,  lvl: 3 },
+  forklift:   { cat: 'carry', cost: 15000, lvl: 5, need: 'jack' },
+  // ---------- Werkzeuge ----------
+  express:    { cat: 'tools', cost: 1000,  lvl: 2 },
+  driver:     { cat: 'tools', cost: 1400,  lvl: 2 },
+  air:        { cat: 'tools', cost: 3500,  lvl: 3, need: 'driver' },
+  modjig:     { cat: 'tools', cost: 2500,  lvl: 3 },
+  // ---------- Automaten + Software ----------
+  belt:       { cat: 'auto',  cost: 9000,  lvl: 4, need: 'z_racks' },
+  sorter:     { cat: 'auto',  cost: 14000, lvl: 5, need: 'belt' },
+  assembler:  { cat: 'auto',  cost: 18000, lvl: 5, need: 'z_workshop' },
+  modbot:     { cat: 'auto',  cost: 22000, lvl: 6, need: 'assembler' },
+  packbot:    { cat: 'auto',  cost: 25000, lvl: 6, need: 'sorter' },
+  loader:     { cat: 'auto',  cost: 16000, lvl: 6, need: 'z_dock2' },
+  sw_dispatch:{ cat: 'auto',  cost: 4000,  lvl: 3 },
+  sw_reorder: { cat: 'auto',  cost: 6000,  lvl: 4 },
+  sw_accept:  { cat: 'auto',  cost: 8000,  lvl: 5 },
+  // ---------- Flotte ----------
+  truck2:     { cat: 'fleet', cost: 6000,  lvl: 3, need: 'z_dock2' },
+  truck3:     { cat: 'fleet', cost: 9500,  lvl: 5, need: ['z_dock3', 'truck2'] },
+  bigtruck:   { cat: 'fleet', cost: 3800,  lvl: 3 },
+  heavytruck: { cat: 'fleet', cost: 12000, lvl: 6, need: 'bigtruck' },
+  turbo:      { cat: 'fleet', cost: 7000,  lvl: 4 },
+  armor:      { cat: 'fleet', cost: 9000,  lvl: 5 },
+  insurance:  { cat: 'fleet', cost: 2000,  lvl: 3 },
 };
 export const UPGRADE_IDS = Object.keys(UPGRADES);
+export const UPGRADE_CATS = ['hall', 'carry', 'tools', 'auto', 'fleet'];
+export const ZONES = ['z_racks', 'z_workshop', 'z_dock2', 'z_dock3', 'z_showroom', 'z_range', 'hall2'];
+export const needsOf = id => { const n = UPGRADES[id]?.need; return n ? (Array.isArray(n) ? n : [n]) : []; };
+
+// Personal (je Rolle bis max Personen); hire = Einstellen, wage = Lohn je Spielminute
+export const STAFF = {
+  stocker: { hire: 2000, wage: 30, lvl: 3, need: null, max: 1 },
+  fitter:  { hire: 3000, wage: 45, lvl: 4, need: null, max: 1 },
+  packer:  { hire: 4000, wage: 50, lvl: 5, need: null, max: 1 },
+  trucker: { hire: 3000, wage: 35, lvl: 5, need: null, max: 1 },
+};
+export const STAFF_IDS = Object.keys(STAFF);
+
+// Ereignis je Lkw-Fahrt (Summe p = 1); delay verlängert die Hinfahrt in s
+export const TRUCK_EVENTS = [
+  { kind: 'none',      p: .70, delay: 0 },
+  { kind: 'customs',   p: .15, delay: 30 },
+  { kind: 'breakdown', p: .10, delay: 45 },
+  { kind: 'robbery',   p: .05, delay: 0 },
+];
+export const INSURE_PREMIUM = .04;      // je Fahrt vom Ladungswert
+export const INSURE_REFUND = .8;        // Erstattung bei Überfall
+export const TURBO_FACTOR = .75;        // Fahrzeit mit turbo
+export const FAIL_XP = .25;             // Ruf-Abzug bei verlorener Ladung (Anteil der Auftrags-xp)
+// Mengenrabatt je Ware im Großhandel (absteigend nach min)
+export const BULK = [{ min: 50, off: .15 }, { min: 20, off: .08 }];
 
 export const START_MONEY = 3500;
-export const HAND_CAP = [6, 10, 16];
+export const HAND_CAP = [6, 8, 12, 16];   // ohne / carry1 / carry2 / carry3
 export const DELIVERY_DELAY = [10, 4];
 export const TRUCK_FUEL = 1.2;
 export const OFFER_COUNT = 4;
 export const OFFER_REFRESH = 25;
 export const OFFER_LIFE = 300;
 export const CRATE_IN = { w: 1.12, d: .62, h: .44 };
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;

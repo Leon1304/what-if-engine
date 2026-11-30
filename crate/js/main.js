@@ -22,8 +22,17 @@ import * as SAVE from './save.js';
 import { UI } from './ui.js';
 import { Audio } from './audio.js';
 import { SAVE_VERSION } from './data.js';
+import { Zones } from './zones.js';
+import { Vehicles } from './vehicles.js';
+import { Automation } from './automation.js';
+import { Staff } from './staff.js';
 
-const app = window.__cc = { t, setLang, getLang, paused: true, time: 0, listeners: [] };
+const app = window.__cc = { t, setLang, getLang, paused: true, time: 0, listeners: [], modules: [], hooks: [] };
+// Erweiterungs-Module (zones, vehicles, automation, staff …): app.use(mod) mit optional
+//   name · init(app) · refresh() (nach Kauf/Laden: aufstellen) · update(dt) · save() → JSON · load(d) · clear() (vor neuem Spiel/Laden)
+// Interaktions-Haken: app.hooks.push({ primary(ia), secondary(ia), use(ia), key(code, ia), prompt(ia, P), block(ia) }) – Rückgabe true = erledigt
+app.use = m => { app.modules.push(m); m.init?.(app); return m; };
+app.refresh = () => { app.stations.refresh(); for (const m of app.modules) m.refresh?.(); };
 app.settings = Object.assign({ sens: 1, vol: .8, music: .4, quality: 'high', fov: 72 }, SAVE.loadSettings());
 
 // ---------- Renderer ----------
@@ -76,21 +85,21 @@ app.acceptOffer = id => {
   app.audio?.play('ui_ok'); app.events('accept', { contract: r.contract }); return r;
 };
 app.order = cart => { const r = app.eco.order(cart); if (r.ok) { app.audio?.play('cash_out'); app.events('order', r.order); } return r; };
-app.buyUpgrade = id => { const r = app.eco.buyUpgrade(id); if (r.ok) { app.stations.refresh(); app.audio?.play('upgrade'); app.events('upgrade', { id }); } return r; };
+app.buyUpgrade = id => { const r = app.eco.buyUpgrade(id); if (r.ok) { app.refresh(); app.audio?.play('upgrade'); app.events('upgrade', { id }); } return r; };
 app.dispatchTruck = i => { const T = app.stations.trucks[i]; return T ? app.stations.dispatch(T) : { ok: false }; };
 app.cancelContract = cid => { const C = app.cases.ofContract(cid); if (C && C.sealed) return { ok: false, err: 'sealed' };
   if (C) { for (const it of app.cases.itemsIn(C)) it.body?.wakeUp(); app.cases.remove(C); } return app.eco.cancel(cid); };   // Ware bleibt liegen
 
 // ---------- Spielstand ----------
 function snapshot() {
-  return { v: SAVE_VERSION, at: Date.now(), eco: app.eco.S, items: app.items.save(), cases: app.cases.save(), st: app.stations.save(),
+  return { v: SAVE_VERSION, at: Date.now(), eco: app.eco.S, items: app.items.save(), cases: app.cases.save(), st: app.stations.save(), mods: Object.fromEntries(app.modules.filter(m => m.name && m.save).map(m => [m.name, m.save()])),
     player: { p: app.player.pos.toArray().map(v => +v.toFixed(3)), yaw: +app.player.yaw.toFixed(3) } };
 }
 app.save = (slot = app.slot || 'auto') => { if (!app.eco) return false; const ok = SAVE.write(slot, snapshot()); if (ok) app.slot = slot; app.events('saved', { slot }); return ok; };
 app.exportSave = () => SAVE.download(snapshot());
 function restore(d) {
   app.eco = new Economy(d?.eco);
-  app.stations.refresh();
+  app.refresh();
   if (!d) return;
   const handIds = [];
   for (const s of d.items || []) {
@@ -107,6 +116,7 @@ function restore(d) {
     app.cases.create(c.cid, p, q, { id: c.id, sealed: c.sealed, contents: c.contents });
   }
   app.stations.load(d.st);
+  for (const m of app.modules) if (m.name) m.load?.(d.mods?.[m.name]);
   for (const b of app.stations.benches) if (!b.mounted) b.mounted = [...app.items.map.values()].find(it => it.state === 'mount' && it.ref?.bench === b.idx) || null;
   app.interact.hand = handIds; app.interact._view();
   if (d.player) app.player.spawn(new THREE.Vector3().fromArray(d.player.p), d.player.yaw);
@@ -117,6 +127,7 @@ function clearWorld() {
   app.interact.hand = []; app.interact.carry = null; app.interact._view();
   for (const b of app.stations.benches) { if (b.asm?.grp) scene.remove(b.asm.grp); b.asm = null; b.mounted = null; }
   app.stations.chuteQueue = []; app.stations.dropping = false;
+  for (const m of app.modules) m.clear?.();
 }
 app.newGame = () => {
   clearWorld(); restore(null);
@@ -148,6 +159,7 @@ async function boot() {
   app.phys.makePlayer(app.world.spawnPose().p);
   app.player = new Player(camera, app.phys, canvas); app.player.onStep = v => app.audio?.play('step', { vol: v });
   app.interact = new Interact(app);
+  app.zones = app.use(new Zones()); app.vehicles = app.use(new Vehicles()); app.automation = app.use(new Automation()); app.staff = app.use(new Staff());
   app.eco = new Economy(); app.stations.refresh();
   const sp = app.world.spawnPose(); app.player.spawn(sp.p, sp.yaw);
   app.applySettings(); bar(1);
@@ -167,7 +179,7 @@ function loop() {
     for (const ev of app.eco.update(dt)) onEco(ev);
     app.player.update(dt);
     app.phys.step(dt);
-    app.awake = app.items.sync(); app.cases.update(dt); app.stations.update(dt); app.interact.update(dt);
+    app.awake = app.items.sync(); app.cases.update(dt); app.stations.update(dt); for (const m of app.modules) m.update?.(dt); app.interact.update(dt);
   }
   app.fx.update(dt); app.ui.update(dt);
   if (composer) composer.render(); else renderer.render(scene, camera);
