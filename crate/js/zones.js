@@ -337,6 +337,30 @@ export class Zones {
       mesh.quaternion.copy(s.st.obj.quaternion); mesh.userData.slot = s.id; mesh.renderOrder = 1;
       app.scene.add(mesh); this.plaques.set(s.id, mesh);
     }
+    this._syncSigns(labels);
+  }
+  // Stirnschilder der Regale (Marken sign_rack_N der Halle): Gang + Nummer + Bilder der Waren, die in dieses Regal gehören
+  _syncSigns(labels) {
+    const app = this.app; for (const m of this.signs || []) { app.scene.remove(m); m.material.map?.dispose(); m.material.dispose(); } this.signs = [];
+    for (const st of app.stations.racks) {
+      const n = st.spot.replace('spot_rack_', ''), sp = app.world.spots['sign_rack_' + n]; if (!sp) continue;
+      const kinds = [...new Set(Object.entries(labels).filter(([id]) => id.startsWith('rack_' + n + ':')).map(([, k]) => k))].slice(0, 4);
+      const cv = document.createElement('canvas'); cv.width = 512; cv.height = 410; const g = cv.getContext('2d');
+      g.fillStyle = '#1c1e21'; g.fillRect(0, 0, 512, 410); g.fillStyle = '#e7b21e'; g.fillRect(0, 0, 512, 74);
+      g.fillStyle = '#1c1e21'; g.font = '700 54px "Black Ops One", Impact, sans-serif'; g.textBaseline = 'middle';
+      const aisle = sp.ud?.aisle ? String(sp.ud.aisle) : '';
+      g.textAlign = 'left'; g.fillText((aisle ? aisle + ' · ' : '') + (getLang() === 'de' ? 'REGAL ' : 'RACK ') + n, 20, 40);
+      if (!kinds.length) { g.fillStyle = '#8a8f96'; g.font = '600 34px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.fillText(getLang() === 'de' ? 'frei – Etikett mit L' : 'free – label with L', 256, 240); }
+      kinds.forEach((k, i) => {
+        const cell = kinds.length === 1 ? { x: 106, y: 84, s: 300 } : { x: 16 + (i % 2) * 248, y: 84 + Math.floor(i / 2) * 162, s: 150 };
+        const ic = app.icons?.canvas(k); g.fillStyle = '#e9e4d6'; g.fillRect(cell.x, cell.y, kinds.length === 1 ? 300 : 232, kinds.length === 1 ? 312 : 154);
+        if (ic) g.drawImage(ic, cell.x + 4, cell.y + 2, cell.s, cell.s);
+      });
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+      const w = +(sp.ud?.w || .5), h = +(sp.ud?.h || .4);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: .7 }));
+      m.position.copy(sp.p).add(new THREE.Vector3(0, 0, .012).applyQuaternion(sp.q)); m.quaternion.copy(sp.q); app.scene.add(m); this.signs.push(m);
+    }
   }
   startLabels() { for (const [id, k] of Object.entries(START_LABELS)) if (this.slot(id) && !this.slot(id).label) this.labelSlot(id, k); }
   // Etikett mit Warenbild (app.icons) links und Namen rechts

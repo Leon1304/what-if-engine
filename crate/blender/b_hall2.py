@@ -535,7 +535,7 @@ while st:
 for n in NODES:
     if n not in seen: ERR.append(f'nav nicht verbunden: {n}')
 # 3) Grundflächen von Möbeln/Maschinen (2D-Quader, lokal) an den Marken
-PFOOT = {'rack': (-1.59, 1.59, -.455, .455), 'bench': (-1.0, 1.0, -.4, .4), 'pack': (-.88, 1.15, -.53, .72), 'desk': (-.805, .805, -1.037, .405),
+PFOOT = {'rack': (-1.59, 1.59, -.455, .455), 'bench': (-1.7, 1.7, -.65, .5), 'pack': (-1.05, 1.1, -.62, .62),     # bench = p_workbench + Sammelkiste, pack = p_packlow 'desk': (-.805, .805, -1.037, .405),
          'safe': (-.467, .485, -.452, .353), 'pegwall': (-1.6, 1.6, -.25, .45), 'range': (-.86, .86, -3.87, 3.85), 'hrack': (-1.4, 1.4, -.55, .55)}
 FOOT = []
 def foot2(name, at, rz, x0, x1, y0, y1, kind):

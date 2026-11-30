@@ -15,7 +15,7 @@ const page = await (await browser.newContext({ viewport: { width: 1280, height: 
 let fails = 0; const ok = (c, m) => { console.log((c ? '✓ ' : '✗ ') + m); if (!c) fails++; };
 const errs = [];
 page.on('pageerror', e => { errs.push(e.message); console.log('  PAGE ERROR: ' + e.message + '\n' + (e.stack || '').split('\n').slice(0, 5).join('\n')); });
-page.on('console', m => { if (m.type() === 'error' && !/fonts\.g|favicon|status of 404/.test(m.text())) { errs.push(m.text()); console.log('  console error: ' + m.text()); } });
+page.on('console', m => { if (/^(VOR|NACH) /.test(m.text())) console.log('  ' + m.text()); if (m.type() === 'error' && !/fonts\.g|favicon|status of 404/.test(m.text())) { errs.push(m.text()); console.log('  console error: ' + m.text()); } });
 const E = (f, a) => page.evaluate(f, a), W = ms => page.waitForTimeout(ms);
 const shot = async n => { await page.screenshot({ path: path.join(out, n + '.png') }); console.log('  📷 ' + path.join(out, n + '.png')); };
 
@@ -36,9 +36,9 @@ await E(() => {
   A.eco.setRule('accept', { on: true, minPay: 0, maxDist: 999, clients: [] });
   A.eco.setRule('insure', true);
   // Warenbilanz: Atome zählen, Zu-/Abgänge mitschreiben
-  window.__atoms = () => { let n = 0;
+  window.__atoms = (onlyWorld = false) => { let n = 0;   // onlyWorld: Kisten auf fahrenden Lkw nicht zählen (werden nicht gespeichert)
     for (const it of A.items.map.values()) if (it.state !== 'gone') n += 1 + (it.mods?.length || 0);
-    for (const C of A.cases.all()) for (const c of C.contents || []) n += 1 + (c.mods?.length || 0);
+    for (const C of A.cases.all()) if (!(onlyWorld && C.truck != null)) for (const c of C.contents || []) n += 1 + (c.mods?.length || 0);
     for (const d of A.stations.chuteQueue) n += 1 + (d.mods?.length || 0);
     return n; };
   window.__bal = { in: 0, out: 0, start: __atoms(), paid: 0, robbed: 0 };
@@ -92,7 +92,7 @@ while (true) {
   if (r.backWithCases) { ok(false, 'Lkw im Dock hat noch angehängte (gelieferte/geraubte) Kisten'); }
   if (!saved && r.t > gameEnd / 2) {
     saved = true;
-    const sv = await E(() => { const a = __atoms(), o = __bal.out; __cc.save('3'); const ok = __cc.load('3'); const b = __atoms(); __bal.out = o; __bal.start += b - a; return { a, b, ok }; });   // Lkw-Ladung unterwegs ist nicht Teil der Welt → nur Startwert anpassen
+    const sv = await E(() => { const by = () => { const m = {}; for (const it of __cc.items.map.values()) { const k = it.state + (it.ref?.tote != null || it.ref?.tote === 0 ? '/tote' : ''); m[k] = (m[k] || 0) + 1 + (it.mods?.length || 0); } let c = 0; for (const C of __cc.cases.all()) for (const x of C.contents || []) c += 1 + (x.mods?.length || 0); m.caseContents = c; m.chute = __cc.stations.chuteQueue.length; m.trucks = __cc.cases.all().filter(C => C.truck != null).length; return JSON.stringify(m); }; console.log('VOR ' + by()); setTimeout(() => console.log('NACH ' + by()), 0); const a = __atoms(), aw = __atoms(true), o = __bal.out; __cc.save('3'); const ok = __cc.load('3'); const b = __atoms(), bw = __atoms(true); __bal.out = o; __bal.start += b - a; return { a: aw, b: bw, ok }; });   // Lkw-Ladung unterwegs ist nicht Teil der Welt → nur Startwert anpassen
     ok(sv.ok && Math.abs(sv.a - sv.b) <= 2, `Speichern/Laden im Betrieb: ${sv.a} → ${sv.b} Atome`);
     await shot('02-mid');
   }

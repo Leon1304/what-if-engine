@@ -75,7 +75,7 @@ await waitShot('01-laufen', "w.role === 'fitter' && w.speedNow > 1.5 && !w.act",
 await waitShot('03-werkbank', "w.role === 'fitter' && (w.act?.kind === 'screw' || w.act?.kind === 'hammer')", 90000, Math.PI - .7);
 // Lagerist fertig: Haufen leer, Etiketten beachtet
 await until(() => __cc.staff._padItems(null).length === 0 && __cc.staff.workers.every(w => !w.carry.length) && !__cc.stations.chuteQueue.length, 120000, 'Lagerist räumt ein');
-const lab = await E(() => ({ a9: __cc.zones.itemsIn('rack_2:slot_1_0').filter(i => i.key === 'a:a9').length, stock: __cc.zones.stock() }));
+const lab = await E(() => ({ a9: __cc.zones.slots().filter(s => s.label === 'a:a9').reduce((n, s) => n + __cc.zones.itemsIn(s).filter(i => i.key === 'a:a9').length, 0), stock: __cc.zones.stock() }));   // jedes 9-mm-Fach (auch Start-Etiketten)
 ok(lab.a9 === 3, 'Munition 9 mm im etikettierten Fach (' + lab.a9 + '/3)');
 await balOk('nach Einräumen');
 // Monteur baut beide Bausätze
