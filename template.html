@@ -9476,6 +9476,11 @@ function xray(f, o = {}) {
     bone(f.head, rboxG(0.15, 0.05, 0.11, 0.45), 0, 0.07, 0.05);   // jaw
     for (const sx of [-1, 1]) { const e = new THREE.Mesh(S(0.036), dark); e.position.set(sx * 0.058, 0.22, 0.13); e.renderOrder = 1; e.userData.xbone = true; e.visible = false; f.head.add(e); bones.push(e); }   // eye sockets
   }
+  // v3.60 lungs: two glowing lungs in the chest; lungs: true | t => volume share (1 = full breath; drawn by the cube root, so 0.5 looks half as big in volume)
+  const lungM = new THREE.MeshBasicMaterial({ color: new THREE.Color(o.lungColor ?? '#FF7A9A').multiplyScalar(1.6), transparent: true, opacity: 0, depthWrite: false }), lungs = [];
+  if (o.lungs && f.chest) { const LG = G('xlung', () => { const q = new THREE.SphereGeometry(1, 16, 12); q.scale(0.75, 1.25, 0.7); return q; });
+    for (const sx of [-1, 1]) { const m = new THREE.Mesh(LG, lungM); m.position.set(sx * 0.075, 0.36, 0.0); m.userData.xbone = true; m.userData.dofSolid = true; m.renderOrder = 1; m.visible = false; f.chest.add(m); lungs.push(m); }
+    const tr = new THREE.Mesh(G('xtrach', () => new THREE.CylinderGeometry(0.014, 0.014, 0.16, 6)), lungM); tr.position.set(0, 0.52, 0.01); tr.userData.xbone = true; tr.visible = false; f.chest.add(tr); lungs.push(tr); }
   const PRE = { bolt: ['handR', 'elbowR', 'shoulderR', 'heart', 'hips', 'hipL', 'kneeL', 'footL'], venom: ['ankleL', 'kneeL', 'hipL', 'hips', 'heart'], blood: ['heart', 'shoulderL', 'elbowL', 'handL'] };
   const J = { head: ['head', 0, 0.2, 0], neck: ['neck', 0, 0, 0], chest: ['chest', 0, 0.32, 0], heart: ['chest', 0.07, 0.38, 0.04], hips: ['hips', 0, 0, 0],
     shoulderL: ['armL', 0, -0.03, 0], shoulderR: ['armR', 0, -0.03, 0], elbowL: ['foreL', 0, 0, 0], elbowR: ['foreR', 0, 0, 0], handL: ['foreL', 0, -0.4, 0], handR: ['foreR', 0, -0.4, 0],
@@ -9519,8 +9524,9 @@ function xray(f, o = {}) {
     const k = K(t);
     for (const c of mats) { const b = c.userData.base; c.opacity = lerp(b.op, op, k); c.depthWrite = k < 0.05; if (c.color && b.color) c.color.copy(b.color).lerp(XC, 0.55 * k); if (c.emissive && b.em) c.emissive.copy(b.em).lerp(XC, 0.32 * k); }
     bm.opacity = k; dark.opacity = k; for (const b of bones) b.visible = k > 0.02;
+    if (lungs.length) { const v = typeof o.lungs === 'function' ? clamp(o.lungs(t), 0.02, 1) : 1, sc = 0.085 * Math.cbrt(v) * (1 + 0.04 * Math.sin(t * 2.2)); lungM.opacity = 0.85 * k; lungs.forEach((m, i) => { m.visible = k > 0.02; if (i < 2) m.scale.setScalar(sc); }); }
   });
-  return { bones, segs };
+  return { bones, segs, lungs };
 }
 
 // cutaway sphere: a wedge is cut out and shows the layers inside (Earth: crust, mantle, outer core, inner core · moon · sun · your own)
@@ -11549,6 +11555,29 @@ FURN.treePlanter = (p, x, z, ry = 0, o = {}) => { const g = fg(p, x, z, ry), s =
 function furnish(p, name, x, z, ry = 0, o = {}) { const f = FURN[name]; if (!f) { console.warn('furnish: unknown piece ' + name); return null; } return ['picture', 'window', 'towels', 'board', 'ceilingLamp', 'bulb', 'wallClock', 'coatPegs'].includes(name) ? f(p, x, o.y ?? 1.5, z, ry, o) : f(p, x, z, ry, o); }
 
 // interior(p, x, z, { kind, w, d, h, ry, wall, floor, ceiling, front, door: 'left'|'right'|false, window: 'back'|'left'|'right'|false, night, lamp, clutter })
+// ---- v3.60 sauna (interior kind 'sauna'): two tiers of slatted benches with backrests, a steel stove with a cage of stones (glow through the slits, guard rail),
+//   a wooden bucket with a ladle, a round dial thermometer (needle follows R.o.temp: t => °C), plank walls and ceiling, a warm low lamp ----
+FURN.saunaBench = (p, x, z, ry = 0, o = {}) => { const g = fg(p, x, z, ry), W = o.w ?? 3.2, Wd = '#D8A870', NC = NCs;
+  for (const [h, zz, dd] of [[0.45, 0.55, 0.5], [0.92, 0.02, 0.55]]) { for (let i = 0; i < 5; i++) box(g, W, 0.035, dd / 5 - 0.02, i % 2 ? Wd : shade(Wd, -0.05), 0, h, zz - dd / 2 + (i + 0.5) * dd / 5, { surf: 'plank' });
+    for (let k = 0; k <= Math.round(W / 0.9); k++) box(g, 0.06, h, 0.06, shade(Wd, -0.2), -W / 2 + 0.08 + k * (W - 0.16) / Math.round(W / 0.9), 0, zz - dd / 2 + 0.06, NC); box(g, W, 0.12, 0.03, shade(Wd, -0.12), 0, h - 0.13, zz + dd / 2 - 0.015, NC); }
+  for (let i = 0; i < 3; i++) box(g, W, 0.08, 0.025, Wd, 0, 1.2 + i * 0.18, -0.24, NC);   // backrest slats on the wall
+  for (let i = 0; i < 4; i++) box(g, 0.3, 0.02, 0.4, '#F2EEE2', -W / 2 + 0.4 + i * 0.85, 0.485, 0.6, NC);   // towels on the lower tier
+  g.userData.seats = [[-0.9, 0.48, 0.55], [0, 0.48, 0.55], [0.9, 0.48, 0.55], [-0.6, 0.95, 0.02], [0.6, 0.95, 0.02]]; return g; };
+FURN.saunaStove = (p, x, z, ry = 0, o = {}) => { const g = fg(p, x, z, ry), St = '#3A3D42', NC = NCs;
+  box(g, 0.5, 0.62, 0.42, St, 0, 0.08, 0, { metal: 0.6, rough: 0.5 }); for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, 0.04, 0.08, 0.04, '#2A2D33', sx * 0.21, 0, sz * 0.17, NC);
+  for (let i = 0; i < 4; i++) box(g, 0.3, 0.02, 0.01, '', 0, 0.2 + i * 0.07, 0.215, { mat: mat('#FF7A2A', { basic: true, glow: 1.6 }), cast: false });   // glowing slits
+  for (let i = 0; i < 7; i++) box(g, 0.012, 0.42, 0.012, '#5A5E66', -0.24 + i * 0.08, 0.7, 0.2, NC); for (let i = 0; i < 6; i++) box(g, 0.012, 0.42, 0.012, '#5A5E66', 0.25, 0.7, -0.2 + i * 0.08, NC);   // stone cage
+  for (let i = 0; i < 26; i++) { const a = hash(i * 3.7), b = hash(i * 5.1), c = hash(i * 1.9); ball(g, 0.06 + 0.035 * c, ['#6A6660', '#7E7A72', '#55524E', '#8A847A'][i % 4], -0.19 + a * 0.38, 0.74 + b * 0.32 * (1 - Math.abs(a - 0.5)), -0.15 + c * 0.3, { detail: 0, rough: 0.95 }); }
+  for (const sx of [-1, 1]) box(g, 0.05, 0.9, 0.05, '#C89860', sx * 0.42, 0, 0.36, NC); box(g, 0.9, 0.06, 0.05, '#C89860', 0, 0.85, 0.36, NC); box(g, 0.9, 0.06, 0.05, '#C89860', 0, 0.4, 0.36, NC);   // guard rail
+  return g; };
+FURN.saunaBucket = (p, x, z, ry = 0, o = {}) => { const g = fg(p, x, z, ry), Wd = '#B5834E', NC = NCs;
+  cyl(g, 0.17, 0.14, 0.24, Wd, 0, 0, 0, { seg: 12 }); for (const y of [0.04, 0.18]) cyl(g, 0.172 - y * 0.12, 0.17 - y * 0.12, 0.02, '#9A9EA4', 0, y, 0, { seg: 12, metal: 0.8, ...NC }); cyl(g, 0.15, 0.15, 0.01, '', 0, 0.2, 0, { mat: mat('#5A9AC0', { rough: 0.1 }), seg: 12, ...NC });
+  const ld = grp(g, 0.06, 0.2, 0.02); ld.rotation.set(0.0, 0.4, -0.9); cyl(ld, 0.014, 0.014, 0.62, '#C89860', 0, 0, 0, { seg: 6 }); cyl(ld, 0.05, 0.035, 0.06, '#C89860', 0, -0.03, 0, { seg: 8, ...NC }); return g; };
+FURN.thermoDial = (p, x, z, ry = 0, o = {}) => { const g = fg(p, x, z, ry), y = o.y ?? 1.7, NC = NCs, val = o.value ?? (() => 85);
+  cyl(g, 0.17, 0.17, 0.03, '#8A5E36', 0, y, 0, { rx: Math.PI / 2, seg: 20 }); cyl(g, 0.13, 0.13, 0.01, '#F4F1E8', 0, y, 0.03, { rx: Math.PI / 2, seg: 20, ...NC });
+  for (let i = 0; i <= 14; i++) { const a = -0.75 * Math.PI + i / 14 * 1.5 * Math.PI; box(g, 0.006, i % 2 ? 0.014 : 0.026, 0.004, i > 10 ? '#D8342A' : '#1E1F22', Math.sin(a) * 0.11, y + Math.cos(a) * 0.11, 0.037, { rz: -a, ...NC }); }
+  const nd = dyn(grp(g, 0, y, 0.04)); box(nd, 0.008, 0.1, 0.004, '#D8342A', 0, 0, 0, NC); ball(g, 0.012, '#1E1F22', 0, y, 0.042, { detail: 0, ...NC });
+  tick(t => { nd.rotation.z = -(-0.75 * Math.PI + clamp(val(t) / 140) * 1.5 * Math.PI); }); return g; };
 const ROOMS = {
   living:   { wall: '#E8DCC8', floor: 'wood', items: R => { R.put('rug', 0, 0.2); R.put('sofa', 0, -R.d / 2 + 1.1); R.put('coffeeTable', 0, 0.3); R.put('tv', -R.w / 2 + 1.0, R.d / 2 - 0.9, Math.PI - 0.6, { stand: '#2A2D33', w: 1.2 }); R.put('armchair', R.w / 2 - 0.9, 0.2, -Math.PI / 2);
     R.put('bookshelf', -R.w / 2 + 0.25, -0.4, Math.PI / 2); R.put('plant', R.w / 2 - 0.5, -R.d / 2 + 0.5); R.put('floorLamp', -R.w / 2 + 0.6, -R.d / 2 + 0.5); R.wallPut('picture', 1.2, 1.7, { w: 0.9, h: 0.6 }); R.wallPut('picture', -1.6, 1.6, { w: 0.5, h: 0.6 }); R.ceil(0, 0); } },
@@ -11569,6 +11598,10 @@ const ROOMS = {
   // v3.54 clinic: a modern treatment room (pale walls, tiled floor): exam couch, instrument trolley, arm lamp, a sink with a cabinet, a shelf of supplies, a desk; strip lights
   clinic:   { wall: '#E4ECEE', floor: 'tiles', floorColor: '#D8DEE0', ceil: '#F2F4F4', items: R => { R.put('examBed', -0.4, -0.6, Math.PI / 2); R.put('trolley', 1.2, -R.d / 2 + 0.6); R.put('examLamp', -1.6, -R.d / 2 + 0.6);
     R.put('basin', R.w / 2 - 0.3, 0.2, -Math.PI / 2); R.put('shelf', -R.w / 2 + 0.3, 0.6, Math.PI / 2, { kind: 'supplies', w: 1.4, color: '#E8ECEE' }); R.put('desk', R.w / 2 - 0.6, R.d / 2 - 1.2, -Math.PI / 2, { pc: true }); R.ceil(-1, 0); R.ceil(1, 0); } },
+  // v3.60 sauna: plank walls and ceiling, two-tier benches on the back wall, stove with stones in the front right corner, bucket + ladle, dial thermometer, warm lamp
+  sauna:    { wall: '#C99868', floor: 'wood', floorColor: '#9C6E44', wallSurf: 'plank', ceil: '#B8875A', w: 3.8, d: 3.2, h: 2.4, window: false, pics: false, fittings: false, clutter: false, door: { side: 'left' },
+    items: R => { R.put('saunaBench', -0.1, -R.d / 2 + 0.32, 0, { w: 3.2 }); R.stove = R.put('saunaStove', R.w / 2 - 0.45, R.d / 2 - 0.85, -Math.PI / 2);
+      R.put('saunaBucket', R.w / 2 - 1.15, R.d / 2 - 0.5, 0.4); R.put('thermoDial', R.w / 2 - 0.02, -0.2, -Math.PI / 2, { y: 1.65, value: R.o.temp }); R.bulb(-0.6, -0.4); } },
   // v3.5 museum (alias gallery): high walls, spot-lit paintings with light pools, vitrines on plinths behind rope barriers, a bench, a sculpture, a wide doorway into the next room
   museum:   { wall: '#7E3530', floor: 'wood', floorColor: '#8C5E36', wallSurf: 'plaster', w: 11, d: 8, h: 4.6, window: false, pics: false, skylight: true, ceil: '#ECE7DC',
     door: { w: 1.8, h: 3.1, open: true, frame: '#C9A24A', hall: { d: 3.4, len: 5.4, style: 'museum' } }, items: R => _museumItems(R) }
@@ -16000,6 +16033,12 @@ function faceFx(f, kind, t0, t1, o = {}) {
       F.push(t => { const k = ((t - t0) * 2.6 + ph) % 1, on2 = on(t) && t > t0 + 0.1 * si; b.position.set(sx + (hash(i * 7 + si) - 0.5) * w, sy + (hash(i * 5 + si) - 0.5) * w * 0.5 + 0.02 * k, sz + 0.01 * k); b.scale.setScalar(on2 ? Math.sin(Math.PI * k) * 1.2 : 0); }); }
       for (let i = 0; i < 3; i++) { const v = dyn(grp(g)); ball(v, 0.016, '', 0, 0, 0, { mat: VM, detail: 1, cast: false }); F.push(t => { const k = ((t - t0) / 0.9 + i / 3 + si * 0.2) % 1; v.position.set(sx + 0.03 * Math.sin(k * 5 + i), sy + 0.03 + 0.22 * k, sz + 0.03 * k); v.scale.setScalar(on(t) ? (0.5 + 1.6 * k) * (1 - k) * 1.4 : 0); }); } });
     const nh = AUDIO.hits?.length ?? 0; sfx(t0, 'boil', o.vol ?? 0.5); if ((AUDIO.hits?.length ?? 0) > nh) AUDIO.hits[nh].dur = Math.max(0.5, t1 - t0); }
+  else if (kind === 'gforce') {   // v3.60 g-force on the face: cheeks and lips are dragged back and ripple, the skin sags, sweat; o.k: t => 0..1 (load), o.expr (default 'shout')
+    const sk = f.FC?.skull ? _hexOf(f.FC.skull) : '#E8B892', K = typeof o.k === 'function' ? o.k : (() => { const v = o.k ?? 1; return () => v; })();
+    for (const sx of [-1, 1]) for (let j = 0; j < 2; j++) { const c = dyn(grp(g)); ball(c, 0.05 - j * 0.012, shade(sk, -0.04 - j * 0.05), 0, 0, 0, { detail: 1, cast: false });
+      F.push(t => { const k = on(t) ? clamp(K(t)) : 0, w = Math.sin(t * 31 + sx + j * 1.7) * 0.006 * k; c.position.set(sx * (0.145 + 0.02 * k + j * 0.02), 0.04 - 0.03 * j - 0.015 * k + w, 0.15 - 0.045 * k - j * 0.05); c.scale.set(1.0, 0.7 + 0.15 * k, 0.55); c.visible = k > 0.05; }); }
+    for (const sx of [-1, 1]) { const ln = dyn(grp(g)); box(ln, 0.07, 0.006, 0.004, '#8A5A48', 0, 0, 0, { cast: false }); F.push(t => { const k = on(t) ? clamp(K(t)) : 0; ln.position.set(sx * 0.1, -0.02 - 0.01 * k, 0.2 - 0.02 * k); ln.rotation.z = sx * (0.25 + 0.3 * k); ln.visible = k > 0.25; }); }
+    const ex = f.expr, xe = o.expr ?? 'shout+sweat'; f.expr = t => on(t) && K(t) > 0.35 ? xe : typeof ex === 'function' ? ex(t) : ex; }
   else if (kind === 'blush') for (const sx of [-1, 1]) { const b = dyn(grp(g, sx * 0.115, 0.11, 0.196)); box(b, 0.08, 0.04, 0.006, '', 0, 0, 0, { mat: mat('#FF5A6E', { basic: true, opacity: 0.75 }), cast: false }); F.push(t => { b.scale.setScalar(env3(t, t0, t1, 0.3, 0.3)); }); }
   else if (kind === 'steam') for (let i = 0; i < 6; i++) { const b = dyn(grp(g)); ball(b, 0.06, '', 0, 0, 0, { mat: mat('#F2F2F2', { basic: true, opacity: 0.85 }), detail: 1, cast: false }); const sx = i % 2 ? 1 : -1;
     F.push(t => { const k = ((t - t0) / 0.7 + i / 6) % 1; b.position.set(sx * (0.22 + 0.15 * k), 0.15 + 0.35 * k, -0.02); b.scale.setScalar(on(t) ? (0.6 + 1.8 * k) * (1 - k) : 0); }); }
@@ -17926,6 +17965,192 @@ function balloonChair(p, o = {}) {
   order.slice(0, np).forEach(i => { if (popT[i] > 1e8) return; const [hx, hy, hz] = home[i]; emit('confetti', { at: tt => { const v = new THREE.Vector3(hx, hy, hz); bl.updateWorldMatrix(true, false); v.applyMatrix4(bl.matrixWorld); return [v.x, v.y, v.z]; }, t0: popT[i], burst: 6, size: 0.09, colors: [cols[i % cols.length]], speed: 2.4, life: 1.2, lensOk: true }); });
   if (o.rider) { if (!o.rider.root.parent) world.add(o.rider.root); sit(o.rider, -1, { seat, h: 0.44 }); }
   return B;
+}
+// ---- v3.60 body limits kit (deep dive · g-force · heat): diveSled, centrifuge, rocketSled, thermoSign, saunaPour, vision ----
+// diveSled(p, { at: t => [x, y, z] | [x, y, z], ry, rider, cable: [yTop, yBottom], tags: [[y, '100 m'], …], bag: t, color, wake: [t0, t1] | false }) → { g, root, seat, pos(t), line }
+//   no-limits freediving sled on a guide line: orange aluminium mast with lead plates, a foot step, a T-bar above the rider's head, guide pulleys on the line, a depth
+//   gauge, an air bottle and a folded lift bag that fills (bubbles, hiss) at `bag`. The line hangs from yTop to yBottom (bottom plate with tags); the rider stands on the
+//   step, arms up on the bar, toes pointed. Bubbles stream up past the sled while it falls (wake). Motion comes from `at` (the scene decides depth over time).
+function diveSled(p, o = {}) {
+  const at = typeof o.at === 'function' ? o.at : (() => { const a = o.at ?? [0, 0, 0]; return () => a; })(), ry = o.ry ?? 0, NC = { cast: false };
+  const g = dyn(grp(p ?? world, 0, 0, 0, ry)), AL = mat('#C9CED6', { metal: 0.85, rough: 0.3 }), PC = o.color ?? '#F28A1A', S = { g, root: g };
+  const tube = (a, b, r = 0.018) => _seg(g, a, b, r, r, '', { mat: AL });
+  for (const sx of [-1, 1]) box(g, 0.035, 2.5, 0.035, PC, sx * 0.06, 0, -0.14, { metal: 0.35, rough: 0.45 });   // twin mast, the line runs between at z = -0.14
+  for (const y of [0.0, 1.0, 2.44]) box(g, 0.19, 0.05, 0.07, shade(PC, -0.12), 0, y, -0.14, { metal: 0.35 });
+  for (const y of [2.3, 0.62]) for (const sz of [-1, 1]) { cyl(g, 0.04, 0.04, 0.028, '#22252A', -0.014, y, -0.14 + sz * 0.045, { rz: Math.PI / 2, seg: 12, ...NC }); }   // guide pulleys
+  for (let i = 0; i < 4; i++) box(g, 0.3, 0.05, 0.16, i % 2 ? '#3A3D42' : '#4C4F55', 0, 0.06 + i * 0.056, -0.14, { metal: 0.3, rough: 0.65 });   // lead plates
+  cyl(g, 0.012, 0.012, 0.3, '#9A9EA4', 0, 0.06, -0.14, { seg: 6, ...NC });
+  tube([-0.26, 0.3, 0.05], [0.26, 0.3, 0.05], 0.022); tube([-0.26, 0.3, 0.05], [-0.06, 0.3, -0.14]); tube([0.26, 0.3, 0.05], [0.06, 0.3, -0.14]);   // foot step
+  for (const sx of [-1, 1]) box(g, 0.16, 0.026, 0.08, '#1E1F22', sx * 0.13, 0.31, 0.05, NC);   // rubber pads
+  tube([-0.3, 2.42, 0.05], [0.3, 2.42, 0.05], 0.02); tube([-0.06, 2.42, -0.14], [0, 2.42, 0.05]); tube([0.06, 2.42, -0.14], [0, 2.42, 0.05]);   // T-bar
+  for (const sx of [-1, 1]) cyl(g, 0.026, 0.026, 0.13, '#1E1F22', sx * 0.22, 2.42, 0.05, { rz: Math.PI / 2, seg: 8, ...NC });   // grips
+  box(g, 0.1, 0.13, 0.04, '#1E1F22', 0.12, 1.45, -0.12, NC); cyl(g, 0.034, 0.034, 0.012, '#E8F0F4', 0.12, 1.47, -0.1, { rx: Math.PI / 2, seg: 12, ...NC });   // depth gauge
+  cyl(g, 0.055, 0.055, 0.42, '#F2C230', -0.13, 1.6, -0.17, { seg: 10 }); cyl(g, 0.02, 0.02, 0.06, '#55595F', -0.13, 2.02, -0.17, { seg: 6, ...NC });   // air bottle for the bag
+  // lift bag: folded on top of the mast, fills at o.bag into a yellow pillow
+  const bagT = o.bag ?? 1e9, bg = dyn(grp(g, 0, 2.5, -0.14)), bag = ball(bg, 0.5, '#F2B71A', 0, 0.5, 0, { detail: 2, rough: 0.55 });
+  box(bg, 0.12, 0.16, 0.08, '#E0A010', 0, 0, 0, NC); S.bag = bg;
+  tick(t => { const k = sm01((t - bagT) / 0.8), wob = k > 0 && k < 1 ? 0.06 * Math.sin((t - bagT) * 22) : 0; bag.scale.set(0.12 + 0.88 * k + wob, 0.12 + 1.05 * k, 0.12 + 0.88 * k - wob); bag.position.y = 0.06 + 0.5 * k; });
+  if (bagT < 1e8) { sfx(bagT, 'hiss', 0.8); emit('bubble', { at: () => { const v = v3(0, 2.6, -0.14); g.updateWorldMatrix(true, false); return v.applyMatrix4(g.matrixWorld).toArray(); }, t0: bagT, burst: 26, size: 0.06 }); }
+  const seat = grp(g, 0, 0.33, 0.06); S.seat = seat; S.pos = t => at(t);
+  tick(t => { const P = at(t); g.position.set(P[0], P[1], P[2]); g.rotation.set(0.02 * Math.sin(t * 1.3), ry + 0.05 * Math.sin(t * 0.37), 0.025 * Math.sin(t * 0.9 + 1)); });
+  // the guide line (fixed in the world, under the start point) with a bottom plate and depth tags
+  if (o.cable !== false) { const P0 = at(0), [yT, yB] = o.cable ?? [P0[1] + 60, P0[1] - 300], lx = P0[0] - Math.sin(ry) * 0.14, lz = P0[2] - Math.cos(ry) * 0.14, L = stat(grp(world, lx, 0, lz));
+    cyl(L, 0.008, 0.008, yT - yB, '#F4F1E6', 0, yB, 0, { seg: 5, ...NC }); cyl(L, 0.45, 0.45, 0.04, '#E8E4D8', 0, yB - 0.04, 0, { seg: 18 }); cyl(L, 0.06, 0.06, 0.5, '#3A3D42', 0, yB - 0.5, 0, { seg: 8 });
+    for (const [ty, txt] of o.tags ?? []) { const tx = canvasTex(256, 128, (c, w, h) => { c.fillStyle = '#F4F1E8'; c.fillRect(0, 0, w, h); c.fillStyle = '#E2422A'; c.fillRect(0, 0, w, 22); c.fillStyle = '#1E1F22'; c.font = 'bold 66px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, w / 2, h / 2 + 12); });
+      const tg = grp(L, 0, ty, 0); box(tg, 0.012, 0.05, 0.012, '#1E1F22', 0, 0, 0, NC); const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.2), new THREE.MeshStandardMaterial({ map: tx, roughness: 0.6, side: THREE.DoubleSide })); pl.position.set(0, -0.13, 0.02); pl.rotation.y = ry; tg.add(pl); }
+    S.line = L; }
+  if (o.wake !== false) { const [w0, w1] = o.wake ?? [0, Math.min(bagT, DUR)]; emit('bubble', { at: () => { const v = v3(0, 0.05, -0.1); g.updateWorldMatrix(true, false); return v.applyMatrix4(g.matrixWorld).toArray(); }, t0: w0, t1: w1, rate: 16, size: 0.045, jitter: 0.25 }); }
+  if (o.rider) { const f = o.rider; if (!f.root.parent) world.add(f.root); dyn(f.root);
+    f.fx.push((t, S2) => { for (const [k, v] of [['las', -2.85], ['ras', -2.85], ['laz', -0.22], ['raz', 0.22], ['lae', -0.12], ['rae', -0.12], ['lt', 0.02], ['rt', 0.02], ['lk', 0.04], ['rk', 0.04]]) S2[k] = v; S2.lf = S2.rf = 0.55; _hset(S2, 'L', HANDP.grip, 1); _hset(S2, 'R', HANDP.grip, 1); });
+    late(t => { g.updateWorldMatrix(true, true); const v = seat.getWorldPosition(v3()); f.root.position.copy(v); f.root.rotation.set(g.rotation.x, g.rotation.y, g.rotation.z); });
+    noHit(f); S.rider = f; }
+  return S;
+}
+
+// centrifuge(p, x, z, { r: 8, g: t => G | G, ry, rider, booth: true, hall: true }) → { g, arm, pod, seat, angle(t), omega(t), gAt(t), local(t, [x, y, z]) }
+//   human centrifuge (g-force training): round hall with a hazard ring and a safety wall, centre hub with motor housing and a red beacon (turns while it spins),
+//   a truss arm with a counterweight, a gimballed open gondola at radius r that swings out with the load, a control booth with an operator. `g` is the load on the
+//   rider in g (1 = standing still); the arm speed follows from it and the angle is integrated once (pure function of t). The rider sits in the gondola facing the hub.
+//   local(t, [x, y, z]) = a world point in the gondola's frame (onboard camera: CAM p/l as functions). Sound: motor whir that follows the speed.
+function centrifuge(p, x, z, o = {}) {
+  const R = o.r ?? 8, gy = groundH(x, z), ry = o.ry ?? 0, g = stat(grp(p ?? world, x, gy, z, ry)), NC = { cast: false }, C = { g, r: R };
+  const Gf = typeof o.g === 'function' ? o.g : (() => { const v = o.g ?? 1; return () => v; })(), acc = t => Math.sqrt(Math.max(0, Math.max(1, Gf(t)) ** 2 - 1)) * 9.81;
+  const om = t => Math.sqrt(acc(t) / R), dtT = 1 / 120, T0 = -2, N = Math.ceil((DUR + 4 - T0) / dtT) + 2, A = new Float64Array(N);
+  for (let i = 1; i < N; i++) { const ta = T0 + (i - 1) * dtT; A[i] = A[i - 1] + 0.5 * (om(ta) + om(ta + dtT)) * dtT; }
+  const ang = t => { const u = clamp((t - T0) / dtT, 0, N - 1.001), i = Math.floor(u); return A[i] + (A[i + 1] - A[i]) * (u - i); };
+  C.angle = ang; C.omega = om; C.gAt = t => Math.max(1, Gf(t));
+  if (o.hall !== false) { const HR = R + 5.5, H = 7.5, Fl = '#8E9298';
+    cyl(g, HR + 0.3, HR + 0.3, 0.06, Fl, 0, -0.06, 0, { seg: 48, surf: 'concrete' });
+    [[R + 1.4, '#F2C230'], [R + 1.15, '#1E1F22'], [R + 1.05, Fl]].forEach(([r0, c], i) => cyl(g, r0, r0, 0.008, c, 0, 0.001 + i * 0.006, 0, { seg: 64, ...NC }));   // hazard ring (each disc 6 mm above the last: no flicker)
+    for (let i = 0; i < 36; i++) { const a = i / 36 * TAU; box(g, 2 * Math.PI * (R + 2.2) / 36 + 0.02, 1.15, 0.18, i % 2 ? '#C9CDD2' : '#B9BDC2', Math.sin(a) * (R + 2.2), 0, Math.cos(a) * (R + 2.2), { ry: a, surf: 'concrete' }); }   // safety wall
+    for (let i = 0; i < 28; i++) { const a = i / 28 * TAU; box(g, 2 * Math.PI * HR / 28 + 0.05, H, 0.3, '#D9DCDF', Math.sin(a) * HR, 0, Math.cos(a) * HR, { ry: a, surf: 'plaster', indoor: true }); if (i % 4 === 0) box(g, 0.2, H, 0.2, '#A8ACB2', Math.sin(a) * (HR - 0.25), 0, Math.cos(a) * (HR - 0.25), { ry: a }); }
+    for (let i = 0; i < 28; i++) { const a = (i + 0.5) / 28 * TAU; box(g, 0.5, 0.12, 0.22, '', Math.sin(a) * (HR - 0.3), H - 0.6, Math.cos(a) * (HR - 0.3), { ry: a, mat: mat('#F4F6FF', { basic: true, glow: 1.3 }), cast: false }); }   // wall lights (the hall is open to the sky: shots from above)
+    for (let i = 0; i < 3; i++) { const a = (0.62 + i * 0.09) * TAU; box(g, 1.8, 0.6, 0.08, '#F2C230', Math.sin(a) * (HR - 0.2), 2.6, Math.cos(a) * (HR - 0.2), { ry: a, ...NC }); }   // warning boards
+    }
+  if (o.booth !== false) { const a = o.boothAz ?? 2.2, bx = Math.sin(a) * (R + 3.6), bz = Math.cos(a) * (R + 3.6), B = grp(g, bx, 0, bz, a + Math.PI);
+    box(B, 3.2, 0.1, 1.8, '#5A5E66', 0, 0, 0); box(B, 3.2, 2.6, 0.1, '#7A7E86', 0, 0, -0.9); box(B, 3.2, 0.08, 1.8, '#3A3D42', 0, 2.6, 0); box(B, 3.2, 0.95, 0.08, '#5A5E66', 0, 0, 0.78);
+    for (const sx of [-1, 1]) box(B, 0.1, 1.7, 0.1, '#3A3D42', sx * 1.55, 0.9, 0.75); box(B, 3.0, 1.6, 0.03, '', 0, 0.95, 0.76, { mat: mat('#AFCFE0', { opacity: 0.25, rough: 0.05 }), cast: false });
+    box(B, 2.4, 0.9, 0.45, '#2A2D33', 0, 0, 0.45); for (let i = 0; i < 3; i++) box(B, 0.55, 0.38, 0.04, '', -0.8 + i * 0.8, 1.0, 0.4, { rx: -0.3, mat: mat(['#2EA8FF', '#6AFF8A', '#FF8A3A'][i], { basic: true, glow: 1.1 }), cast: false });
+    if (o.operator !== false) { const op = figure({ shirt: '#E8ECF0', pants: '#2A2E38', hairStyle: 'short', expr: 'calm', glasses: true, seed: 31 }); world.add(op.root); g.updateWorldMatrix(true, true); const P = B.localToWorld(v3(0, 0, -0.3)); op.root.position.set(P.x, gy + 0.1, P.z); noHit(op); op.root.rotation.y = ry + a + Math.PI; C.operator = op; } }
+  // hub and arm
+  cyl(g, 1.1, 1.3, 0.5, '#4A4E56', 0, 0, 0, { seg: 20 }); cyl(g, 0.85, 0.95, 1.6, '#6A6E76', 0, 0.5, 0, { seg: 20, metal: 0.5 });
+  for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; cyl(g, 0.04, 0.04, 0.08, '#2A2D33', Math.sin(a) * 1.18, 0.5, Math.cos(a) * 1.18, { seg: 6, ...NC }); }
+  const arm = dyn(grp(g, 0, 2.1, 0)); C.arm = arm;
+  cyl(arm, 0.7, 0.7, 0.5, '#3A3D44', 0, -0.25, 0, { seg: 20, metal: 0.6 });
+  for (const sy of [-0.18, 0.18]) for (const sz of [-0.22, 0.22]) box(arm, R - 0.2, 0.08, 0.08, '#D8DCE0', (R - 0.2) / 2 + 0.3, sy, sz, { metal: 0.6, rough: 0.35 });
+  for (let i = 0; i < Math.floor(R / 0.8); i++) { const xx = 0.8 + i * 0.8; for (const sz of [-0.22, 0.22]) _seg(arm, [xx, -0.18, sz], [xx + 0.8, 0.18, sz], 0.022, 0.022, '#B8BCC2', NC); box(arm, 0.04, 0.4, 0.5, '#B8BCC2', xx, -0.2, 0, NC); }
+  box(arm, 1.4, 0.9, 1.0, '#2A2D33', -2.2, -0.45, 0); box(arm, 2.0, 0.12, 0.3, '#D8DCE0', -1.0, -0.06, 0, { metal: 0.6 });   // counterweight + short arm
+  for (const k of [0, 1]) box(arm, 0.6, 0.12, 0.62, '#F2C230', -1.6 - k * 1.2, 0.47, 0, NC);
+  const beacon = dyn(grp(g, 0, 2.7, 0)); cyl(beacon, 0.12, 0.14, 0.12, '#2A2D33', 0, 0, 0, { seg: 10, ...NC }); const bl = ball(beacon, 0.12, '', 0, 0.2, 0, { mat: mat('#FF2A1A', { basic: true, glow: 2.2, own: true }), cast: false });
+  box(beacon, 0.03, 0.18, 0.2, '#C8C8C8', 0.05, 0.12, 0, { metal: 0.9, ...NC });
+  // gondola: a yoke at the arm tip, the pod swings out about the tangent axis (z), the seat faces the hub (-x)
+  for (const sz of [-0.62, 0.62]) box(arm, 0.14, 1.0, 0.1, '#D8DCE0', R, -0.9, sz, { metal: 0.6 });
+  const pod = dyn(grp(arm, R, 0, 0)); C.pod = pod;
+  rbox(pod, 1.5, 0.12, 1.16, '#2E5E9A', 0, -1.95, 0, { rf: 0.4 }); rbox(pod, 0.14, 1.5, 1.16, '#2E5E9A', 0.68, -1.95, 0, { rf: 0.4 });
+  for (const sz of [-1, 1]) { rbox(pod, 1.4, 0.75, 0.08, '#2E5E9A', 0.05, -1.9, sz * 0.56, { rf: 0.3 }); cyl(pod, 0.09, 0.09, 0.1, '#9A9EA4', 0, -0.05, sz * 0.62, { rx: Math.PI / 2, seg: 10, metal: 0.8, ...NC }); }
+  for (const sz of [-0.5, 0.5]) _seg(pod, [0, -0.05, sz * 1.15], [0.4, -1.3, sz], 0.03, 0.03, '#D8DCE0', NC);
+  box(pod, 0.08, 0.32, 0.9, '#F2C230', 0.75, -0.42, 0, NC); for (let i = 0; i < 5; i++) box(pod, 0.09, 0.32, 0.09, '#1E1F22', 0.75, -0.42, -0.36 + i * 0.18, { rz: 0.5, ...NC });
+  const sg = grp(pod, 0.2, -1.83, 0, -Math.PI / 2); box(sg, 0.5, 0.38, 0.4, '#2A2D33', 0, 0, -0.02); box(sg, 0.56, 0.12, 0.52, '#1E1F22', 0, 0.38, 0.02); rbox(sg, 0.56, 1.0, 0.12, '#1E1F22', 0, 0.44, -0.24, { rf: 0.4 }); for (const sx of [-1, 1]) box(sg, 0.07, 0.06, 0.42, '#1E1F22', sx * 0.3, 0.68, 0.0);
+  for (const sx of [-1, 1]) box(sg, 0.05, 0.6, 0.02, '#D83A2A', sx * 0.14, 0.8, -0.17, NC);   // harness
+  box(pod, 0.05, 0.22, 0.3, '#2A2D33', -0.55, -1.45, 0, NC); cyl(pod, 0.035, 0.035, 0.05, '#E8E8E8', -0.53, -1.32, 0, { rz: Math.PI / 2, seg: 10, ...NC });   // camera on a bracket
+  const seat = grp(sg, 0, 0.06, 0.04); C.seat = seat;
+  tick(t => { const a = ang(t), w = om(t); arm.rotation.y = a; pod.rotation.z = Math.atan2(acc(t), 9.81) * 0.95; beacon.rotation.y = t * 7; bl.material.color.set(w > 0.25 && Math.sin(t * 14) > 0 ? '#FF2A1A' : '#3A0E0A'); });
+  C.local = (t, q) => { const a0 = arm.rotation.y, p0 = pod.rotation.z; arm.rotation.y = ang(t); pod.rotation.z = Math.atan2(acc(t), 9.81) * 0.95; pod.updateWorldMatrix(true, false); const v = pod.localToWorld(v3(q[0], q[1], q[2])); arm.rotation.y = a0; pod.rotation.z = p0; pod.updateWorldMatrix(true, false); return [v.x, v.y, v.z]; };   // pure: sets the pose of t, reads, puts it back
+  if (o.rider) { const f = o.rider; if (!f.root.parent) world.add(f.root); dyn(f.root); noHit(f); C.rider = f; const an = grp(sg, 0, 0, 0.1);   // strapped in: follows the swinging gondola fully (sit() only turns with a seat)
+    f.fx.push((t, S) => { S.H = 0.58; S.by = 0; S.lt = S.rt = -1.5; S.lk = S.rk = 1.5; S.lf = S.rf = 0.05; S.las = S.ras = -0.4; S.laz = -0.3; S.raz = 0.3; S.lae = S.rae = -0.95; S.crx = 0; });
+    late(t => { an.updateWorldMatrix(true, false); an.getWorldPosition(f.root.position); an.getWorldQuaternion(f.root.quaternion); }); }
+  if (o.sound !== false) { let tw = 0; for (let tt = 0; tt < DUR; tt += 0.5) { const w = om(tt); if (w < 0.08) continue; sfx(tt, 'whir', Math.min(1, 0.35 + w * 0.22) * (o.vol ?? 0.7)); const h = AUDIO.hits[AUDIO.hits.length - 1]; if (h) { h.dur = 0.7; h.p = 0.5 + w * 0.5; } tw++; } }
+  return C;
+}
+
+// rocketSled(p, { at: [x, z], len: 600, ry, t0, burn: 2.5, acc: 120 (m/s²), brake: t, stop: 1.4, rider, motors: 4 }) → { g, sled, seat, s(t), speed(t), gAt(t), pos(t) }
+//   1950s rocket sled on a test track: two rails on a concrete bed along +z, slipper shoes, a low chassis with the rider's seat and a harness, a cluster of rocket
+//   nozzles that fire from t0 for `burn` s (flame, smoke trail, roar), and a water brake: a trough between the rails with dams — at `brake` the scoop hits it and the sled
+//   stops in `stop` s behind a wall of spray. s(t) = distance, speed(t) = m/s, gAt(t) = the load in g (acceleration or braking).
+//   track: false = no track (a second run on the same rails), show: [t0, t1] = sled and rider only visible in that window (a replay for the loop end).
+function rocketSled(p, o = {}) {
+  const [x0, z0] = o.at ?? [0, 0], L = o.len ?? 600, ry = o.ry ?? 0, NC = { cast: false }, gy = groundH(x0, z0), T = stat(grp(p ?? world, x0, gy, z0, ry)), S = { g: T };
+  const t0 = o.t0 ?? 1, burn = o.burn ?? 2.5, a = o.acc ?? 120, vmax = a * burn, tb = o.brake ?? t0 + burn + 1, ds = o.stop ?? 1.4, dec = vmax / ds;
+  const sAt = t => { if (t <= t0) return 0; const u = Math.min(t, t0 + burn) - t0; let s = 0.5 * a * u * u; if (t <= t0 + burn) return s; s += vmax * (Math.min(t, tb) - t0 - burn); if (t <= tb) return s; const w = Math.min(t, tb + ds) - tb; return s + vmax * w - 0.5 * dec * w * w; };
+  const vAt = t => t <= t0 ? 0 : t <= t0 + burn ? a * (t - t0) : t <= tb ? vmax : t <= tb + ds ? vmax - dec * (t - tb) : 0;
+  S.s = sAt; S.speed = vAt; S.gAt = t => t > t0 && t <= t0 + burn ? a / 9.81 : t > tb && t <= tb + ds ? dec / 9.81 : 0;
+  const zB = sAt(tb); S.brakeZ = zB;
+  if (o.track !== false) {   // track: false = the sled only (a second run on a track built by another rocketSled)
+  box(T, 2.6, 0.35, L + 40, '#B9B4AA', 0, 0, L / 2 - 10, { surf: 'concrete' });
+  for (const sx of [-0.7, 0.7]) { box(T, 0.12, 0.18, L + 40, '#6A6E74', sx, 0.35, L / 2 - 10, { metal: 0.85, rough: 0.35 }); box(T, 0.06, 0.04, L + 40, '#C8CCD2', sx, 0.53, L / 2 - 10, { metal: 0.9, rough: 0.2, ...NC }); }
+  for (let i = 0; i < L / 6; i++) box(T, 2.4, 0.06, 0.2, '#8E8A82', 0, 0.35, -8 + i * 6, NC);
+  const trough = box(T, 0.6, 0.05, L - zB + 30, '', 0, 0.32, (zB + L + 30) / 2 - 0.5, { mat: mat('#5A9AC0', { rough: 0.08, metal: 0.2 }), cast: false });
+  for (let i = 0; i < 12; i++) box(T, 0.62, 0.12, 0.06, '#E8E4D8', 0, 0.3, zB + 2 + i * 3.2, NC);
+  for (let i = 0; i < 4; i++) { const zz = -6 + i * 140; box(T, 0.5, 2.4, 0.5, '#E8E4D8', -2.4, 0, zz); box(T, 1.6, 0.8, 0.06, '#1E1F22', -2.4, 2.0, zz + 0.28, NC); }   // distance posts
+  box(T, 1.2, 1.6, 0.6, '#C9A23C', 2.4, 0, zB - 6); box(T, 0.8, 0.3, 0.5, '#1E1F22', 2.4, 1.6, zB - 6);   // camera bunker at the brake
+  }
+  const sl = dyn(grp(T, 0, 0.55, 0)); S.sled = sl;
+  for (const sx of [-0.7, 0.7]) for (const sz of [-1.1, 1.3]) box(sl, 0.26, 0.12, 0.5, '#3A3D42', sx, -0.02, sz, { metal: 0.7 });   // slipper shoes
+  box(sl, 1.7, 0.16, 3.4, '#C9CED6', 0, 0.1, 0.1, { metal: 0.75, rough: 0.3 }); for (const sx of [-1, 1]) box(sl, 0.08, 0.5, 3.0, '#D83A2A', sx * 0.82, 0.25, 0.1, NC);
+  box(sl, 1.1, 0.5, 0.6, '#2A2D33', 0, 0.26, -1.3);   // fuel box behind the seat
+  const n = o.motors ?? 4, noz = []; for (let i = 0; i < n; i++) { const xx = (i % 2 ? 1 : -1) * 0.25, yy = 0.45 + Math.floor(i / 2) * 0.36; cyl(sl, 0.15, 0.15, 1.1, '#9A9EA4', xx, yy, -2.25, { rx: Math.PI / 2, seg: 12, metal: 0.8 }); cone(sl, 0.17, 0.26, '#3A3D42', xx, yy, -2.85, { rx: -Math.PI / 2, seg: 12 }); noz.push([xx, yy + 0.0, -3.05]); }
+  const fl = []; for (const [xx, yy, zz] of noz) { const f = dyn(cone(sl, 0.15, 1.6, '', xx, yy, zz, { rx: -Math.PI / 2, seg: 10, mat: mat('#FFB04A', { basic: true, glow: 3.5, opacity: 0.9 }), cast: false })); f.position.z = zz; fl.push(f); }
+  const st = grp(sl, 0, 0.18, 0.5); box(st, 0.62, 0.1, 0.6, '#1E1F22', 0, 0, 0); rbox(st, 0.62, 1.05, 0.14, '#1E1F22', 0, 0, -0.32, { rf: 0.35 }); for (const sx of [-1, 1]) box(st, 0.06, 0.8, 0.03, '#E8E4D8', sx * 0.15, 0.3, -0.24, NC);
+  box(sl, 1.0, 0.05, 0.9, '#C9CED6', 0, 0.34, 1.45, { metal: 0.7 }); box(sl, 0.4, 0.3, 0.3, '#3A3D42', 0, 0.05, 1.75, NC);   // foot plate + water scoop
+  const seat = grp(st, 0, 0.06, 0.04); S.seat = seat;
+  S.pos = t => { const s = sAt(t); return [x0 + Math.sin(ry) * s, gy + 0.55, z0 + Math.cos(ry) * s]; };
+  tick(t => { const s = sAt(t), on = t >= t0 && t <= t0 + burn; sl.position.z = s; sl.position.y = 0.55 + (vAt(t) > 5 ? 0.008 * Math.sin(t * 90) : 0);
+    fl.forEach((f, i) => { const k = on ? 0.85 + 0.25 * Math.sin(t * 60 + i * 2) : t > t0 + burn && t < t0 + burn + 0.25 ? 1 - (t - t0 - burn) / 0.25 : 0; f.visible = k > 0.02; f.scale.set(1, 1, 1); f.scale.y = Math.max(0.01, k * (1 + vAt(t) / 300)); f.position.z = noz[i][2] - 0.8 * f.scale.y; }); });
+  const wpt = (lz, ly = 0.6) => t => { const P = S.pos(t); return [P[0] + Math.sin(ry) * lz, P[1] + ly, P[2] + Math.cos(ry) * lz]; };
+  emit('smoke', { at: wpt(-3.4, 0.4), t0, t1: t0 + burn + 0.2, rate: 40, size: 1.2, opacity: 0.55 }); emit('fire', { at: wpt(-3.2, 0.5), t0, t1: t0 + burn, rate: 30, size: 0.5 });
+  emit('spray', { at: wpt(1.9, -0.2), t0: tb, t1: tb + ds, rate: 140, size: 0.22, speed: 8, spread: 0.9, life: 1.2 }); emit('smoke', { at: wpt(1.6, 0), t0: tb, t1: tb + ds + 0.3, rate: 22, size: 1.0, opacity: 0.5, life: 2.5, colors: ['#F4F8FC', '#E4ECF2', '#D6DEE6'], wind: [0, 0] });
+  sfx(t0, 'rocketburn', o.vol ?? 0.9); { const h = AUDIO.hits[AUDIO.hits.length - 1]; if (h) h.dur = burn + 0.4; } sfx(tb, 'waterbrake', o.vol ?? 0.9); { const h = AUDIO.hits[AUDIO.hits.length - 1]; if (h) h.dur = ds + 0.6; }
+  SHAKES.push({ t: VT(t0), amp: 0.25, dur: 0.6 }, { t: VT(tb), amp: 0.45, dur: ds });
+  if (o.rider) { if (!o.rider.root.parent) world.add(o.rider.root); sit(o.rider, -1, { seat, h: 0.45 }); S.rider = o.rider; noHit(o.rider); }
+  if (o.show) { const [v0, v1] = o.show; tick(t => { const on = t >= v0 && t <= v1; sl.visible = on; if (o.rider) o.rider.root.visible = on; }); }   // show: [t0, t1] = the sled (and rider) only in this window
+  return S;
+}
+
+// thermoSign(p, x, z, { value: t => °C | °C, unit: 'both' | 'C' | 'F', label: 'TEMP', ry, h: 4.2, w: 3.2 }) → { g, panel }: roadside LED thermometer on two steel posts —
+//   big red digits on black, a label, a sun-bleached frame with a small roof; the number follows `value` (whole degrees). Concrete footings.
+function thermoSign(p, x, z, o = {}) {
+  const gy = groundH(x, z), g = stat(grp(p ?? world, x, gy, z, o.ry ?? 0)), W = o.w ?? 3.2, H = o.h ?? 4.2, ph = W * 0.5, NC = { cast: false };
+  const val = typeof o.value === 'function' ? o.value : (() => { const v = o.value ?? 40; return () => v; })(), unit = o.unit ?? 'both', label = o.label ?? 'TEMP';
+  for (const sx of [-1, 1]) { box(g, 0.16, H + ph, 0.16, '#8E949A', sx * W * 0.38, 0, 0, { metal: 0.7, rough: 0.5 }); box(g, 0.5, 0.25, 0.5, '#B8B2A6', sx * W * 0.38, -0.05, 0, { surf: 'concrete' }); }
+  box(g, W + 0.3, ph + 0.3, 0.22, '#E8E0CC', 0, H - 0.15, -0.12); box(g, W + 0.5, 0.08, 0.6, '#B8392A', 0, H + ph + 0.15, -0.1); box(g, W + 0.3, 0.06, 0.3, '#5A5E66', 0, H - 0.21, 0.02, NC);
+  const P = screenPanel(g, W, ph, (c, w, h, t) => { const C = Math.round(val(t)), F = Math.round(C * 9 / 5 + 32); c.fillStyle = '#080808'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#F2C230'; c.font = `bold ${Math.round(h * 0.16)}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(label, w / 2, h * 0.13);
+    c.fillStyle = '#FF3A22'; c.shadowColor = '#FF3A22'; c.shadowBlur = h * 0.05; c.font = `bold ${Math.round(h * (unit === 'both' ? 0.36 : 0.62))}px monospace`;
+    if (unit === 'both') { c.fillText(`${F}°F`, w / 2, h * 0.43); c.fillText(`${C}°C`, w / 2, h * 0.8); } else c.fillText(unit === 'F' ? `${F}°F` : `${C}°C`, w / 2, h * 0.6); },
+    { x: 0, y: H + ph / 2, z: 0.0, frame: false, res: 220 });
+  return { g, panel: P };
+}
+
+// vision({ t0, t1, grey: k | t => 0..1, tunnel: k | t => 0..1, black: k | t => 0..1, fade: 0.3 }) — what g-force, fainting or heat do to your sight, on the whole
+//   frame (video time): grey = the colour drains into a grey veil (greyout), tunnel = the edges close in to black (tunnel vision), black = blackout. Several calls: the
+//   strongest wins. Covers never show it. Pair with a POV or a close shot of the person it happens to.
+const VISION = [];
+function vision(o = {}) { const F = v => v == null ? () => 0 : typeof v === 'function' ? v : () => v; const V = { t0: o.t0 ?? 0, t1: o.t1 ?? 1e9, fade: o.fade ?? 0.3, grey: F(o.grey), tunnel: F(o.tunnel), black: F(o.black) }; VISION.push(V); return V; }
+function visionAt(t) { let gr = 0, tu = 0, bk = 0; for (const V of VISION) { const e = env3(t, V.t0, V.t1, V.fade, V.fade); if (!e) continue; gr = Math.max(gr, e * clamp(V.grey(t))); tu = Math.max(tu, e * clamp(V.tunnel(t))); bk = Math.max(bk, e * clamp(V.black(t))); } return [gr, tu, bk]; }
+
+// saunaPour(R, t, { by: rig, vol }) — water on the hot stones of interior({ kind: 'sauna' }): the ladle tips over the stove, a sizzle, a cloud of steam (löyly) billows up
+//   and rolls along the ceiling, the air shimmers; R.temp(t) can drive a counter. `by`: that figure reaches for the stove at t.
+function saunaPour(R, t, o = {}) {
+  const S = R.stove; if (!S) return; const P = S.getWorldPosition(v3()), top = [P.x, P.y + 0.75, P.z];
+  sfx(t, 'sizzle', o.vol ?? 0.8); { const h = AUDIO.hits[AUDIO.hits.length - 1]; if (h) h.dur = 2.2; }
+  emit('smoke', { at: top, t0: t + 0.1, t1: t + 1.6, rate: 34, size: 0.55, opacity: 0.55, colors: ['#F4F6F8', '#E8ECEF', '#DCE2E6'], speed: 1.6, life: 2.6, wind: [0.1, 0] });
+  emit('smoke', { at: [P.x, P.y + 1.6, P.z], t0: t + 0.6, t1: t + 3.2, rate: 12, size: 1.1, opacity: 0.3, colors: ['#F4F6F8', '#E8ECEF'], life: 3.2, wind: [0.15, 0] });
+  heatShimmer(top, { t0: t + 0.2, t1: t + 4, r: 1.4, k: 0.8 });
+  (R.pours ??= []).push(t);
+  if (o.by) { const f = o.by; (f.fx ??= []).push((tt, S2) => { const e = env3(tt, t - 0.5, t + 0.8, 0.35, 0.4); if (!e) return; S2.ras = lerp(S2.ras, -1.4, e); S2.rae = lerp(S2.rae, -0.5, e); S2.raz = lerp(S2.raz, -0.25, e); S2.crx += 0.12 * e; }); }
+}
+
+// cocktail(p, x, y, z, { kind: 'martini' | 'tumbler', fill: 0.8, drink, olive: true, ry, scale, float: false }) → { g }: cocktail glass — martini: cone bowl on a thin stem and
+//   foot, clear drink, an olive on a pick; tumbler: heavy glass with ice cubes. float: true = drifts and turns slowly (dream, hallucination, zero g, underwater gag).
+function cocktail(p, x, y, z, o = {}) {
+  const g = dyn(grp(p ?? world, x, y, z, o.ry ?? 0)), sc = o.scale ?? 1, NC = { cast: false }, GL = mat('#E8F8FF', { opacity: 0.55, rough: 0.04, metal: 0.2, em: '#BFE8FF', ei: 0.25 }), DR = mat(o.drink ?? '#E8F0C8', { opacity: 0.7, rough: 0.05 }), fill = o.fill ?? 0.8;
+  const b = grp(g); b.scale.setScalar(sc);
+  if ((o.kind ?? 'martini') === 'martini') { cyl(b, 0.05, 0.05, 0.008, '', 0, 0, 0, { mat: GL, seg: 16 }); cyl(b, 0.004, 0.004, 0.1, '', 0, 0.008, 0, { mat: GL, seg: 6 });
+    cone(b, 0.07, 0.075, '', 0, 0.183, 0, { mat: GL, seg: 16, rx: Math.PI }); cone(b, 0.07 * fill, 0.075 * fill, '', 0, 0.108 + 0.075 * fill, 0, { mat: DR, seg: 16, rx: Math.PI, ...NC });
+    if (o.olive !== false) { _seg(b, [-0.03, 0.12, 0], [0.04, 0.22, 0], 0.0025, 0.0025, '#C8A060', NC); ball(b, 0.014, '#7A9A2E', 0.0, 0.15, 0, { detail: 1, ...NC }); ball(b, 0.005, '#D83A2A', 0.012, 0.155, 0.006, { detail: 0, ...NC }); } }
+  else { cyl(b, 0.042, 0.04, 0.1, '', 0, 0, 0, { mat: GL, seg: 14 }); cyl(b, 0.038, 0.037, 0.075 * fill, '', 0, 0.012, 0, { mat: DR, seg: 14, ...NC }); for (let i = 0; i < 3; i++) box(b, 0.025, 0.025, 0.025, '', -0.012 + i * 0.012, 0.05 + i * 0.012, (i % 2 - 0.5) * 0.02, { mat: mat('#F4FCFF', { opacity: 0.6 }), rx: i, ry: i * 0.7, ...NC }); }
+  if (o.float) tick(t => { g.position.set(x + 0.15 * Math.sin(t * 0.6), y + 0.1 * Math.sin(t * 0.9), z + 0.12 * Math.cos(t * 0.5)); g.rotation.set(0.35 * Math.sin(t * 0.7), (o.ry ?? 0) + t * 0.5, 0.3 * Math.sin(t * 0.55 + 1)); });
+  return { g };
 }
 function discoBall(p, x, y, z, o = {}) {
   const g = dyn(grp(p ?? world, x, y, z)), NC = { cast: false }; box(g, 0.02, 1, 0.02, '#9A9EA4', 0, 0.2, 0); const b = dyn(grp(g)); ball(b, 0.32, '#C9CDD3', 0, 0, 0, { detail: 2, metal: 1, rough: 0.15 });
@@ -20219,6 +20444,8 @@ const COSTUME_BASE = {
   egyptworker: { bare: 'all', skirt: '#ECE4CE', skirtLen: 0.26, shoes: '#9A6A44', hair: '#141210', hairStyle: 'buzz', soles: false },
   egyptoverseer: { bare: 'all', skirt: '#F2EEE2', skirtLen: 0.5, shoes: '#C9A060', hair: '#141210', hairStyle: 'buzz', soles: false },
   keeper: { shirt: '#1E2638', pants: '#1E2230', shoes: '#141210', coat: true, coatLen: 0.12, beard: 'full', hair: '#4A3426', sleeves: 'long' },
+  towel: { bare: 'all', skirt: '#F4F1EA', skirtLen: 0.3, shoes: '#E8B892', soles: false },
+  freediver: { shirt: '#15191F', pants: '#15191F', shoes: '#15191F', sleeves: 'long', hairStyle: 'buzz', hair: '#2A211D' },
   oilskins: { shirt: '#C9A23C', pants: '#2A2C30', shoes: '#151515', coat: true, coatLen: 0.42, beard: 'full', hair: '#4A3426', sleeves: 'long' },
 };
 for (const k in COSTUME_BASE) { const { skin, ...rest } = COSTUME_BASE[k]; OUTFITS[k] ??= { costume: k, ...rest }; }   // char('you', { outfit: 'santa' }) keeps the character's skin
@@ -20593,6 +20820,21 @@ const COSTUMES = (() => {
       for (const sx of [-1, 1]) _seg(h, [sx * 0.2, 0.02, 0.0], [sx * 0.15, -0.3, 0.06], 0.008, 0.008, '#3A2A1A', NC);
       for (const sh of [f.shinL, f.shinR]) { recol(sh, Bt); sh.traverse(n => { if (n.isMesh && n.material?.color?.getHexString() === '151515') n.material = mat(Bt, { rough: 0.25, flat: false }); }); box(sh, 0.21, 0.06, 0.22, '#222222', 0, -0.06, 0, NC); }
       for (const ft of [f.footL, f.footR]) recol(ft, Bt);
+    },
+    towel(f, K) {   // v3.60 sauna: bare chest, a white towel round the hips (tucked fold, terry stripes), barefoot (feet take the skin colour)
+      const sk = f.FC?.skull ? _hexOf(f.FC.skull) : '#E8B892', Tw = K.towel ?? '#F4F1EA';
+      box(f.hips, 0.12, 0.16, 0.03, shade(Tw, -0.06), 0.1, -0.1, 0.16, NC); for (const y of [-0.04, -0.2]) box(f.hips, 0.4, 0.025, 0.36, shade(Tw, -0.1), 0, y, 0, NC);
+      for (const sh of [f.shinL, f.shinR]) sh.traverse(n => { if (n.isMesh && n.material?.color && n.position.y < -0.3) n.material = mat(sk, { flat: false }); }); for (const ft of [f.footL, f.footR]) recol(ft, sk);
+    },
+    freediver(f, K) {   // v3.60 freediver: smooth-skin wetsuit with a hood and blue side stripes, a low-volume mask (black frame, two lenses, strap), a nose clip,
+      //   long blade fins (K.fins colour), a lanyard on the left wrist
+      const z = fz(f), Bl = K.stripe ?? '#2E86AB', Fn = K.fins ?? '#2E86AB';
+      hide(f, true); const h = hat(f, 0.2); rbox(h, 0.44, 0.34, 0.44, '#15191F', 0, -0.06, -0.02, { rf: 0.5 }); box(h, 0.36, 0.12, 0.08, '#15191F', 0, -0.36, -0.04, NC);
+      box(f.head, 0.3, 0.12, 0.05, '#1A1C20', 0, 0.165, 0.2, NC); for (const sx of [-1, 1]) box(f.head, 0.11, 0.075, 0.02, '', sx * 0.065, 0.175, 0.226, { mat: mat('#9FD8F0', { opacity: 0.4, rough: 0.05 }), ...NC });
+      box(f.head, 0.42, 0.03, 0.34, '#1A1C20', 0, 0.2, -0.01, NC); box(f.head, 0.05, 0.035, 0.03, '#2E86AB', 0, 0.075, 0.215, NC);
+      for (const sx of [-1, 1]) { box(f.chest, 0.02, 0.5, 0.02, Bl, sx * 0.2, 0.1, 0.0, NC); for (const lg of [f.legL, f.legR]) box(lg, 0.02, 0.4, 0.02, Bl, sx * 0.09, -0.42, 0.0, NC); }
+      for (const ft of [f.footL, f.footR]) { plate(ft, [[-0.09, 0.1], [0.09, 0.1], [0.13, -0.78], [-0.13, -0.78]], 0.012, Fn, 0, -ANK + 0.02, 0.05).rotation.x = 0; box(ft, 0.2, 0.08, 0.26, '#15191F', 0, -ANK + 0.04, 0.02, NC); }
+      box(f.foreL, 0.08, 0.02, 0.08, '#F2C230', 0, -0.34, 0, NC);
     },
     oilskins(f, K) { COSTUMES.keeper(f, { ...K, oilskin: true }); },
     smock1911(f, K) {   // museum workman 1911: white work smock (coat key) over a dark shirt, flat cap, moustache
@@ -22555,7 +22797,7 @@ const FinalShader = {
     uAbMax: { value: 0.0005 }, uOldBlur: { value: 0 } },   // v3.44 cap of the colour fringe offset (uv of the frame height)   // v3.23 cinema look (CinePass) · v3.37 tilt-shift cinema look (CinePass)
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `#include <packing>
-    uniform sampler2D tDiffuse, tDepth, tRays, tStreak, tHal; uniform vec2 uRes, uBlurDir, uFocus; uniform float uTime, uExp, uMode, uGrain, uVig, uAb, uSat, uCon, uBlur, uZoom, uDip, uDef, uDof, uDofOn, uFocusD, uAF, uCocMax, uNear, uFar, uRain, uRays, uOpen, uGSat, uGCon, uCurve, uSep, uVib;
+    uniform sampler2D tDiffuse, tDepth, tRays, tStreak, tHal; uniform vec3 uVis; uniform vec2 uRes, uBlurDir, uFocus; uniform float uTime, uExp, uMode, uGrain, uVig, uAb, uSat, uCon, uBlur, uZoom, uDip, uDef, uDof, uDofOn, uFocusD, uAF, uCocMax, uNear, uFar, uRain, uRays, uOpen, uGSat, uGCon, uCurve, uSep, uVib;
     uniform float uStreak, uHal, uCAb, uBars, uMini, uMiniC, uMiniBand, uMiniAng, uMiniWarm, uAbMax, uOldBlur, uMipOn, uTexH; uniform sampler2D tMip; uniform vec3 uSh, uHl, uLift, uSTint; varying vec2 vUv;
     uniform vec4 uHeat[4]; uniform float uHeatN;   // v3.26 heat shimmer (heatShimmer): centre (uv), radius (frame heights), strength
     vec2 heatOff(vec2 uv){ vec2 o = vec2(0.0); for (int i = 0; i < 4; i++) { if (float(i) >= uHeatN) break; vec4 H = uHeat[i]; vec2 q = (uv - H.xy) * vec2(uRes.x / uRes.y, 1.0) / max(H.z, 1e-4);
@@ -22628,6 +22870,8 @@ const FinalShader = {
       if (uMode > 2.5) c *= 0.8 + 0.2 * sin(uv.y * uRes.y * 1.5708);
       c *= mix(1.0 - uVig, 1.0, smoothstep(0.9, 0.25, length((vUv - 0.5) * vec2(1.0, 1.2))));
       c += (h(vUv * uRes + fract(uTime * 13.7) * 97.0) - 0.5) * uGrain * (1.0 - 0.6 * smoothstep(0.5, 0.9, dot(c, vec3(0.299, 0.587, 0.114))));   // v3.41: grain rolls off in the highlights like film (bright sky / sand no longer boil after the platforms' re-encode)
+      if (uVis.x + uVis.y + uVis.z > 0.001) { float lv = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(c, vec3(lv * 0.8 + 0.08), uVis.x);   // v3.60 vision: grey veil, closing tunnel, blackout
+        float rr = length((vUv - 0.5) * vec2(uRes.x / uRes.y, 1.0)), rad = mix(1.05, 0.1, uVis.y); c *= 1.0 - smoothstep(rad * 0.45, rad, rr) * smoothstep(0.0, 0.08, uVis.y); c *= 1.0 - uVis.z; }
       c *= 1.0 - uDip;
       if (uBars > 0.0) c *= step(uBars, vUv.y) * step(uBars, 1.0 - vUv.y);   // v3.23 cinema bars (pure black, snapped to whole pixels in JS: no soft edge line)
       gl_FragColor = vec4(c, 1.0);
@@ -22965,7 +23209,8 @@ class BlurSrcPass extends Pass {
 }
 Object.assign(FinalShader.uniforms, { tMip: { value: null }, uMipOn: { value: 0 }, uTexH: { value: 1 } });
 composer.addPass(new BlurSrcPass());
-Object.assign(FinalShader.uniforms, { uHeat: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uHeatN: { value: 0 } });   // v3.26 heat shimmer
+Object.assign(FinalShader.uniforms, { uHeat: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uHeatN: { value: 0 } });
+Object.assign(FinalShader.uniforms, { uVis: { value: new THREE.Vector3() } });   // v3.60 vision(): greyout · tunnel vision · blackout   // v3.26 heat shimmer
 const fin = new ShaderPass(FinalShader); composer.addPass(fin);
 // v3.52 live highlight (whatif.live.highlight(id, on | { color })): after the final pass, only in live mode and only while something is lit — the lit objects are drawn flat into
 //   a half-size mask, the finished picture gets a bright ring round their outline (their colour, gently pulsing), a dark halo outside it (reads on light and dark ground) and a faint
@@ -23412,6 +23657,10 @@ const SND = (() => {
       gulp: (t, v) => { tone('sine', 320, t, 0.01, 0.05, 0.07, 0.18 * v, fx, { to: 140, glide: 0.1 }); nz(t, 0.005, 0.03, 0.05, 0.08 * v, fx, 'lowpass', 600, 0, 1); },
       fizz: (t, v) => { nz(t, 0.002, 0.02, 0.06, 0.4 * v, fx, 'highpass', 2500, 0, 0.8); nz(t + 0.05, 0.05, 0.5, 0.4, 0.12 * v, fx, 'highpass', 6000, 0, 0.5); },
       sizzle: (t, v, d = 4) => { nz(t, 0.3, Math.max(0.2, d - 0.6), 0.3, 0.1 * v, fx, 'highpass', 4500, 0, 0.6); for (let k = 0; k < d * 14; k++) nz(t + k / 14 + ar() * 0.05, 0.001, 0.005, 0.012, 0.09 * v * ar(), fx, 'highpass', 5000, 0, 0.5); },
+      whir: (t, v, d = 0.7, p = 1) => { const q = typeof p === 'number' ? p : 1; tone('sawtooth', 70 * q, t, 0.2, Math.max(0, d - 0.4), 0.2, 0.07 * v, fx, { lp: 900 + 900 * q }); tone('sine', 140 * q, t, 0.2, Math.max(0, d - 0.4), 0.2, 0.08 * v, fx); nz(t, 0.2, Math.max(0, d - 0.4), 0.2, 0.12 * v, fx, 'bandpass', 380 * q, 0, 1.4); },   // v3.60 centrifuge motor (p = pitch, follows the speed)
+      rocketburn: (t, v, d = 2.5) => { nz(t, 0.05, Math.max(0, d - 0.5), 0.45, 0.85 * v, fx, 'lowpass', 900, 1400); nz(t, 0.05, Math.max(0, d - 0.5), 0.45, 0.35 * v, fx, 'bandpass', 2200, 0, 0.8); tone('sawtooth', 48, t, 0.05, Math.max(0, d - 0.5), 0.45, 0.18 * v, fx, { lp: 300 }); for (let k = 0; k < d * 20; k++) nz(t + ar() * d, 0.002, 0.01, 0.04, 0.2 * v, fx, 'highpass', 2500); ducks.push(t); },   // v3.60 rocket motors: roar + crackle
+      waterbrake: (t, v, d = 1.6) => { nz(t, 0.02, Math.max(0, d - 0.6), 0.6, 0.9 * v, fx, 'lowpass', 1800, 500); nz(t, 0.02, Math.max(0, d - 0.6), 0.8, 0.45 * v, fx, 'highpass', 2600); tone('sine', 60, t, 0.01, 0.2, 0.6, 0.5 * v, fx, { to: 35, glide: 0.8 }); ducks.push(t); },   // v3.60 water brake: a wall of spray
+      sizzle: (t, v, d = 2) => { nz(t, 0.03, 0.25, Math.max(0.4, d - 0.3), 0.45 * v, fx, 'highpass', 4200); nz(t, 0.05, 0.2, Math.max(0.4, d - 0.4), 0.25 * v, fx, 'bandpass', 2400, 1200, 0.8); for (let k = 0; k < d * 16; k++) nz(t + ar() * d * 0.8, 0.001, 0.006, 0.03, 0.12 * v, fx, 'highpass', 5000); },   // v3.60 water on hot sauna stones
       boil: (t, v, d = 4) => { for (let k = 0; k < d * 9; k++) { const tt = t + k / 9 + ar() * 0.08; tone('sine', 260 + ar() * 240, tt, 0.003, 0.02, 0.03, 0.05 * v, fx, { to: 520 + ar() * 300, glide: 0.04 }); } nz(t, 0.4, Math.max(0.2, d - 0.8), 0.4, 0.04 * v, fx, 'lowpass', 700, 0, 0.7); },
     });
     SFX.splat ??= SFX.impact;
@@ -23688,6 +23937,7 @@ function update(t) {
   const tv = teaseV(t); stepScene(tv);   // flash-forward: scene + camera at the teased moment, HUD on video time
   const fa = updateHud(t), U = fin.uniforms;
   updateExplain(t); updateTease(t);
+  { const vv = THUMB_ON ? [0, 0, 0] : visionAt(t); U.uVis.value.set(vv[0], vv[1], vv[2]); }   // v3.60 vision()
   scenePass.split = SPLIT_NOW; if (SPLIT_NOW) camFx.dof = 0; if (gtao) gtao.enabled = !SPLIT_NOW && gtao.blendIntensity > 0.005;   // v3.41: faded-out AO is not computed at all (wide shots render faster)   // split screen: no AO / lens blur (one camera each)
   if (!THUMB_ON) U.uSat.value = (CFG.saturation ?? 1.08) * (1 - 0.62 * frzK) * (1 - 0.94 * ccK);
   U.uTime.value = t; U.uExp.value = renderer.toneMappingExposure; U.uAb.value = Math.min(1.5, shakeAmt * 2.5 + fa);
