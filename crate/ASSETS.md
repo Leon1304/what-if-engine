@@ -60,6 +60,7 @@ Wurzel `p_<name>`, Ursprung Mitte Unterseite, **Vorderseite (Bedienseite) zeigt 
 | `p_desk` | Bürotisch mit Monitor, Tastatur, Tower, Lampe, Stuhl. Kind `p_desk.screen` (Material `screen`), Marke `m_screen` |
 | `p_safe` | Tresor 0,9 × 0,7 × 1,5 m, Tür als Teil `door` (Scharnier links), Marken `m_shelf_0..2` (Innenböden) |
 | `p_chute` | Lieferschacht: kantiger gelb-schwarzer Stahlschacht von der Decke (Mündung 3,2 m hoch), Klappe als Teil `flap`. Marke `m_drop` (Mündung) |
+| `p_chute_panel` | Schaltpult des Lieferschachts 0,9 × 0,6 × 1,4 m (Standfuß, Bedienfeld 24° schräg, Instrumentenbrücke). Teil `lever` (Ursprung im Drehgelenk, Props `axis = x`, `pull` = Winkel „gezogen“, positiv = Knauf zum Spieler), Teil `lamp` (Signalsäule, Materialien `prop_sig_g`/`prop_sig_y` mit Glow, das Spiel schaltet sie). Marken `m_lever` (Knauf), `m_lamp`, `m_stand` (Standplatz des Spielers) |
 | `p_pegwall` | Ausstellungs-Lochwand 3,2 × 1,9 m im Rahmen. Marken `hook_0..11` (Mitte je Waffe, Waffe hängt parallel zur Wand) |
 | `p_range` | Schießstand-Bahn: Kabine mit Ablage, Seitenwände, Kugelfang, Zielscheibe als Teil `target`. Marken `m_shooter`, `m_target` |
 | `p_truck` | Eigener 4×4/6×6-Lkw (Front zeigt nach **+x**), Pritsche mit Bordwänden, Teile `wheel_<n>` (Ursprung Nabe, Prop `part = wheel`). Marken `bed_0..3` (Kistenplätze auf der Pritsche, 0/1 vorn), `light_l`, `light_r` |
@@ -72,7 +73,7 @@ Wurzel `hall`. Innen ca. 32 × 22 m, Hallenboden z = 0. Statisch; Kollision übe
 Plätze als Marken (Kinder von `hall`, rz = Blickrichtung der Bedienseite):
 `spot_spawn`, `spot_rack_1..6`, `spot_bench_1..2`, `spot_pack_1..3`, `spot_bay_1..3` (Lkw-Stellplatz: Pritsche zum Tor),
 `spot_shutter_1..3` (Rolltor oben Mitte), `spot_desk`, `spot_safe`, `spot_chute`, `spot_pad` (Mitte Abladefläche, Prop `r`),
-`spot_pegwall_1..2`, `spot_range`, `spot_neon`, Lichter `light_*` (Props `color`, `power`, `kind = point|spot`).
+`spot_pegwall_1..2`, `spot_range`, `spot_neon`, `spot_chute_panel` (Schaltpult vor dem Südgeländer der Abladefläche), Lichter `light_*` (Props `color`, `power`, `kind = point|spot`).
 
 ## Physik (Rapier) – Kollisionsquader `col`
 Das Spiel simuliert echte Physik (Ware fällt aus dem Schacht, stapelt sich, wird in Kisten geworfen, Kisten auf die Pritsche).

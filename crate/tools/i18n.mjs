@@ -10,7 +10,7 @@ const D = await imp('data.js'), { STATUSES } = await imp('economy.js'), { TUT_ST
 // Listen für dynamische Präfixe
 const LISTS = {
   'client.': D.CLIENT_IDS, 'region.': D.REGION_IDS, 'mod.': D.MOD_IDS, 'up.': D.UPGRADE_IDS, 'upd.': D.UPGRADE_IDS, 'cls.': D.CLASSES, 'mslot.': D.SLOTS,
-  'st.': ['rack', 'bench', 'pack', 'desk', 'safe', 'chute', 'pegwall', 'range', 'neon'], 'status.': STATUSES,
+  'st.': ['rack', 'bench', 'pack', 'desk', 'safe', 'chute', 'chutepanel', 'pegwall', 'range', 'neon'], 'status.': STATUSES,
   'tut.': TUT_STEPS.map(s => s.id), 'tuth.': TUT_STEPS.map(s => s.id), 'lt.cat.': ['w', 'k', 'a', 'm'],
   ...(DYN || {}),
 };

@@ -1,7 +1,7 @@
 // Klänge rein synthetisch (WebAudio, keine Dateien): Effekte, Hallen-Ambiente, prozedurale Lo-Fi-Musik.
 // Schnittstelle: new Audio() · play(name, opt) · setVolume(sfx, music) · mood('menu'|'play') · unlock()
 // AudioContext entsteht erst nach dem ersten Klick/Tastendruck (Browser-Regel). Mehrfach-Abspielen je Klang begrenzt (LIMIT).
-const LIMIT = { rattle: 6, step: 2, shot: 4, click: 6, clack: 4, pick: 5, put: 5, truck: 1, bell: 2, cash: 2, level: 1, upgrade: 1, beep: 1, hydraulic: 2, cart: 2, forklift_engine: 1 };
+const LIMIT = { steam: 2, buzz: 2, flap: 3, coo: 2, passby: 2, rattle: 6, step: 2, shot: 4, click: 6, clack: 4, pick: 5, put: 5, truck: 1, bell: 2, cash: 2, level: 1, upgrade: 1, beep: 1, hydraulic: 2, cart: 2, forklift_engine: 1 };
 const mtof = m => 440 * 2 ** ((m - 69) / 12);
 
 export class Audio {
@@ -120,6 +120,28 @@ export class Audio {
     for (let i = 0; i < 5; i++) this._nz(b, t + i * .035, .025, { f: 3000 + i * 150, q: 3, gain: .3 });
     this._osc(b, 'sine', 110, t + .2, .25, { gain: .6, f2: 50 }); this._metal(b, t + .2, 320, .5, .12); this._nz(b, t + .22, .4, { type: 'lowpass', f: 1200, f2: 300, gain: .25 });
     return .7;
+  }
+  // Schaltpult-Hebel: Ratsche beim Ziehen (Sperrklinke über 8 Zähne), Einrasten unten (+ Relais), Federrückstellung oben
+  s_ratchet(t) {
+    const b = this._bus(.5, .22);
+    for (let i = 0; i < 8; i++) {
+      const d = t + i * .045 * (1 - i * .03) + Math.random() * .005;
+      this._nz(b, d, .016, { type: 'highpass', f: 3600 + i * 110, gain: .32 }); this._metal(b, d, 2100 + Math.random() * 400, .05, .045, [1, 2.4, 4.6]);
+    }
+    this._nz(b, t, .36, { f: 700, f2: 1100, q: 2, gain: .05, a: .05 });
+    return .45;
+  }
+  s_clunk(t) {
+    const b = this._bus(.6, .3);
+    this._osc(b, 'sine', 150, t, .16, { gain: .55, f2: 62 }); this._metal(b, t, 410, .28, .11); this._nz(b, t, .05, { f: 1500, q: 1.2, gain: .3 });
+    this._nz(b, t + .07, .012, { type: 'highpass', f: 5000, gain: .25 }); this._osc(b, 'square', 950, t + .07, .02, { gain: .04 });
+    return .4;
+  }
+  s_lever_up(t) {
+    const b = this._bus(.5, .3);
+    this._nz(b, t, .18, { f: 800, f2: 2600, q: 5, gain: .1, a: .02 });
+    this._metal(b, t + .15, 540, .24, .1); this._osc(b, 'sine', 190, t + .15, .1, { gain: .35, f2: 95 }); this._nz(b, t + .15, .03, { f: 2400, q: 1.5, gain: .2 });
+    return .45;
   }
   // Ware prasselt auf den Haufen: viele kleine Stöße, Metall + Kunststoff, je Aufruf anders
   s_rattle(t, o) {
@@ -247,6 +269,38 @@ export class Audio {
     for (let i = 0; i < 4; i++) this._osc(lp, 'sawtooth', 22 + i * 2, t + i * .11, .1, { gain: .25 });
     this._osc(lp, 'sawtooth', 30, t + .45, .9, { gain: .4, f2: 46 }); this._nz(b, t + .45, .8, { type: 'lowpass', f: 300, f2: 120, gain: .4, brown: true });
     return 1.4;
+  }
+  // ---------- Atmosphäre (light.js/life.js/fx.js): opt.vol, opt.pan ----------
+  s_steam(t, o) {   // Druckluftstoß am Schacht: scharfes Zischen, das in Rauschen ausläuft
+    const b = this._bus(.55 * (o.vol ?? 1), .45, o.pan || 0);
+    this._nz(b, t, 1.9, { type: 'highpass', f: 3800, f2: 900, gain: .5, a: .012 });
+    this._nz(b, t, 1.2, { type: 'bandpass', f: 1600, f2: 500, q: .7, gain: .35, a: .02 });
+    this._nz(b, t, .35, { type: 'lowpass', f: 420, f2: 120, gain: .6, a: .005, brown: true });
+    return 2;
+  }
+  s_buzz(t, o) {   // Leuchtstoffröhre: Klick + kurzes Brummen
+    const b = this._bus(.22 * (o.vol ?? 1), .25, o.pan || 0);
+    this._nz(b, t, .03, { type: 'highpass', f: 3000, gain: .5 });
+    this._osc(b, 'sawtooth', 100, t, .12 + Math.random() * .15, { gain: .1, curve: 'lin', a: .004 }); this._osc(b, 'square', 200, t, .1, { gain: .03, curve: 'lin' });
+    return .3;
+  }
+  s_flap(t, o) {   // Taube fliegt auf: schnelle Flügelschläge
+    const b = this._bus(.3 * (o.vol ?? 1), .35, o.pan || 0), n = 7 + Math.floor(Math.random() * 5);
+    for (let i = 0; i < n; i++) this._nz(b, t + i * .075 + Math.random() * .015, .06, { f: 900 + Math.random() * 500, q: .9, gain: .5 * (1 - i / n * .6), a: .004 });
+    return .9;
+  }
+  s_coo(t, o) {   // Gurren: zwei, drei weiche, leicht fallende Töne
+    const b = this._bus(.16 * (o.vol ?? 1), .5, o.pan || 0), lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900; lp.connect(b);
+    const f0 = 360 + Math.random() * 60;
+    [[0, .32, 1], [.38, .22, .96], [.66, .5, .9]].forEach(([d, l, k]) => { this._osc(lp, 'sine', f0 * k * 1.05, t + d, l, { gain: .5, f2: f0 * k * .9, a: .05 }); this._osc(lp, 'triangle', f0 * k * 2.02, t + d, l * .8, { gain: .06, a: .05 }); });
+    return 1.3;
+  }
+  s_passby(t, o) {   // Lkw fährt auf der Straße vorbei: Anschwellen und Abklingen
+    const b = this._bus(.4 * (o.vol ?? 1), .2, o.pan || 0), c = this.ctx, g = c.createGain(); g.connect(b);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 1.6); g.gain.exponentialRampToValueAtTime(.001, t + 4.2);
+    const s = c.createBufferSource(), lp = c.createBiquadFilter(); s.buffer = this.brownBuf; s.loop = true; lp.type = 'lowpass'; lp.frequency.setValueAtTime(300, t); lp.frequency.linearRampToValueAtTime(800, t + 1.6); lp.frequency.exponentialRampToValueAtTime(220, t + 4); s.connect(lp); lp.connect(g); s.start(t); s.stop(t + 4.3);
+    const e = c.createOscillator(), eg = c.createGain(); e.type = 'sawtooth'; e.frequency.setValueAtTime(52, t); e.frequency.linearRampToValueAtTime(48, t + 1.6); e.frequency.linearRampToValueAtTime(40, t + 4); eg.gain.value = .07; e.connect(eg); eg.connect(lp); e.start(t); e.stop(t + 4.3);
+    return 4.3;
   }
   // Dauerklang: hum(id, lautstärke 0..1, tempo) – 'forklift_engine' (Motor), 'hydraulic' (Pumpe), 'cart' (Rollen). Ohne Aufruf (> 0,2 s, z. B. Pause) blendet er aus.
   hum(id, level, rate = 1) {

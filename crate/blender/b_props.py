@@ -27,7 +27,15 @@ PAL.update({
     'prop_tape':   ('#c9a467', .45, 0),    # Packband
     'prop_bin':    ('#2f6fb0', .6, 0),     # Kleinteilekästen
     'prop_green':  ('#3c9a4a', .5, 0),     # Taster
+    'prop_console':('#b9bdb5', .55, .15),  # Schaltpult-Gehäuse (Lichtgrau)
+    'prop_face':   ('#3a3f45', .65, .2),   # Bedienfeld-Platte
+    'prop_knob':   ('#d3271d', .3, 0),     # roter Hebelknauf
+    'prop_lcd':    ('#17261d', .2, 0),     # Zählwerk-Fenster
+    'prop_seg':    ('#4f7a3a', .4, 0),     # Zählwerk-Segmente (aus)
+    'prop_sig_g':  ('#35e06a', .3, 0),     # Signalsäule grün (Teil lamp, Spiel schaltet das Leuchten)
+    'prop_sig_y':  ('#ffbf1a', .3, 0),     # Signalsäule gelb
 })
+EMIT.update({'prop_sig_g': 2.5, 'prop_sig_y': 2.5})
 
 # ================================================================ Geometrie-Hilfen
 AX = {'X': Vector((1, 0, 0)), 'Y': Vector((0, 1, 0)), 'Z': Vector((0, 0, 1))}
@@ -580,6 +588,188 @@ def build_chute():
     colx(r, -CW / 2, -CW / 2 + .1, -CD / 2 + .1, CD / 2 - .1, Z0, ZT); colx(r, CW / 2 - .1, CW / 2, -CD / 2 + .1, CD / 2 - .1, Z0, ZT)
     return r
 
+# ================================================================ p_chute_panel
+# Schaltpult für den Lieferschacht: Standfuß, schräges Bedienfeld (24°), Instrumentenbrücke hinten, großer Hebel (Teil lever,
+# Drehachse x, pull = Winkel bis „gezogen“, positiv = Knauf kommt zum Spieler), Signalsäule grün/gelb (Teil lamp).
+PANEL_FA = math.radians(24); PANEL_F0 = Vector((0, -.30, .90)); PANEL_FL = .44 / math.cos(PANEL_FA)
+PANEL_BZ = .90 + .44 * math.tan(PANEL_FA)
+PANEL_FM = Matrix.Translation(PANEL_F0) @ Matrix.Rotation(PANEL_FA, 4, 'X')                       # Bedienfeld: x quer, y die Schräge hoch, z Normale
+PANEL_BM = Matrix.Translation((0, .14, PANEL_BZ)) @ Matrix.Rotation(math.atan2(1.25 - PANEL_BZ, .03), 4, 'X')   # Instrumentenbrücke
+PANEL_BL = math.hypot(.03, 1.25 - PANEL_BZ)
+LEVER_R0, LEVER_PULL = .30, 1.05
+
+def onm(bm, M):
+    bmesh.ops.transform(bm, matrix=M, verts=bm.verts); return bm
+
+def ball(r, c, seg=14):
+    b1 = dome(r, seg=seg, rings=5); b2 = dome(r, seg=seg, rings=5); R(b2, PI, 'X')
+    bm = bmesh.new(); me = bpy.data.meshes.new('_tmp')
+    for b in (b1, b2):
+        bmesh.ops.delete(b, geom=[f for f in b.faces if len(f.verts) > 4], context='FACES_ONLY')
+        b.to_mesh(me); bm.from_mesh(me); b.free()
+    bpy.data.meshes.remove(me); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    return move(bm, c)
+
+def quads(rects, z):
+    """Flache Rechtecke (cx, cy, w, h[, rz]) in der Ebene z, Normale +z – Skalen, Segmente, Schrift-Linien (2 Dreiecke je Stück)."""
+    bm = bmesh.new()
+    for r_ in rects:
+        cx, cy, w, h = r_[:4]; a = r_[4] if len(r_) > 4 else 0.0; ca, sa = math.cos(a), math.sin(a)
+        bm.faces.new([bm.verts.new((cx + dx * ca - dy * sa, cy + dx * sa + dy * ca, z)) for dx, dy in ((-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2))])
+    return bm
+
+def ring_on(c, R_, r_, d, seg=10):
+    """Ring (Torus) um die Achse d (Einheitsvektor in der y-z-Ebene) bei c – Rillen am Griff, Wellschlauch."""
+    bm = torus(R_, r_, seg=seg, seg2=3, axis='Z'); R(bm, -math.atan2(d.y, d.z), 'X'); return move(bm, c)
+
+def gauge(k, M, x, y, ang, seed=0):
+    """Manometer auf einer Fläche (lokal z = Normale): Chromring, Zifferblatt, Skala mit rotem Bereich, Zeiger, Glas."""
+    f = lambda bm: onm(bm, M)
+    k(f(cyl(.058, .028, at=(x, y, .004), seg=16)), 'chrome', bev=(.004, 1))
+    k(f(cyl(.05, .002, at=(x, y, .032), seg=16)), 'paint_w')
+    tk = [(x + math.cos(a) * .041, y + math.sin(a) * .041, .0028, .011 if i % 2 == 0 else .007, a - PI / 2) for i, a in ((i, math.radians(225 - i * 33.75)) for i in range(9))]
+    k(f(quads(tk[:7] + [(x, y - .022, .018, .003)], .0342)), 'frame_dark')
+    k(f(quads(tk[7:] + [(x + math.cos(a) * .033, y + math.sin(a) * .033, .012, .004, a - PI / 2) for a in (math.radians(225 - (6.5 + i * .5) * 33.75) for i in range(3))], .0342)), 'gun_red')
+    nb = box(.0035, .04, .0012, at=(0, .016, .0355)); rotz(nb, ang); k(f(move(nb, (x, y, 0))), 'gun_red')
+    k(f(cyl(.006, .006, at=(x, y, .034), seg=8)), 'frame_dark')
+    k(f(cyl(.051, .0015, at=(x, y, .043), seg=12)), 'glass')
+    k(f(cyl(.01, .008, at=(x, y - .058, .004), seg=6)), 'brass')
+
+def build_chute_panel():
+    r = root('p_chute_panel', kind='chutepanel'); k = Kit('chpanel')
+    F = lambda bm: onm(bm, PANEL_FM); Bm = lambda bm: onm(bm, PANEL_BM); FL, BL = PANEL_FL, PANEL_BL
+    # ---- Fußplatte mit Ankerschrauben, Sockel mit Warnstreifen, Säule mit Tür
+    k(B(.74, .52, .03, 0, .03, 0), 'frame_dark', bev=(.006, 1))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            c = (sx * .31, .03 + sy * .2, .03)
+            k(cyl(.026, .012, at=c, seg=6), 'gun_steel'); k(cyl(.012, .03, at=c, seg=6), 'steel_grey')
+    k(BX(-.22, .22, -.16, .26, .03, .13), 'frame_dark', bev=(.008, 1))
+    hazard(k, (-.2, -.16, .045), (1, 0, 0), (0, 0, 1), (0, -1, 0), .4, .07, .035)
+    k(BX(-.19, .19, -.13, .24, .13, .74), 'prop_console', bev=(.01, 2))
+    door = BX(-.165, .165, -.137, -.13, .17, .70); k(door, 'prop_console', bev=(.003, 1))
+    for z in (.25, .6): k(CY(.009, .05, (-.168, -.139, z), 'Z', seg=8), 'gun_steel')
+    k(CY(.02, .012, (.13, -.143, .45), 'Y', seg=10), 'chrome', bev=(.002, 1)); k(B(.01, .012, .045, .13, -.152, .4275), 'frame_dark', bev=(.002, 1))
+    for i in range(6): k(B(.22, .004, .009, 0, -.1385, .22 + i * .028), 'frame_dark')
+    k(plate([(0, 0), (.065, 0), (.0325, .056)], (-.14, -.1372, .56), (1, 0, 0), (0, 0, 1), (0, -1, 0), .001), 'hazard_y')
+    k(B(.0055, .001, .022, -.1075, -.1384, .572), 'hazard_k'); k(B(.0055, .001, .0055, -.1075, -.1384, .564), 'hazard_k')
+    k(B(.09, .002, .045, .06, -.138, .6), 'stencil')
+    for i in range(3): k(B(.07 - i * .015, .001, .004, .055, -.1392, .633 - i * .011), 'frame_dark')
+    for sx in (-1, 1):
+        for i in range(5): k(B(.004, .2, .01, sx * .1915, .055, .32 + i * .035), 'frame_dark')
+        for y in (-.09, .2): k(rivet((sx * .19, y, .66), '+x' if sx > 0 else '-x', .007), 'steel_grey')
+    # ---- Pultkopf: Profil (y, z) längs x extrudiert – Vorderkante, schräges Bedienfeld, Instrumentenbrücke hinten
+    prof = [(-.30, .76), (-.26, .72), (.28, .72), (.30, .74), (.30, 1.23), (.28, 1.25), (.17, 1.25), (.14, PANEL_BZ), (-.30, .90)]
+    k(plate(prof, (-.45, 0, 0), (0, 1, 0), (0, 0, 1), (1, 0, 0), .9), 'prop_console', bev=(.012, 2))
+    for sx in (-1, 1):
+        x = sx * .4505
+        for i in range(6): k(B(.004, .16, .008, x, .06, .8 + i * .022), 'frame_dark')
+        for (y, z) in ((-.26, .77), (.26, 1.2)): k(rivet((sx * .45, y, z), '+x' if sx > 0 else '-x', .007), 'steel_grey')
+    k(F(B(.86, FL - .05, .004, 0, FL / 2 - .005, 0)), 'prop_face', bev=(.002, 1))
+    for (x, s) in ((-.415, .03), (.415, .03), (-.415, FL - .04), (.415, FL - .04)): k(F(cyl(.007, .004, at=(x, s, .004), seg=6)), 'chrome')
+    # ---- Hebelkulisse rechts: Seitenwangen, Endstücke, Ratschenzähne, Warnstreifen, PULL-Pfeil
+    XL, S0, S1, SP = .25, .09, .40, .245; SM = (S0 + S1) / 2
+    for sx in (-1, 1): k(F(B(.035, S1 - S0, .045, XL + sx * .0325, SM, .004)), 'frame_dark', bev=(.006, 1))
+    for s in (S0 + .015, S1 - .015): k(F(B(.1, .03, .045, XL, s, .004)), 'frame_dark', bev=(.006, 1))
+    k(F(B(.03, S1 - S0 - .06, .012, XL, SM, .004)), 'rubber')
+    for i in range(11): k(F(B(.012, .011, .008, XL - .021, S0 + .04 + i * .021, .049)), 'gun_steel')
+    for j, m in enumerate(('hazard_y', 'hazard_k')): k(F(quads([(XL + .0325, S0 + .02 + i * .034 + .017, .03, .034) for i in range(j, 8, 2)], .0495)), m)
+    k(F(plate([(-.03, 0), (.03, 0), (.03, .035), (.05, .035), (0, .07), (-.05, .035), (-.03, .035)], (XL, S0 - .005, .0046), (-1, 0, 0), (0, -1, 0), (0, 0, 1), .001)), 'paint_w')
+    for i in range(3): k(F(jitter(B(.03 + i * .012, .02, .0008, XL - .045 + i * .045, S0 - .045 + i * .01, .0042, rz=.3 * i), .004, seed=7 + i, scale_z=0)), 'gun_steel')
+    # ---- Not-Aus (links hinten), Taster, Kippschalter, Schlüsselschalter, Leuchtmelder, Wahlschalter
+    ex, es = -.33, .34
+    k(F(B(.12, .12, .006, ex, es, .004)), 'hazard_y', bev=(.003, 1))
+    k(F(quads([(ex + math.cos(a * PI / 2) * .047, es + math.sin(a * PI / 2) * .047, .03, .004, a * PI / 2 + PI / 2) for a in range(4)], .0102)), 'hazard_k')
+    k(F(cyl(.034, .018, at=(ex, es, .01), seg=12)), 'frame_dark')
+    k(F(cyl(.022, .02, at=(ex, es, .028), seg=12)), 'gun_red')
+    k(F(cyl(.044, .012, at=(ex, es, .046), seg=16)), 'gun_red', bev=(.004, 1)); k(F(dome(.044, at=(ex, es, .058), seg=16, rings=3, h=.016)), 'gun_red')
+    for x, c in ((-.37, 'prop_green'), (-.30, 'prop_bin')):
+        k(F(cyl(.026, .01, at=(x, .12, .004), seg=12)), 'gun_steel'); k(F(cyl(.019, .014, at=(x, .12, .012), seg=12)), c, bev=(.003, 1))
+        k(F(B(.05, .018, .002, x, .068, .004)), 'paper'); k(F(quads([(x, .068, .03, .004)], .0062)), 'frame_dark')
+    for i, x in enumerate((-.21, -.14, -.07)):
+        k(F(B(.04, .056, .004, x, .13, .004)), 'gun_steel'); k(F(cyl(.011, .008, at=(x, .13, .008), seg=6)), 'chrome')
+        tl = .3 if i != 1 else -.3; tip = Vector((x, .13 + math.sin(tl) * .032, .016 + math.cos(tl) * .032))
+        k(F(rod((x, .13, .014), tip, .0042, 6)), 'chrome'); k(F(rod(tip - (tip - Vector((x, .13, .014))).normalized() * .008, tip, .0062, 6)), 'chrome')
+        k(F(B(.036, .014, .002, x, .085, .004)), 'paper'); k(F(quads([(x, .085, .02, .003)], .0062)), 'frame_dark')
+    k(F(cyl(.024, .01, at=(.03, .13, .004), seg=12)), 'chrome'); k(F(cyl(.016, .01, at=(.03, .13, .014), seg=12)), 'gun_steel')
+    k(F(B(.006, .004, .03, .03, .13, .022)), 'brass'); k(F(B(.022, .004, .02, .03, .13, .05)), 'brass')
+    k(F(cyl(.003, .001, at=(.03, .13, .024), seg=6)), 'frame_dark')
+    for i, (x, c) in enumerate(((-.37, 'prop_green'), (-.31, 'prop_amber'), (-.25, 'lens_red'))):
+        k(F(cyl(.016, .006, at=(x, .235, .004), seg=10)), 'gun_steel'); k(F(dome(.012, at=(x, .235, .01), seg=10, rings=3, h=.01)), c)
+    wx, ws = -.1, .27
+    k(F(cyl(.034, .002, at=(wx, ws, .004), seg=16)), 'paint_w')
+    k(F(quads([(wx + math.sin(a) * .028, ws + math.cos(a) * .028, .004, .012, -a) for a in (-.8, .8)], .0062)), 'frame_dark')
+    k(F(cyl(.022, .014, at=(wx, ws, .006), seg=12)), 'frame_dark'); k(F(B(.014, .05, .018, wx, ws, .01, rz=.8)), 'frame_dark', bev=(.004, 1))
+    k(F(B(.004, .02, .001, wx - math.sin(.8) * .012, ws + math.cos(.8) * .012, .028, rz=.8)), 'paint_w')
+    # ---- Instrumentenbrücke: 2 Manometer, Zählwerk, Summer, Klebeband-Beschriftung
+    k(Bm(B(.86, BL - .02, .004, 0, BL / 2, 0)), 'prop_face', bev=(.002, 1))
+    gauge(k, PANEL_BM, -.29, .078, -.7); gauge(k, PANEL_BM, -.13, .078, .45)
+    k(Bm(B(.2, .09, .02, .1, .078, .004)), 'frame_dark', bev=(.004, 1)); k(Bm(B(.16, .055, .003, .1, .078, .024)), 'prop_lcd')
+    for d in range(3):
+        cx = .1 + (d - 1) * .042; seg = [(0, .02, .016, .003), (0, -.02, .016, .003), (0, 0, .016, .003), (-.009, .01, .003, .016), (.009, .01, .003, .016), (-.009, -.01, .003, .016), (.009, -.01, .003, .016)]
+        k(Bm(quads([(cx + dx, .078 + dy * .9, w, h) for (dx, dy, w, h) in seg], .0275)), 'prop_seg')
+    k(Bm(B(.12, .016, .002, .1, .14, .004)), 'paper'); k(Bm(quads([(.1, .14, .07, .003)], .0062)), 'frame_dark')
+    k(Bm(cyl(.03, .025, at=(.3, .078, .004), seg=12)), 'frame_dark', bev=(.003, 1))
+    for i in range(3): k(Bm(B(.036 - i * .008, .004, .002, .3, .07 + i * .008, .029)), 'gun_metal')
+    k(F(B(.11, .022, .001, .12, .035, .004, rz=.04)), 'prop_tape'); k(F(quads([(.115, .036, .07, .003, .06), (.1, .029, .04, .003, .02)], .0052)), 'frame_dark')
+    # ---- Typenschild „CHUTE CONTROL“ an der Vorderkante, Kratzer, Klebeband
+    k(B(.46, .004, .072, 0, -.302, .792), 'stencil', bev=(.002, 1))
+    k(B(.44, .001, .004, 0, -.3045, .796), 'hazard_k'); k(B(.44, .001, .004, 0, -.3045, .856), 'hazard_k')
+    tb = text_mesh('CHUTE CONTROL', .39, 0, 0)
+    zs = [v.co.z for v in tb.verts]; move(tb, (0, -.3052, .827 - (min(zs) + max(zs)) / 2)); k(tb, 'hazard_k')
+    for sx in (-1, 1):
+        for z in (.802, .852): k(rivet((sx * .215, -.304, z), '-y', .005), 'chrome')
+    sc = quads([(x, z, w, .003, a) for (x, z, w, a) in ((.2, .885, .07, .05), (.27, .878, .04, -.08), (.31, .889, .05, .03), (-.36, .87, .03, .1))], 0); R(sc, PI / 2, 'X'); k(move(sc, (0, -.3008, 0)), 'steel_grey')
+    k(B(.1, .002, .026, -.34, -.301, .805), 'prop_tape')
+    tl_ = quads([(-.345, .82, .06, .004), (-.35, .81, .04, .004)], 0); R(tl_, PI / 2, 'X'); k(move(tl_, (0, -.3022, 0)), 'frame_dark')
+    # ---- Kabelschlauch vom Pultkopf zum Boden + Bodendose, Signalsäulen-Fuß, Schmutzflecken
+    pts = [(.3, .2, .72), (.305, .215, .62), (.31, .24, .42), (.31, .255, .2), (.31, .255, .1)]
+    k(tube(pts, .016, 8), 'rubber')
+    for i in range(5):
+        z = .6 - i * .1; j = next(j for j in range(len(pts) - 1) if pts[j + 1][2] <= z)
+        a, b = Vector(pts[j]), Vector(pts[j + 1]); c = a.lerp(b, (a.z - z) / (a.z - b.z))
+        k(ring_on(c, .0175, .0045, (a - b).normalized(), 6), 'rubber')
+    k(cyl(.024, .028, at=(.3, .2, .692), seg=6), 'gun_steel'); k(cyl(.028, .02, at=(.31, .255, .085), seg=6), 'gun_steel')
+    k(BX(.25, .37, .2, .3, .03, .085), 'frame_dark', bev=(.006, 1)); k(B(.1, .08, .003, .31, .25, .085), 'hazard_y')
+    for x in (.27, .35): k(cyl(.006, .004, at=(x, .25, .088), seg=6), 'chrome')
+    for i, (x, y, rr_) in enumerate(((-.25, -.18, .05), (.2, -.2, .035), (-.05, .27, .04))): k(jitter(cyl(rr_, .001, at=(x, y, .03), seg=8), .008, seed=i + 2, scale_z=0), 'wood_d')
+    k(B(.07, .002, .012, -.12, -.1625, .1, rz=.1), 'rubber'); k(B(.05, .002, .01, .1, -.1625, .07, rz=-.08), 'rubber')
+    k(cyl(.034, .025, at=(.36, .23, 1.25), seg=12), 'frame_dark', bev=(.003, 1))
+    # Rückseite: verschraubter Servicedeckel mit Lüftungsschlitzen und Prüfplakette
+    k(BX(-.36, .36, .30, .304, .8, 1.16), 'prop_console', bev=(.002, 1))
+    for (x, z) in ((-.33, .83), (.33, .83), (-.33, 1.13), (.33, 1.13)): k(CY(.008, .004, (x, .306, z), 'Y', seg=6), 'chrome')
+    sl = quads([(.2, .9 + i * .025, .22, .008) for i in range(6)], 0); R(sl, PI / 2, 'X'); R(sl, PI, 'Z'); k(move(sl, (0, .3045, 0)), 'frame_dark')
+    k(B(.08, .002, .05, .2, .304, 1.0), 'paper'); k(CY(.014, .001, (.2, .3055, 1.03), 'Y', seg=8), 'prop_green')
+    mark('m_lamp', (.36, .23, 1.335), r); mark('m_stand', (0, -.85, 0), r)
+    k.done('p_chute_panel.body', r)
+    # ---- Teil lever: Drehpunkt in der Kulisse (Achse x), Ruhelage leicht nach hinten geneigt
+    P = PANEL_FM @ Vector((XL, SP, .03)); d = Vector((0, math.sin(LEVER_R0), math.cos(LEVER_R0))); e = Vector((0, -math.cos(LEVER_R0), math.sin(LEVER_R0)))
+    lv = Kit('lever')
+    lv(CY(.03, .052, P, 'X', seg=12), 'frame_dark', bev=(.004, 1)); lv(CY(.012, .074, P, 'X', seg=6), 'gun_steel')
+    lv(rod(P, P + d * .31, .013, 8), 'gun_steel')
+    lv(rod(P + d * .06, P + d * .085, .02, 10), 'frame_dark')
+    lv(rod(P + d * .2, P + d * .3, .019, 10), 'rubber')
+    for t_ in (.215, .245, .275): lv(ring_on(P + d * t_, .0195, .003, d, 8), 'rubber')
+    lv(ball(.042, P + d * .335, 12), 'prop_knob')
+    lv(rod(P + d * .19 + e * .028, P + d * .28 + e * .028, .006, 6), 'chrome')
+    for t_ in (.19, .28): lv(rod(P + d * t_, P + d * t_ + e * .028, .0045, 6), 'chrome')
+    lv(rod(P + d * .09 + e * .012, P + d * .19 + e * .012, .0035, 6), 'gun_steel')
+    lv.done('p_chute_panel.lever', r, pivot=tuple(P), part='lever', axis='x', pull=LEVER_PULL)
+    mark('m_lever', tuple(P + d * .335), r)
+    # ---- Teil lamp: Signalsäule (unten grün, oben gelb), Ursprung am Fuß
+    lp = Kit('lamp'); c0 = Vector((.36, .23, 1.275))
+    lp(cyl(.03, .05, at=tuple(c0), seg=14), 'prop_sig_g', bev=(.003, 1))
+    lp(cyl(.032, .006, at=tuple(c0 + Vector((0, 0, .05))), seg=14), 'frame_dark')
+    lp(cyl(.03, .05, at=tuple(c0 + Vector((0, 0, .056))), seg=14), 'prop_sig_y', bev=(.003, 1))
+    lp(cyl(.032, .006, at=tuple(c0 + Vector((0, 0, .106))), seg=14), 'frame_dark')
+    lp(dome(.032, at=tuple(c0 + Vector((0, 0, .112))), seg=14, rings=3, h=.016), 'frame_dark')
+    lp.done('p_chute_panel.lamp', r, pivot=tuple(c0), part='lamp')
+    # ---- Physik: Sockel, Pultkopf (3 Stufen), Hebelbereich (damit der Blick auf den Knauf das Pult trifft)
+    colx(r, -.37, .37, -.23, .29, 0, .03); colx(r, -.22, .22, -.16, .26, .03, .74)
+    colx(r, -.45, .45, -.30, .30, .72, .90); colx(r, -.45, .45, -.08, .30, .90, 1.06); colx(r, -.45, .45, .14, .30, 1.06, 1.25)
+    colx(r, .19, .31, -.22, .12, .9, 1.42)
+    return r
+
 # ================================================================ p_pegwall
 def build_pegwall():
     r = root('p_pegwall', kind='pegwall'); k = Kit('peg'); Z0, Z1 = .5, 2.4
@@ -984,7 +1174,7 @@ await io.write(f, doc); console.log('shrink (Marken bleiben): ' + kb0 + ' KB -> 
 _g['_shrink'] = _shrink_keep
 
 clear_scene()
-BUILD = [build_rack, build_bench, build_pack, build_desk, build_safe, build_chute, build_pegwall, build_range, build_truck,
+BUILD = [build_rack, build_bench, build_pack, build_desk, build_safe, build_chute, build_chute_panel, build_pegwall, build_range, build_truck,
          build_shutter, build_neon, build_lamp]
 roots = [b() for b in BUILD]
 
@@ -992,13 +1182,14 @@ REQ = {
     'p_rack': [f'slot_{a}_{b}' for a in range(3) for b in range(3)],
     'p_bench': ['m_tray', 'm_vise', 'm_out'], 'p_pack': ['m_case'], 'p_desk': ['p_desk.screen', 'm_screen'],
     'p_safe': ['p_safe.door', 'm_shelf_0', 'm_shelf_1', 'm_shelf_2', 'p_safe.door.col_0'],
-    'p_chute': ['p_chute.flap', 'm_drop', 'p_chute.flap.col_0'], 'p_pegwall': [f'hook_{i}' for i in range(12)],
+    'p_chute': ['p_chute.flap', 'm_drop', 'p_chute.flap.col_0'], 'p_chute_panel': ['p_chute_panel.lever', 'p_chute_panel.lamp', 'm_lever', 'm_lamp', 'm_stand'],
+    'p_pegwall': [f'hook_{i}' for i in range(12)],
     'p_range': ['p_range.target', 'm_shooter', 'm_target'],
     'p_truck': [f'p_truck.wheel_{i}' for i in range(6)] + [f'p_truck.wheel_{i}.col_0' for i in range(6)] + [f'bed_{i}' for i in range(4)] + ['light_l', 'light_r', 'p_truck.gate.col_0'],
     'p_shutter': [], 'p_neon': [], 'p_lamp': ['light_0'],
 }
-MINCOL = {'p_rack': 10, 'p_bench': 4, 'p_pack': 2, 'p_safe': 7, 'p_chute': 4, 'p_truck': 7}
-PARTS = {'p_safe.door': 'door', 'p_chute.flap': 'flap', 'p_range.target': 'target', 'p_truck.gate': 'gate', **{f'p_truck.wheel_{i}': 'wheel' for i in range(6)}}
+MINCOL = {'p_rack': 10, 'p_bench': 4, 'p_pack': 2, 'p_safe': 7, 'p_chute': 4, 'p_chute_panel': 5, 'p_truck': 7}
+PARTS = {'p_safe.door': 'door', 'p_chute.flap': 'flap', 'p_chute_panel.lever': 'lever', 'p_chute_panel.lamp': 'lamp', 'p_range.target': 'target', 'p_truck.gate': 'gate', **{f'p_truck.wheel_{i}': 'wheel' for i in range(6)}}
 
 def check():
     bad = []
@@ -1019,6 +1210,7 @@ def check():
         if not o or o.get('part') != p: bad.append(f'{n}: Prop part != {p}')
     if bpy.data.objects['p_desk.screen'].data.materials[0].name != 'screen': bad.append('p_desk.screen: Material')
     if 'neon' not in [m.name for m in bpy.data.objects['p_neon.body'].data.materials]: bad.append('p_neon: Material neon fehlt')
+    if {'prop_sig_g', 'prop_sig_y'} - {m.name for m in bpy.data.objects['p_chute_panel.lamp'].data.materials}: bad.append('p_chute_panel.lamp: Materialien prop_sig_g/y fehlen')
     print('CHECK', 'OK' if not bad else 'FEHLER'); [print('  ', b) for b in bad]
     return not bad
 
@@ -1049,6 +1241,7 @@ if '--nopreview' not in ARGS:
         'p_desk': [((-1.7, -2.6, 1.7), (0, -.2, .7), 35)],
         'p_safe': [((-1.1, -2.3, 1.5), (0, 0, .75), 35), ((1.0, -2.6, 1.5), (-.1, 0, .7), 35)],
         'p_chute': [((-4.2, -7.6, 2.2), (0, 0, 4.7), 30), ((-2.2, -3.2, 1.5), (0, 0, 3.3), 30)],
+        'p_chute_panel': [((-1.25, -1.85, 1.75), (0, 0, .9), 35), ((-1.25, -1.85, 1.75), (0, 0, .9), 35), ((.25, -.95, 1.62), (.02, .02, 1.06), 35), ((1.6, 1.3, 1.5), (0, 0, .7), 35), ((2.2, -.35, 1.2), (0, -.1, 1.0), 35)],
         'p_pegwall': [((-1.7, -4.2, 1.8), (0, 0, 1.4), 35)],
         'p_range': [((.35, -3.75, 1.65), (0, 3.3, 1.25), 24), ((-3.0, -7.4, 4.6), (0, -.5, .6), 30)],
         'p_truck': [((7.2, -6.2, 2.9), (0, 0, 1.3), 35), ((-7.5, -5.0, 3.6), (-.5, 0, 1.2), 35)],
@@ -1065,6 +1258,7 @@ if '--nopreview' not in ARGS:
         for vi, (eye, tgt, lens) in enumerate(VIEWS[r.name]):
             if r.name == 'p_safe' and vi == 1: bpy.data.objects['p_safe.door'].rotation_euler.z = -1.75
             if r.name == 'p_truck' and vi == 1: bpy.data.objects['p_truck.gate'].rotation_euler.y = -1.57
+            if r.name == 'p_chute_panel': bpy.data.objects['p_chute_panel.lever'].rotation_euler.x = LEVER_PULL if vi in (1, 4) else 0
             preview(f'props-{r.name[2:]}' + (f'-{vi + 1}' if vi else ''), eye, tgt, lens=lens, res=(1100, 680))
         r.location = (0, 0, 0)
 print('DONE', 'CHECK OK' if ok else 'CHECK FEHLER')

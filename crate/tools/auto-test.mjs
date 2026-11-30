@@ -49,7 +49,8 @@ await shot('a04-server', { p: [-12, 2.2, 4], t: [-15.4, 1, 6.1] });
 
 // ---------- 1. Etiketten, Auftrag, Bestellung → Schacht → Band → Sortierer ----------
 const labels = await E(() => {
-  const Z = __cc.zones, L = { 'rack_1:slot_0_0': 'a:a9', 'rack_1:slot_0_1': 'a:a762', 'rack_1:slot_1_0': 'm:reddot', 'rack_1:slot_1_1': 'w:vexp9', 'rack_2:slot_0_0': 'a:a556' };
+  const Z = __cc.zones; for (const s of Z.slots()) if (s.label) Z.labelSlot(s.id, null);   // Start-Etiketten weg, Test setzt eigene
+  const L = { 'rack_1:slot_0_0': 'a:a9', 'rack_1:slot_0_1': 'a:a762', 'rack_1:slot_1_0': 'm:reddot', 'rack_1:slot_1_1': 'w:vexp9', 'rack_2:slot_0_0': 'a:a556' };
   for (const [id, k] of Object.entries(L)) Z.labelSlot(id, k);
   return Z.slots().filter(s => s.label).length;
 });

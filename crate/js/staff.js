@@ -422,7 +422,7 @@ export class Staff {
     }
     for (const [k, n] of Object.entries(app.zones?.stock?.() || {})) add(k, -n);
     for (const w of this.workers) for (const it of w.carry) add(kindId(it.key, it.mods), -1);
-    for (const b of app.stations.benches) { if (b.mounted) add(kindId(b.mounted.key, b.mounted.mods), -1); if (b.asm) add('w:' + b.asm.wid, -1); }
+    for (const b of app.stations.benches) { for (const x of app.stations.hung(b)) add(kindId(x.key, x.mods), -1); if (b.asm) add('w:' + b.asm.wid, -1); }
     return need;
   }
   // freie Ware im Fach (nicht reserviert)
@@ -447,7 +447,7 @@ export class Staff {
   _padItems(w) {
     const pad = this.app.world.spots.spot_pad, r = +(pad?.ud?.r || 2.5) + .3, out = [];
     for (const it of this.app.items.map.values()) {
-      if (it.state !== 'free' || this._isRes('i' + it.id, w)) continue;
+      if (it.state !== 'free' || this._isRes('i' + it.id, w) || this.app.tote?.holds(it)) continue;   // Sammelkiste gehört dem Spieler
       const onPad = pad && Math.hypot(it.pose.p.x - pad.p.x, it.pose.p.z - pad.p.z) < r && it.pose.p.y < 1.2;
       if ((onPad || this.loose.has(it.id)) && this._settled(it)) out.push(it);
     }
@@ -595,19 +595,19 @@ export class Staff {
       yield* this._collect(w, [mod], this.app.zones.slot(src2.id));
       if (!w.carry.includes(mod)) return;
       if (!(yield* this._go(w, stand, { face: vise() }))) return;
-      if (b.mounted !== wpn) return;
+      if (!S.isHung(b, wpn)) return;
       yield* this._act(w, 'screw', .9);
-      if (b.mounted !== wpn) return;
+      if (!S.isHung(b, wpn)) return;
       this._fromCarry(w, mod);
-      if (S.attachMod(b, mod)) this.app.items.remove(mod); else w.carry.push(mod);
+      if (S.attachMod(b, mod, wpn)) this.app.items.remove(mod); else w.carry.push(mod);
     }
     // fertige Waffe einräumen
     const wpn = b.mounted; if (!wpn || b.asm) return;
     const ch = this._chooseSlot(wpn.key, wpn.mods, [wpn], w);
     if (!ch) {
       const wall = S.walls.find(x => x.st); if (wall && kindOf(wpn.key).t === 'w') {
-        w.task = 'store'; yield* this._act(w, 'reach', .3, { h: 1.0 }); if (b.mounted !== wpn) return;
-        b.mounted = null; this._take(w, wpn);
+        w.task = 'store'; yield* this._act(w, 'reach', .3, { h: 1.0 }); if (!S.isHung(b, wpn)) return;
+        S.unhang(wpn); this._take(w, wpn);
         const p = this.app.world.markWorld(wall.st, 'hook_0').p, st = this.nav.approach(wall.st.obj.position, _v.set(0, 0, 1).applyQuaternion(wall.st.obj.quaternion).clone(), .5, 2.2);
         if (st && (yield* this._go(w, st, { face: p }))) { yield* this._act(w, 'reach', .3, { h: 1.3 }); this._fromCarry(w, wpn); if (!S.hang(wall, wpn)) w.carry.push(wpn); }
         return;
@@ -616,8 +616,8 @@ export class Staff {
     }
     w.task = 'store'; w.taskArg = itemName(this.app.t, wpn);
     yield* this._act(w, 'reach', .3, { h: 1.0 });
-    if (b.mounted !== wpn) return;
-    b.mounted = null; this._take(w, wpn);
+    if (!S.isHung(b, wpn)) return;
+    S.unhang(wpn); this._take(w, wpn);
     this._unres('b' + b.idx);
     yield* this._store(w, ch.id);
   }

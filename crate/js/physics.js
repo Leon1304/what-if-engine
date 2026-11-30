@@ -20,6 +20,9 @@ export class Physics {
     this.R = RAPIER;
     this.world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
     this.world.timestep = 1 / 60;
+    // genauere Kontakte: mehr Löser-Durchgänge, damit Ware in Haufen/Kisten nicht ineinander rutscht
+    const ip = this.world.integrationParameters;
+    if (ip) { if ('numSolverIterations' in ip) ip.numSolverIterations = 8; if ('numAdditionalFrictionIterations' in ip) ip.numAdditionalFrictionIterations = 2; if ('maxCcdSubsteps' in ip) ip.maxCcdSubsteps = 2; }
     this.acc = 0; this.owner = new Map();      // collider handle → Besitzer (Ware, Kiste, Lkw, Möbel)
     const ground = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
     this.world.createCollider(RAPIER.ColliderDesc.cuboid(300, .5, 300).setTranslation(0, -.5, 0).setFriction(.9).setCollisionGroups(GROUPS.static), ground);
@@ -77,6 +80,16 @@ export class Physics {
     const shape = new this.R.Cuboid(half.x, half.y, half.z), seen = new Set();
     this.world.intersectionsWithShape(center, quat, shape, c => { const o = this.owner.get(c.handle); if (o) seen.add(o); return true; }, undefined, groups);
     return [...seen];
+  }
+  // Schneidet ein Körper aus Quadern (lokal) an pos/quat bereits Ware/Kisten/Welt? (vor dem Ablegen prüfen)
+  overlaps(boxes, pos, quat, groups = ((0xffff) << 16) | (G.STATIC | G.ITEM | G.CASE | G.TRUCK)) {
+    for (const b of boxes) {
+      const c = _v.fromArray(b.c).applyQuaternion(quat).add(pos), q = _q.fromArray(b.q).premultiply(quat);
+      let hit = false;
+      this.world.intersectionsWithShape({ x: c.x, y: c.y, z: c.z }, { x: q.x, y: q.y, z: q.z, w: q.w }, new this.R.Cuboid(b.h[0] * .96, b.h[1] * .96, b.h[2] * .96), () => { hit = true; return false; }, undefined, groups);
+      if (hit) return true;
+    }
+    return false;
   }
   // Spielfigur: Kapsel + Character Controller
   makePlayer(pos) {

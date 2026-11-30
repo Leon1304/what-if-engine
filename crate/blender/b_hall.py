@@ -1287,6 +1287,11 @@ for n, yc in enumerate(DOORS_Y, 1):
     SPOTS.append((f'spot_bay_{n}', (21.2, yc, 0), 0.0, {}))
     SPOTS.append((f'spot_shutter_{n}', (15.73, yc, 3.6), -pi / 2, {'w': 3.6, 'h': 3.6}))
 SPOTS.append(('spot_gate', (43.0, 0.0, 0), 0.0, {}))
+# Schaltpult des Lieferschachts (p_chute_panel): südlich vor dem Geländer der Abladefläche, Bedienseite nach Süden zum Spieler.
+# Leicht nach Osten gedreht: vom Standplatz (Marke m_stand, 0,85 m davor) liegen Schachtmündung und Haufen ~28° links vom Pult,
+# der Blick geht an der Instrumentenbrücke vorbei über die Pultecke; Hebel rechts. Rückseite ≥ 0,15 m vor dem Geländer,
+# Abstand zum Laufweg C0–ST (y ≈ −2,2) ≥ 0,8 m, Band/Tore/Eingang (Ostseite) bleiben frei.
+SPOTS.append(('spot_chute_panel', (-10.85, -0.95, 0), -0.2, {}))
 for name, at, rz, props in SPOTS: mark(name, at, hall, rz, **props)
 def b2t(v): return [round(v[0], 3), round(v[2], 3), round(-v[1], 3)]
 for name, at, colr_, power, kind, aim in LIGHTS:
@@ -1417,10 +1422,12 @@ def pobj(name, bm, m):
 SIZES = {'rack': (3.1, .85, 2.4, '#3d7fd0'), 'bench': (2.0, .8, 1.0, '#d08a3d'), 'pack': (1.6, 1.2, .9, '#3dd07a'),
          'desk': (1.8, .8, .76, '#a03dd0'), 'safe': (.9, .7, 1.5, '#555555'), 'pegwall': (3.2, .25, 2.1, '#e0e0e0'),
          'range': (2.0, 8.0, 2.2, '#d03d6a'), 'bay': (9.0, 2.5, 3.2, '#a88d5e'), 'chute': (1.2, 1.2, 0, '#e7b21e'),
-         'shutter': (3.6, .1, 3.6, '#888888'), 'neon': (3.6, .12, .9, '#ff5a3c'), 'pad': (5.0, 5.0, .02, '#e7b21e'), 'spawn': (.5, .5, 1.8, '#ffffff')}
+         'shutter': (3.6, .1, 3.6, '#888888'), 'neon': (3.6, .12, .9, '#ff5a3c'), 'pad': (5.0, 5.0, .02, '#e7b21e'), 'spawn': (.5, .5, 1.8, '#ffffff'),
+         'chutepanel': (.9, .6, 1.25, '#e05a20')}
+def kind_of(n): return 'chutepanel' if n == 'spot_chute_panel' else n.split('_')[1]
 STAND = []; PREAL = []
 for name, at, rz, props in SPOTS:
-    kind = name.split('_')[1]
+    kind = kind_of(name)
     if kind not in SIZES: continue
     sx, sy, sz, hexc = SIZES[kind]; at = Vector(at)
     if kind == 'bay': bm = bx(-4.5, 4.5, -1.25, 1.25, 0, sz); fr = bx(4.3, 4.6, -.3, .3, 3.2, 3.5)
@@ -1432,7 +1439,7 @@ for name, at, rz, props in SPOTS:
     STAND.append(pobj('_stand_' + name, bm, pmat(kind, hexc))); STAND.append(pobj('_standf_' + name, fr, pmat('front', '#ff2020')))
 # echte Einrichtung aus props.glb an die Plätze stellen (nur Vorschau)
 PROPMAP = {'rack': 'p_rack', 'bench': 'p_bench', 'pack': 'p_pack', 'desk': 'p_desk', 'safe': 'p_safe', 'chute': 'p_chute',
-           'pegwall': 'p_pegwall', 'range': 'p_range', 'bay': 'p_truck', 'shutter': 'p_shutter', 'neon': 'p_neon'}
+           'pegwall': 'p_pegwall', 'range': 'p_range', 'bay': 'p_truck', 'shutter': 'p_shutter', 'neon': 'p_neon', 'chutepanel': 'p_chute_panel'}
 pp = os.path.join(ASSETS, 'props.glb')
 if os.path.exists(pp):
     before = set(bpy.data.objects)
@@ -1453,7 +1460,7 @@ if os.path.exists(pp):
         return c
     def walk(o): return [o] + [d for ch in o.children for d in walk(ch)]
     for name, at, rz, props in SPOTS:
-        kind = name.split('_')[1]; pn = PROPMAP.get(kind)
+        kind = kind_of(name); pn = PROPMAP.get(kind)
         if pn not in proots: continue
         c = dup(proots[pn]); c.matrix_world = Matrix.Translation(Vector(at)) @ Matrix.Rotation(rz, 4, 'Z')
         for o in STAND:
@@ -1486,6 +1493,8 @@ def shot(name, eye, target, lens=24, res=(1280, 720), stand=True, roof=True, ort
     preview(name, eye, target, lens=lens, res=res, ground=False, sun=sun)
 shot('hall-tore', (-3.0, -1.2, 1.65), (16, .5, 2.2))
 shot('hall-schacht', (-2.5, -1.0, 1.65), (-14, 3.2, 2.6))
+shot('hall-pult', (-10.56, -1.75, 1.65), (-12.3, 2.6, 1.2))                     # Blick vom Schaltpult auf Mündung und Haufen
+shot('hall-pult-2', (-7.4, -3.6, 2.2), (-11.2, .2, .7))
 shot('hall-buero', (-6.8, -2.6, 1.65), (-13.5, -8.5, 1.3))
 shot('hall-regale', (-10.6, 8.1, 1.65), (2, 8.1, 1.3))
 shot('hall-hof', (37.0, -14.0, 1.65), (16, 1.5, 3.2))

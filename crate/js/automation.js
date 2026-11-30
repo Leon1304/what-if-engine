@@ -932,7 +932,7 @@ export class Automation {
   _stockAll() {
     const out = {}, inCase = new Set();
     for (const C of this.app.cases.all()) if (!C.sealed) for (const it of this.app.cases.itemsIn(C)) inCase.add(it.id);
-    for (const it of this.app.items.map.values()) if (!inCase.has(it.id) && it.state !== 'gone' && it.state !== 'display' && it.state !== 'mount' && it.state !== 'hand' && !it.mods.length) out[it.key] = (out[it.key] || 0) + 1;
+    for (const it of this.app.items.map.values()) if (!inCase.has(it.id) && it.state !== 'gone' && it.state !== 'display' && it.state !== 'mount' && it.state !== 'hand' && it.state !== 'tote' && !this.app.tote?.holds(it) && !it.mods.length) out[it.key] = (out[it.key] || 0) + 1;
     for (const d of this.app.stations.chuteQueue) if (!(d.mods || []).length) out[d.key] = (out[d.key] || 0) + 1;
     return out;
   }

@@ -31,6 +31,7 @@ export const S = {
   'toast.wallFull': ['Wand ist voll', 'Wall is full'], 'toast.hit': [v => `Treffer: ${v.n}`, v => `Hit: ${v.n}`],
   'toast.handsFull': ['Erst die Hände frei machen', 'Free your hands first'], 'toast.oneKind': ['Nur eine Warenart gleichzeitig', 'One kind of item at a time'],
   'toast.dispatch.clutter': ['Erst die Pritsche aufräumen (lose Ware/offene Kisten)', 'Clear the truck bed first (loose items/open cases)'],
+  'key.putCase': ['In die Kiste legen', 'Put into the case'],
   'toast.reserved': ['Wird gerade bearbeitet', 'Being handled right now'],
   'toast.handFull': [v => `Hände voll (${v.n} Plätze)`, v => `Hands full (${v.n} slots)`], 'toast.tooClose': ['Zu nah – etwas zurücktreten', 'Too close – step back a bit'],
   'toast.caseExtra': ['Da liegt etwas drin, das nicht bestellt wurde', "There's something in there that wasn't ordered"],
@@ -237,7 +238,7 @@ Object.assign(S, {
   'tut.pc': ['Geh zum Büro-PC', 'Go to the office PC'], 'tuth.pc': ['Am Schreibtisch E drücken – oder überall Tab für den Laptop.', 'Press E at the desk – or Tab anywhere for the laptop.'],
   'tut.accept': ['Nimm den ersten Auftrag an', 'Accept the first order'], 'tuth.accept': ['Reiter Aufträge: das markierte Angebot von Blackridge annehmen.', 'Orders tab: accept the highlighted Blackridge offer.'],
   'tut.order': ['Bestelle die Ware', 'Order the goods'], 'tuth.order': ['Großhandel: „Bedarf: Bausätze“ – Bausätze sind billiger. Dann Bestellen.', 'Wholesale: “Needs: kits” – kits are cheaper. Then place the order.'],
-  'tut.lever': ['Hebel am Lieferschacht ziehen', 'Pull the lever at the delivery chute'], 'tuth.lever': ['Warte auf die Glocke, dann am Schacht E drücken.', 'Wait for the bell, then press E at the chute.'],
+  'tut.lever': ['Hebel am Lieferschacht ziehen', 'Pull the lever at the delivery chute'], 'tuth.lever': ['Warte auf die Glocke, dann am Schaltpult vor der Abladefläche den Hebel ziehen (E).', 'Wait for the bell, then pull the lever (E) at the control panel by the drop zone.'],
   'tut.kit': ['Bausatz an die Werkbank', 'Kit to the workbench'], 'tuth.kit': ['Kestrel-Bausatz mit LMB nehmen, an der Werkbank RMB.', 'Pick up a Kestrel kit with LMB, RMB at the workbench.'],
   'tut.build': ['Teile montieren', 'Fit the parts'], 'tuth.build': ['An der Werkbank E drücken, bis die Waffe fertig ist.', 'Press E at the workbench until the weapon is done.'],
   'tut.mod': ['Rotpunkt anbauen', 'Attach the red dot'], 'tuth.mod': ['Rotpunkt-Visier nehmen und RMB auf die eingespannte Waffe.', 'Take a red dot sight and RMB on the clamped weapon.'],
@@ -297,6 +298,15 @@ Object.assign(S, {
   'auto.toast.delivery': ['Lieferung da – läuft aufs Förderband', 'Delivery arrived – going onto the conveyor'],
 });
 // Listen für dynamisch gebaute Schlüssel (Prüfung in crate/tools/i18n.mjs)
+// ---------- Atmosphäre, Licht, Kamera (post.js, light.js, life.js, cine.js) ----------
+Object.assign(S, {
+  'set.fx': ['Atmosphäre', 'Atmosphere'], 'set.on': ['An', 'On'], 'set.off': ['Aus', 'Off'],
+  'set.post': ['Filmlook (Bloom, Farbe, Körnung)', 'Film look (bloom, grading, grain)'], 'set.rays': ['Lichtstrahlen und Staub', 'Light shafts and dust'],
+  'set.life': ['Belebte Halle (Tauben, Verkehr, Lampen)', 'Living hall (pigeons, traffic, lamps)'], 'set.dayCycle': ['Tageszeit-Verlauf', 'Time of day'],
+  'set.camBob': ['Kamera-Wippen', 'Camera bob'], 'set.intro': ['Intro-Kamerafahrt', 'Intro camera flight'],
+  'set.fxHint': ['Standardwerte richten sich nach der Qualität. Lichtstrahlen brauchen Schatten (Mittel/Hoch).', 'Defaults follow the quality setting. Light shafts need shadows (medium/high).'],
+  'cine.sub': ['Lager · Werkbank · Versand', 'Storage · Workbench · Shipping'], 'cine.skip': ['Klick oder Taste: überspringen', 'Click or any key: skip'],
+});
 export const DYN = {
   'lt.tab.': ['contracts', 'shop', 'fleet', 'upgrades', 'books'],
   'stat.': ['earned', 'spent', 'profit', 'delivered', 'contracts', 'built', 'modded', 'ordered', 'time'],
@@ -377,6 +387,34 @@ Object.assign(DYN, {
   'ui2.fl.hold.': ['customs', 'breakdown', 'robbery', 'hold'], 'ui2.ev.': ['customs', 'breakdown', 'robbery'],
   'staff.task.': ['idle', 'strike', 'stock', 'fetch', 'build', 'mod', 'store', 'pack', 'seal', 'load', 'dispatch', 'putaway', 'noSlot'],
 });
+// ---------- Schaltpult am Lieferschacht (p_chute_panel, stations.pullLever) ----------
+Object.assign(S, {
+  'st.chutepanel': ['Schaltpult Lieferschacht', 'Chute control panel'],
+  'panel.auto': ['Automatik', 'Automatic'], 'panel.hand': ['Hand', 'Manual'],
+  'panel.running': [v => `Lieferung läuft – noch ${v.n} Teile`, v => `Delivery running – ${v.n} items left`],
+  'panel.key.hand': ['Hebel umlegen: Hand', 'Throw lever: manual'], 'panel.key.auto': ['Hebel umlegen: Automatik', 'Throw lever: automatic'],
+  'panel.toast.auto': ['Schacht auf Automatik – Ware läuft aufs Förderband', 'Chute on automatic – goods go onto the conveyor'],
+  'panel.toast.hand': ['Schacht auf Hand – Ware wartet im Schacht', 'Chute on manual – goods wait in the chute'],
+  'panel.toast.delivery': ['Lieferung im Schacht – Pult steht auf Hand', 'Delivery in the chute – panel is set to manual'],
+});
+// ---------- Werkbank-Lochwand, Auftragskarte, Sammelkiste (stations.hangOn, ui.renderCard, tote.js) ----------
+Object.assign(S, {
+  'bench.full': ['Lochwand voll – erst eine Waffe abnehmen', 'Pegboard full – take a weapon down first'],
+  'bench.hooks': [v => `Lochwand: ${v.n}/${v.cap} Haken belegt`, v => `Pegboard: ${v.n}/${v.cap} hooks used`],
+  'bench.key.hang': ['Aufhängen', 'Hang up'], 'bench.holdAll': ['(halten: alle)', '(hold: all)'],
+  'bench.slots': [v => `Freie Plätze: ${v.name}`, v => `Free mounts: ${v.name}`], 'bench.noSlots': ['Alle Plätze belegt', 'All mounts used'],
+  'hud.mixedMods': ['(gemischte Mods)', '(mixed mods)'],
+  'oc.head': ['Aktueller Auftrag', 'Current order'], 'oc.more': ['Weitere Aufträge', 'Other orders'],
+  'oc.close': ['Vollständig – Deckel schließen', 'Complete – close the lid'], 'oc.sealed': ['Versiegelt – ab auf den Lkw', 'Sealed – load it on a truck'],
+  'oc.extra': ['Falsche Teile in der Kiste', 'Wrong items in the case'], 'oc.noCase': ['Kiste fehlt am Packplatz', 'Case missing at the packing station'],
+  'tote.name': ['Sammelkiste', 'Collection tote'], 'tote.carry': ['Sammelkiste in den Händen', 'Carrying the tote'],
+  'tote.n': [v => v.n === 1 ? '1 Teil darin' : `${v.n} Teile darin`, v => v.n === 1 ? '1 item inside' : `${v.n} items inside`], 'tote.hint': ['Ware hineinlegen, dann zur Auftragskiste tragen', 'Fill it, then carry it to an order case'],
+  'tote.key.carry': ['Tragen', 'Carry'], 'tote.key.pour': ['In die Kiste kippen', 'Tip into the case'], 'tote.key.drop': ['Abstellen', 'Put down'],
+  'tote.empty': ['Die Sammelkiste ist leer', 'The tote is empty'], 'tote.none': ['Nichts davon braucht dieser Auftrag', 'This order needs none of it'],
+  'tote.left': [v => `Passt nicht zum Auftrag: ${v.n} – bleibt in der Sammelkiste`, v => `Not needed by this order: ${v.n} – stays in the tote`],
+});
+// Atmosphäre-Schalter in den Einstellungen (ui.js: 'set.' + k)
+Object.assign(DYN, { 'set.': ['post', 'rays', 'life', 'dayCycle', 'camBob', 'intro'] });
 export function t(key, v = {}) {
   const e = S[key]; if (!e) return key;
   const x = e[lang === 'de' ? 0 : 1]; return typeof x === 'function' ? x(v) : x;

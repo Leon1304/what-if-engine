@@ -7,6 +7,7 @@ import * as SAVE from './save.js';
 import { itemName, lineName } from './interact.js';
 import { Tutorial } from './tutorial.js';
 import { getLang } from './i18n.js';
+import { kindId } from './assets.js';
 
 // ---------- Helfer ----------
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -225,6 +226,7 @@ export class UI {
       case 'import': this.$('#fileIn').value = ''; this.$('#fileIn').click(); break;
       // Einstellungen
       case 'quality': app.settings.quality = ds.v; app.applySettings(); this.renderPage(); break;
+      case 'gfx': app.settings[ds.k] = ds.v === '1'; app.applySettings(); this.renderPage(); break;   // Atmosphäre-Schalter (post.js GFX_DEF)
       case 'lang': app.setLang(ds.v); app.settings.lang = ds.v; SAVE.saveSettings(app.settings); this.relabel(); break;
       // Laptop
       case 'ltClose': this.closeLaptop(); break;
@@ -471,6 +473,8 @@ export class UI {
       <div class="set-grp"><h4>${esc(t('set.audio'))}</h4>${row('vol', t('set.sfx'), 0, 1, .01)}${row('music', t('set.music'), 0, 1, .01)}</div>
       <div class="set-grp"><h4>${esc(t('set.gfx'))}</h4><div class="set-row"><span>${esc(t('set.quality'))}</span>${seg('quality', s.quality, [['low', t('set.low')], ['mid', t('set.mid')], ['high', t('set.high')]])}</div>
         <p class="pg-note">${esc(t('set.qualityHint'))}</p></div>
+      <div class="set-grp"><h4>${esc(t('set.fx'))}</h4>${['post', 'rays', 'life', 'dayCycle', 'camBob', 'intro'].map(k => `<div class="set-row"><span>${esc(t('set.' + k))}</span><div class="seg">${[[1, t('set.on')], [0, t('set.off')]].map(([v, l]) => `<button class="${+this.app.gfx(k) === v ? 'on' : ''}" data-act="gfx" data-k="${k}" data-v="${v}">${esc(l)}</button>`).join('')}</div></div>`).join('')}
+        <p class="pg-note">${esc(t('set.fxHint'))}</p></div>
       <div class="set-grp"><h4>${esc(t('set.lang'))}</h4><div class="set-row"><span>${esc(t('set.langLabel'))}</span>${seg('lang', getLang(), [['de', 'Deutsch'], ['en', 'English']])}</div></div>`;
   }
   pageManual() {
@@ -512,6 +516,8 @@ export class UI {
     const strike = !!eco.S.strike && eco.staffCount() > 0, sk = this.$('.h-strike');
     sk.hidden = !strike;
     if (strike) this.setHtml('.h-strike', `${ic('warn')}<div><b>${esc(t('ui2.hud.strike'))}</b><span>${esc(t('ui2.hud.strikeWhy'))}</span></div>`);
+    // Fokus der Auftragskarte: angezielte Auftragskiste
+    const fC = I.tCase?.(); if (fC && fC.cid !== this.focusCid) { this.focusCid = fC.cid; this.hudT = 1; }
     // Fadenkreuz + Hinweis
     const P = I.prompt(), has = !!(P.title || P.keys.length > 0);
     const cr = this.$('.cross'); cr.classList.toggle('on', !!I.target && has); cr.classList.toggle('grab', P.keys.some(k => k[0] === 'LMB'));
@@ -526,7 +532,11 @@ export class UI {
     const hand = I.hand, cap0 = eco.handCap(), w = I.handWeight();
     let hh;
     if (I.carry) { const c = eco.contract(I.carry.cid); hh = `<div class="hd-n">${ic('crate')}<b>${esc(t('hud.case', { n: String(I.carry.cid).padStart(3, '0') }))}</b></div><div class="hd-s">${esc(c ? t('client.' + c.client) : '')}</div>`; }
-    else if (hand.length) hh = `<div class="hd-n"><span class="hd-c">${hand.length}×</span><b>${esc(itemName(t, hand[0]))}</b></div>`;
+    else if (a.tote?.carry) hh = `<div class="hd-n">${ic('crate')}<b>${esc(t('tote.carry'))}</b></div><div class="hd-s">${esc(t('tote.n', { n: a.tote.carry.load.length }))}</div>`;
+    else if (hand.length) {   // gleiche Ware mit verschiedenen Mods: Grundname + „gemischte Mods“
+      const mixed = hand.some(x => kindId(x.key, x.mods) !== kindId(hand[0].key, hand[0].mods));
+      hh = `<div class="hd-n"><span class="hd-c">${hand.length}×</span><b>${esc(mixed ? itemName(t, { key: hand[0].key, mods: [] }) + ' ' + t('hud.mixedMods') : itemName(t, hand[0]))}</b></div>`;
+    }
     else hh = `<div class="hd-n dim"><b>${esc(t('hud.handEmpty'))}</b></div>`;
     hh += `<div class="hd-cap" title="${esc(t('hud.handCap'))}">${Array.from({ length: cap0 }, (_, i) => `<i class="${i < w ? 'f' : ''}"></i>`).join('')}<span>${w}/${cap0}</span></div>`;
     this.setHtml('.h-hand', hh);
@@ -553,10 +563,38 @@ export class UI {
       if (stepChanged) { box.classList.remove('new'); void box.offsetWidth; box.classList.add('new'); }
     }
   }
-  // Rechte Spalte: laufende Aufträge, Lkw, Lieferungen
+  // Auftragskarte oben rechts: Fokus = Kiste, die man ansieht/zuletzt bearbeitet hat, sonst der älteste offene Auftrag.
+  // Zeile abgehakt, sobald die Ware IN der Kiste liegt (cases.itemsIn + eco.remaining); Falsches/Überzähliges rot.
+  focusContract() {
+    const eco = this.app.eco, f = this.focusCid != null ? eco.contract(this.focusCid) : null;
+    if (f && (f.status === 'open' || f.status === 'sealed')) return f;
+    return eco.contracts().find(c => c.status === 'open') || null;
+  }
+  renderCard(c) {
+    const a = this.app, t = a.t, C = a.cases.ofContract(c.id), sealed = c.status !== 'open';
+    const s = C && !sealed ? a.cases.status(C) : null, now = performance.now(), J = (this.ocJust ||= new Map());
+    let all = 0, have = 0;
+    const lis = c.lines.map((l, i) => {
+      const left = sealed ? 0 : s ? (s.rem.find(r => r.key === l.key && kindId(r.key, r.mods) === kindId(l.key, l.mods))?.qty || 0) : l.qty, n = l.qty - left, ok = left === 0, id = c.id + ':' + i;
+      all += l.qty; have += n;
+      if (ok && !J.has(id)) J.set(id, this.ocInit ? now : 0); if (!ok) J.delete(id);
+      const just = ok && now - (J.get(id) || 0) < 1300, img = a.icons?.get(kindId(l.key, l.mods || []));
+      return `<li class="${ok ? 'ok' : n ? 'part' : ''}${just ? ' just' : ''}">${img ? `<img src="${img}" alt="">` : '<i></i>'}<span>${esc(lineName(t, l))}</span><em>${n}/${l.qty}</em></li>`;
+    });
+    const ex = new Map(); for (const e of s?.extra || []) { const k = kindId(e.key, e.mods); ex.set(k, { e, n: (ex.get(k)?.n || 0) + 1 }); }
+    for (const [k, { e, n }] of ex) { const img = a.icons?.get(k); lis.push(`<li class="bad">${img ? `<img src="${img}" alt="">` : '<i></i>'}<span>${esc(lineName(t, e))}</span><em>✕ ${n}</em></li>`); }
+    const foot = sealed ? `<div class="oc-f seal">${ic('truck')}${esc(t('oc.sealed'))}</div>`
+      : s?.done ? `<div class="oc-f go">${esc(t('oc.close'))} ${cap('E')}</div>`
+      : ex.size ? `<div class="oc-f bad">${esc(t('oc.extra'))}</div>` : !C ? `<div class="oc-f">${esc(t('oc.noCase'))}</div>` : '';
+    return `<div class="oc${s?.done ? ' ready' : ''}${sealed ? ' sealed' : ''}"><div class="oc-h"><b>${cid3(c.id)}</b><span>${esc(t('client.' + c.client))}</span><em>${money(c.pay)}</em></div>`
+      + `<div class="oc-p"><i style="width:${all ? (have / all * 100).toFixed(0) : 0}%"></i></div><ul class="oc-l">${lis.join('')}</ul>${foot}</div>`;
+  }
+  // Rechte Spalte: Auftragskarte, weitere Aufträge, Lkw, Lieferungen, Personal
   renderSide() {
     const a = this.app, t = a.t, eco = a.eco, S = eco.S, rows = [];
+    const fc = this.focusContract(), card = fc ? this.renderCard(fc) : ''; this.ocInit = true;
     for (const c of eco.contracts()) {
+      if (c === fc) continue;
       let st = t('status.' + c.status), cls = c.status;
       if (c.status === 'open') {
         const C = a.cases.ofContract(c.id);
@@ -575,7 +613,8 @@ export class UI {
     const q = a.stations.chuteQueue.length;
     if (q) ords.push(`<div class="sc chute"><b>${ic('down')}</b><span>${esc(t('hud.inChute'))}</span><em>${q}</em></div>`);
     let html = '';
-    if (rows.length) html += `<h5>${esc(t('hud.contracts'))}</h5>${rows.join('')}`;
+    if (card) html += `<h5>${esc(t('oc.head'))}</h5>${card}`;
+    if (rows.length) html += `<h5>${esc(t(card ? 'oc.more' : 'hud.contracts'))}</h5>${rows.join('')}`;
     if (trucks.length) html += `<h5>${esc(t('hud.trucks'))}</h5>${trucks.join('')}`;
     if (ords.length) html += `<h5>${esc(t('hud.deliveries'))}</h5>${ords.join('')}`;
     if (crew.length) html += `<h5>${esc(t('ui2.hud.staff'))}</h5>${crew.join('')}`;
@@ -701,9 +740,11 @@ export class UI {
         <div class="it-r"><span class="price">${money(s.price)}</span>${s.locked ? `<span class="lk">${ic('lock')}${esc(t('hud.lvlShort', { n: s.lvl }))}</span>`
           : `<span class="qty">${n ? `<button class="q" data-act="sub" data-key="${s.key}">${ic('minus')}</button><i>${n}</i>` : ''}<button class="q add" data-act="add" data-key="${s.key}">${ic('plus')}</button></span>`}</div></div>`;
     }).join('') || `<div class="empty">${esc(t('lt.noHits'))}</div>`;
+    this.app.icons?.warm(list.map(s => s.key), () => { if (this.mode === 'laptop' && this.tab === 'shop') this.renderShopGrid(); });   // Bilder nach und nach rendern
   }
   // Kleine Silhouette je Warenart
   glyph(key) {
+    const I = this.app.icons; if (I?.cv.has(key)) return `<img class="it-img" src="${I.get(key)}" alt="">`;   // gerendertes Warenbild, sobald vorhanden
     const k = kindOf(key);
     if (k.t === 'a') return `<svg viewBox="0 0 40 24"><rect x="6" y="6" width="28" height="14" rx="2" fill="#56603d"/><rect x="6" y="6" width="28" height="4" fill="#6b7750"/><rect x="16" y="3" width="8" height="4" rx="1" fill="#2b2e26"/><text x="20" y="17" font-size="5" text-anchor="middle" fill="#e7b21e" font-family="Barlow Condensed">${esc(AMMO[k.id].name)}</text></svg>`;
     if (k.t === 'k') return `<svg viewBox="0 0 40 24"><path d="M4 8l16-5 16 5v11l-16 4-16-4z" fill="#b89a68"/><path d="M4 8l16 4 16-4M20 12v11" stroke="#7d6845" stroke-width="1" fill="none"/><rect x="9" y="12" width="7" height="4" fill="#ece4cf"/></svg>`;
@@ -1050,7 +1091,8 @@ export class UI {
   // =====================================================================
   update(dt) {
     const a = this.app;
-    if (this.mode === 'menu' && a.camera) {
+    if (this.mode === 'menu' && a.camera && a.cine?.menuCam(dt)) { /* Kamerafahrten im Titelmenü (cine.js) */ }
+    else if (this.mode === 'menu' && a.camera) {
       // langsam kreisende Kamera (nur im Titelmenü)
       this.orbitA += dt * .045;
       const c = a.camera, r = this.orbitA;

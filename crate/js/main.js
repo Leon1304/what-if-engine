@@ -3,10 +3,6 @@
 // Schnittstelle für ui.js: app.acceptOffer(id) · app.order(cart) · app.buyUpgrade(id) · app.dispatchTruck(i) · app.save(slot) · app.load(slot) · app.newGame()
 //   app.pause(bool) · app.settings (sens, vol, quality, lang) · app.applySettings() · app.events(name, data) (Tutorial/Statistik hängen sich hier ein)
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import * as A from './assets.js';
 import { Physics } from './physics.js';
 import { World } from './world.js';
@@ -26,6 +22,12 @@ import { Zones } from './zones.js';
 import { Vehicles } from './vehicles.js';
 import { Automation } from './automation.js';
 import { Staff } from './staff.js';
+import { Tote } from './tote.js';
+import { Icons } from './icons.js';
+import { Post, GFX_DEF } from './post.js';
+import { Light } from './light.js';
+import { Life } from './life.js';
+import { Cine } from './cine.js';
 
 const app = window.__cc = { t, setLang, getLang, paused: true, time: 0, listeners: [], modules: [], hooks: [] };
 // Erweiterungs-Module (zones, vehicles, automation, staff …): app.use(mod) mit optional
@@ -34,6 +36,8 @@ const app = window.__cc = { t, setLang, getLang, paused: true, time: 0, listener
 app.use = m => { app.modules.push(m); m.init?.(app); return m; };
 app.refresh = () => { app.stations.refresh(); for (const m of app.modules) m.refresh?.(); };
 app.settings = Object.assign({ sens: 1, vol: .8, music: .4, quality: 'high', fov: 72 }, SAVE.loadSettings());
+// Grafik-Schalter (post, rays, life, intro, camBob, dayCycle): eigene Wahl, sonst Standard der Qualitätsstufe
+app.gfx = k => app.settings[k] ?? GFX_DEF[app.settings.quality]?.[k] ?? true;
 
 // ---------- Renderer ----------
 const canvas = document.getElementById('c');
@@ -44,19 +48,7 @@ renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = .92;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(app.settings.fov, innerWidth / innerHeight, .03, 600);
 scene.add(camera);
 Object.assign(app, { renderer, scene, camera });
-let composer = null, gtao = null;
-function setupPost() {
-  composer = null; gtao = null;
-  if (app.settings.quality === 'low') return;
-  composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera));
-  if (app.settings.quality === 'high') { gtao = new GTAOPass(scene, camera, innerWidth, innerHeight); gtao.updateGtaoMaterial({ radius: .45, distanceExponent: 1.4, thickness: 1, scale: 1.15 }); gtao.blendIntensity = .9; composer.addPass(gtao);
-    // halbe Auflösung für AO (spart viel GPU-Zeit, weich genug), Entrauschen etwas günstiger
-    const ss = gtao.setSize.bind(gtao); gtao.setSize = (w, h) => ss(Math.ceil(w / 2), Math.ceil(h / 2)); gtao.setSize(innerWidth * renderer.getPixelRatio(), innerHeight * renderer.getPixelRatio());
-    gtao.updatePdMaterial?.({ samples: 8, rings: 2, radius: 6 });
-    // Rauch/Staub (Sprites) nicht in den AO-Normalen-Durchlauf, sonst dunkle Rechtecke
-    gtao.overrideVisibility = function () { const c = this._visibilityCache; this.scene.traverse(o => { c.set(o, o.visible); if (o.isPoints || o.isLine || o.isSprite) o.visible = false; }); }; }
-  composer.addPass(new OutputPass());
-}
+app.post = new Post(app);
 app.applySettings = () => {
   camera.fov = app.settings.fov; camera.updateProjectionMatrix();
   if (app.player) app.player.sens = app.settings.sens;
@@ -64,9 +56,9 @@ app.applySettings = () => {
   renderer.shadowMap.enabled = app.settings.quality !== 'low';
   if (app.world?.sun) { const s = app.settings.quality === 'high' ? 4096 : 2048; if (app.world.sun.shadow.mapSize.x !== s) { app.world.sun.shadow.mapSize.set(s, s); app.world.sun.shadow.map?.dispose(); app.world.sun.shadow.map = null; } }
   app.audio?.setVolume(app.settings.vol, app.settings.music);
-  setupPost(); SAVE.saveSettings(app.settings);
+  app.post.setup(); for (const m of app.modules) m.applySettings?.(); SAVE.saveSettings(app.settings);
 };
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); composer?.setSize(innerWidth, innerHeight); });
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); app.post.setSize(innerWidth, innerHeight); });
 
 // ---------- Ereignisse (Tutorial, Statistik, UI) ----------
 app.events = (name, data) => { for (const f of app.listeners) try { f(name, data); } catch (e) { console.error(e); } };
@@ -98,7 +90,7 @@ app.cancelContract = cid => { const C = app.cases.ofContract(cid); if (C && C.se
 
 // ---------- Spielstand ----------
 function snapshot() {
-  return { v: SAVE_VERSION, at: Date.now(), eco: app.eco.S, items: app.items.save(), cases: app.cases.save(), st: app.stations.save(), mods: Object.fromEntries(app.modules.filter(m => m.name && m.save).map(m => [m.name, m.save()])),
+  return { v: SAVE_VERSION, at: Date.now(), eco: app.eco.S, items: app.modules.reduce((l, m) => m.saveItems ? m.saveItems(l) : l, app.items.save()), cases: app.cases.save(), st: app.stations.save(), mods: Object.fromEntries(app.modules.filter(m => m.name && m.save).map(m => [m.name, m.save()])),
     player: { p: app.player.pos.toArray().map(v => +v.toFixed(3)), yaw: +app.player.yaw.toFixed(3) } };
 }
 app.save = (slot = app.slot || 'auto') => { if (!app.eco) return false; const ok = SAVE.write(slot, snapshot()); if (ok) app.slot = slot; app.events('saved', { slot }); return ok; };
@@ -123,7 +115,7 @@ function restore(d) {
   }
   app.stations.load(d.st);
   for (const m of app.modules) if (m.name) m.load?.(d.mods?.[m.name]);
-  for (const b of app.stations.benches) if (!b.mounted) b.mounted = [...app.items.map.values()].find(it => it.state === 'mount' && it.ref?.bench === b.idx) || null;
+  app.stations.rehang();   // Waffen an die Haken der Lochwand (alte Stände: Schraubstock → Haken 0)
   app.interact.hand = handIds; app.interact._view();
   if (d.player) app.player.spawn(new THREE.Vector3().fromArray(d.player.p), d.player.yaw);
 }
@@ -147,7 +139,7 @@ app.pause = p => { app.paused = p; if (p) app.player?.unlock(); };
 
 // ---------- Ereignisse der Wirtschaft ----------
 function onEco(ev) {
-  if (ev.type === 'delivery') { app.stations.queueDelivery(ev.order); app.ui?.toast(t(app.automation?.belt ? 'auto.toast.delivery' : 'toast.delivery'), 'info'); app.audio?.play('bell'); app.events('deliveryReady', ev.order); }
+  if (ev.type === 'delivery') { app.stations.queueDelivery(ev.order); app.ui?.toast(t(app.automation?.belt ? (app.stations.chuteAuto ? 'auto.toast.delivery' : 'panel.toast.delivery') : 'toast.delivery'), 'info'); app.audio?.play('bell'); app.events('deliveryReady', ev.order); }
   else if (ev.type === 'truckArrived') { for (const c of ev.contracts) app.cases.delivered(c.id ?? c); app.ui?.toast(t('toast.paid', { n: Math.round(ev.pay).toLocaleString(getLang() === 'de' ? 'de-DE' : 'en-US') }), 'money'); app.audio?.play('cash'); app.events('paid', ev); }
   else if (ev.type === 'truckBack') app.events('truckBack', ev);
   else if (ev.type === 'tripEvent') { if (ev.kind === 'robbery') for (const c of ev.contracts || []) app.cases.delivered(c.id ?? c); app.events('tripEvent', ev); }   // geraubte Kisten verschwinden vom Lkw
@@ -162,11 +154,13 @@ async function boot() {
   app.phys = new Physics(); await app.phys.init(); bar(.2);
   await A.loadAll(p => bar(.2 + p * .6));
   app.world = new World(renderer, scene, app.phys); app.world.build(); bar(.85);
-  app.items = new Items(scene, app.phys); app.cases = new Cases(app); app.stations = new Stations(app); app.fx = new FX(scene);
+  app.items = new Items(scene, app.phys); app.cases = new Cases(app); app.stations = new Stations(app); app.fx = new FX(scene, app);
   app.phys.makePlayer(app.world.spawnPose().p);
   app.player = new Player(camera, app.phys, canvas); app.player.onStep = v => app.audio?.play('step', { vol: v });
   app.interact = new Interact(app);
-  app.zones = app.use(new Zones()); app.vehicles = app.use(new Vehicles()); app.automation = app.use(new Automation()); app.staff = app.use(new Staff());
+  app.zones = app.use(new Zones()); app.vehicles = app.use(new Vehicles()); app.automation = app.use(new Automation()); app.staff = app.use(new Staff()); app.tote = app.use(new Tote());
+  app.icons = new Icons(app);   // Warenbilder (Etiketten, HUD, Laptop)
+  app.light = app.use(new Light()); app.life = app.use(new Life()); app.cine = app.use(new Cine());   // Licht/Atmosphäre, Lebendigkeit, Kamerafahrten
   app.eco = new Economy(); app.refresh();   // auch Module (Bauzäune, Anbauwand …) schon im Menü-Hintergrund
   const sp = app.world.spawnPose(); app.player.spawn(sp.p, sp.yaw);
   app.applySettings(); bar(1);
@@ -191,8 +185,10 @@ function loop() {
     for (const m of app.modules) safe(m.name, () => m.update?.(dt));
     safe('interact', () => app.interact.update(dt));
   }
+  // Atmosphäre läuft auch im Menü/Pause weiter (Licht, Leben, Kamerafahrt im Titelmenü)
+  for (const m of app.modules) if (m.frame) safe(m.name, () => m.frame(dt));
   safe('fx', () => app.fx.update(dt)); safe('ui', () => app.ui.update(dt));
-  if (composer) composer.render(); else renderer.render(scene, camera);
+  safe('post', () => app.post.render(dt));
 }
 // Ein Fehler in einem Modul/der Oberfläche darf das Bild nicht anhalten: melden (je Ort höchstens alle 5 s), weiterlaufen
 const errAt = {};

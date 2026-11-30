@@ -42,7 +42,8 @@ export class Player {
   }
   sync(dt) {
     this.kick = Math.max(0, this.kick - dt * 6);
-    this.cam.position.set(this.pos.x, this.pos.y + this.eye + Math.abs(Math.sin(this.bob)) * .035, this.pos.z);
-    this.cam.rotation.set(this.pitch + this.kick * .05, this.yaw, Math.sin(this.bob) * .004, 'YXZ');
+    const ba = this.bobAmt ?? 1;   // Kopfwippen abschaltbar (Einstellung camBob)
+    this.cam.position.set(this.pos.x, this.pos.y + this.eye + Math.abs(Math.sin(this.bob)) * .035 * ba, this.pos.z);
+    this.cam.rotation.set(this.pitch + this.kick * .05, this.yaw, Math.sin(this.bob) * .004 * ba, 'YXZ');
   }
 }

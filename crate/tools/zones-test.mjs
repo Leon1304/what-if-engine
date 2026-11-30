@@ -16,6 +16,7 @@ await page.goto(`http://localhost:${srv.address().port}/index.html`);
 await page.waitForFunction(() => window.__cc?.ui?.mode === 'menu', null, { timeout: 120000 });
 await E(() => {
   __cc.newGame(); __cc.ui.play?.(); __cc.pause(false); document.getElementById('ui').style.visibility = 'hidden';
+  for (const id of Object.keys(__cc.eco.labels())) __cc.zones.labelSlot(id, null);   // Start-Etiketten weg (Test setzt eigene)
   __cc.player.enabled = false; __cc.player.sync = () => {};
   window.__cam = (eye, at) => { const c = __cc.camera; c.position.set(...eye); c.lookAt(...at); };
   // Laufweg-Prüfung: Raster 0,3 m, Spielfigur-Quader gegen feste Kollision, Breitensuche ab Spawn
@@ -138,7 +139,7 @@ const sv = await E(() => {
   const a = snap(); __cc.save('zt'); __cc.newGame(); const n = snap(); __cc.load('zt'); const b = snap(); return { a, n, b };
 });
 ok(JSON.stringify(sv.a) === JSON.stringify(sv.b), 'Speichern/Laden: alles wie vorher ' + JSON.stringify(sv.b));
-ok(sv.n.hr === 0 && sv.n.plaques === 0 && !sv.n.h2 && sv.n.fences.split(',').length === 6 && sv.n.tools === 0, 'neues Spiel dazwischen: Zäune zurück, Anbau zu, keine Hochregale/Werkzeuge');
+ok(sv.n.hr === 0 && sv.n.plaques === 13 && !sv.n.h2 && sv.n.fences.split(',').length === 6 && sv.n.tools === 0, 'neues Spiel dazwischen: Zäune zurück, Anbau zu, keine Hochregale/Werkzeuge, nur Start-Etiketten');
 const old = await E(() => { const S = JSON.parse(JSON.stringify(__cc.eco.S)); S.v = 1; delete S.labels; S.upgrades = { rack3: true, carry1: true };
   localStorage.setItem('crate.save.old', JSON.stringify({ v: 1, eco: S, items: [], cases: [], st: null })); return true; });
 const ol = await E(() => { const r = __cc.app?.load ? null : null; void r; try { return { ok: __cc.load('old'), fences: [...__cc.zones.fences.keys()].sort().join(','), racks: __cc.stations.racks.length }; } catch (e) { return { err: e.message }; } });

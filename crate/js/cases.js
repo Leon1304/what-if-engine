@@ -5,12 +5,14 @@ import * as THREE from 'three';
 import * as A from './assets.js';
 import { GROUPS } from './physics.js';
 import { CRATE_IN, CLIENTS } from './data.js';
+import { pack } from './layout.js';
+import { AutoTidy } from './tidy.js';
 
 const UP = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
 const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
 
 export class Cases {
-  constructor(app) { this.app = app; this.list = new Map(); this.nextId = 1; this.tpl = null; }
+  constructor(app) { this.app = app; this.list = new Map(); this.nextId = 1; this.tpl = null; this.auto = new AutoTidy(); this.autoT = 0; }
   _template() {
     if (this.tpl) return this.tpl;
     const r = A.tpl('case_contract');
@@ -99,7 +101,7 @@ export class Cases {
   }
   _rebody(C) { const p = C.obj.position.clone(), q = C.obj.quaternion.clone(); this.app.phys.removeBody(C.body); this._body(C, p, q); }
   // ordentlich einräumen (Taste T)
-  tidy(C) { if (C.sealed) return; this._lay(C, this.itemsIn(C)); this.app.audio?.play('tidy'); }
+  tidy(C) { if (C.sealed) return; const its = this.itemsIn(C); this._lay(C, its); this.auto.mark(C.id, its); this.app.audio?.play('tidy'); }
   _lay(C, its) { const I = this.inner(C); this.app.stations.lay(I.q, I.floor, CRATE_IN, its); }
   // Überzählige/falsche Ware aus einer offenen Kiste nehmen und vor die Kiste legen (Packroboter/Personal); Anzahl zurück
   ejectExtras(C) {
@@ -135,8 +137,22 @@ export class Cases {
   }
   // Auftrag bezahlt → Kiste weg
   delivered(cid) { const C = this.ofContract(cid); if (C) this.remove(C); }
-  remove(C) { C.obj.parent?.remove(C.obj); if (C.body) this.app.phys.removeBody(C.body); C.body = null; C.state = 'gone'; this.list.delete(C.id); }
+  remove(C) { this.auto.forget(C.id); C.obj.parent?.remove(C.obj); if (C.body) this.app.phys.removeBody(C.body); C.body = null; C.state = 'gone'; this.list.delete(C.id); }
+  // Ware, die in einer offenen Kiste zur Ruhe kommt, ordentlich einräumen (nur wenn alles hineinpasst und nichts reserviert ist)
+  _autoTidy(dt) {
+    const A = this.app;
+    for (const C of this.list.values()) {
+      if (C.sealed || C.carried || C.loader || !C.body || C.state !== 'world') continue;
+      const v = C.body.linvel(); if (Math.hypot(v.x, v.y, v.z) > .2) continue;
+      this.auto.step(C.id, this.itemsIn(C), dt, its => {
+        if (its.some(it => A.automation?.busyIt?.has(it.id) || A.staff?.res?.has('i' + it.id))) return false;
+        if (pack(its.map(it => it.key), CRATE_IN).top > CRATE_IN.h + .02) return true;   // passt nicht ordentlich → so lassen
+        this._lay(C, its); A.audio?.play('tidy', { vol: .5 }); A.events?.('autoTidy', { C });
+      });
+    }
+  }
   update(dt) {
+    if ((this.autoT += dt) >= .2) { this._autoTidy(this.autoT); this.autoT = 0; }
     for (const C of this.list.values()) {
       if (C.body && !C.carried) { const t = C.body.translation(), r = C.body.rotation(); C.obj.position.set(t.x, t.y, t.z); C.obj.quaternion.set(r.x, r.y, r.z, r.w);
         if (t.y < -5) { C.body.setTranslation({ x: t.x, y: 1, z: t.z }, true); C.body.setLinvel({ x: 0, y: 0, z: 0 }, true); } }

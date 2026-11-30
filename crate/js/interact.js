@@ -73,9 +73,10 @@ export class Interact {
   take(it) {
     if (this.app.automation?.busyIt?.has(it.id) || this.app.staff?.res?.has('i' + it.id)) { this.app.ui?.toast(this.app.t('toast.reserved'), 'bad'); this.app.audio?.play('deny'); return false; }   // gerade von Automat/Personal unterwegs
     const h = this.handKind(), cap = this.app.eco.handCap(), w = kindOf(it.key).hand;
-    if (h && !sameKind(h, it)) { this.app.ui?.toast(this.app.t('toast.oneKind'), 'bad'); this.app.audio?.play('deny'); return false; }
+    // gleiche Ware mit verschiedenen Mods darf zusammen in die Hand
+    if (h && h.key !== it.key) { this.app.ui?.toast(this.app.t('toast.oneKind'), 'bad'); this.app.audio?.play('deny'); return false; }
     if (this.handWeight() + w > cap) { this.app.ui?.toast(this.app.t('toast.handFull', { n: cap }), 'bad'); this.app.audio?.play('deny'); return false; }
-    if (it.state === 'mount') { const b = this.app.stations.benches[it.ref.bench]; if (b) b.mounted = null; }
+    if (it.state === 'mount') this.app.stations.unhang(it);
     this.app.items.stash(it, 'hand'); this.hand.push(it); this.app.audio?.play('pick'); this._view(); this.app.events?.('pick', { key: it.key });
     return true;
   }
@@ -86,22 +87,53 @@ export class Interact {
     const h = this.handKind(); if (!h) return;
     const S = this.app.stations, b = this.benchFor(), st = this.tStation(), k = kindOf(h.key);
     if (b && !b.asm) {
-      if (k.t === 'k' && !b.mounted) { this._fromHand(h); this.app.items.remove(h); S.startKit(b, k.id); this.app.events?.('kit', { wid: k.id }); return; }
-      if (k.t === 'w' && !b.mounted) { this._fromHand(h); S.mount(b, h); return; }
-      if (k.t === 'm' && b.mounted) { if (S.attachMod(b, h)) { this._fromHand(h); this.app.items.remove(h); } return; }
+      // Lochwand: Bausatz → Schraubstock (fertig hängt sie sich auf), Waffe → nächster freier Haken, Mod → angezielte Waffe
+      const tw = this.tItem(), tgt = tw?.state === 'mount' ? tw : null;
+      if (k.t === 'k') { if (S.freeHook(b) < 0) { this.app.ui?.toast(this.app.t('bench.full'), 'bad'); this.app.audio?.play('deny'); return; } this._fromHand(h); this.app.items.remove(h); S.startKit(b, k.id); this.app.events?.('kit', { wid: k.id }); return; }
+      if (k.t === 'w') { if (S.hangOn(b, h)) this._fromHand(h); return; }
+      if (k.t === 'm' && tgt) { if (S.attachMod(b, h, tgt)) { this._fromHand(h); this.app.items.remove(h); } return; }
     }
     if (st?.type === 'pegwall' && k.t === 'w') { const wall = S.walls.find(w => w.st === st); if (wall && S.hang(wall, h)) this._fromHand(h); return; }
     this.placeOne(h);
   }
   _fromHand(it) { const i = this.hand.indexOf(it); if (i >= 0) this.hand.splice(i, 1); this._view(); }
   // Ablageort vor dem Spieler (Treffer oder 1,2 m vor den Füßen)
+  // Offene Auftragskiste, auf die (oder knapp daneben/auf den Deckel) gezielt wird → Ware landet sicher darin
+  _caseMagnet() {
+    const t = this.target, tc = this.tCase(); if (tc && !tc.sealed) return tc;
+    const ray = new THREE.Ray(this.origin, this.dir); let best = null, bd = 1e9;
+    for (const C of this.app.cases.all()) {
+      if (C.sealed || C.carried || C.state !== 'world' || !C.body) continue;
+      const I = this.app.cases.inner(C); if (I.c.distanceTo(this.app.player.pos) > 4) continue;
+      const inv = I.q.clone().invert(), P = t ? t.point : this.origin.clone().addScaledVector(this.dir, 2);
+      const l = P.clone().sub(I.c).applyQuaternion(inv);
+      const near = Math.abs(l.x) < I.h.x + .4 && Math.abs(l.z) < I.h.z + .4 && P.y < I.c.y + 1.7;   // Treffer auf Kiste, Deckel oder knapp dahinter
+      const rd = ray.distanceToPoint(I.c);                                                           // Blick knapp über die Kiste
+      if (!near && rd > .55) continue;
+      const d = near ? 0 : rd; if (d < bd) { bd = d; best = C; }
+    }
+    return best;
+  }
   _spot(it, yawJ = 0) {
     const t = this.target || null, yaw = this.app.player.yaw + yawJ;
+    const MC = !this.carry && this._caseMagnet();
+    if (MC) {
+      // über dem Innenraum, längs zur Kiste ausgerichtet, leicht gestreut, dann hineinfallen lassen
+      const I = this.app.cases.inner(MC), cy = new THREE.Euler().setFromQuaternion(I.q, 'YXZ').y, f0 = it.K.size;
+      const q = restQuat(it.key, cy + (Math.random() < .5 ? 0 : Math.PI)), hh = (kindOf(it.key).rest === 'side' ? f0.z : f0.y) / 2;
+      const jx = Math.max(0, I.h.x - .06 - f0.x / 2) * (Math.random() * 2 - 1), jz = Math.max(0, I.h.z - .06 - (kindOf(it.key).rest === 'side' ? f0.y : f0.z) / 2) * (Math.random() * 2 - 1);
+      const p = new THREE.Vector3(jx, 0, jz).applyQuaternion(I.q).add(I.c); p.y = I.floor.y + I.h.y * 2 + hh + .05;
+      p.sub(it.K.center.clone().applyQuaternion(q));
+      for (let k = 0; k < 12 && this.app.phys.overlaps(it.K.boxes, p, q); k++) p.y += Math.max(.03, hh * .6);
+      return { p, q, case: MC };
+    }
     const q = restQuat(it.key, yaw), f = it.K.size, hh = (kindOf(it.key).rest === 'side' ? f.z : f.y) / 2;
     let p, n;
     if (t) { p = t.point.clone(); n = t.normal.clone(); if (n.y < .5) { p.addScaledVector(n, Math.max(f.x, f.z) * .5 + .05); n = UP; } }
     else { p = this.origin.clone().addScaledVector(this.dir, 1.4); p.y = Math.max(p.y, .3); n = UP; }
     p.addScaledVector(n, hh + .02).sub(it.K.center.clone().applyQuaternion(q));
+    // nicht in andere Ware hinein ablegen: so lange anheben, bis frei
+    for (let k = 0; k < 12 && this.app.phys.overlaps(it.K.boxes, p, q); k++) p.y += Math.max(.03, hh * .6);
     return { p, q };
   }
   placeOne(it, vel = null) {
@@ -141,8 +173,14 @@ export class Interact {
     if (!st) return;
     if (st.type === 'desk') return this.app.ui?.openLaptop();
     if (st.type === 'chute') { if (!S.releaseChute()) this.app.ui?.toast(this.app.t(S.dropping ? 'toast.dropping' : 'toast.chuteEmpty'), ''); else this.app.events?.('lever'); return; }
+    if (st.type === 'chutepanel') {   // Schaltpult: Hebel ziehen bzw. mit Band Automatik ↔ Hand (stations.pullLever)
+      const r = S.pullLever();
+      if (r.mode) this.app.ui?.toast(this.app.t(r.mode === 'auto' ? 'panel.toast.auto' : 'panel.toast.hand'), 'info');
+      else if (!r.ok && r.err !== 'busy') this.app.ui?.toast(this.app.t(r.err === 'dropping' ? 'toast.dropping' : 'toast.chuteEmpty'), '');
+      return;
+    }
   }
-  unmod() { const b = this.benchFor(); if (b?.mounted) this.app.stations.removeMod(b); }
+  unmod() { const it = this.tItem(), b = this.benchFor(); if (b && it?.state === 'mount') this.app.stations.removeMod(b, it); }
   tidy() {
     const C = this.tCase(); if (C) return this.app.cases.tidy(C);
     const st = this.tStation(), it = this.tItem();
@@ -186,9 +224,9 @@ export class Interact {
     if (this.carry) { P.title = t('hud.carrying'); keys.push(['RMB', t('key.placeCase')]); return P; }
     if (h && h.key.startsWith('w:') && S.canShoot(p(this.app))) keys.push(['LMB', t('key.shoot')]);
     if (it) {
-      P.title = itemName(t, it); if (it.state === 'mount') P.sub = t('hud.inVise');
+      P.title = itemName(t, it); if (it.state === 'mount') P.sub = benchSlots(t, it);
       keys.push(['LMB', t('key.take')]);
-      if (it.state === 'mount' && h && kindOf(h.key).t === 'm') keys.push(['RMB', t('key.attach')]);
+      if (it.state === 'mount' && h && kindOf(h.key).t === 'm') keys.push(['RMB', fitsMod(it.key.slice(2), kindOf(h.key).id) ? t('key.attach') : t('key.noFit')]);
       if (it.state === 'mount' && it.mods.length) keys.push(['F', t('key.unmod')]);
     } else if (C) {
       const s = this.app.cases.status(C), c = this.app.eco.contract(C.cid);
@@ -206,17 +244,22 @@ export class Interact {
       P.title = t('st.' + st.type);
       if (st.type === 'desk') keys.push(['E', t('key.laptop')]);
       if (st.type === 'chute') { P.sub = t('hud.chute', { n: S.chuteQueue.length }); if (S.chuteQueue.length) keys.push(['E', t('key.lever')]); }
-      if (st.type === 'bench') { const bb = S.benchOf(st); if (bb?.asm) { P.sub = t('hud.asm', { a: bb.asm.step, b: bb.asm.list.length }); if (!bb.asm.auto) keys.push(['E', t('key.assemble')]); } }
+      if (st.type === 'chutepanel') {
+        const n = S.chuteQueue.length, belt = !!this.app.automation?.belt;
+        P.sub = (belt ? t(S.chuteAuto ? 'panel.auto' : 'panel.hand') + ' · ' : '') + (S.dropping ? t('panel.running', { n }) : t('hud.chute', { n }));
+        keys.push(['E', belt ? t(S.chuteAuto ? 'panel.key.hand' : 'panel.key.auto') : t('key.lever')]);
+      }
+      if (st.type === 'bench') { const bb = S.benchOf(st); if (bb && !bb.asm) P.sub = t('bench.hooks', { n: S.hung(bb).length, cap: S.hookList(bb).length }); if (bb?.asm) { P.sub = t('hud.asm', { a: bb.asm.step, b: bb.asm.list.length }); if (!bb.asm.auto) keys.push(['E', t('key.assemble')]); } }
       if (st.type === 'pegwall' && h && kindOf(h.key).t === 'w') keys.push(['RMB', t('key.hang')]);
       if (st.type === 'rack') keys.push(['T', t('key.tidy')]);
     }
     if (b && !b.asm && h) {
       const k = kindOf(h.key);
-      if (k.t === 'k' && !b.mounted) keys.push(['RMB', t('key.openKit')]);
-      else if (k.t === 'w' && !b.mounted) keys.push(['RMB', t('key.mount')]);
-      else if (k.t === 'm' && b.mounted && !keys.find(x => x[0] === 'RMB')) keys.push(['RMB', fitsMod(b.mounted.key.slice(2), k.id) ? t('key.attach') : t('key.noFit')]);
+      const free = S.freeHook(b) >= 0;
+      if (k.t === 'k') keys.push(['RMB', free ? t('key.openKit') : t('bench.full')]);
+      else if (k.t === 'w') keys.push(['RMB', free ? t('bench.key.hang') + (this.hand.length > 1 ? ' ' + t('bench.holdAll') : '') : t('bench.full')]);
     }
-    if (h && !keys.find(x => x[0] === 'RMB')) keys.push(['RMB', t('key.put')]);
+    if (h && !keys.find(x => x[0] === 'RMB')) keys.push(['RMB', !this.carry && this._caseMagnet() ? t('key.putCase') : t('key.put')]);
     if (h) keys.push(['G', t('key.throw')], ['Q', t('key.pour')]);
     return P;
   }
@@ -228,5 +271,10 @@ export function itemName(t, it) {
   const base = k.t === 'w' ? WEAPONS[k.id].name : k.t === 'k' ? t('kit', { name: WEAPONS[k.id].name }) : k.t === 'm' ? t('mod.' + k.id) : t('ammo', { name: k.name });
   return base + (it.mods?.length ? ' + ' + it.mods.map(m => t('mod.' + m)).join(' + ') : '');
 }
+// Hinweis an der Lochwand: freie, passende Mod-Plätze der Waffe
+function benchSlots(t, it) {
+  const W = WEAPONS[it.key.slice(2)]; if (!W) return '';
+  const free = W.mounts.filter(s => !it.mods.some(m => MODS[m]?.slot === s));
+  return free.length ? t('bench.slots', { name: free.map(s => t('mslot.' + s)).join(', ') }) : t('bench.noSlots');
+}
 export const lineName = (t, l) => itemName(t, { key: l.key, mods: l.mods || [] });
-void MODS;

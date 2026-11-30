@@ -19,6 +19,7 @@ import { pack } from './layout.js';
 import { UPGRADES, ZONES, MODS, fitsMod, needsOf } from './data.js';
 import { itemName } from './interact.js';
 import { getLang } from './i18n.js';
+import { AutoTidy, moving } from './tidy.js';
 
 const UP = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
 const _q = new THREE.Quaternion(), _pv = new THREE.Vector3(), _c = new THREE.Vector3();
@@ -40,11 +41,17 @@ const FB_SPOTS = {
   ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map(i => ['spot_hrack_' + i, [19 + (i - 1) * 3.1, 0, -15.5, 0]])),
 };
 const LABEL_COL = { w: '#2b2d31', k: '#a97a45', m: '#2f5d8a', a: '#5d6b3a' };
+// Start-Etiketten (neues Spiel): häufige Stufe-1-Ware, damit man sofort sieht, was wohin gehört; einige Fächer bleiben frei
+const START_LABELS = {
+  'rack_1:slot_0_0': 'a:a9', 'rack_1:slot_0_1': 'a:a762', 'rack_1:slot_0_2': 'a:a45', 'rack_1:slot_1_0': 'a:a12',
+  'rack_1:slot_1_1': 'm:reddot', 'rack_1:slot_1_2': 'm:comp', 'rack_1:slot_2_0': 'm:vgrip', 'rack_1:slot_2_1': 'm:light',
+  'rack_2:slot_0_0': 'k:kestrel', 'rack_2:slot_0_1': 'k:brute', 'rack_2:slot_0_2': 'w:kestrel', 'rack_2:slot_1_0': 'w:vexp9', 'rack_2:slot_1_1': 'w:duke45',
+};
 
 export class Zones {
   constructor() {
     this.name = 'zones'; this.fences = new Map(); this.anims = []; this.plaques = new Map(); this.placed = []; this.fresh = true;
-    this.h2 = null; this.h2open = false; this.galOn = false; this.texCache = new Map(); this.labKey = ''; this.chk = 0; this.lang = getLang();
+    this.h2 = null; this.h2open = false; this.galOn = false; this.texCache = new Map(); this.labKey = ''; this.chk = 0; this.lang = getLang(); this.auto = new AutoTidy(); this.watch = new Set(); this.tidyT = 0;
   }
   init(app) {
     this.app = app;
@@ -55,7 +62,7 @@ export class Zones {
       secondary: ia => !busy() && this._secondary(ia),
       prompt: (ia, P) => !busy() && this._prompt(ia, P),
     });
-    app.on?.((name, d) => { if (name === 'upgrade') this._onUpgrade(d?.id); });
+    app.on?.((name, d) => { if (name === 'upgrade') this._onUpgrade(d?.id); if (name === 'newGame') this.startLabels(); });
   }
   // ---------- Fächer ----------
   // Fächer werden je Spielschritt einmal berechnet (Personal/Roboter fragen sehr oft); dirty() erzwingt Neuberechnung
@@ -91,7 +98,7 @@ export class Zones {
     const c = _c.copy(it.K.center).applyQuaternion(it.pose.q).add(p).sub(s.p).applyQuaternion(s.qi || s.q.clone().invert());
     return Math.abs(c.x) < s.area.w / 2 + .05 && Math.abs(c.z) < s.area.d / 2 + .08 && c.y > -.05 && c.y < s.area.h + .1;
   }
-  itemsIn(id) { const s = typeof id === 'string' ? this.slot(id) : id; if (!s) return []; return [...this.app.items.map.values()].filter(it => it.state === 'free' && this._inside(s, it)); }
+  itemsIn(id) { const s = typeof id === 'string' ? this.slot(id) : id; if (!s) return []; const T = this.app.tote; return [...this.app.items.map.values()].filter(it => it.state === 'free' && this._inside(s, it) && !T?.holds(it)); }
   stock() {
     const out = {};
     for (const s of this.slots()) for (const it of this.itemsIn(s)) { const k = kindId(it.key, it.mods); out[k] = (out[k] || 0) + 1; }
@@ -324,15 +331,33 @@ export class Zones {
     this.plaques.clear();
     for (const s of this.slots()) {
       if (!s.label) continue;
-      const hr = s.kind === 'hrack', w = hr ? .56 : .3, h = hr ? .13 : .07;
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), this._plaqueMat(s.label));
-      mesh.position.copy(s.p).addScaledVector(s.front, s.area.d / 2 + (hr ? .2 : .07)).addScaledVector(UP, hr ? -.075 : -.045);
+      const hr = s.kind === 'hrack', mat = this._plaqueMat(s.label), img = mat.userData.img, w = hr ? (img ? .6 : .56) : img ? .3 : .3, h = img ? w * 160 / 512 : hr ? .13 : .07;
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+      mesh.position.copy(s.p).addScaledVector(s.front, s.area.d / 2 + (hr ? .2 : .07)).addScaledVector(UP, hr ? -.075 : img ? -.036 : -.045);
       mesh.quaternion.copy(s.st.obj.quaternion); mesh.userData.slot = s.id; mesh.renderOrder = 1;
       app.scene.add(mesh); this.plaques.set(s.id, mesh);
     }
   }
+  startLabels() { for (const [id, k] of Object.entries(START_LABELS)) if (this.slot(id) && !this.slot(id).label) this.labelSlot(id, k); }
+  // Etikett mit Warenbild (app.icons) links und Namen rechts
   _plaqueMat(k) {
     const id = k + '#' + getLang(); if (this.texCache.has(id)) return this.texCache.get(id);
+    const icon = this.app.icons?.canvas(k);
+    if (icon) {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 160; const g = c.getContext('2d');
+      g.fillStyle = '#f7f5ef'; g.fillRect(0, 0, 512, 160);
+      const gr = g.createRadialGradient(92, 84, 10, 92, 84, 86); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#e4e0d4'); g.fillStyle = gr; g.fillRect(18, 8, 148, 144);
+      g.fillStyle = 'rgba(0,0,0,.13)'; g.beginPath(); g.ellipse(92, 132, 58, 9, 0, 0, Math.PI * 2); g.fill();
+      g.drawImage(icon, 20, 10, 140, 140);
+      g.fillStyle = LABEL_COL[k[0]] || '#444'; g.fillRect(0, 0, 14, 160);
+      g.strokeStyle = '#1d1e21'; g.lineWidth = 6; g.strokeRect(3, 3, 506, 154); g.beginPath(); g.moveTo(170, 6); g.lineTo(170, 154); g.lineWidth = 3; g.stroke();
+      const name = this.kindName(k), [a, ...rest] = name.split(' + ');
+      g.fillStyle = '#141518'; g.textBaseline = 'middle'; g.textAlign = 'left';
+      fitText(g, a, 'bold', 58, 322); g.fillText(a, 184, rest.length ? 58 : 80);
+      if (rest.length) { const r = '+ ' + rest.join(' + '); fitText(g, r, '600', 36, 322); g.fillStyle = '#2f5d8a'; g.fillText(r, 184, 112); }
+      const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
+      const m = new THREE.MeshStandardMaterial({ map: tx, roughness: .7, polygonOffset: true, polygonOffsetFactor: -2 }); m.userData.img = true; this.texCache.set(id, m); return m;
+    }
     const c = document.createElement('canvas'); c.width = 512; c.height = 120; const g = c.getContext('2d');
     g.fillStyle = '#f7f5ef'; g.fillRect(0, 0, 512, 120); g.fillStyle = LABEL_COL[k[0]] || '#444'; g.fillRect(0, 0, 26, 120);
     g.strokeStyle = '#1d1e21'; g.lineWidth = 6; g.strokeRect(3, 3, 506, 114);
@@ -352,7 +377,7 @@ export class Zones {
   }
   _keyTidy(ia) {
     const s = this._slotAtTarget(ia); if (!s || s.kind !== 'hrack') return false;
-    const its = this.itemsIn(s); if (its.length) { this.app.stations.lay(s.q, s.p, s.area, its); this.app.audio?.play('tidy'); }
+    const its = this.itemsIn(s); if (its.length) { this.app.stations.lay(s.q, s.p, s.area, its); this.auto.mark(s.id, its); this.app.audio?.play('tidy'); }
     return true;
   }
 
@@ -436,6 +461,27 @@ export class Zones {
     }
     this.anims = this.anims.filter(a => !a.done);
     this.chk += dt; if (this.chk > .4) { this.chk = 0; this._syncLabels(); this._langCheck(); }
+    if ((this.tidyT += dt) >= .25) { this._autoTidy(this.tidyT); this.tidyT = 0; }
+  }
+  // Regalfach automatisch einräumen: Fächer mit wacher Ware beobachten, nach Ruhe einmal sortieren (tidy.js)
+  _autoTidy(dt) {
+    const app = this.app, slots = this.slots(), veh = !!(app.vehicles?.drive || app.vehicles?.push);
+    for (const it of app.items.map.values()) {
+      if (it.state !== 'free' || !it.body || it.body.isSleeping()) continue;
+      for (const s of slots) if (this._inside(s, it)) { this.watch.add(s.id); break; }
+    }
+    for (const id of this.watch) {
+      const s = this.slot(id); if (!s) { this.watch.delete(id); continue; }
+      if (s.kind === 'hrack' && veh) continue;
+      const its = this.itemsIn(s);
+      this.auto.step(id, its, dt, list => {
+        if (list.some(it => app.automation?.busyIt?.has(it.id) || app.staff?.res?.has('i' + it.id))) return false;
+        if (pack(list.map(it => it.key), s.area).top > s.area.h + .02) return true;   // zu voll → nicht umschichten
+        app.stations.lay(s.q, s.p, s.area, list); app.audio?.play('tidy', { vol: .4 });
+      });
+      const e = this.auto.m.get(id);
+      if (!its.length || (e && e.sig === e.seen && !its.some(moving))) this.watch.delete(id);
+    }
   }
   _langCheck() {
     if (getLang() === this.lang) return; this.lang = getLang();
@@ -452,7 +498,7 @@ export class Zones {
     for (const st of this.placed) this._unplace(st);
     this.placed = [];
     for (const m of this.plaques.values()) app.scene.remove(m);
-    this.plaques.clear(); this.labKey = '';
+    this.plaques.clear(); this.labKey = ''; this.auto.clear(); this.watch.clear();
     if (this.h2) { this._setGallery(false); this._setHall2(false, false); }
     this.fresh = true;
   }

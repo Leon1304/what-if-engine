@@ -3,17 +3,18 @@
 // Schlüssel wie in data.js: 'w:falcon', 'k:falcon', 'm:reddot', 'a:a9'.
 import { footprint, CRATE_IN } from './data.js';
 
-const GAP = .014;
+const GAP = .02;   // Luft zwischen Teilen (verhindert Ineinanderstecken nach dem Einräumen)
 export function jit(i, k = 0) { let h = (i * 374761393 + k * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; h ^= h >>> 16; return ((h >>> 0) % 10000) / 10000 - .5; }
 
 // Gemischte Ware: gleiche Arten zusammen, große zuerst; Reihen quer, dann nach hinten, dann Lagen.
-const AREA = k => { const f = footprint(k); return -f.fx * f.fz; };
-export function pack(keys, area = CRATE_IN) {
-  const idx = keys.map((k, i) => i).sort((a, b) => (AREA(keys[a]) - AREA(keys[b])) || (keys[a] < keys[b] ? -1 : keys[a] > keys[b] ? 1 : a - b));
+// sizes (optional): echte Maße je Teil [{fx, fz, fh}] aus dem Modell – sonst Tabellenwerte aus data.js
+export function pack(keys, area = CRATE_IN, sizes = null) {
+  const FP = i => sizes?.[i] || footprint(keys[i]), AREA = i => { const f = FP(i); return -f.fx * f.fz; };
+  const idx = keys.map((k, i) => i).sort((a, b) => (AREA(a) - AREA(b)) || (keys[a] < keys[b] ? -1 : keys[a] > keys[b] ? 1 : a - b));
   const out = new Array(keys.length);
   let x = 0, z = 0, y = 0, rowD = 0, layH = 0;
   for (const i of idx) {
-    let f = footprint(keys[i]), rot = 0;
+    let f = FP(i), rot = 0;
     if (f.fx > area.w + 1e-6 && f.fx <= area.d) { f = { fx: f.fz, fz: f.fx, fh: f.fh }; rot = 1; }   // quer passt nicht → längs drehen
     if (f.fx > area.w + 1e-6 || f.fz > area.d + 1e-6) { out[i] = { x: 0, z: 0, y, ry: 0, side: false, over: true }; y = Infinity; continue; }   // passt gar nicht
     if (x + f.fx > area.w + 1e-6) { x = 0; z += rowD + GAP; rowD = 0; }

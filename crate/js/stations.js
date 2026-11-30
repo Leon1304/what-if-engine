@@ -21,16 +21,20 @@ export class Stations {
   constructor(app) {
     this.app = app; this.benches = []; this.trucks = []; this.chuteQueue = []; this.dropT = 0; this.flap = 0; this.walls = []; this.range = null;
     this.safe = null; this.cashShown = 0; this.goldShown = 0; this.neon = null; this.desk = null; this.chute = null; this.packs = []; this.racks = [];
+    this.panel = null; this.chuteAuto = true; this.lever = { f: 0, hold: 0, busy: false, act: null };   // Schaltpult am Schacht
   }
   // Aufstellen nach Ausbaustand (mehrfach aufrufbar)
   refresh() {
     const { world: W, eco } = this.app;
     for (let i = 1; i <= eco.rackCount(); i++) { const s = W.place('rack', 'p_rack', 'spot_rack_' + i, i - 1); if (s && !this.racks.includes(s)) this.racks.push(s); }
-    for (let i = 1; i <= eco.benchCount(); i++) { const s = W.place('bench', 'p_bench', 'spot_bench_' + i, i - 1); if (s && !this.benches.find(b => b.st === s)) this.benches.push({ st: s, asm: null, mounted: null, idx: i - 1 }); }
-    for (let i = 1; i <= eco.packCount(); i++) { const s = W.place('pack', 'p_pack', 'spot_pack_' + i, i - 1); if (s && !this.packs.includes(s)) this.packs.push(s); }
+    // Werkbank: neue p_workbench (Lochwand mit 6 Haken), sonst alte p_bench; Packplatz: niedriger p_packlow, sonst Kiste auf Palette neben p_pack
+    for (let i = 1; i <= eco.benchCount(); i++) { const s = W.place('bench', A.has('p_workbench') ? 'p_workbench' : 'p_bench', 'spot_bench_' + i, i - 1); if (s && !this.benches.find(b => b.st === s)) this.benches.push(this._newBench(s, i - 1)); }
+    for (let i = 1; i <= eco.packCount(); i++) { const s = W.place('pack', A.has('p_packlow') ? 'p_packlow' : 'p_pack', 'spot_pack_' + i, i - 1); if (s && !this.packs.includes(s)) { this._lowCase(s); this.packs.push(s); } }
+    if (!this.decor) this._decor();
     for (let i = 1; i <= eco.wallCount(); i++) { const s = W.place('pegwall', 'p_pegwall', 'spot_pegwall_' + i, i - 1); if (s && !this.walls.find(w => w.st === s)) this.walls.push({ st: s, hooks: [] }); }
     if (!this.desk) this.desk = W.place('desk', 'p_desk', 'spot_desk');
     if (!this.chute) { this.chute = W.place('chute', 'p_chute', 'spot_chute'); }
+    if (!this.panel) this._placePanel();
     if (!this.safe) { this.safe = { st: W.place('safe', 'p_safe', 'spot_safe'), open: 0 }; this._safeVisual(); }
     if (eco.has('range') && !this.range) this.range = { st: W.place('range', 'p_range', 'spot_range'), holes: [], score: 0 };
     if (eco.has('neon') && !this.neon) { this.neon = W.place('neon', 'p_neon', 'spot_neon'); const L = this.neonLight = new THREE.PointLight('#ff5a3c', 6, 9, 1.8); L.position.copy(W.spots.spot_neon.p); this.app.scene.add(L); }
@@ -56,6 +60,7 @@ export class Stations {
     }
     this.racks = []; this.benches = []; this.packs = []; this.walls = []; this.range = null; this.neon = null; this.neonLight = null;
     this.chuteQueue = []; this.dropping = false; this.cashShown = 0; this.goldShown = 0;
+    this.chuteAuto = true; this.lever = { f: 0, hold: 0, busy: false, act: null };
     if (this.safe?.cash) for (const box of [this.safe.cash, this.safe.gold]) if (box) for (const im of box.ims) im.count = 0;
   }
   // ---------- Werkbank ----------
@@ -106,32 +111,99 @@ export class Stations {
   finishKit(b, wid, grp) {
     if (grp) this.app.scene.remove(grp);
     b.asm = null;
-    const it = this.app.items.create('w:' + wid), mp = this.mountPose(b, it.K);
-    this.app.items.fixed(it, mp.p, mp.q, 'mount', { bench: b.idx });
-    b.mounted = it; this.app.eco.noteBuilt(); this.app.audio?.play('done');
+    const it = this.app.items.create('w:' + wid);
+    // fertige Waffe hängt sich an den nächsten freien Haken (sonst bleibt sie auf der Ablage liegen)
+    if (!this.hangOn(b, it, -1, true)) { const out = this.app.world.markWorld(b.st, 'm_out'); this.app.items.free(it, out.p.clone().add(new THREE.Vector3(0, .2, 0)), restQuat(it.key, 0)); }
+    this.app.eco.noteBuilt(); this.app.audio?.play('done');
     this.app.ui?.toast(this.app.t('toast.built', { name: WEAPONS[wid].name }), 'good');
     this.app.events?.('built', { wid });
   }
-  mount(b, it) {
-    const mp = this.mountPose(b, it.K); this.app.items.fixed(it, mp.p, mp.q, 'mount', { bench: b.idx }); b.mounted = it; this.app.audio?.play('clack');
+  // ---------- Lochwand der Werkbank: Haken hang[0..n] (Marken m_hang_*, sonst Raster) ----------
+  _newBench(st, idx) {
+    const b = { st, asm: null, idx, hang: [] }, S = this;
+    // Verträglichkeit: b.mounted = erste hängende Waffe (Personal, Tutorial, Tests); Zuweisung hängt auf
+    Object.defineProperty(b, 'mounted', { get: () => S.hung(b)[0] || null, set: v => { if (v && !S.isHung(b, v)) S.hangOn(b, v); }, enumerable: false });
+    return b;
   }
-  // Mod an die eingespannte Waffe; gibt true zurück, wenn verbraucht
-  attachMod(b, modIt) {
-    const w = b.mounted; if (!w) return false;
+  // Haken-Posen lokal zur Werkbank: [{p, q, c}] (c = Marke ist Waffenmitte; sonst Wandoberfläche)
+  hookList(b) {
+    if (b.hooks) return b.hooks;
+    const mk = Object.keys(b.st.marks).filter(n => /^m_hang_\d+$/.test(n)).sort((x, y) => +x.split('_')[2] - +y.split('_')[2]);
+    if (mk.length) b.hooks = mk.map(n => ({ p: b.st.marks[n].p.clone(), q: b.st.marks[n].q.clone(), c: true }));
+    else {   // Ersatz: 2 Spalten × 3 Reihen auf der Rückwand der alten Werkbank
+      b.hooks = [];
+      for (let r = 0; r < 3; r++) for (const x of [-.5, .5]) b.hooks.push({ p: new THREE.Vector3(x, 1.86 - r * .3, -.33), q: new THREE.Quaternion(), c: false });
+    }
+    return b.hooks;
+  }
+  isHung(b, it) { return !!it && it.state === 'mount' && it.ref?.bench === b.idx && this.app.items.map.get(it.id) === it && b.hang[it.ref.hang ?? 0] === it; }
+  hung(b) { const out = []; for (let h = 0; h < this.hookList(b).length; h++) { const it = b.hang[h]; if (it && this.isHung(b, it)) out.push(it); else b.hang[h] = null; } return out; }
+  freeHook(b) { this.hung(b); return this.hookList(b).findIndex((x, h) => !b.hang[h]); }
+  hookPose(b, h, K, out = { p: new THREE.Vector3(), q: new THREE.Quaternion() }) {
+    const hk = this.hookList(b)[h], m = b.st.obj; m.updateMatrixWorld(true);
+    out.q.copy(m.quaternion).multiply(hk.q);
+    const off = new THREE.Vector3(-K.center.x, -K.center.y, hk.c ? -K.center.z : .02 + K.size.z / 2 - K.center.z).applyQuaternion(out.q);
+    out.p.copy(hk.p).applyMatrix4(m.matrixWorld).add(off); return out;
+  }
+  // Waffe an Haken h (−1 = nächster freie); false, wenn alles belegt
+  hangOn(b, it, h = -1, quiet = false) {
+    if (h < 0 || h >= this.hookList(b).length || (b.hang[h] && b.hang[h] !== it && this.isHung(b, b.hang[h]))) h = this.freeHook(b);
+    if (h < 0) { if (!quiet) { this.app.ui?.toast(this.app.t('bench.full'), 'bad'); this.app.audio?.play('deny'); } return false; }
+    this.unhang(it);
+    const mp = this.hookPose(b, h, it.K); this.app.items.fixed(it, mp.p, mp.q, 'mount', { bench: b.idx, hang: h }); b.hang[h] = it;
+    if (!quiet) this.app.audio?.play('clack');
+    return true;
+  }
+  unhang(it) { for (const b of this.benches) for (let h = 0; h < b.hang.length; h++) if (b.hang[h] === it) b.hang[h] = null; }
+  // nach dem Laden: hängende Waffen aus ihren ref wieder an die Haken (alte Stände ohne hang → Haken 0)
+  rehang() {
+    for (const b of this.benches) b.hang = [];
+    for (const it of [...this.app.items.map.values()]) {
+      if (it.state !== 'mount') continue;
+      const b = this.benches[it.ref?.bench] || this.benches[0];
+      if (!b || !this.hangOn(b, it, it.ref?.hang ?? 0, true)) this.app.items.free(it, it.pose.p.clone().add(new THREE.Vector3(0, .3, .4)), it.pose.q.clone());
+    }
+  }
+  mount(b, it) { return this.hangOn(b, it); }
+  // Mod an eine hängende Waffe (w, sonst die erste); true = Mod verbraucht
+  attachMod(b, modIt, w = this.hung(b)[0]) {
+    if (!w) return false;
     const wid = w.key.slice(2), mid = modIt.key.slice(2);
     if (!fitsMod(wid, mid)) { this.app.ui?.toast(this.app.t('toast.modNoFit', { mod: MODS[mid].name, gun: WEAPONS[wid].name }), 'bad'); this.app.audio?.play('deny'); return false; }
     const slot = MODS[mid].slot, old = w.mods.find(m => MODS[m].slot === slot);
-    const mods = w.mods.filter(m => m !== old).concat(mid);
-    this.app.items.remodel(w, mods); this.mount(b, w);
+    const mods = w.mods.filter(m => m !== old).concat(mid), h = w.ref?.hang ?? -1;
+    this.app.items.remodel(w, mods); this.hangOn(b, w, h, true);
     if (old) this._dropOnBench(b, 'm:' + old);
     this.app.eco.noteModded(); this.app.audio?.play('click');
     this.app.events?.('modded', { wid, mid });
     return true;
   }
-  removeMod(b) {
-    const w = b.mounted; if (!w || !w.mods.length) return false;
-    const last = w.mods[w.mods.length - 1];
-    this.app.items.remodel(w, w.mods.slice(0, -1)); this.mount(b, w); this._dropOnBench(b, 'm:' + last); return true;
+  removeMod(b, w = this.hung(b)[0]) {
+    if (!w || !w.mods.length) return false;
+    const last = w.mods[w.mods.length - 1], h = w.ref?.hang ?? -1;
+    this.app.items.remodel(w, w.mods.slice(0, -1)); this.hangOn(b, w, h, true); this._dropOnBench(b, 'm:' + last); this.app.audio?.play('click'); return true;
+  }
+  // ---------- Packplatz ohne p_packlow: Kiste auf flacher Palette neben dem Tisch (m_case umsetzen) ----------
+  _lowCase(st) {
+    if (st.name === 'p_packlow' || st.lowPal) return;
+    const g = new THREE.Group(), wood = A.flatMat('fb_pallet', 0x9a7a52, .85), H = .144;
+    const add = (x, y, z, w, h, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wood); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; g.add(m); };
+    for (const z of [-.4, 0, .4]) add(0, .05, z, 1.4, .1, .12);                        // Kufen
+    for (let i = 0; i < 7; i++) add(-.6 + i * .2, .122, 0, .14, .044, .96);            // Deckbretter
+    const lp = new THREE.Vector3(-1.5, 0, .05); g.position.copy(lp); st.obj.add(g); st.lowPal = g;
+    st.cols.push(...this.app.phys.addStatic([{ c: [lp.x, H / 2, lp.z], h: [.7, H / 2, .48], q: [0, 0, 0, 1] }], st.obj, st));
+    st.marks.m_case = { p: new THREE.Vector3(lp.x, H, lp.z), q: new THREE.Quaternion(), ud: {} };
+  }
+  // ---------- Deko (decor.glb, Welt-Koordinaten): statisch + bis zu 4 Lichter ----------
+  _decor() {
+    const r = A.tpl('decor'); this.decor = { grp: null, lights: [] }; if (!r) return;
+    const grp = A.staticGroup('decor'); this.app.scene.add(grp); grp.updateMatrixWorld(true); this.decor.grp = grp;
+    this.app.phys.addStatic(A.colBoxes(r), grp, { type: 'wall' });
+    let n = 0;
+    for (const [name, m] of Object.entries(A.marks(r))) {
+      if (!name.startsWith('light_') || n >= 4) continue;
+      const L = new THREE.PointLight(m.ud?.color || '#ffd9a0', 6 * Math.min(3, +(m.ud?.power || 1) / 30 || 1), 9, 1.8); L.position.copy(m.p); this.app.scene.add(L); this.decor.lights.push(L); n++;
+    }
   }
   _dropOnBench(b, key) {
     const out = this.app.world.markWorld(b.st, 'm_out'), it = this.app.items.create(key);
@@ -156,12 +228,14 @@ export class Stations {
   }
   // Ware in einen Bereich legen (Kiste, Fach): q = Lage des Bereichs, floor = Mitte Boden, area = {w, d, h}
   lay(q, floor, area, its) {
-    const P = pack(its.map(it => it.key), area);
+    // echte Modellmaße (abgelegte Lage) statt Tabellenwerte → keine Überlappung
+    const sizes = its.map(it => { const f = it.K.size; return kindOf(it.key).rest === 'side' ? { fx: f.x, fz: f.y, fh: f.z } : { fx: f.x, fz: f.z, fh: f.y }; });
+    const P = pack(its.map(it => it.key), area, sizes);
     its.forEach((it, i) => {
       const ps = P.poses[i]; if (!ps) return;
       const qq = q.clone().multiply(restQuat(it.key, ps.ry)), f = it.K.size, hh = (kindOf(it.key).rest === 'side' ? f.z : f.y) / 2;
       const y = Number.isFinite(ps.y) ? Math.min(ps.y, area.h - .05) : area.h - .05;
-      const p = new THREE.Vector3(ps.x, y + hh + .004, ps.z).applyQuaternion(q).add(floor).sub(it.K.center.clone().applyQuaternion(qq));
+      const p = new THREE.Vector3(ps.x, y + hh + .006, ps.z).applyQuaternion(q).add(floor).sub(it.K.center.clone().applyQuaternion(qq));
       this.app.items.free(it, p, qq, { sleep: true });
     });
   }
@@ -186,7 +260,8 @@ export class Stations {
   _updateChute(dt) {
     const want = this.dropping ? 1 : 0; this.flap += (want - this.flap) * Math.min(1, dt * 6);
     const fl = this.chute?.parts?.flap; if (fl) fl.quaternion.copy(fl.userData.rest).multiply(_q.setFromAxisAngle(X, -this.flap * 1.2));
-    if (this.app.automation?.feedChute?.(dt)) return;   // Förderband: Ware fällt einzeln auf den Bandanfang (automation.js)
+    const hold = this.app.automation?.belt && !this.chuteAuto && !this.dropping;   // Pult auf „Hand“: Ware wartet im Schacht wie ohne Band
+    if (!hold && this.app.automation?.feedChute?.(dt)) return;   // Förderband: Ware fällt einzeln auf den Bandanfang (automation.js)
     if (!this.dropping) return;
     this.dropT += dt;
     const drop = this.app.world.markWorld(this.chute, 'm_drop');
@@ -200,6 +275,54 @@ export class Stations {
     }
     if (!this.chuteQueue.length) { this.dropping = false; this.app.events?.('delivered'); }
   }
+  // ---------- Schaltpult am Schacht (p_chute_panel, Teile lever + lamp) ----------
+  _placePanel() {
+    const W = this.app.world;
+    if (!W.spots.spot_chute_panel) {   // hall.glb ohne Marke: vor dem Südgeländer der Abladefläche, relativ zum Schacht
+      const c = W.spots.spot_chute || W.spots.spot_pad; if (!c) return;
+      W.spots.spot_chute_panel = { p: new THREE.Vector3(c.p.x + 1.45, 0, c.p.z + 3.55), q: new THREE.Quaternion().setFromAxisAngle(UP, -.2), ud: {} };
+    }
+    const st = this.panel = W.place('chutepanel', 'p_chute_panel', 'spot_chute_panel'); if (!st) return;
+    this.leverPull = +(A.partNodes('p_chute_panel').lever?.userData?.pull ?? 1.05);
+    this.lampMats = {};   // eigene Materialkopien, damit nur diese Signalsäule leuchtet
+    st.parts.lamp?.traverse(o => { if (o.isMesh && /^prop_sig_[gy]$/.test(o.material.name)) { o.material = o.material.clone(); o.material.userData.base = o.material.color.clone(); this.lampMats[o.material.name.slice(-1)] = o.material; } });
+  }
+  // E am Pult. Ohne Band: Hebel ziehen (runter 0,4 s, unten Schacht freigeben, Feder zieht ihn zurück).
+  // Mit Förderband: Hebel umlegen Automatik ↔ Hand (unten eingerastet = Hand, Ware wartet im Schacht).
+  pullLever() {
+    const L = this.lever; if (!this.panel) return { ok: false, err: 'none' };
+    if (L.busy) return { ok: false, err: 'busy' };
+    L.busy = true; this.app.audio?.play('ratchet');
+    if (this.app.automation?.belt) {
+      this.chuteAuto = !this.chuteAuto; L.act = 'mode'; this.app.events?.('lever', { mode: this.chuteAuto ? 'auto' : 'hand' });
+      return { ok: true, mode: this.chuteAuto ? 'auto' : 'hand' };
+    }
+    const can = this.chuteQueue.length > 0 && !this.dropping;
+    L.hold = .55; L.act = can ? 'release' : null;
+    return { ok: can, err: can ? null : this.dropping ? 'dropping' : 'empty' };
+  }
+  _updatePanel(dt) {
+    const st = this.panel; if (!st) return;
+    const L = this.lever, belt = !!this.app.automation?.belt, latched = belt && !this.chuteAuto;
+    L.hold = Math.max(0, L.hold - dt);
+    const goal = L.hold > 0 || latched ? 1 : 0, f0 = L.f;
+    L.f = goal >= L.f ? Math.min(goal, L.f + dt / .4) : Math.max(goal, L.f - dt / .4);
+    if (f0 < 1 && L.f >= 1) {   // unten angekommen
+      if (L.act === 'release') { if (this.releaseChute()) this.app.events?.('lever'); } else this.app.audio?.play('clunk');
+      L.act = null;
+    }
+    if (f0 > 0 && L.f <= 0) this.app.audio?.play('lever_up');
+    if (L.f === goal && L.hold <= 0) L.busy = false;
+    const lv = st.parts.lever; if (lv) lv.quaternion.copy(lv.userData.rest).multiply(_q.setFromAxisAngle(X, this.leverPull * ease(L.f)));
+    // Signalsäule: grün blinkt = Lieferung wartet · gelb = Lieferung läuft · grün an = Automatik (Band) bereit · aus = leer
+    const blink = Math.sin(this.app.time * 7) > 0;
+    const y = this.dropping ? 1 : 0, g = y ? 0 : this.chuteQueue.length && (!belt || !this.chuteAuto) ? (blink ? 1 : 0) : belt && this.chuteAuto ? .6 : 0;
+    for (const [k, v] of [['g', g], ['y', y]]) {
+      const m = this.lampMats?.[k]; if (!m || m.userData.v === v) continue;
+      m.userData.v = v; m.emissive.copy(m.userData.base); m.emissiveIntensity = v * 2.8; m.color.copy(m.userData.base).multiplyScalar(.3 + .7 * v);
+    }
+  }
+  panelState() { return { auto: this.chuteAuto, lever: this.lever.f, busy: this.lever.busy, lamp: { g: this.lampMats?.g?.userData.v ?? 0, y: this.lampMats?.y?.userData.v ?? 0 } }; }
   // ---------- Tresor: Geldbündel/Goldbarren je nach Kontostand ----------
   _safeVisual() {
     const s = this.safe; if (!s?.st) return;
@@ -343,20 +466,22 @@ export class Stations {
   }
   update(dt) {
     for (const b of this.benches) this._updateBench(b, dt);
-    this._updateChute(dt); this._updateSafe(dt); this._updateTrucks(dt);
+    this._updateChute(dt); this._updatePanel(dt); this._updateSafe(dt); this._updateTrucks(dt);
     if (this.range?.st.parts.target) { const t = this.range.st.parts.target; t.userData.wob = Math.max(0, (t.userData.wob || 0) - dt * 2.5); t.quaternion.copy(t.userData.rest).multiply(_q.setFromAxisAngle(X, Math.sin(t.userData.wob * 18) * t.userData.wob * .12)); }
   }
   save() {
     return {
       chute: this.chuteQueue.slice(),
-      benches: this.benches.map(b => ({ asm: b.asm ? { wid: b.asm.wid } : null, mounted: b.mounted?.id ?? null })),
+      benches: this.benches.map(b => ({ asm: b.asm ? { wid: b.asm.wid } : null, hang: this.hung(b).map(it => it.id) })),
       range: this.range ? this.range.score : 0,
+      chuteAuto: this.chuteAuto,
     };
   }
   load(d) {
     if (!d) return;
-    this.chuteQueue = d.chute || [];
-    (d.benches || []).forEach((bd, i) => { const b = this.benches[i]; if (!b) return; if (bd.asm) this.startKit(b, bd.asm.wid); if (bd.mounted != null) b.mounted = this.app.items.map.get(bd.mounted) || null; });
+    this.chuteQueue = d.chute || []; this.chuteAuto = d.chuteAuto !== false;
+    (d.benches || []).forEach((bd, i) => { const b = this.benches[i]; if (!b) return; if (bd.asm) this.startKit(b, bd.asm.wid); });
+    this.rehang();   // Waffen an der Lochwand (auch alte Stände mit nur einer Waffe im Schraubstock)
     if (this.range) this.range.score = d.range || 0;
   }
 }
