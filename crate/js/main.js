@@ -1,0 +1,175 @@
+// Crate & Caliber – Start, Spielschleife, Ereignisse, Speichern/Laden.
+// app (global als window.__cc für Tests) bündelt alles: renderer, scene, camera, phys, world, items, cases, stations, eco, player, interact, ui, audio, fx, t.
+// Schnittstelle für ui.js: app.acceptOffer(id) · app.order(cart) · app.buyUpgrade(id) · app.dispatchTruck(i) · app.save(slot) · app.load(slot) · app.newGame()
+//   app.pause(bool) · app.settings (sens, vol, quality, lang) · app.applySettings() · app.events(name, data) (Tutorial/Statistik hängen sich hier ein)
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import * as A from './assets.js';
+import { Physics } from './physics.js';
+import { World } from './world.js';
+import { Items } from './items.js';
+import { Cases } from './cases.js';
+import { Stations } from './stations.js';
+import { Player } from './player.js';
+import { Interact } from './interact.js';
+import { Economy } from './economy.js';
+import { FX } from './fx.js';
+import { t, setLang, getLang } from './i18n.js';
+import * as SAVE from './save.js';
+import { UI } from './ui.js';
+import { Audio } from './audio.js';
+import { SAVE_VERSION } from './data.js';
+
+const app = window.__cc = { t, setLang, getLang, paused: true, time: 0, listeners: [] };
+app.settings = Object.assign({ sens: 1, vol: .8, music: .4, quality: 'high', fov: 72 }, SAVE.loadSettings());
+
+// ---------- Renderer ----------
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.05; renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(app.settings.fov, innerWidth / innerHeight, .03, 600);
+scene.add(camera);
+Object.assign(app, { renderer, scene, camera });
+let composer = null, gtao = null;
+function setupPost() {
+  composer = null; gtao = null;
+  if (app.settings.quality === 'low') return;
+  composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera));
+  if (app.settings.quality === 'high') { gtao = new GTAOPass(scene, camera, innerWidth, innerHeight); gtao.updateGtaoMaterial({ radius: .45, distanceExponent: 1.4, thickness: 1, scale: 1.15 }); gtao.blendIntensity = .9; composer.addPass(gtao); }
+  composer.addPass(new OutputPass());
+}
+app.applySettings = () => {
+  camera.fov = app.settings.fov; camera.updateProjectionMatrix();
+  if (app.player) app.player.sens = app.settings.sens;
+  renderer.setPixelRatio(app.settings.quality === 'low' ? 1 : Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = app.settings.quality !== 'low';
+  if (app.world?.sun) { const s = app.settings.quality === 'high' ? 4096 : 2048; if (app.world.sun.shadow.mapSize.x !== s) { app.world.sun.shadow.mapSize.set(s, s); app.world.sun.shadow.map?.dispose(); app.world.sun.shadow.map = null; } }
+  app.audio?.setVolume(app.settings.vol, app.settings.music);
+  setupPost(); SAVE.saveSettings(app.settings);
+};
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); composer?.setSize(innerWidth, innerHeight); });
+
+// ---------- Ereignisse (Tutorial, Statistik, UI) ----------
+app.events = (name, data) => { for (const f of app.listeners) try { f(name, data); } catch (e) { console.error(e); } };
+app.on = f => app.listeners.push(f);
+
+// ---------- Aktionen für die Oberfläche ----------
+app.freePack = () => {
+  // freier Packplatz = keine offene/versiegelte Kiste auf dessen Fläche
+  for (let i = 0; i < app.stations.packs.length; i++) {
+    const st = app.stations.packs[i], m = app.world.markWorld(st, 'm_case');
+    const busy = app.cases.all().some(C => C.state === 'world' && !C.carried && C.obj.position.distanceTo(m.p) < .9);
+    if (!busy) return i;
+  }
+  return -1;
+};
+app.acceptOffer = id => {
+  const i = app.freePack(); if (i < 0) return { ok: false, err: 'noStation' };
+  const r = app.eco.accept(id, i); if (!r.ok) return r;
+  const st = app.stations.packs[i], m = app.world.markWorld(st, 'm_case');
+  app.cases.create(r.contract.id, m.p.clone().add(new THREE.Vector3(0, .02, .14).applyQuaternion(m.q)), m.q.clone());   // etwas nach vorn: Deckel schwingt frei
+  app.audio?.play('ui_ok'); app.events('accept', { contract: r.contract }); return r;
+};
+app.order = cart => { const r = app.eco.order(cart); if (r.ok) { app.audio?.play('cash_out'); app.events('order', r.order); } return r; };
+app.buyUpgrade = id => { const r = app.eco.buyUpgrade(id); if (r.ok) { app.stations.refresh(); app.audio?.play('upgrade'); app.events('upgrade', { id }); } return r; };
+app.dispatchTruck = i => { const T = app.stations.trucks[i]; return T ? app.stations.dispatch(T) : { ok: false }; };
+app.cancelContract = cid => { const C = app.cases.ofContract(cid); if (C && C.sealed) return { ok: false, err: 'sealed' };
+  if (C) { for (const it of app.cases.itemsIn(C)) { const p = it.pose.p.clone(); p.y += .2; } app.cases.remove(C); } return app.eco.cancel(cid); };
+
+// ---------- Spielstand ----------
+function snapshot() {
+  return { v: SAVE_VERSION, at: Date.now(), eco: app.eco.S, items: app.items.save(), cases: app.cases.save(), st: app.stations.save(),
+    player: { p: app.player.pos.toArray().map(v => +v.toFixed(3)), yaw: +app.player.yaw.toFixed(3) } };
+}
+app.save = (slot = app.slot || 'auto') => { if (!app.eco) return false; const ok = SAVE.write(slot, snapshot()); if (ok) app.slot = slot; app.events('saved', { slot }); return ok; };
+app.exportSave = () => SAVE.download(snapshot());
+function restore(d) {
+  app.eco = new Economy(d?.eco);
+  app.stations.refresh();
+  if (!d) return;
+  const handIds = [];
+  for (const s of d.items || []) {
+    const it = app.items.create(s.key, s.mods || [], s.id), p = new THREE.Vector3().fromArray(s.p), q = new THREE.Quaternion().fromArray(s.q);
+    if (s.s === 'free') app.items.free(it, p, q, { sleep: true });
+    else if (s.s === 'mount' || s.s === 'display') app.items.fixed(it, p, q, s.s, s.ref);
+    else if (s.s === 'hand') { app.items.stash(it, 'hand'); handIds.push(it); }
+    else app.items.remove(it);
+  }
+  for (const c of d.cases || []) {
+    if (!app.eco.contract(c.cid)) continue;
+    const p = new THREE.Vector3().fromArray(c.p), q = new THREE.Quaternion().fromArray(c.q);
+    if (c.carried) { p.copy(new THREE.Vector3().fromArray(d.player?.p || [0, 0, 0])).add(new THREE.Vector3(.8, .1, 0)); q.identity(); }
+    app.cases.create(c.cid, p, q, { id: c.id, sealed: c.sealed, contents: c.contents });
+  }
+  app.stations.load(d.st);
+  for (const b of app.stations.benches) if (!b.mounted) b.mounted = [...app.items.map.values()].find(it => it.state === 'mount' && it.ref?.bench === b.idx) || null;
+  app.interact.hand = handIds; app.interact._view();
+  if (d.player) app.player.spawn(new THREE.Vector3().fromArray(d.player.p), d.player.yaw);
+}
+function clearWorld() {
+  for (const it of [...app.items.map.values()]) app.items.remove(it);
+  for (const C of app.cases.all()) app.cases.remove(C);
+  app.interact.hand = []; app.interact.carry = null; app.interact._view();
+  for (const b of app.stations.benches) { if (b.asm?.grp) scene.remove(b.asm.grp); b.asm = null; b.mounted = null; }
+  app.stations.chuteQueue = []; app.stations.dropping = false;
+}
+app.newGame = () => {
+  clearWorld(); restore(null);
+  const sp = app.world.spawnPose(); app.player.spawn(sp.p, sp.yaw); app.slot = 'auto';
+  app.events('newGame'); app.save('auto');
+};
+app.load = slot => { const d = SAVE.read(slot); if (!d) return false; clearWorld(); restore(d); app.slot = slot; app.events('loaded', { slot }); return true; };
+app.importSave = async file => { const d = await SAVE.fromFile(file); if (!d) return false; clearWorld(); restore(d); app.slot = 'auto'; app.save('auto'); return true; };
+app.hasSave = slot => !!SAVE.read(slot);
+app.pause = p => { app.paused = p; if (p) app.player?.unlock(); };
+
+// ---------- Ereignisse der Wirtschaft ----------
+function onEco(ev) {
+  if (ev.type === 'delivery') { app.stations.queueDelivery(ev.order); app.ui?.toast(t('toast.delivery'), 'info'); app.audio?.play('bell'); app.events('deliveryReady', ev.order); }
+  else if (ev.type === 'truckArrived') { for (const c of ev.contracts) app.cases.delivered(c.id ?? c); app.ui?.toast(t('toast.paid', { n: ev.pay.toLocaleString() }), 'money'); app.audio?.play('cash'); app.events('paid', ev); }
+  else if (ev.type === 'truckBack') app.events('truckBack', ev);
+  else if (ev.type === 'levelUp') { app.ui?.toast(t('toast.level', { n: ev.level }), 'level'); app.audio?.play('level'); app.events('levelUp', ev); }
+  else app.events(ev.type, ev);
+}
+
+// ---------- Start ----------
+async function boot() {
+  const bar = p => app.ui?.bootProgress?.(p);
+  app.audio = new Audio(); app.ui = new UI(app); bar(.05);
+  app.phys = new Physics(); await app.phys.init(); bar(.2);
+  await A.loadAll(p => bar(.2 + p * .6));
+  app.world = new World(renderer, scene, app.phys); app.world.build(); bar(.85);
+  app.items = new Items(scene, app.phys); app.cases = new Cases(app); app.stations = new Stations(app); app.fx = new FX(scene);
+  app.phys.makePlayer(app.world.spawnPose().p);
+  app.player = new Player(camera, app.phys, canvas); app.player.onStep = v => app.audio?.play('step', { vol: v });
+  app.interact = new Interact(app);
+  app.eco = new Economy(); app.stations.refresh();
+  const sp = app.world.spawnPose(); app.player.spawn(sp.p, sp.yaw);
+  app.applySettings(); bar(1);
+  // Waren-Darstellungen vorab bauen (erste Anzeige ohne Ruckler)
+  app.ui.ready(); loop();
+  setInterval(() => { if (!app.paused && app.eco) app.save('auto'); }, 30000);
+  addEventListener('beforeunload', () => { if (app.eco && app.started) app.save('auto'); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && app.started) app.save('auto'); });
+}
+let last = performance.now(), fpsAcc = 0, fpsN = 0;
+function loop() {
+  requestAnimationFrame(loop);
+  const now = performance.now(), dt = Math.min(.05, (now - last) / 1000); last = now;
+  fpsAcc += dt; fpsN++; if (fpsAcc > 1) { app.fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; }
+  if (!app.paused) {
+    app.time += dt;
+    for (const ev of app.eco.update(dt)) onEco(ev);
+    app.player.update(dt);
+    app.phys.step(dt);
+    app.awake = app.items.sync(); app.cases.update(dt); app.stations.update(dt); app.interact.update(dt);
+  }
+  app.fx.update(dt); app.ui.update(dt);
+  if (composer) composer.render(); else renderer.render(scene, camera);
+}
+boot().catch(e => { console.error(e); app.ui?.fatal?.(e); });

@@ -1,0 +1,272 @@
+// Klänge rein synthetisch (WebAudio, keine Dateien): Effekte, Hallen-Ambiente, prozedurale Lo-Fi-Musik.
+// Schnittstelle: new Audio() · play(name, opt) · setVolume(sfx, music) · mood('menu'|'play') · unlock()
+// AudioContext entsteht erst nach dem ersten Klick/Tastendruck (Browser-Regel). Mehrfach-Abspielen je Klang begrenzt (LIMIT).
+const LIMIT = { rattle: 6, step: 2, shot: 4, click: 6, clack: 4, pick: 5, put: 5, truck: 1, bell: 2, cash: 2, level: 1, upgrade: 1 };
+const mtof = m => 440 * 2 ** ((m - 69) / 12);
+
+export class Audio {
+  constructor() {
+    this.ctx = null; this.vol = .8; this.music = .4; this.active = {}; this.musicOn = false; this.state = 'menu';
+    const go = () => this.unlock();
+    addEventListener('pointerdown', go, true); addEventListener('keydown', go, true);
+  }
+  // ---------- Aufbau ----------
+  unlock() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    const c = this.ctx = new AC();
+    this.out = c.createDynamicsCompressor(); this.out.threshold.value = -14; this.out.ratio.value = 4; this.out.connect(c.destination);
+    this.sfx = c.createGain(); this.sfx.gain.value = this.vol; this.sfx.connect(this.out);
+    this.mus = c.createGain(); this.mus.gain.value = this.music * .55;
+    // Musik: leicht dumpf (Lo-Fi) über Tiefpass
+    this.musLP = c.createBiquadFilter(); this.musLP.type = 'lowpass'; this.musLP.frequency.value = 3800; this.musLP.Q.value = .5;
+    this.mus.connect(this.musLP); this.musLP.connect(this.out);
+    // Hall (Lagerhalle): erzeugte Impulsantwort
+    this.verb = c.createConvolver(); this.verb.buffer = this._impulse(2.6, 2.4);
+    this.wet = c.createGain(); this.wet.gain.value = .9; this.verb.connect(this.wet); this.wet.connect(this.sfx);
+    this.noiseBuf = this._noise(2); this.brownBuf = this._brown(4);
+    this._ambience();
+    this.musicT = c.currentTime + .3; this.bar = 0; this.prog = 0;
+    this.timer = setInterval(() => this._schedule(), 60);
+  }
+  setVolume(sfx, music) {
+    this.vol = sfx ?? this.vol; this.music = music ?? this.music;
+    if (!this.ctx) return; const t = this.ctx.currentTime;
+    this.sfx.gain.setTargetAtTime(this.vol, t, .05); this.mus.gain.setTargetAtTime(this.music * .55, t, .1);
+  }
+  mood(m) { this.state = m; if (this.amb) this.amb.gain.setTargetAtTime(m === 'play' ? .9 : .45, this.ctx.currentTime, .8); }
+  _noise(sec) { const c = this.ctx, b = c.createBuffer(1, c.sampleRate * sec, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; }
+  _brown(sec) { const c = this.ctx, b = c.createBuffer(1, c.sampleRate * sec, c.sampleRate), d = b.getChannelData(0); let l = 0; for (let i = 0; i < d.length; i++) { l = (l + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = l * 3.5; } return b; }
+  _impulse(sec, decay) {
+    const c = this.ctx, n = c.sampleRate * sec, b = c.createBuffer(2, n, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < n; i++) { const x = i / n; d[i] = (Math.random() * 2 - 1) * (1 - x) ** decay * (i < c.sampleRate * .012 ? 0 : 1) * .5; }
+      // frühe Reflexionen (Wände)
+      for (const [ms, g] of [[19, .5], [31, .35], [47, .3], [66, .22]]) d[Math.floor(c.sampleRate * ms / 1000) + ch * 7] += g; }
+    return b;
+  }
+  // ---------- Bausteine ----------
+  // Ausgang mit Hallanteil
+  _bus(gain = 1, wet = .25, pan = 0) {
+    const c = this.ctx, g = c.createGain(); g.gain.value = gain;
+    let node = g;
+    if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; g.connect(p); node = p; }
+    node.connect(this.sfx);
+    if (wet > 0) { const s = c.createGain(); s.gain.value = wet; node.connect(s); s.connect(this.verb); }
+    return g;
+  }
+  _osc(out, type, f, t, dur, { gain = .3, f2 = null, a = .003, curve = 'exp', detune = 0 } = {}) {
+    const c = this.ctx, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t); if (detune) o.detune.value = detune;
+    if (f2) o.frequency.exponentialRampToValueAtTime(Math.max(1, f2), t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + a);
+    if (curve === 'exp') g.gain.exponentialRampToValueAtTime(.0001, t + dur); else g.gain.linearRampToValueAtTime(0, t + dur);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + .05); return o;
+  }
+  _nz(out, t, dur, { type = 'bandpass', f = 1000, f2 = null, q = 1, gain = .3, a = .002, brown = false } = {}) {
+    const c = this.ctx, s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = brown ? this.brownBuf : this.noiseBuf; s.loop = true;
+    fl.type = type; fl.frequency.setValueAtTime(f, t); fl.Q.value = q; if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    s.connect(fl); fl.connect(g); g.connect(out); s.start(t, Math.random() * 1.5); s.stop(t + dur + .05);
+  }
+  // Metall: unharmonische Teiltöne
+  _metal(out, t, f0, dur, gain = .2, ratios = [1, 2.76, 5.4, 8.93]) {
+    ratios.forEach((r, i) => this._osc(out, 'sine', f0 * r * (1 + (Math.random() - .5) * .01), t, dur / (1 + i * .6), { gain: gain / (1 + i * .8), a: .001 }));
+  }
+  // ---------- Abspielen ----------
+  play(name, opt = {}) {
+    if (!this.ctx || this.ctx.state !== 'running' || this.vol <= 0) return;
+    const lim = LIMIT[name] ?? 4; if ((this.active[name] || 0) >= lim) return;
+    const f = this['s_' + name]; if (!f) return;
+    const dur = f.call(this, this.ctx.currentTime + .005, opt) || .5;
+    this.active[name] = (this.active[name] || 0) + 1;
+    setTimeout(() => { this.active[name]--; }, dur * 1000);
+  }
+  // ---------- Effekte (geben die Dauer zurück) ----------
+  s_step(t, o) {
+    const v = Math.min(1.5, o.vol ?? .8), b = this._bus(.35 * v, .08);
+    this._nz(b, t, .09, { type: 'lowpass', f: 380 + Math.random() * 160, gain: .9 });
+    this._nz(b, t + .01, .05, { type: 'bandpass', f: 2400 + Math.random() * 900, q: 1.4, gain: .12 });
+    return .15;
+  }
+  s_pick(t) {
+    const b = this._bus(.5, .12, (Math.random() - .5) * .3), f = 700 + Math.random() * 300;
+    this._nz(b, t, .05, { f: 3200, q: 2, gain: .4 }); this._osc(b, 'triangle', f, t, .08, { gain: .22, f2: f * 1.5 });
+    return .12;
+  }
+  s_put(t) {
+    const b = this._bus(.55, .18);
+    this._osc(b, 'sine', 140, t, .12, { gain: .5, f2: 70 }); this._nz(b, t, .07, { f: 1800 + Math.random() * 800, q: 1.5, gain: .35 });
+    this._metal(b, t + .005, 900 + Math.random() * 500, .12, .06);
+    return .2;
+  }
+  s_throw(t) { return this.s_whoosh(t); }
+  s_whoosh(t) { const b = this._bus(.4, .1); this._nz(b, t, .28, { f: 600, f2: 2600, q: 1.8, gain: .5, a: .08 }); return .3; }
+  s_clack(t) {
+    const b = this._bus(.55, .2);
+    for (const d of [0, .045]) { this._nz(b, t + d, .04, { type: 'highpass', f: 2500, gain: .5 }); this._metal(b, t + d, 1400 + Math.random() * 300, .08, .1); }
+    this._osc(b, 'square', 180, t, .05, { gain: .05 });
+    return .15;
+  }
+  s_click(t) { const b = this._bus(.4, .1); this._nz(b, t, .025, { type: 'highpass', f: 4000, gain: .6 }); this._osc(b, 'square', 2200, t, .02, { gain: .06 }); return .05; }
+  s_done(t) { const b = this._bus(.4, .3); this._osc(b, 'triangle', 660, t, .25, { gain: .25 }); this._osc(b, 'triangle', 990, t + .09, .35, { gain: .22 }); this._metal(b, t + .09, 1980, .4, .04); return .5; }
+  s_deny(t) {
+    const b = this._bus(.35, .05), lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900; lp.connect(b);
+    this._osc(lp, 'square', 150, t, .1, { gain: .3, curve: 'lin' }); this._osc(lp, 'square', 120, t + .13, .14, { gain: .3, curve: 'lin' });
+    return .3;
+  }
+  s_lever(t) {
+    const b = this._bus(.6, .35);
+    for (let i = 0; i < 5; i++) this._nz(b, t + i * .035, .025, { f: 3000 + i * 150, q: 3, gain: .3 });
+    this._osc(b, 'sine', 110, t + .2, .25, { gain: .6, f2: 50 }); this._metal(b, t + .2, 320, .5, .12); this._nz(b, t + .22, .4, { type: 'lowpass', f: 1200, f2: 300, gain: .25 });
+    return .7;
+  }
+  // Ware prasselt auf den Haufen: viele kleine Stöße, Metall + Kunststoff, je Aufruf anders
+  s_rattle(t, o) {
+    const v = o.vol ?? .6, b = this._bus(.5 * v, .4, (Math.random() - .5) * .6), n = 3 + Math.floor(Math.random() * 4);
+    for (let i = 0; i < n; i++) {
+      const d = t + Math.random() * .22 * (i / n + .2), metal = Math.random() < .6;
+      if (metal) this._metal(b, d, 700 + Math.random() * 1900, .12 + Math.random() * .2, .08 + Math.random() * .06, [1, 2.3 + Math.random() * .6, 4.1 + Math.random(), 6.7]);
+      else { this._nz(b, d, .05, { f: 900 + Math.random() * 1200, q: 2.5, gain: .35 }); this._osc(b, 'sine', 200 + Math.random() * 160, d, .06, { gain: .2, f2: 120 }); }
+      this._nz(b, d, .03, { type: 'highpass', f: 3500, gain: .2 });
+    }
+    return .5;
+  }
+  // Schüsse je Klasse
+  s_shot(t, o) {
+    const P = {
+      pistol: { body: 150, crack: 2600, len: .18, g: .8, tail: .9, low: .4 }, smg: { body: 170, crack: 3000, len: .14, g: .65, tail: .7, low: .3 },
+      rifle: { body: 120, crack: 2200, len: .26, g: 1, tail: 1.1, low: .6 }, shotgun: { body: 85, crack: 1300, len: .38, g: 1.1, tail: 1.2, low: .9 },
+      precision: { body: 95, crack: 2000, len: .42, g: 1.15, tail: 1.5, low: .9 }, heavy: { body: 60, crack: 900, len: .55, g: 1.2, tail: 1.6, low: 1.2 },
+    }[o.cls] || { body: 130, crack: 2400, len: .22, g: .9, tail: 1, low: .5 };
+    const b = this._bus(.7 * P.g, .55 * P.tail);
+    this._nz(b, t, .025, { type: 'highpass', f: 1800, gain: 1 });
+    this._nz(b, t, P.len, { type: 'lowpass', f: P.crack * 2, f2: 300, gain: .9 });
+    this._nz(b, t, P.len * .6, { f: P.crack, q: .8, gain: .5 });
+    this._osc(b, 'sine', P.body * 2.2, t, P.len * 1.2, { gain: P.low, f2: P.body * .5 });
+    if (o.cls === 'heavy' || o.cls === 'shotgun') this._nz(b, t + .01, .7, { type: 'lowpass', f: 400, f2: 80, gain: .5, brown: true });
+    this._metal(b, t + .06, 3800, .1, .03);   // Mechanik
+    return P.len + .8;
+  }
+  s_truck(t) {
+    const c = this.ctx, b = this._bus(.55, .3, .4), lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 600; lp.connect(b);
+    // Luftdruckbremse lösen
+    this._nz(b, t, .5, { type: 'highpass', f: 3000, gain: .25, a: .02 });
+    // Motor: Sägezahn + Unterton, dreht hoch und entfernt sich
+    for (const [ty, m, g] of [['sawtooth', 1, .22], ['square', .5, .12]]) {
+      const o = c.createOscillator(), gg = c.createGain(); o.type = ty;
+      o.frequency.setValueAtTime(38 * m, t + .3); o.frequency.linearRampToValueAtTime(62 * m, t + 1.6); o.frequency.linearRampToValueAtTime(48 * m, t + 2.2); o.frequency.linearRampToValueAtTime(70 * m, t + 4.5);
+      gg.gain.setValueAtTime(0, t + .3); gg.gain.linearRampToValueAtTime(g, t + .6); gg.gain.setValueAtTime(g, t + 2.6); gg.gain.exponentialRampToValueAtTime(.0005, t + 6.5);
+      o.connect(gg); gg.connect(lp); o.start(t + .3); o.stop(t + 6.6);
+    }
+    lp.frequency.setValueAtTime(700, t + 2.5); lp.frequency.exponentialRampToValueAtTime(220, t + 6.5);
+    this._nz(b, t + .3, 6, { type: 'lowpass', f: 300, f2: 120, gain: .3, a: .4, brown: true });
+    return 6.6;
+  }
+  s_lid(t) {
+    const b = this._bus(.6, .25);
+    this._osc(b, 'sine', 120, t, .16, { gain: .6, f2: 60 }); this._nz(b, t, .1, { type: 'lowpass', f: 900, gain: .5 });
+    this._nz(b, t + .12, .03, { type: 'highpass', f: 3000, gain: .5 }); this._metal(b, t + .12, 2100, .1, .07);
+    this._nz(b, t + .2, .03, { type: 'highpass', f: 3200, gain: .45 }); this._metal(b, t + .2, 2300, .1, .07);
+    return .4;
+  }
+  s_tidy(t) { const b = this._bus(.45, .15); for (let i = 0; i < 6; i++) { const d = t + i * .06 + Math.random() * .03; this._nz(b, d, .06, { f: 900 + Math.random() * 900, q: 1.2, gain: .3 }); if (i % 2) this._metal(b, d, 1200 + Math.random() * 600, .08, .04); } return .5; }
+  s_lift(t) { const b = this._bus(.45, .15); this._nz(b, t, .3, { f: 300, f2: 700, q: 1, gain: .4, a: .05 }); this._osc(b, 'sine', 90, t, .2, { gain: .3, f2: 140 }); this._metal(b, t + .08, 600, .2, .05); return .35; }
+  s_thud(t) { const b = this._bus(.7, .3); this._osc(b, 'sine', 95, t, .3, { gain: .9, f2: 42 }); this._nz(b, t, .18, { type: 'lowpass', f: 700, f2: 150, gain: .6 }); this._nz(b, t, .04, { f: 1800, gain: .2 }); return .4; }
+  s_bell(t) {
+    const b = this._bus(.45, .5);
+    for (const [d, f] of [[0, 988], [.28, 784]]) { this._metal(b, t + d, f, 1.3, .3, [1, 2.0, 2.76, 4.07, 5.4]); this._osc(b, 'sine', f / 2, t + d, 1, { gain: .08 }); }
+    return 1.8;
+  }
+  s_cash(t) {
+    const b = this._bus(.5, .3);
+    this._metal(b, t, 1568, .7, .25, [1, 2, 3.01, 4.2]); this._metal(b, t + .1, 2093, .8, .2, [1, 2, 3.01, 4.2]);
+    for (let i = 0; i < 7; i++) { const d = t + .18 + i * .05 + Math.random() * .03; this._metal(b, d, 3200 + Math.random() * 2000, .15, .05); }
+    this._nz(b, t + .02, .08, { f: 1500, q: 1, gain: .2 });
+    return 1.1;
+  }
+  s_cash_out(t) {
+    const b = this._bus(.4, .2);
+    for (let i = 0; i < 6; i++) this._nz(b, t + i * .045, .035, { f: 2600 - i * 120, q: 4, gain: .25 });   // Belegdrucker
+    this._metal(b, t + .3, 1318, .35, .14, [1, 2, 3.01]);
+    return .7;
+  }
+  s_ui_ok(t) { const b = this._bus(.3, .1); this._osc(b, 'triangle', 880, t, .09, { gain: .25 }); this._osc(b, 'triangle', 1320, t + .06, .14, { gain: .2 }); return .2; }
+  s_ui_click(t) { const b = this._bus(.25, 0); this._nz(b, t, .02, { f: 3500, q: 2, gain: .5 }); this._osc(b, 'sine', 1200, t, .03, { gain: .1 }); return .05; }
+  s_upgrade(t) {
+    const b = this._bus(.4, .35);
+    [0, 4, 7, 12].forEach((s, i) => this._osc(b, 'triangle', mtof(64 + s), t + i * .07, .5, { gain: .2 }));
+    for (let i = 0; i < 4; i++) this._nz(b, t + .35 + i * .05, .03, { f: 2800, q: 3, gain: .25 });
+    this._metal(b, t + .55, 520, .5, .12);
+    return 1;
+  }
+  s_level(t) {
+    const b = this._bus(.45, .45);
+    [[0, [60, 64, 67]], [.18, [62, 65, 69]], [.36, [64, 67, 72, 76]]].forEach(([d, ch]) => ch.forEach(m => { this._osc(b, 'sawtooth', mtof(m), t + d, .5 + d, { gain: .06, a: .02 }); this._osc(b, 'triangle', mtof(m), t + d, .6 + d, { gain: .1, a: .01 }); }));
+    this._metal(b, t + .36, 2093, 1.2, .1);
+    return 1.6;
+  }
+  // ---------- Hallen-Ambiente ----------
+  _ambience() {
+    const c = this.ctx, g = this.amb = c.createGain(); g.gain.value = .45; g.connect(this.sfx);
+    const hum = c.createGain(); hum.gain.value = .022; hum.connect(g);
+    for (const [f, a] of [[50, 1], [100, .5], [150, .18]]) { const o = c.createOscillator(), og = c.createGain(); o.frequency.value = f; og.gain.value = a; o.connect(og); og.connect(hum); o.start(); }
+    const s = c.createBufferSource(), lp = c.createBiquadFilter(), ng = c.createGain(); s.buffer = this.brownBuf; s.loop = true; lp.type = 'lowpass'; lp.frequency.value = 260; ng.gain.value = .05;
+    s.connect(lp); lp.connect(ng); ng.connect(g); s.start();
+    this.ambT = c.currentTime + 3;
+  }
+  _ambEvent() {
+    const c = this.ctx, t = c.currentTime + .05, far = c.createBiquadFilter(); far.type = 'lowpass'; far.frequency.value = 1400;
+    const out = c.createGain(); out.gain.value = this.state === 'play' ? .22 : .12; far.connect(out);
+    const pan = c.createStereoPanner ? c.createStereoPanner() : null; if (pan) { pan.pan.value = Math.random() * 1.6 - .8; out.connect(pan); pan.connect(this.verb); pan.connect(this.amb); } else { out.connect(this.verb); out.connect(this.amb); }
+    const r = Math.random();
+    if (r < .3) this._metal(far, t, 180 + Math.random() * 200, 1.4, .5);                                  // fernes Klonk
+    else if (r < .5) for (let i = 0; i < 3; i++) this._osc(far, 'square', 1030, t + i * .55, .3, { gain: .08, curve: 'lin' });   // Stapler rückwärts
+    else if (r < .7) for (let i = 0; i < 3 + Math.floor(Math.random() * 3); i++) this._metal(far, t + i * .32, 700 + Math.random() * 80, .25, .25);   // Hämmern
+    else if (r < .85) this._nz(far, t, 1.2, { type: 'highpass', f: 2000, gain: .2, a: .1 });              // Druckluft
+    else { this._osc(far, 'sine', 70, t, .6, { gain: .4, f2: 40 }); this._nz(far, t, .5, { type: 'lowpass', f: 500, gain: .4 }); }   // Rolltor
+  }
+  // ---------- Musik (Lo-Fi, prozedural) ----------
+  _schedule() {
+    const c = this.ctx; if (!c || c.state !== 'running') return;
+    if (c.currentTime > this.ambT) { this._ambEvent(); this.ambT = c.currentTime + 6 + Math.random() * 10; }
+    if (this.music <= .001) { this.musicT = c.currentTime + .2; return; }
+    while (this.musicT < c.currentTime + .4) { this._musicBar(this.musicT); this.musicT += this.barLen(); }
+  }
+  barLen() { return 4 * 60 / 76; }
+  _musicBar(t0) {
+    const PROGS = [
+      [[57, 60, 64, 67, 71], [53, 57, 60, 64, 67], [48, 52, 55, 59, 62], [52, 55, 59, 62]],     // Am9 · Fmaj9 · Cmaj9 · Em7
+      [[50, 53, 57, 60, 64], [55, 59, 62, 65, 69], [48, 52, 55, 59, 64], [57, 60, 64, 67]],     // Dm9 · G13 · Cmaj9 · Am7
+      [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60], [55, 59, 62, 65]],                 // Fmaj7 · Em7 · Dm7 · G7
+    ];
+    if (this.bar % 8 === 0) this.prog = this.bar === 0 ? 0 : Math.floor(Math.random() * PROGS.length);
+    const ch = PROGS[this.prog][this.bar % 4], beat = 60 / 76, sw = beat * .5 * .58, m = this.mus, c = this.ctx;
+    const drums = !(this.bar % 16 >= 12 && this.bar % 16 < 14), sec = this.bar % 8;
+    // E-Piano-Akkord (weicher Anschlag)
+    const pad = c.createGain(); pad.gain.value = .5; pad.connect(m);
+    const hit = (d, len, vel) => ch.forEach((n, i) => { const tt = t0 + d + i * .012; this._osc(pad, 'sine', mtof(n), tt, len, { gain: .09 * vel, a: .015 }); this._osc(pad, 'triangle', mtof(n + 12), tt, len * .5, { gain: .012 * vel, a: .01 }); });
+    hit(0, beat * 3, 1); if (Math.random() < .6) hit(beat * 2 + sw, beat * 1.6, .7);
+    // Bass
+    const root = mtof(ch[0] - 24);
+    this._osc(m, 'triangle', root, t0, beat * 1.4, { gain: .32, a: .01 }); this._osc(m, 'sine', root, t0 + beat * 2 + sw, beat * .9, { gain: .3, a: .01 });
+    if (Math.random() < .5) this._osc(m, 'sine', root * 1.5, t0 + beat * 3 + sw, beat * .5, { gain: .2, a: .01 });
+    // Schlagzeug
+    if (drums) {
+      for (const d of [0, beat * 2 + sw]) this._osc(m, 'sine', 120, t0 + d, .25, { gain: .5, f2: 42 });
+      for (const d of [beat, beat * 3]) { this._nz(m, t0 + d, .14, { f: 1900, q: .9, gain: .18 }); this._osc(m, 'triangle', 190, t0 + d, .07, { gain: .08 }); }
+      for (let i = 0; i < 8; i++) { const d = i * beat / 2 + (i % 2 ? sw - beat / 2 : 0); this._nz(m, t0 + d, .04, { type: 'highpass', f: 7000, gain: .05 + Math.random() * .04 }); }
+    }
+    // Melodie (Glocke, pentatonisch) in der zweiten Hälfte jeder Phrase
+    if (sec >= 4) {
+      const pent = [69, 72, 74, 76, 79, 81];
+      for (let i = 0; i < 8; i++) if (Math.random() < .28) {
+        const d = i * beat / 2 + (i % 2 ? sw - beat / 2 : 0), n = pent[Math.floor(Math.random() * pent.length)];
+        this._osc(m, 'sine', mtof(n), t0 + d, .9, { gain: .05, a: .005 }); this._osc(m, 'sine', mtof(n) * 3.01, t0 + d, .25, { gain: .012, a: .002 });
+      }
+    }
+    // Plattenknistern
+    for (let i = 0; i < 6; i++) this._nz(m, t0 + Math.random() * beat * 4, .012, { type: 'highpass', f: 3000, gain: .025 + Math.random() * .03 });
+    this.bar++;
+  }
+}

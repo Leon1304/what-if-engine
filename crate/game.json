@@ -1,0 +1,17 @@
+{
+  "title": "Crate & Caliber",
+  "tagline": "Waffenlager-Simulator: bestellen, montieren, packen, ausliefern",
+  "description": "Lagersimulation aus der Ich-Perspektive: Aufträge am PC annehmen, Ware bestellen und aus dem Lieferschacht regnen lassen, Waffen aus Bausätzen montieren und mit Mods ausrüsten, alles in Kisten packen und per Lkw-Flotte ausliefern. Echte Physik, 19 Waffen, 17 Mods, Ausbauten und Speicherplätze. Deutsch und Englisch.",
+  "genre": "Simulation · Lager",
+  "tags": ["3D", "Ego-Sicht", "Simulation", "Physik"],
+  "controls": ["Maus", "Tastatur"],
+  "status": "neu",
+  "added": "2026-11-30",
+  "order": 5,
+  "color": "#e7b21e",
+  "emoji": "📦",
+  "cover": "cover.jpg",
+  "files": ["index.html", "js", "assets"],
+  "save": "crate.",
+  "coverShot": { "wait": 12000, "click": [], "eval": "(async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));__cc.newGame();__cc.pause(false);document.getElementById('ui').style.visibility='hidden';await W(4000);})()", "after": 3000 }
+}

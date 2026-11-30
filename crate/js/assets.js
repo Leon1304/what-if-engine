@@ -1,0 +1,234 @@
+// Lädt die Blender-GLBs (assets/*.glb) und macht daraus Bausteine fürs Spiel:
+//  - tpl(name): Vorlage (Object3D) eines Wurzelobjekts (w_falcon, mod_reddot, p_rack, hall …) mit Marken und col-Quadern
+//  - kind(key, mods): Darstellung einer Ware als Gruppen {geometry, material} (zusammengeführt je Material, für InstancedMesh)
+//    plus Kollisionsquader (lokal) für Rapier. Waffe + Mods werden an den Marken m_* zusammengesetzt.
+// Fehlt ein Modell (GLB noch nicht gebaut), gibt es einen farbigen Ersatzquader, damit das Spiel trotzdem läuft.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { kindOf, MODS, WEAPONS, KIT } from './data.js';
+
+const FILES = ['hall', 'props', 'weapons', 'mods'];
+const roots = new Map();          // Name → Object3D (Wurzel aus dem GLB)
+const mats = new Map();           // Palettenname → gemeinsames Material
+const kinds = new Map();          // 'w:falcon|reddot,supp_r' → Darstellung
+export const missing = new Set();
+
+// ---------- Materialien: eines je Palettenname, Vertexfarben (AO) immer an ----------
+export function material(src) {
+  const name = src?.name || 'default';
+  if (mats.has(name)) return mats.get(name);
+  const m = new THREE.MeshStandardMaterial({ name, vertexColors: true });
+  if (src) {
+    m.color.copy(src.color); m.roughness = src.roughness; m.metalness = Math.min(src.metalness, .85);
+    if (src.emissive && (src.emissive.r + src.emissive.g + src.emissive.b) > 0) { m.emissive.copy(src.emissive); m.emissiveIntensity = src.emissiveIntensity ?? 1; }
+    if (src.transparent || src.opacity < 1 || name === 'glass') { m.transparent = true; m.opacity = Math.min(src.opacity ?? .35, .45); m.depthWrite = false; }
+  }
+  if (name === 'glass') { m.transparent = true; m.opacity = .3; m.depthWrite = false; m.roughness = .05; m.metalness = 0; m.envMapIntensity = 1.5; }
+  mats.set(name, m); return m;
+}
+export const allMaterials = () => [...mats.values()];
+export function flatMat(name, hex, rough = .7, metal = 0) {
+  if (mats.has(name)) return mats.get(name);
+  const m = new THREE.MeshStandardMaterial({ name, color: hex, roughness: rough, metalness: metal, vertexColors: true }); mats.set(name, m); return m;
+}
+
+export async function loadAll(onProgress) {
+  const loader = new GLTFLoader(); let done = 0;
+  await Promise.all(FILES.map(async f => {
+    try {
+      const g = await loader.loadAsync(`assets/${f}.glb?v=${window.__CC_BUILD || 1}`);
+      g.scene.updateMatrixWorld(true);
+      for (const c of [...g.scene.children]) { roots.set(c.name, c); c.userData.file = f; }
+    } catch (e) { console.warn('[assets] fehlt:', f, e.message); missing.add(f); }
+    onProgress?.(++done / FILES.length);
+  }));
+}
+export const has = name => roots.has(name);
+export const tpl = name => roots.get(name);
+
+// ---------- Geometrie-Helfer ----------
+// Quantisierte Attribute (KHR_mesh_quantization) in Float32 umwandeln, damit Transformieren und Zusammenführen geht
+function toFloat(geo) {
+  const g = new THREE.BufferGeometry();
+  for (const k of ['position', 'normal', 'color']) {
+    const a = geo.getAttribute(k); if (!a) continue;
+    const n = k === 'color' ? 3 : 3, arr = new Float32Array(a.count * n);
+    for (let i = 0; i < a.count; i++) { arr[i * n] = a.getX(i); arr[i * n + 1] = a.getY(i); arr[i * n + 2] = a.getZ(i); }
+    g.setAttribute(k, new THREE.BufferAttribute(arr, n));
+  }
+  if (!g.getAttribute('color')) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count * 3).fill(1), 3));
+  if (!g.getAttribute('normal')) g.computeVertexNormals();
+  if (geo.index) g.setIndex(Array.from(geo.index.array));
+  else g.setIndex([...Array(g.getAttribute('position').count).keys()]);
+  return g;
+}
+const isCol = o => !!(o.userData && (o.userData.col || /col(_?\d+)?$/.test(o.name)));   // GLTFLoader entfernt Punkte aus Namen → auf userData.col verlassen
+const isMark = o => !o.isMesh && !o.isGroup && o.userData && !o.userData.pivot && (o.userData.mark || /^(m_|spot_|slot_|hook_|bed_|light_)/.test(o.name));
+
+// Alle sichtbaren Meshes unter `node` relativ zu `base` (Matrix), gruppiert nach Material; `skip(o)` überspringt Teilbäume
+function collect(node, base, out = new Map(), skip = null) {
+  const inv = new THREE.Matrix4().copy(base.matrixWorld).invert(), m = new THREE.Matrix4();
+  node.traverse(o => {
+    if (!o.isMesh || isCol(o)) return;
+    for (let p = o; p && p !== node; p = p.parent) { if (isCol(p) || (skip && skip(p))) return; }
+    m.multiplyMatrices(inv, o.matrixWorld);
+    const g = toFloat(o.geometry); g.applyMatrix4(m);
+    const mat = material(Array.isArray(o.material) ? o.material[0] : o.material);
+    if (!out.has(mat)) out.set(mat, []); out.get(mat).push(g);
+  });
+  return out;
+}
+// Kollisionsquader (col) unter node relativ zu base: [{c:[x,y,z], h:[hx,hy,hz], q:[x,y,z,w]}]
+export function colBoxes(node, base = node) {
+  const inv = new THREE.Matrix4().copy(base.matrixWorld).invert(), out = [];
+  node.traverse(o => {
+    if (!o.isMesh || !isCol(o)) return;
+    o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox;
+    const m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+    m.decompose(p, q, s);
+    const c = bb.getCenter(new THREE.Vector3()).multiply(s).applyQuaternion(q).add(p), h = bb.getSize(new THREE.Vector3()).multiply(s).multiplyScalar(.5);
+    out.push({ c: c.toArray(), h: [Math.abs(h.x), Math.abs(h.y), Math.abs(h.z)], q: q.toArray() });
+  });
+  return out;
+}
+// col-Quader getrennt nach beweglichen Teilen: {body: [...], parts: {lid: [...], door: [...]}} (Teil-Quader relativ zum Teil-Ursprung)
+export function colSplit(name) {
+  const r = roots.get(name), out = { body: [], parts: {} }; if (!r) return out;
+  const partOf = o => { for (let p = o; p && p !== r; p = p.parent) if (p.userData?.part) return p; return null; };
+  const tmp = new Map();
+  r.traverse(o => { if (o.isMesh && isCol(o)) { const p = partOf(o); if (!tmp.has(p)) tmp.set(p, []); tmp.get(p).push(o); } });
+  for (const [p, list] of tmp) {
+    const base = p || r, boxes = [];
+    for (const o of list) { const holder = new THREE.Group(); boxes.push(...colBoxesOf(o, base)); void holder; }
+    if (p) out.parts[p.userData.part] = boxes; else out.body.push(...boxes);
+  }
+  return out;
+}
+function colBoxesOf(o, base) {
+  const inv = new THREE.Matrix4().copy(base.matrixWorld).invert();
+  o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox;
+  const m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+  m.decompose(p, q, s);
+  const c = bb.getCenter(new THREE.Vector3()).multiply(s).applyQuaternion(q).add(p), h = bb.getSize(new THREE.Vector3()).multiply(s).multiplyScalar(.5);
+  return [{ c: c.toArray(), h: [Math.abs(h.x), Math.abs(h.y), Math.abs(h.z)], q: q.toArray() }];
+}
+// Blender hängt bei gleichen Namen .001 an (GLTFLoader macht daraus 001) → abschneiden
+export const markName = n => n.replace(/\.?0\d\d$/, '');
+// Marken (Empties) relativ zu base: name → {p: Vector3, q: Quaternion, ud}
+export function marks(node, base = node) {
+  const inv = new THREE.Matrix4().copy(base.matrixWorld).invert(), out = {};
+  node.traverse(o => {
+    if (!isMark(o)) return;
+    const m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+    m.decompose(p, q, s); out[markName(o.name)] = { p, q, ud: o.userData };
+  });
+  return out;
+}
+function merged(groups) {
+  const out = [];
+  for (const [mat, gs] of groups) { const g = gs.length > 1 ? mergeGeometries(gs, false) : gs[0]; g.computeBoundingSphere(); out.push({ geometry: g, material: mat }); }
+  return out;
+}
+// Statisches Objekt (Halle, Möbel): zusammengeführte Meshes je Material als Group
+export function staticGroup(name) {
+  const r = roots.get(name); if (!r) return null;
+  const grp = new THREE.Group(); grp.name = name;
+  for (const { geometry, material: m } of merged(collect(r, r))) {
+    const mesh = new THREE.Mesh(geometry, m); mesh.castShadow = !m.transparent && !m.emissive?.getHex(); mesh.receiveShadow = true; grp.add(mesh);
+  }
+  return grp;
+}
+// Bewegliches Teil (Deckel, Tür, Rad …) separat: alle Nachkommen mit userData.part === part
+export function partNodes(name) {
+  const r = roots.get(name), out = {}; if (!r) return out;
+  r.traverse(o => { if (o !== r && o.userData?.part && !out[o.userData.part + (o.userData.part === 'wheel' ? o.name : '')]) out[o.userData.part === 'wheel' ? 'wheel:' + o.name : o.userData.part] = o; });
+  return out;
+}
+// Group aus einem Teilbaum (z. B. Deckel), Ursprung = Drehpunkt des Teils
+export function nodeGroup(node) {
+  const grp = new THREE.Group();
+  for (const { geometry, material: m } of merged(collect(node, node))) { const mesh = new THREE.Mesh(geometry, m); mesh.castShadow = true; mesh.receiveShadow = true; grp.add(mesh); }
+  return grp;
+}
+// Statische Gruppe ohne bewegliche Teile (die setzt das Spiel einzeln ein)
+export function bodyGroup(name) {
+  const r = roots.get(name); if (!r) return null;
+  const grp = new THREE.Group(); grp.name = name;
+  for (const { geometry, material: m } of merged(collect(r, r, new Map(), p => p !== r && !!p.userData?.part))) {
+    const mesh = new THREE.Mesh(geometry, m); mesh.castShadow = !m.transparent; mesh.receiveShadow = true; grp.add(mesh);
+  }
+  return grp;
+}
+
+// ---------- Ware ----------
+const FALLBACK = { w: 0x2a2c2f, k: 0xb98a55, m: 0x1d1f21, a: 0x4f5a3a };
+export const kindId = (key, mods = []) => mods.length ? key + '|' + [...mods].sort().join(',') : key;
+
+export function kind(key, mods = []) {
+  const id = kindId(key, mods); if (kinds.has(id)) return kinds.get(id);
+  const k = kindOf(key), groups = new Map(); let boxes = [], mk = {}, rootName;
+  if (k.t === 'w') rootName = 'w_' + k.id; else if (k.t === 'k') rootName = KIT && WEAPONS[k.id].L > .7 ? 'kit_box_long' : 'kit_box';
+  else if (k.t === 'm') rootName = 'mod_' + k.id; else rootName = 'ammo_' + k.id;
+  const r = roots.get(rootName);
+  if (r) {
+    mk = marks(r);
+    const swapMag = k.t === 'w' && mods.some(m => MODS[m].slot === 'mag');
+    collect(r, r, groups, swapMag ? (p => p.userData?.part === 'mag') : null);
+    if (k.t === 'w') {
+      // Bauteil-Quader als Kollisionsform (Bounding Box je Teil)
+      r.updateMatrixWorld(true);
+      const inv = new THREE.Matrix4().copy(r.matrixWorld).invert();
+      r.traverse(o => {
+        if (o === r || isCol(o) || isMark(o)) return;
+        if (!o.userData?.part || (swapMag && o.userData.part === 'mag')) return;
+        const bb = new THREE.Box3(); o.updateMatrixWorld(true);
+        o.traverse(m => { if (m.isMesh) { m.geometry.computeBoundingBox(); bb.union(m.geometry.boundingBox.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld))); } });
+        if (!bb.isEmpty()) boxFrom(bb, boxes);
+      });
+      // Mods an die Marken setzen
+      for (const mid of mods) {
+        const mr = roots.get('mod_' + mid), slot = MODS[mid].slot, at = mk['m_' + slot]; if (!mr || !at) continue;
+        const holder = new THREE.Object3D(); holder.position.copy(at.p); holder.quaternion.copy(at.q); holder.updateMatrixWorld(true);
+        const mm = new THREE.Matrix4().copy(holder.matrix).multiply(new THREE.Matrix4().copy(mr.matrixWorld).invert());
+        const sub = collect(mr, mr);
+        for (const [mat, gs] of sub) { for (const g of gs) g.applyMatrix4(holder.matrix); if (!groups.has(mat)) groups.set(mat, []); groups.get(mat).push(...gs); }
+        const bb = new THREE.Box3(); for (const gs of sub.values()) for (const g of gs) { g.computeBoundingBox(); bb.union(g.boundingBox); }
+        if (!bb.isEmpty()) boxFrom(bb, boxes);
+        void mm;
+      }
+    } else {
+      boxes = colBoxes(r);
+    }
+  } else {
+    missing.add(rootName);
+    const box = new THREE.BoxGeometry(k.L, k.H, k.D); const g = toFloat(box);
+    groups.set(flatMat('fallback_' + k.t, FALLBACK[k.t]), [g]);
+  }
+  const parts = merged(groups);
+  const bb = new THREE.Box3(); for (const p of parts) { p.geometry.computeBoundingBox(); bb.union(p.geometry.boundingBox); }
+  if (!boxes.length) boxFrom(bb, boxes);
+  const K = { id, key, mods: [...mods].sort(), parts, boxes, bbox: bb, size: bb.getSize(new THREE.Vector3()), center: bb.getCenter(new THREE.Vector3()), marks: mk, t: k.t, info: k };
+  kinds.set(id, K); return K;
+}
+function boxFrom(bb, out) {
+  const s = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3());
+  out.push({ c: c.toArray(), h: [Math.max(.006, s.x / 2), Math.max(.006, s.y / 2), Math.max(.006, s.z / 2)], q: [0, 0, 0, 1] });
+}
+// Waffen-Bauteile einzeln (für die Montage-Animation an der Werkbank): [{part, parts:[{geometry, material}], offset}]
+export function weaponParts(wid) {
+  const r = roots.get('w_' + wid); if (!r) return [];
+  const out = [];
+  for (const c of r.children) {
+    if (!c.userData?.part || isCol(c)) continue;
+    const groups = collect(c, r); out.push({ part: c.userData.part, parts: merged(groups) });
+  }
+  const order = ['receiver', 'barrel', 'handguard', 'stock', 'grip', 'sight', 'mag', 'extra'];
+  return out.sort((a, b) => order.indexOf(a.part) - order.indexOf(b.part));
+}
+// Mesh-Gruppe einer Ware (für Hand, Vorschau, Montage)
+export function kindMesh(K) {
+  const g = new THREE.Group();
+  for (const p of K.parts) { const m = new THREE.Mesh(p.geometry, p.material); m.castShadow = true; m.receiveShadow = true; g.add(m); }
+  return g;
+}
