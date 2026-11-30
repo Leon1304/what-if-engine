@@ -60,12 +60,12 @@ await shot('evening', [-13, 1.7, -8.4], [0, 2.2, 4], 900, () => __cc.light.setTi
 await shot('evening-bench', [4.6, 1.75, 6.6], [3, 1, 10.4], 600);
 // Tauben: Kamera zu einer Sitzstange
 if (want('birds')) { const p = await E(() => { const b = __cc.life.birds.find(b => b.st === 'perch' && b.g.visible); return b ? b.g.position.toArray() : null; });
-  if (p) await shot('birds', [p[0] + 1.6, p[1] - .5, p[2] + 1.6], [p[0], p[1] + .05, p[2]], 500, () => __cc.light.setTime(.62)); }
+  if (p) await shot('birds', [p[0] + 1.1, p[1] + .55, p[2] + 1.1], [p[0], p[1] + .05, p[2]], 500, () => __cc.light.setTime(.62)); }
 // Abgas: Lkw fährt los
 if (want('exhaust')) {
   await tod(.55);
   await E(() => { const T = __cc.stations.trucks[0]; for (let i = 0; i < 40; i++) __cc.fx.exhaust(T); });
-  await shot('exhaust', [24.5, 1.8, 10.5], [20, 1, 6], 1200);
+  await shot('exhaust', [25, 1.9, -.5], [20.5, 1, 4.5], 1200);
 }
 
 // Bildrate je Stufe (volle Halle, Blick über die Halle)

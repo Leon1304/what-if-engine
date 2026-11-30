@@ -14,7 +14,7 @@ const lerp = (a, b, k) => a + (b - a) * k, sstep = (a, b, x) => { const t = Math
 const CLOUD_FN = /* glsl */`
 varying vec3 vCcW; uniform sampler2D tCloud; uniform vec4 uCloud; uniform vec3 uSunDir;
 float ccCloudM(vec3 wp) { vec2 p = (wp.xz - uSunDir.xz / max(.08, uSunDir.y) * wp.y) * uCloud.w + uCloud.xy;
-  float n = texture2D(tCloud, p).r * .7 + texture2D(tCloud, p * 2.3 + .37).g * .3; return 1. - uCloud.z * smoothstep(.42, .7, n); }
+  float n = texture2D(tCloud, p).r * .7 + texture2D(tCloud, p * 2.3 + .37).g * .3; return 1. - uCloud.z * smoothstep(.38, .62, n); }
 `;
 export function cloudShader(sh, U) {
   sh.uniforms.tCloud = U.tCloud; sh.uniforms.uCloud = U.uCloud; sh.uniforms.uSunDir = U.uSunDir;
@@ -132,7 +132,7 @@ export class Light {
   constructor() { this.name = 'light'; this.tod = .62; this.cycleT = 0; this.fixed = null; this.windows = []; this.cones = []; }
   init(app) {
     this.app = app; const { scene, world, fx } = app; this.U = fx.U;
-    this.U.tCloud.value = noiseTex(256, 11, 3);
+    this.U.tCloud.value = noiseTex(256, 11, 3, 3.2);   // kontrastreich: klare Wolkenränder
     this.sun = world.sun; scene.traverse(o => { if (o.isHemisphereLight) this.hemi = o; });
     this.sky = world.sky?.material?.uniforms;
     this.skyBase = this.sky ? { top: this.sky.top.value.clone(), mid: this.sky.mid.value.clone(), bot: this.sky.bot.value.clone() } : null;
@@ -162,7 +162,7 @@ export class Light {
         L.userData.base = L.intensity; L.userData.spot = n;
       } else {
         const big = n.startsWith('light_hall'), pw = +(s.ud?.power || 600);
-        const L = add(new THREE.PointLight(col, big ? 30 : Math.min(20, pw / 50), big ? 10.5 : 8, 2)); L.position.copy(s.p); L.userData.base = L.intensity; L.userData.spot = n;
+        const L = add(new THREE.PointLight(col, big ? 24 : Math.min(18, pw / 55), big ? 10 : 8, 2)); L.position.copy(s.p); L.userData.base = L.intensity; L.userData.spot = n;
       }
     }
     if (!world.lights.length) for (const [x, z] of [[-8, -4], [0, -4], [8, -4], [-8, 5], [0, 5], [8, 5]]) { const L = add(new THREE.PointLight('#ffc98a', 34, 13, 2)); L.position.set(x, 6, z); L.userData.base = 34; }
@@ -269,11 +269,13 @@ export class Light {
     const k = sstep(8 * D2R, 36 * D2R, el);
     // Farbe/Stärke: tief = Bernstein, hoch = warmweiß
     sun.color.setRGB(1, lerp(.6, .9, k), lerp(.32, .74, k));
-    sun.intensity = lerp(2.2, 3.9, k);
-    if (this.hemi) this.hemi.intensity = lerp(.16, .26, k);
+    sun.intensity = lerp(1.7, 3.9, k) * (app.renderer.shadowMap.enabled ? 1 : .45);   // ohne Schatten schiene die Sonne durchs Dach
+    if (this.hemi) this.hemi.intensity = lerp(.07, .22, k);
+    app.scene.environmentIntensity = lerp(.06, .14, k);
     // Wolken: ziehen langsam, Bedeckung schwankt (meist klar, ab und zu Schatten)
     const t = app.fx.t, cov = .5 + .5 * Math.sin(t * .021) * Math.sin(t * .0077 + 1.3);
     U.uCloud.value.set(t * .0011, t * .0004, lerp(.15, .68, sstep(.25, .85, cov)), .011);
+    if (this.cloudOv) U.uCloud.value.copy(this.cloudOv);   // Tests: feste Wolkenlage
     U.uSunCol.value.set(sun.color.r, sun.color.g, sun.color.b).multiplyScalar(sun.intensity / Math.PI);
     const ai = (this.hemi?.intensity || .3) / Math.PI * 1.1; U.uAmb.value.set(ai * .95, ai * .97, ai * 1.05);
     // Himmel/Nebel mitfärben

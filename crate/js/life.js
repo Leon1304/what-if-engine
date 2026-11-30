@@ -23,7 +23,7 @@ void main() { float a = pow(1. - vUv.x, 2.2) * smoothstep(0., .5, vUv.y) * smoot
   gl_FragColor = vec4(uCol * max(a, 0.), 0.); }`;
 
 export class Life {
-  constructor() { this.name = 'life'; this.t = 0; this.spins = []; this.watches = []; this.beacons = []; this.leds = []; this.cars = []; this.birds = []; this.fires = []; this.flicks = []; this.scanT = 0; }
+  constructor() { this.name = 'life'; this.t = 0; this.spins = []; this.watches = []; this.hands = []; this.beacons = []; this.leds = []; this.cars = []; this.birds = []; this.fires = []; this.flicks = []; this.scanT = 0; }
   init(app) {
     this.app = app; this.root = new THREE.Group(); this.root.name = 'life'; app.scene.add(this.root);
     this._flickers(); this._beacons(); this._leds(); this._traffic(); this._birds();
@@ -196,7 +196,7 @@ export class Life {
     const col = (g, hex) => { const c = new THREE.Color(hex), n = g.getAttribute('position').count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
     const part = (geo, hex, s, p, r = [0, 0, 0]) => { const g = geo.index ? geo.toNonIndexed() : geo; g.scale(...s); g.rotateX(r[0]); g.rotateY(r[1]); g.rotateZ(r[2]); g.translate(...p); g.deleteAttribute('uv'); return col(g, hex); };
     const body = mergeGeometries([
-      part(new THREE.IcosahedronGeometry(1, 1), '#7f8794', [.075, .07, .14], [0, 0, 0]),
+      part(new THREE.IcosahedronGeometry(1, 1), '#6b727d', [.075, .07, .14], [0, 0, 0]),
       part(new THREE.IcosahedronGeometry(1, 1), '#6d8a7c', [.05, .05, .055], [0, .05, .08]),          // Hals (grün schimmernd)
       part(new THREE.IcosahedronGeometry(1, 0), '#5d6570', [.04, .04, .045], [0, .085, .125]),        // Kopf
       part(new THREE.ConeGeometry(.012, .035, 4), '#3a3633', [1, 1, 1], [0, .08, .17], [Math.PI / 2, 0, 0]),
@@ -207,6 +207,9 @@ export class Life {
     const wingG = s => { const g = new THREE.BufferGeometry(); const v = [0, 0, .06, 0, 0, -.06, .2 * s, 0, -.1, 0, 0, .06, .2 * s, 0, -.1, .17 * s, 0, .03];
       g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); return col(g, '#69717c'); };
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .9, side: THREE.DoubleSide });
+    const ob = mat.onBeforeCompile; mat.onBeforeCompile = sh => { cloudShader(sh, this.app.fx.U);
+      sh.fragmentShader = sh.fragmentShader.replace('getPointLightInfo( pointLight, geometryPosition, directLight );', 'getPointLightInfo( pointLight, geometryPosition, directLight ); directLight.color = min(directLight.color, vec3(1.3));'); };
+    mat.userData.ccCloud = true; mat.customProgramCacheKey = () => 'ccBird1'; void ob;
     const n = this.app.settings.quality === 'low' ? 3 : 6;
     for (let i = 0; i < n; i++) {
       const g = new THREE.Group(), b = new THREE.Mesh(body, mat); b.castShadow = true; g.add(b);
@@ -214,18 +217,23 @@ export class Life {
       g.scale.setScalar(1.15); g.visible = false; this.root.add(g);
       this.birds.push({ g, b, wl, wr, st: 'wait', t: rr(.5, 4), perch: -1, fl: 0, path: null, yaw: R() * 6, peck: 0 });
     }
-    this.perches = null;
-    setTimeout(() => this._findPerches(), 1800);   // Raycasts erst nach dem Start (kostet etwas)
+    this.perches = null; this._pq = [];
+    setTimeout(() => this._findPerches(), 1500);   // Raycasts erst nach dem Start, je Bild einer (kostet etwas)
   }
   _findPerches() {
     const hall = this.app.world.hall; if (!hall) return;
-    const rc = new THREE.Raycaster(), out = [], tryAt = (x, z) => { rc.set(_v.set(x, 7.55, z), _v2.set(0, -1, 0)); rc.far = 3.6; const h = rc.intersectObject(hall, true)[0];
-      if (h && h.point.y > HALL.y0 && h.face && Math.abs(h.face.normal.y) > .6) out.push(h.point.clone().add(_v.set(0, .005, 0))); };
-    // auf den Deckenleuchten und Bindern
-    for (const s of Object.entries(this.app.world.spots)) if (/^light_(hall|racks|pack)/.test(s[0])) { tryAt(s[1].p.x - .35, s[1].p.z); tryAt(s[1].p.x + .4, s[1].p.z + .02); }
-    for (let i = 0; i < 6; i++) tryAt(rr(-13, 13), rr(-9, 9));
+    const rc = new THREE.Raycaster(), out = [];
+    const tryAt = (x, z) => { rc.set(_v.set(x, 7.55, z), _v2.set(0, -1, 0)); rc.far = 3.6; const h = rc.intersectObject(hall, true)[0];
+      if (!h || h.point.y < HALL.y0 || !h.face || Math.abs(h.face.normal.y) < .6) return;
+      if (out.some(p => p.distanceTo(h.point) < .5)) return;
+      out.push(h.point.clone().add(_v.set(0, .005, 0))); };
+    // auf den Deckenleuchten (Tauben sitzen gern auf Lampen) und auf Bindern (Zufallspunkte); je Bild ein Raycast
+    for (const [n, s] of Object.entries(this.app.world.spots)) if (/^light_(hall|racks|pack)/.test(n)) for (const dx of [-.5, .55]) this._pq.push(() => tryAt(s.p.x + dx, s.p.z + rr(-.05, .05)));
+    for (let i = 0; i < 24; i++) this._pq.push(() => tryAt(rr(-14.5, 14.5), rr(-10, 10)));
+    this._pq.push(() => {
     this.perches = out.map(p => ({ p, used: false }));
     for (const b of this.birds) { const f = this.perches.filter(q => !q.used); if (!f.length) break; const q = f[Math.floor(R() * f.length)]; q.used = true; b.perch = this.perches.indexOf(q); b.st = 'perch'; b.t = rr(5, 40); b.g.position.copy(q.p); b.g.visible = true; }
+    });
   }
   _fly(b, scare = false) {
     const P = this.perches; if (!P?.length) return;
@@ -287,22 +295,42 @@ export class Life {
   }
 
   // ---------- Ventilatoren / Überwachungskameras ----------
-  spin(obj, speed = 6, axis = 'y') { if (!obj || this.spins.some(s => s.obj === obj)) return; this.spins.push({ obj, rest: obj.quaternion.clone(), speed, axis: new THREE.Vector3(axis === 'x' ? 1 : 0, axis === 'y' ? 1 : 0, axis === 'z' ? 1 : 0), ph: R() * 6 }); }
-  watch(obj) { if (!obj || this.watches.some(s => s.obj === obj)) return; this.watches.push({ obj, rest: obj.quaternion.clone(), ph: R() * 20, sp: rr(.18, .3) }); }
+  spin(obj, speed = 6, axis = 'y') { if (!obj || this.spins.some(s => s.obj === obj)) return; this.spins.push({ obj, rest: obj.quaternion.clone(), speed, axis: axis.isVector3 ? axis : new THREE.Vector3(axis === 'x' ? 1 : 0, axis === 'y' ? 1 : 0, axis === 'z' ? 1 : 0), ph: R() * 6 }); }
+  watch(obj, sweep = .6, speed = .25, axis = UP) { if (!obj || this.watches.some(s => s.obj === obj)) return; this.watches.push({ obj, rest: obj.quaternion.clone(), ph: R() * 20, sp: speed * rr(.8, 1.2), sweep, axis }); }
+  // bewegliche Deko-Teile aus decor.glb (Welt-Koordinaten) einzeln einsetzen: blades drehen, cam schwenkt, hand_h/hand_m = Uhr (Tageszeit)
+  _decorParts() {
+    const r = A.tpl('decor'); if (!r || this.decorDone || !this.app.stations?.decor?.grp) return; this.decorDone = true;
+    r.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(r.matrixWorld).invert();
+    const ax = ud => { try { const a = JSON.parse(ud.axis3); return new THREE.Vector3(a[0], a[1], a[2]); } catch (e) { return new THREE.Vector3(0, 1, 0); } };
+    r.traverse(o => {
+      const ud = o.userData || {}, k = ud.part; if (!k || o === r) return;
+      for (let p = o.parent; p && p !== r; p = p.parent) if (p.userData?.part) return;   // nur oberste Teile
+      const g = A.nodeGroup(o), m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
+      m.decompose(g.position, g.quaternion, g.scale); this.app.stations.decor.grp.add(g);
+      if (k === 'blades') this.spin(g, (+ud.spin || 1) * Math.PI * 2, ax(ud));
+      else if (k === 'cam') this.watch(g, +ud.sweep || .6, +ud.speed || .25, ax(ud));
+      else if (k === 'hand_h' || k === 'hand_m') this.hands.push({ obj: g, rest: g.quaternion.clone(), axis: ax(ud), cw: +ud.cw || -1, h: k === 'hand_h' });
+    });
+  }
   _scan() {
+    this._decorParts();
     this.app.scene.traverse(o => { const k = o.userData?.spin || o.userData?.part; if (k === 'blades') this.spin(o, +(o.userData.speed || 7)); else if (k === 'cam') this.watch(o); });
     this.spins = this.spins.filter(s => s.obj.parent); this.watches = this.watches.filter(s => s.obj.parent);
   }
   _updSpin() {
     const t = this.t;
     for (const s of this.spins) s.obj.quaternion.copy(s.rest).multiply(_q.setFromAxisAngle(s.axis, t * s.speed + s.ph));
-    for (const w of this.watches) { const x = Math.sin((t + w.ph) * w.sp), a = Math.sign(x) * Math.pow(Math.abs(x), .45) * .7; w.obj.quaternion.copy(w.rest).multiply(_q.setFromAxisAngle(UP, a)); }
+    for (const w of this.watches) { const x = Math.sin((t + w.ph) * w.sp), a = Math.sign(x) * Math.pow(Math.abs(x), .45) * w.sweep; w.obj.quaternion.copy(w.rest).multiply(_q.setFromAxisAngle(w.axis, a)); }
+    // Wanduhr zeigt die Tageszeit (Morgen 6 Uhr → Abend 20 Uhr)
+    const hr = 6 + (this.app.light?.tod ?? .5) * 14;
+    for (const h of this.hands) h.obj.quaternion.copy(h.rest).multiply(_q.setFromAxisAngle(h.axis, h.cw * (h.h ? hr / 12 : hr) * Math.PI * 2));
   }
 
   // ---------- pro Bild ----------
   frame(dt) {
     if (!this.on) return;
     this.t += dt;
+    if (this._pq?.length) this._pq.shift()();
     if ((this.scanT -= dt) <= 0) { this.scanT = 3; this._scan(); if (this.app.stations?.chute && !this.leds.some(l => l.chute)) this._ledPlace(); }
     this._updFlicker(dt); this._updBeacons(dt); this._updLeds(); this._updTraffic(dt); this._updBirds(dt); this._updFires(dt); this._updSpin();
   }

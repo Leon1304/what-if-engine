@@ -15,14 +15,15 @@ const SHOTS = [
   [[V(6.2, 1.9, 5.2), V(5.4, 1.65, 6.6), V(4.6, 1.45, 7.7)], [V(4, 1.1, 10.6), V(3.4, 1.05, 10.6), V(2.8, 1, 10.6)], 12],
   [[V(5, 1.5, -2), V(7.5, 1.7, -.2), V(9.6, 1.9, 1.8)], [V(16, 1.8, -3), V(16, 1.9, 0), V(16.5, 2, 3)], 13],
 ];
-// Intro: Zeit, Auge, Blick (letzter Punkt = Ich-Sicht, wird beim Start eingesetzt)
+// Intro: Zeit, Auge, Blick (letzter Punkt = Ich-Sicht, wird beim Start eingesetzt). Reihenfolge Tore → Werkbank → Regale → Schacht,
+// damit die Fahrt ohne Schnitt am Startplatz (neben dem Schacht) in der Ich-Sicht endet.
 const INTRO = [
-  [0, V(13.2, 2.7, 3.8), V(17, 1.9, .2)],
-  [1.5, V(9.2, 2.35, 6.4), V(5.2, 1.1, 10.4)],
-  [2.9, V(3.2, 2.5, 1.6), V(-2, 1.3, -8.2)],
-  [4.3, V(-5.8, 3.3, -3.6), V(-12.3, 2.3, -2.6)],
-  [5.7, V(-10.6, 2.4, -6.4), V(-9, 1.7, -4.2)],
-  [6.8, null, null],
+  [0, V(12.6, 5.4, -8.6), V(-2, 1.4, 3)],
+  [1.7, V(8.8, 2.9, 5.4), V(4, 1.1, 10.4)],
+  [3.1, V(2.4, 2.4, .6), V(-3, 1.3, -8.4)],
+  [4.5, V(-5.9, 3.1, -3.4), V(-12.3, 2.2, -2.6)],
+  [5.8, V(-10.7, 2.35, -6.5), V(-9, 1.7, -4.2)],
+  [6.9, null, null],
 ];
 
 export class Cine {
@@ -50,7 +51,9 @@ export class Cine {
     this.cineEl = Object.assign(document.createElement('div'), { id: 'cc-cine' });
     this.cineEl.innerHTML = '<div class="bar t"></div><div class="bar b"></div><div class="ttl">CRATE<em>&amp;</em>CALIBER<small></small></div><div class="skip"></div>';
     document.body.insertBefore(this.fadeEl, ui); document.body.insertBefore(this.cineEl, ui);
-    app.on(name => { if (name === 'newGame' && app.gfx('intro')) this.intro(); });
+    // automatische Tests (Playwright: navigator.webdriver) ohne Intro, außer ausdrücklich eingeschaltet (settings.intro === true)
+    this.auto = !!navigator.webdriver;
+    app.on(name => { if (name === 'newGame' && app.gfx('intro') && (!this.auto || app.settings.intro === true)) this.intro(); });
     const skip = e => { if (!this.run || this.run.skip) return; if (e.type === 'keydown' && ['Escape', 'Tab'].includes(e.code)) return; this.run.skip = true; this.run.t = Math.max(this.run.t, this.run.dur - .9); };
     addEventListener('keydown', skip, true); addEventListener('mousedown', skip, true);
     this.curves = SHOTS.map(([e, l, d]) => ({ e: new THREE.CatmullRomCurve3(e, false, 'centripetal'), l: new THREE.CatmullRomCurve3(l, false, 'centripetal'), d }));
@@ -66,7 +69,7 @@ export class Cine {
     S.e.getPoint(e, c.position); c.lookAt(S.l.getPoint(e, this._v || (this._v = new THREE.Vector3())));
     // Abblende: am Ende raus, am Anfang rein
     const out = Math.max(0, (this.st - (S.d - .8)) / .8), inn = Math.max(0, 1 - this.st / .9);
-    this._fade(Math.max(out, inn * this.fadeT));
+    this._fade(this.auto ? 0 : Math.max(out, inn * this.fadeT));   // in Tests harte Schnitte (keine dunklen Bilder)
     if (this.st >= S.d) { this.shot = (this.shot + 1 + Math.floor(Math.random() * (this.curves.length - 1))) % this.curves.length; this.st = 0; this.fadeT = 1; }
     this.inMenu = true;
     return true;

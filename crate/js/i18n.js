@@ -301,10 +301,10 @@ Object.assign(S, {
 // ---------- Atmosphäre, Licht, Kamera (post.js, light.js, life.js, cine.js) ----------
 Object.assign(S, {
   'set.fx': ['Atmosphäre', 'Atmosphere'], 'set.on': ['An', 'On'], 'set.off': ['Aus', 'Off'],
-  'set.post': ['Filmlook (Bloom, Farbe, Körnung)', 'Film look (bloom, grading, grain)'], 'set.rays': ['Lichtstrahlen und Staub', 'Light shafts and dust'],
-  'set.life': ['Belebte Halle (Tauben, Verkehr, Lampen)', 'Living hall (pigeons, traffic, lamps)'], 'set.dayCycle': ['Tageszeit-Verlauf', 'Time of day'],
+  'set.post': ['Filmlook', 'Film look'], 'set.rays': ['Lichtstrahlen & Staub', 'Light shafts & dust'],
+  'set.life': ['Belebte Halle', 'Living hall'], 'set.dayCycle': ['Tageszeit-Verlauf', 'Time of day'],
   'set.camBob': ['Kamera-Wippen', 'Camera bob'], 'set.intro': ['Intro-Kamerafahrt', 'Intro camera flight'],
-  'set.fxHint': ['Standardwerte richten sich nach der Qualität. Lichtstrahlen brauchen Schatten (Mittel/Hoch).', 'Defaults follow the quality setting. Light shafts need shadows (medium/high).'],
+  'set.fxHint': ['Filmlook: Bloom, Farbkorrektur, Vignette, Körnung · Belebte Halle: Tauben, Verkehr, flackernde Lampen, Rundumleuchten. Standardwerte richten sich nach der Qualität; Lichtstrahlen brauchen Schatten (Mittel/Hoch).', 'Film look: bloom, grading, vignette, grain · Living hall: pigeons, traffic, flickering lamps, beacons. Defaults follow the quality setting; light shafts need shadows (medium/high).'],
   'cine.sub': ['Lager · Werkbank · Versand', 'Storage · Workbench · Shipping'], 'cine.skip': ['Klick oder Taste: überspringen', 'Click or any key: skip'],
 });
 export const DYN = {

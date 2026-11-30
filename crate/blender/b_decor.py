@@ -22,7 +22,7 @@ PAL.update({
     'decor_cig_pack': ('#c9302c', .5, 0),     'decor_ash':      ('#6f6a64', .95, 0),
     'decor_drum_r':   ('#8a3b22', .6, .35),   'decor_drum_b':   ('#2b4f7a', .55, .35),
     'decor_rust':     ('#6e3b1e', .9, .2),    'decor_log':      ('#4a2e1b', .9, 0),
-    'decor_fire':     ('#ff7414', .5, 0),     'decor_ember':    ('#ff4a12', .5, 0),
+    'decor_fire':     ('#ff5a00', .5, 0),     'decor_ember':    ('#e8300c', .5, 0),
     'decor_straw':    ('#d8b65a', .95, 0),    'decor_crate':    ('#a37446', .85, 0),
     'decor_crate_d':  ('#76512f', .85, 0),    'decor_stencil':  ('#1f1d1a', .9, 0),
     'decor_cork':     ('#b08a5c', .95, 0),    'decor_map':      ('#ddd2a8', .9, 0),
@@ -47,7 +47,7 @@ PAL.update({
     'decor_shade':    ('#2f5d4a', .35, .1),   'decor_wood_c':   ('#5b3a22', .6, 0),
     'decor_pipe_r':   ('#b23a2a', .5, .3),    'decor_conduit':  ('#9aa0a4', .45, .6),
 })
-EMIT.update({'decor_fire': 2.2, 'decor_ember': 2.0, 'decor_neon_y': 4.0, 'decor_neon_b': 4.0, 'decor_led': 3.0})
+EMIT.update({'decor_fire': 1.3, 'decor_ember': 1.2, 'decor_neon_y': 4.0, 'decor_neon_b': 4.0, 'decor_led': 3.0})
 
 # ================================================================ Halle laden (nur zum Prüfen, Ausrichten an Wandflächen und für die Vorschau)
 clear_scene()
@@ -621,9 +621,9 @@ def build_wallart():
     poster(k, 'S', -4.68, 1.5, 'MISSING', 'CALL 555-0137', seed=4, tilt=-.03)
     poster(k, 'S', 4.7, 1.52, 'WANTED', '$ 75,000', seed=5, tilt=.02)
     poster(k, 'W', -5.0, 1.85, 'WANTED', '$ 10,000', seed=6, tilt=-.05)
-    graffiti(k, 'S', -2.75, 3.18, 'C&C', .3, .9, 'decor_spray_p', seed=1, crown=True, drips=4)
-    graffiti(k, 'S', -8.0, 3.12, 'NO SNITCHES', .26, 2.3, 'decor_spray_r', shear=.15, seed=2, drips=5)
-    graffiti(k, 'S', 9.95, 3.08, 'KINGS', .22, .7, 'decor_spray_y', shear=.25, seed=3, crown=True, drips=3)
+    graffiti(k, 'S', -2.75, 3.62, 'C&C', .3, .9, 'decor_spray_p', seed=1, crown=True, drips=4)
+    graffiti(k, 'S', -8.0, 3.58, 'NO SNITCHES', .26, 2.3, 'decor_spray_r', shear=.15, seed=2, drips=5)
+    graffiti(k, 'S', 9.85, 3.4, 'KINGS', .2, .6, 'decor_spray_y', shear=.25, seed=3, crown=True, drips=3)
     graffiti(k, 'S', 11.3, 2.2, '$$$', .22, .45, 'decor_spray_g', shear=.1, seed=4, drips=3)
     graffiti(k, 'S', 4.7, 2.28, 'C&C', .24, .55, 'decor_spray_b', seed=5, drips=3)
     graffiti(k, 'N', -15.0, .95, 'BLOCK 13', .16, .7, 'decor_spray_r', shear=.2, seed=6, drips=3)

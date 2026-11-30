@@ -197,7 +197,7 @@ export class Stations {
   // ---------- Deko (decor.glb, Welt-Koordinaten): statisch + bis zu 4 Lichter ----------
   _decor() {
     const r = A.tpl('decor'); this.decor = { grp: null, lights: [] }; if (!r) return;
-    const grp = A.staticGroup('decor'); this.app.scene.add(grp); grp.updateMatrixWorld(true); this.decor.grp = grp;
+    const grp = A.staticGroup('decor', p => !!p.userData?.part); this.app.scene.add(grp); grp.updateMatrixWorld(true); this.decor.grp = grp;   // bewegliche Teile (blades, cam) setzt life.js einzeln ein
     this.app.phys.addStatic(A.colBoxes(r), grp, { type: 'wall' });
     let n = 0;
     for (const [name, m] of Object.entries(A.marks(r))) {

@@ -14,14 +14,14 @@ function vnoise(x, y, per, s) {
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
 // RGBA: R/G/B = fbm mit wachsender Grundfrequenz, A = feines Korn
-export function noiseTex(size = 128, seed = 1, base = 4) {
+export function noiseTex(size = 128, seed = 1, base = 4, con = 1.6) {
   const d = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const o = (y * size + x) * 4;
     for (let ch = 0; ch < 4; ch++) {
       let f = 0, a = .5, fr = base * (ch === 3 ? 8 : 1 << ch), sum = 0;
       for (let k = 0; k < 4; k++) { f += vnoise(x / size * fr, y / size * fr, fr, seed * 7 + ch * 13 + k) * a; sum += a; a *= .5; fr *= 2; }
-      d[o + ch] = Math.round(Math.min(1, Math.max(0, (f / sum - .5) * 1.6 + .5)) * 255);
+      d[o + ch] = Math.round(Math.min(1, Math.max(0, (f / sum - .5) * con + .5)) * 255);
     }
   }
   const t = new THREE.DataTexture(d, size, size, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -61,7 +61,7 @@ float ccShadow2(vec3 wp, float r) {
 float ccCloud(vec3 wp) {
   vec2 p = (wp.xz - uSunDir.xz / max(.08, uSunDir.y) * wp.y) * uCloud.w + uCloud.xy;
   float n = texture2D(tCloud, p).r * .7 + texture2D(tCloud, p * 2.3 + .37).g * .3;
-  return 1. - uCloud.z * smoothstep(.42, .7, n);
+  return 1. - uCloud.z * smoothstep(.38, .62, n);
 }
 `;
 // nur Fragment-Shader: Abstand der Szene hinter dem Pixel (positiv) → weiche Kante an Geometrie
@@ -99,9 +99,9 @@ void main() {
   vec2 c = vUv * 2. - 1.; float r = length(c);
   vec2 nu = vUv * .55 + vec2(vP.w * 7.31, vP.w * 3.17);
   vec4 n = texture2D(tNoise, nu); vec4 n2 = texture2D(tNoise, nu * 2.1 + vec2(uTime * .02, 0.));
-  float edge = r + (n.r - .5) * .55 + (n2.g - .5) * .25;
-  float shape = 1. - smoothstep(.25, 1., edge);
-  float dens = shape * shape * (.55 + .6 * n2.r) * vP.z;
+  float edge = r + (n.r - .5) * .8 + (n2.g - .5) * .4;
+  float shape = 1. - smoothstep(.12, .95, edge);
+  float dens = shape * sqrt(shape) * (.4 + .8 * n2.r) * vP.z;
   if (dens < .002) discard;
   vec3 N = normalize(vec3(c * .85 + (n.gb - .5) * .7, .75));
   float wrap = clamp(dot(N, vSunV) * .55 + .45, 0., 1.);
@@ -187,16 +187,16 @@ export class FX {
     const R = Math.random, big = amount >= 1, P = this._v;
     if (big) {
       // 1) scharfer Strahl direkt an der Mündung
-      for (let i = 0; i < 10; i++) {
-        const a = R() * 6.28, r = R() * .3; P.set(p.x + Math.cos(a) * r, p.y - .05, p.z + Math.sin(a) * r);
-        this.puff(P, { v: [Math.cos(a) * (1 + R() * 2), -5 - R() * 4, Math.sin(a) * (1 + R() * 2)], s0: .25 + R() * .2, s1: .9 + R() * .6, life: .7 + R() * .5, a: .55, drag: 4.5, buoy: .4, turb: .6, col: [.86, .85, .82] });
+      for (let i = 0; i < 18; i++) {
+        const a = R() * 6.28, r = R() * .32, sp = R() * 2.6; P.set(p.x + Math.cos(a) * r, p.y - .05 - R() * .2, p.z + Math.sin(a) * r);
+        this.puff(P, { v: [Math.cos(a) * sp, -6 - R() * 5, Math.sin(a) * sp], s0: .14 + R() * .16, s1: .7 + R() * .6, life: .5 + R() * .45, a: .32, drag: 4, buoy: .4, turb: .8, col: [.9, .89, .87] });
       }
       // 2) Hauptwolke: quillt nach unten/außen, breitet sich am Boden aus, steigt langsam, löst sich auf
-      const n = Math.round(30 * amount);
+      const n = Math.round(34 * amount);
       for (let i = 0; i < n; i++) {
-        const a = R() * 6.28, r = R(), sp = .6 + r * 2.4; P.set(p.x + Math.cos(a) * r * .45, p.y - R() * .5, p.z + Math.sin(a) * r * .45);
-        this.puff(P, { v: [Math.cos(a) * sp, -2 - R() * 4.5, Math.sin(a) * sp], s0: .35 + R() * .45, s1: 1.6 + R() * 1.9, life: 2.8 + R() * 3, a: .22 + R() * .2,
-          drag: 1.9 + R(), buoy: .22 + R() * .25, turb: .9, col: [.8 + R() * .06, .78 + R() * .05, .74 + R() * .05] });
+        const a = R() * 6.28, r = R(), sp = .5 + r * 2.4; P.set(p.x + Math.cos(a) * r * .45, p.y - R() * .6, p.z + Math.sin(a) * r * .45);
+        this.puff(P, { v: [Math.cos(a) * sp, -3 - R() * 5, Math.sin(a) * sp], s0: .3 + R() * .4, s1: 1.8 + R() * 1.8, life: 4.5 + R() * 3.5, a: .22 + R() * .16,
+          drag: 1.6 + R() * .8, buoy: .18 + R() * .2, turb: 1.1, col: [.84 + R() * .05, .82 + R() * .05, .79 + R() * .05] });
       }
       // 3) Staub rieselt mit der Ware herab, danach Bodenstaub
       this.streams.push({ kind: 'chute', p: p.clone(), t: 0, dur: 1.6 + amount * .8, acc: 0 }, { kind: 'floor', p: new THREE.Vector3(p.x, .05, p.z), t: -.55, dur: 1.2, acc: 0 });
@@ -212,7 +212,7 @@ export class FX {
   exhaust(T) {
     const R = Math.random, q = T.obj.quaternion, P = this._v.set(-1, .5, -1.2).applyQuaternion(q).add(T.obj.position);
     const back = new THREE.Vector3(-1, 0, 0).applyQuaternion(q);
-    for (let i = 0; i < 2; i++) this.puff(P, { v: [back.x * (.6 + R()) + (R() - .5) * .4, .5 + R() * .5, back.z * (.6 + R()) + (R() - .5) * .4], s0: .16 + R() * .1, s1: .9 + R() * .8, life: 1.6 + R() * 1.2, a: .2 + R() * .1, drag: 1.2, buoy: .35, turb: .7, col: [.3, .29, .28] });
+    for (let i = 0; i < 2; i++) this.puff(P, { v: [back.x * (.6 + R()) + (R() - .5) * .4, .5 + R() * .5, back.z * (.6 + R()) + (R() - .5) * .4], s0: .16 + R() * .1, s1: 1.1 + R() * 1, life: 1.8 + R() * 1.4, a: .26 + R() * .12, drag: 1.2, buoy: .35, turb: .7, col: [.46, .45, .44] });
   }
   flash(p) {
     const R = Math.random;
@@ -293,7 +293,7 @@ export class FX {
       P[j * 3] = d[k]; P[j * 3 + 1] = d[k + 1]; P[j * 3 + 2] = d[k + 2];
       const g = 1 - (1 - u) * (1 - u);
       Q[j * 4] = d[k + 8] + (d[k + 9] - d[k + 8]) * g; Q[j * 4 + 1] = d[k + 10];
-      Q[j * 4 + 2] = d[k + 12] * Math.min(1, age * 7) * Math.pow(1 - u, 1.4); Q[j * 4 + 3] = d[k + 19];
+      Q[j * 4 + 2] = d[k + 12] * Math.min(1, age * 7) * (u < .3 ? 1 : Math.pow((1 - u) / .7, 1.6));   // erst dicht, dann langsam auflösen Q[j * 4 + 3] = d[k + 19];
       const em = d[k + 20] > .5;
       if (em) { C[j * 3] = d[k + 16]; C[j * 3 + 1] = d[k + 17]; C[j * 3 + 2] = d[k + 18]; }
       else { this._lightAt(d[k], d[k + 1], d[k + 2], L); C[j * 3] = d[k + 16] * L[0]; C[j * 3 + 1] = d[k + 17] * L[1]; C[j * 3 + 2] = d[k + 18] * L[2]; }
