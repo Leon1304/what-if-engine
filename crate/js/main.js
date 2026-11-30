@@ -31,7 +31,7 @@ const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.05; renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = .92; renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(app.settings.fov, innerWidth / innerHeight, .03, 600);
 scene.add(camera);
 Object.assign(app, { renderer, scene, camera });
@@ -79,7 +79,7 @@ app.order = cart => { const r = app.eco.order(cart); if (r.ok) { app.audio?.play
 app.buyUpgrade = id => { const r = app.eco.buyUpgrade(id); if (r.ok) { app.stations.refresh(); app.audio?.play('upgrade'); app.events('upgrade', { id }); } return r; };
 app.dispatchTruck = i => { const T = app.stations.trucks[i]; return T ? app.stations.dispatch(T) : { ok: false }; };
 app.cancelContract = cid => { const C = app.cases.ofContract(cid); if (C && C.sealed) return { ok: false, err: 'sealed' };
-  if (C) { for (const it of app.cases.itemsIn(C)) { const p = it.pose.p.clone(); p.y += .2; } app.cases.remove(C); } return app.eco.cancel(cid); };
+  if (C) { for (const it of app.cases.itemsIn(C)) it.body?.wakeUp(); app.cases.remove(C); } return app.eco.cancel(cid); };   // Ware bleibt liegen
 
 // ---------- Spielstand ----------
 function snapshot() {
@@ -131,7 +131,7 @@ app.pause = p => { app.paused = p; if (p) app.player?.unlock(); };
 // ---------- Ereignisse der Wirtschaft ----------
 function onEco(ev) {
   if (ev.type === 'delivery') { app.stations.queueDelivery(ev.order); app.ui?.toast(t('toast.delivery'), 'info'); app.audio?.play('bell'); app.events('deliveryReady', ev.order); }
-  else if (ev.type === 'truckArrived') { for (const c of ev.contracts) app.cases.delivered(c.id ?? c); app.ui?.toast(t('toast.paid', { n: ev.pay.toLocaleString() }), 'money'); app.audio?.play('cash'); app.events('paid', ev); }
+  else if (ev.type === 'truckArrived') { for (const c of ev.contracts) app.cases.delivered(c.id ?? c); app.ui?.toast(t('toast.paid', { n: Math.round(ev.pay).toLocaleString(getLang() === 'de' ? 'de-DE' : 'en-US') }), 'money'); app.audio?.play('cash'); app.events('paid', ev); }
   else if (ev.type === 'truckBack') app.events('truckBack', ev);
   else if (ev.type === 'levelUp') { app.ui?.toast(t('toast.level', { n: ev.level }), 'level'); app.audio?.play('level'); app.events('levelUp', ev); }
   else app.events(ev.type, ev);

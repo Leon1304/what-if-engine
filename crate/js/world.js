@@ -67,7 +67,7 @@ export class World {
     for (const [n, v] of Object.entries(FALLBACK)) if (!this.spots[n]) this.spots[n] = { p: new THREE.Vector3(v[0], v[1], v[2]), q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), v[3]), ud: {} };
   }
   _lights() {
-    const hemi = new THREE.HemisphereLight('#dbe8ff', '#8a6a52', 1.15); this.scene.add(hemi);
+    const hemi = new THREE.HemisphereLight('#dbe8ff', '#8a6a52', .8); this.scene.add(hemi);
     const sun = new THREE.DirectionalLight('#fff0d8', 2.6); sun.position.set(28, 34, 16); sun.target.position.set(0, 0, 0);
     sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); const c = sun.shadow.camera; c.left = -34; c.right = 34; c.top = 26; c.bottom = -26; c.near = 1; c.far = 110;
     sun.shadow.bias = -.0004; sun.shadow.normalBias = .03; sun.shadow.radius = 3;
