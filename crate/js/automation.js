@@ -122,6 +122,7 @@ class Arm {
   run(...steps) { this.steps.push(...steps); }
   stop() { this.steps = []; this.cur = null; }
   grab(it) {
+    if (this.app.items.map.get(it.id) !== it || (it.state !== 'auto' && it.state !== 'free')) { this.held = null; return false; }   // Spieler/Personal war schneller
     if (it.state !== 'auto') this.app.items.show(it, it.pose.p, it.pose.q, 'auto');
     this.held = it; centerOf(it, this.off).sub(this.tcp); this.app.audio?.play('click', { vol: this.auto._vol(this.tcp) * .6 });
   }
@@ -384,7 +385,22 @@ export class Automation {
     const s = this._labeledSlot(it); if (s) return { type: 'slot', s };
     if (it.key[0] === 'k' && this.asm && this._asmRoom()) { this.asm.inflight++; return { type: 'asm' }; }
     if (it.key[0] === 'w' && this.mb && this._wantMods(it) && this._areaRoom(this._mbIn(), it)) return { type: 'mbIn' };
+    const any = this._anySlot(it); if (any) return { type: 'slot', s: any };   // kein Etikett: freies/passendes Fach statt Haufen
     return { type: 'pile' };
+  }
+  // irgendein Fach ohne fremdes Etikett mit Platz: zuerst eines mit gleicher Ware, dann ein leeres
+  _anySlot(it) {
+    const Z = this.app.zones; if (!Z?.slots) return null;
+    const k = kindId(it.key, it.mods), cand = [];
+    for (const s of Z.slots()) {
+      if (s.label && s.label !== k && s.label !== it.key) continue;
+      const its = Z.itemsIn(s), same = its.filter(x => kindId(x.key, x.mods) === k).length;
+      if (its.length && !same) continue;                       // nicht in fremde Fächer mischen
+      if (!this._slotRoom(s, it)) continue;
+      cand.push({ s, score: same ? -same : 1 });
+    }
+    cand.sort((a, b) => a.score - b.score);
+    const s = cand[0]?.s; if (s) this._reserve(s.id, it); return s || null;
   }
   _labeledSlot(it) {
     const Z = this.app.zones; if (!Z?.slots) return null;
@@ -393,6 +409,8 @@ export class Automation {
     for (const s of all) if (this._slotRoom(s, it)) { this._reserve(s.id, it); return s; }
     return null;
   }
+  // belegt: von einem Automaten unterwegs ODER vom Personal reserviert
+  _busy(it) { return this.busyIt.has(it.id) || !!this.app.staff?.res?.has('i' + it.id); }
   _slotRoom(s, it) { const keys = this.app.zones.itemsIn(s).filter(x => !this.busyIt.has(x.id)).map(x => x.key).concat(this.resv.get(s.id) || [], it.key); return pack(keys, s.area).top <= s.area.h + .02; }
   _reserve(id, it) { const l = this.resv.get(id) || []; l.push(it.key); this.resv.set(id, l); }
   _unreserve(id, it) { const l = this.resv.get(id); if (!l) return; const i = l.indexOf(it.key); if (i >= 0) l.splice(i, 1); }
@@ -505,8 +523,28 @@ export class Automation {
     const M = this.asm, W = this.app.world;
     const m = W.markWorld(M.st, 'm_out'); return { p: m.p.clone(), q: M.st.obj.quaternion.clone(), w: .95, d: .42, h: .4 };
   }
+  // Montageautomat holt Bausätze aus dem Regal (Drohne), wenn offene Aufträge die Waffe brauchen und keine passende Waffe da ist
+  _asmPull(dt) {
+    const M = this.asm; if (!M || !this.sorter || (M.pullT = (M.pullT || 0) - dt) > 0) return; M.pullT = 2;
+    if (!this._asmRoom()) return;
+    const N = this._needMap(), want = {};
+    for (const e of Object.values(N.need)) if (e.line.key[0] === 'w') want[e.line.key] = (want[e.line.key] || 0) + e.n;
+    const Z = this.app.zones; if (!Z?.findFor) return;
+    for (const [wk, n] of Object.entries(want)) {
+      const kk = 'k:' + wk.slice(2);
+      let have = 0; for (const [k, c] of Object.entries(N.have)) if (k === wk || k.startsWith(wk + '|')) have += c;
+      const pend = [...M.queue, M.cur?.it, M.hold].filter(x => x && (x.key === kk || x.key === wk)).length + this.flights.filter(j => j.it?.key === kk).length;
+      if (have + pend >= n) continue;
+      for (const sid of Z.findFor(kk, [])) {
+        const sl = Z.slot(sid), kit = sl && Z.itemsIn(sl).find(x => x.key === kk && !this._busy(x)); if (!kit) continue;
+        M.inflight++; const from = { p: centerOf(kit, new THREE.Vector3()), front: sl.front, depth: sl.area.d };
+        this.app.items.show(kit, kit.pose.p, kit.pose.q, 'auto'); this._send(kit, from, { type: 'asm' }); return;
+      }
+    }
+  }
   _updateAsm(dt) {
     const M = this.asm; if (!M) return;
+    this._asmPull(dt);
     if (!M.cur && !M.hold && M.queue.length) M.cur = { it: M.queue.shift(), t: 0 };
     const dur = this.has('air') ? 6 : 12;
     if (M.cur) {
@@ -525,7 +563,7 @@ export class Automation {
       M.retry = .5; const w = M.hold, out = this._asmOut(), from = { p: out.p.clone().addScaledVector(UP, hh(w) + .03) };
       let route = null;
       if (this.mb && this._wantMods(w) && this._areaRoom(this._mbIn(), w)) route = { type: 'mbIn' };
-      else if (this.belt && this.sorter) { const s = this._labeledSlot(w); if (s) route = { type: 'slot', s }; }
+      else if (this.belt && this.sorter) { const s = this._labeledSlot(w) || (!this._areaRoom(out, w) && this._anySlot(w)); if (s) route = { type: 'slot', s }; }   // Ausgabe voll → ins Regal
       if (route) { M.hold = null; const q = restQuat(w.key, yawOf(new THREE.Vector3(1, 0, 0).applyQuaternion(out.q))); this.app.items.show(w, poseFrom(w, from.p, q), q, 'auto'); this._send(w, from, route); this._warn(M, null); }
       else if (this._areaRoom(out, w)) { M.hold = null; this._areaPut(out, w); this._warn(M, null); }
       else this._warn(M, 'auto.w.outFull');
@@ -598,9 +636,9 @@ export class Automation {
   }
   _modSource(mid) {
     const key = 'm:' + mid;
-    const t = this._areaItems(this._mbIn()).find(x => x.key === key && !this.busyIt.has(x.id)); if (t) return { type: 'tray', it: t };
+    const t = this._areaItems(this._mbIn()).find(x => x.key === key && !this._busy(x)); if (t) return { type: 'tray', it: t };
     const Z = this.app.zones; if (!Z?.findFor) return null;
-    for (const id of Z.findFor(key, [])) { const s = Z.slot(id), it = Z.itemsIn(s).find(x => x.key === key && !x.mods.length && !this.busyIt.has(x.id)); if (it) return { type: 'slot', it, s }; }
+    for (const id of Z.findFor(key, [])) { const s = Z.slot(id), it = Z.itemsIn(s).find(x => x.key === key && !x.mods.length && !this._busy(x)); if (it) return { type: 'slot', it, s }; }
     return null;
   }
   _mountPoint(w, mid) {
@@ -616,7 +654,7 @@ export class Automation {
       M.scanT = .6; M.info = null; let miss = null;
       const N = this._needMap();
       for (const w of this._areaItems(this._mbIn())) {
-        if (w.key[0] !== 'w' || this.busyIt.has(w.id)) continue;
+        if (w.key[0] !== 'w' || this._busy(w)) continue;
         const plan = this._needsMods(w, N); if (!plan) { M.info = 'auto.mbNoJob'; continue; }
         const lack = plan.find(mid => !this._modSource(mid)); if (lack) { miss = lack; continue; }
         M.job = { w, mods: plan.slice() }; this.busyIt.add(w.id); this._warn(M, null); this._mbNext(); return;
@@ -636,7 +674,7 @@ export class Automation {
     J.waitMod = false; this._warn(M, null); J.mods.shift(); this.busyIt.add(src.it.id);
     const arm = M.arm, w = J.w, above = (p, h) => () => p().clone().addScaledVector(UP, h);
     const top = it => () => centerOf(it, new THREE.Vector3()).addScaledVector(UP, hh(it) + .01);
-    const attach = () => { const m = arm.release(); this.busyIt.delete(m.id); this.app.items.remove(m); if (w.state === 'free') { this.app.items.remodel(w, [...w.mods, mid]); this.app.eco.noteModded(); this.stats.modded++; this.app.events?.('modded', { wid: w.key.slice(2), mid, auto: true }); this.app.audio?.play('clack', { vol: this._vol(w.pose.p) }); } };
+    const attach = () => { const m = arm.release(); if (!m) { this.busyIt.delete(src.it.id); J.mods.unshift(mid); return; } this.busyIt.delete(m.id); this.app.items.remove(m); if (w.state === 'free') { this.app.items.remodel(w, [...w.mods, mid]); this.app.eco.noteModded(); this.stats.modded++; this.app.events?.('modded', { wid: w.key.slice(2), mid, auto: true }); this.app.audio?.play('clack', { vol: this._vol(w.pose.p) }); } };
     const toMount = [{ to: above(() => this._mountPoint(w, mid), .3), dur: .9, arc: .1 }, { to: () => this._mountPoint(w, mid), dur: .5, fn: attach }, { to: above(() => this._mountPoint(w, mid), .3), dur: .4, fn: () => this._mbNext() }];
     if (src.type === 'tray') arm.run({ to: above(top(src.it), .25), dur: .8 }, { to: top(src.it), dur: .4, fn: () => arm.grab(src.it) }, { to: above(top(src.it), .3), dur: .4 }, ...toMount);
     else {
@@ -677,7 +715,7 @@ export class Automation {
   }
   // Quelle für eine Auftragszeile: Ausgaben der Automaten, dann Regalfächer
   _source(key, mods) {
-    const k = kindId(key, mods), ok = it => kindId(it.key, it.mods) === k && !this.busyIt.has(it.id);
+    const k = kindId(key, mods), ok = it => kindId(it.key, it.mods) === k && !this._busy(it);
     for (const a of [this.mb && this._mbOutA(), this.asm && this._asmOut()]) if (a) { const it = this._areaItems(a).find(ok); if (it) return { it, from: { p: centerOf(it, new THREE.Vector3()) } }; }
     const Z = this.app.zones; if (!Z?.findFor) return null;
     for (const id of Z.findFor(key, mods)) { const s = Z.slot(id), it = Z.itemsIn(s).find(ok); if (it) return { it, from: { p: centerOf(it, new THREE.Vector3()), front: s.front, depth: s.area.d } }; }
@@ -697,7 +735,7 @@ export class Automation {
     if ((P.t -= dt) > 0) return; P.t = .35;
     if (!C || C.sealed || P.arm.busy()) { this._warn(P, null); this._setLamp(P.lamp, 'idle'); return; }
     const s = this.app.cases.status(C);
-    if (s.extra.length) { this._warn(P, 'auto.w.extra'); this._setLamp(P.lamp, 'warn'); return; }
+    if (s.extra.length) { if (!this.app.cases.ejectExtras(C)) { this._warn(P, 'auto.w.extra'); this._setLamp(P.lamp, 'warn'); } return; }   // Falsches wieder herauslegen
     if (!s.rem.length) return this._pbSeal(P, C);
     let miss = null;
     for (const l of s.rem) {
@@ -727,6 +765,7 @@ export class Automation {
     const above = () => this.app.cases.inner(C).floor.clone().addScaledVector(UP, .8);
     arm.run({ to: above, dur: .8, fn: () => this.app.cases.tidy(C) }, { to: () => above().addScaledVector(UP, .1), dur: .6 },
       { to: () => arm.home(), dur: .8, fn: () => {
+        if (C.sealed || !C.body || C.loader || !this.app.cases.list.has(C.id)) { P.job = null; return; }   // inzwischen versiegelt/weg → nicht wieder öffnen
         const r = this.app.cases.toggle(C); P.job = null;
         if (r.ok && r.sealed) { this.stats.sealed++; this.app.events?.('sealed', { C, auto: true }); this.app.ui?.toast(this.app.t('auto.toast.sealed', { n: String(C.cid).padStart(3, '0') }), 'good'); }
       } });
@@ -780,7 +819,8 @@ export class Automation {
     if (on.filter(C => C.sealed).length + (L.xfer ? 1 : 0) >= cap) return null;
     T.obj.updateMatrixWorld(true);
     const beds = Object.entries(T.marks || {}).filter(([n]) => n.startsWith('bed_')).sort((a, b) => +a[0].split('_')[1] - +b[0].split('_')[1]).slice(0, Math.max(cap, 2));
-    for (const [, m] of beds) {
+    for (const [nm, m] of beds) {
+      if (this.app.staff?.res?.has('bed' + T.i + nm)) continue;   // vom Fahrer (Personal) reserviert
       const p = m.p.clone().applyMatrix4(T.obj.matrixWorld);
       if (!this.app.cases.all().some(C => C.state === 'world' && Math.hypot(C.obj.position.x - p.x, C.obj.position.z - p.z) < .6)) return p;
     }
@@ -792,7 +832,7 @@ export class Automation {
     if ((L.scanT -= dt) <= 0) {
       L.scanT = .25;
       for (const C of this.app.cases.all()) {
-        if (!C.sealed || C.state !== 'world' || C.carried || C.truck || C.loader || !C.body) continue;
+        if (!C.sealed || C.state !== 'world' || C.carried || C.truck || C.loader || !C.body || this.app.staff?.res?.has('c' + C.id)) continue;
         const pr = line.project(C.obj.position); if (pr.d > .55 || Math.abs(C.obj.position.y - top) > .3) continue;
         const lv = C.body.linvel(); if (Math.hypot(lv.x, lv.y, lv.z) > .4) continue;
         if (L.cases.some(e => Math.abs(e.s - pr.s) < CASE_GAP * .7)) continue;
@@ -803,7 +843,7 @@ export class Automation {
     // Rollentisch: versiegelte Kiste vom Packplatz auf den Bandanfang (der Packroboter schiebt mit)
     if (!L.slide && (L.scanT <= 0 || L.scanT === .25)) {
       const m = this.app.world.markWorld(L.pack, 'm_case').p, startFree = !L.cases.some(e => e.s < CASE_GAP);
-      const C = startFree && this.app.cases.all().find(C => C.sealed && C.state === 'world' && !C.carried && !C.truck && !C.loader && C.body && C.obj.position.distanceTo(m) < .9);
+      const C = startFree && this.app.cases.all().find(C => C.sealed && C.state === 'world' && !C.carried && !C.truck && !C.loader && C.body && !this.app.staff?.res?.has('c' + C.id) && C.obj.position.distanceTo(m) < .9);
       if (C && line.project(C.obj.position).d > .55) {
         const lv = C.body.linvel();
         if (Math.hypot(lv.x, lv.y, lv.z) < .3) { this.app.phys.removeBody(C.body); C.body = null; C.loader = true; L.slide = { C, t: 0, p0: C.obj.position.clone(), p1: line.pts[0].clone().setY(top + .02) }; this.app.audio?.play('lift', { vol: this._vol(m) * .6 }); }
@@ -892,7 +932,7 @@ export class Automation {
   _stockAll() {
     const out = {}, inCase = new Set();
     for (const C of this.app.cases.all()) if (!C.sealed) for (const it of this.app.cases.itemsIn(C)) inCase.add(it.id);
-    for (const it of this.app.items.map.values()) if (!inCase.has(it.id) && it.state !== 'gone' && !it.mods.length) out[it.key] = (out[it.key] || 0) + 1;
+    for (const it of this.app.items.map.values()) if (!inCase.has(it.id) && it.state !== 'gone' && it.state !== 'display' && it.state !== 'mount' && it.state !== 'hand' && !it.mods.length) out[it.key] = (out[it.key] || 0) + 1;
     for (const d of this.app.stations.chuteQueue) if (!(d.mods || []).length) out[d.key] = (out[d.key] || 0) + 1;
     return out;
   }

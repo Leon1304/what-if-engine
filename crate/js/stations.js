@@ -33,12 +33,30 @@ export class Stations {
     if (!this.chute) { this.chute = W.place('chute', 'p_chute', 'spot_chute'); }
     if (!this.safe) { this.safe = { st: W.place('safe', 'p_safe', 'spot_safe'), open: 0 }; this._safeVisual(); }
     if (eco.has('range') && !this.range) this.range = { st: W.place('range', 'p_range', 'spot_range'), holes: [], score: 0 };
-    if (eco.has('neon') && !this.neon) { this.neon = W.place('neon', 'p_neon', 'spot_neon'); const L = new THREE.PointLight('#ff5a3c', 6, 9, 1.8); L.position.copy(W.spots.spot_neon.p).add(new THREE.Vector3(0, 0, 0)); this.app.scene.add(L); }
+    if (eco.has('neon') && !this.neon) { this.neon = W.place('neon', 'p_neon', 'spot_neon'); const L = this.neonLight = new THREE.PointLight('#ff5a3c', 6, 9, 1.8); L.position.copy(W.spots.spot_neon.p); this.app.scene.add(L); }
     for (let i = 0; i < 3; i++) {
       const has = i < eco.truckCount();
       if (!this.trucks[i]) this.trucks[i] = this._makeShutter(i);
       if (has && !this.trucks[i].obj) this._makeTruck(this.trucks[i]);
     }
+  }
+  // Alles abbauen, was vom Ausbau abhängt (vor dem Laden/neuen Spiel); refresh() stellt danach neu auf.
+  reset() {
+    const W = this.app.world;
+    for (const st of this.racks) W.unplace(st);
+    for (const b of this.benches) { if (b.asm?.grp) this.app.scene.remove(b.asm.grp); W.unplace(b.st); }
+    for (const st of this.packs) W.unplace(st);
+    for (const w of this.walls) W.unplace(w.st);
+    if (this.range) { for (const h of this.range.holes) this.app.scene.remove(h); W.unplace(this.range.st); }
+    if (this.neon) { W.unplace(this.neon); if (this.neonLight) this.app.scene.remove(this.neonLight); }
+    for (const T of this.trucks) {
+      if (!T?.obj) continue;
+      for (const C of this.app.cases.all().filter(C => C.truck === T.i)) this.app.cases.remove(C);
+      this.app.scene.remove(T.obj); this.app.phys.removeBody(T.body); T.obj = null; T.body = null; T.wheels = []; T.gate = null;
+    }
+    this.racks = []; this.benches = []; this.packs = []; this.walls = []; this.range = null; this.neon = null; this.neonLight = null;
+    this.chuteQueue = []; this.dropping = false; this.cashShown = 0; this.goldShown = 0;
+    if (this.safe?.cash) for (const box of [this.safe.cash, this.safe.gold]) if (box) for (const im of box.ims) im.count = 0;
   }
   // ---------- Werkbank ----------
   benchOf(st) { return this.benches.find(b => b.st === st); }
@@ -288,6 +306,10 @@ export class Stations {
     const eco = this.app.eco, tr = eco.S.trucks[T.i]; if (!tr || tr.status !== 'dock') return { ok: false, err: 'busy' };
     const on = this.casesOnBed(T), sealed = on.filter(C => C.sealed).slice(0, eco.truckCap());
     if (!sealed.length) return { ok: false, err: on.length ? 'notSealed' : 'empty' };
+    // nichts Loses mitnehmen: offene/überzählige Kisten oder freie Ware auf der Pritsche → erst aufräumen
+    const inv = new THREE.Matrix4().copy(T.obj.matrixWorld).invert(), bb = this.bedBox(T);
+    const loose = [...this.app.items.map.values()].some(it => it.state === 'free' && bb.containsPoint(it.pose.p.clone().applyMatrix4(inv)));
+    if (loose || on.length > sealed.length) return { ok: false, err: 'clutter' };
     for (const C of sealed) eco.setStatus(C.cid, 'loaded');
     const res = eco.dispatch(tr.id, sealed.map(C => C.cid));
     if (!res.ok) { for (const C of sealed) eco.setStatus(C.cid, 'sealed'); return res; }

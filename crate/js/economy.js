@@ -40,6 +40,8 @@ const sameMods = (a = [], b = []) => {
   return x.every((m, i) => m === y[i]);
 };
 const isKey = key => ALL_KEYS.includes(key);
+// Etikett: Grundschlüssel oder Waffe mit Mods ('w:falcon|reddot,supp_r'), Mods müssen passen
+const isLabelKey = k => { if (typeof k !== 'string') return false; const [b, m] = k.split('|'); if (!isKey(b)) return false; if (!m) return true; return b.startsWith('w:') && m.split(',').every(x => fitsMod(b.slice(2), x)); };
 // Einzelteil passt überhaupt in die Kiste (Breite, notfalls gedreht)? Reaper .50 komplett ist z. B. zu lang.
 export function fitsCrateOne(key) {
   const f = footprint(key), w = CRATE_IN.w + 1e-6, d = CRATE_IN.d + 1e-6;
@@ -256,7 +258,7 @@ export class Economy {
   setLabel(slotId, key) {
     if (typeof slotId !== 'string' || !slotId) return { ok: false, err: 'slot' };
     if (key == null || key === '') { delete this.S.labels[slotId]; return { ok: true, key: null }; }
-    if (!isKey(key)) return { ok: false, err: 'unknown' };
+    if (!isLabelKey(key)) return { ok: false, err: 'unknown' };
     this.S.labels[slotId] = key;
     return { ok: true, key };
   }
@@ -552,6 +554,7 @@ export class Economy {
           S.stats.lost += lost.length;
           Object.assign(x, { contracts: lost, value, refund });
         } else x.delay = t.delay;
+        this._log(0, 'event:' + t.ev.kind);   // Vorfall ins Logbuch (Betrag 0; Erstattung bucht earn), bleibt nach dem Laden sichtbar
         ev.push(x);
       }
       if (t.status === 'out' && this.eta(t).arrive <= now) {

@@ -125,6 +125,13 @@ export class World {
     const s = { p_rack: [3.1, 2.4, .85], p_bench: [2, .92, .8], p_pack: [1.4, .5, 1], p_desk: [1.6, .76, .8], p_safe: [.9, 1.5, .7], p_pegwall: [3.2, 1.9, .1], p_range: [2, 1.1, .6], p_truck: [9, 1.2, 2.5] }[name];
     return s ? [{ c: [0, s[1] / 2, 0], h: [s[0] / 2, s[1] / 2, s[2] / 2], q: [0, 0, 0, 1] }] : [];
   }
+  // Station wieder abbauen (Laden eines kleineren Spielstands)
+  unplace(st) {
+    if (!st) return;
+    st.obj.parent?.remove(st.obj); this.phys.removeColliders(st.cols);
+    this.stations = this.stations.filter(s => s !== st);
+    if (this.byType[st.type]) this.byType[st.type] = this.byType[st.type].filter(s => s !== st);
+  }
   // Welt-Pose einer Marke einer Station
   markWorld(st, name, out = { p: new THREE.Vector3(), q: new THREE.Quaternion() }) {
     const m = st.marks[name]; st.obj.updateMatrixWorld(true);

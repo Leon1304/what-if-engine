@@ -30,6 +30,8 @@ export const S = {
   'toast.built': [v => `${v.name} montiert`, v => `${v.name} assembled`], 'toast.modNoFit': [v => `${v.mod} passt nicht an die ${v.gun}`, v => `${v.mod} doesn't fit the ${v.gun}`],
   'toast.wallFull': ['Wand ist voll', 'Wall is full'], 'toast.hit': [v => `Treffer: ${v.n}`, v => `Hit: ${v.n}`],
   'toast.handsFull': ['Erst die Hände frei machen', 'Free your hands first'], 'toast.oneKind': ['Nur eine Warenart gleichzeitig', 'One kind of item at a time'],
+  'toast.dispatch.clutter': ['Erst die Pritsche aufräumen (lose Ware/offene Kisten)', 'Clear the truck bed first (loose items/open cases)'],
+  'toast.reserved': ['Wird gerade bearbeitet', 'Being handled right now'],
   'toast.handFull': [v => `Hände voll (${v.n} Plätze)`, v => `Hands full (${v.n} slots)`], 'toast.tooClose': ['Zu nah – etwas zurücktreten', 'Too close – step back a bit'],
   'toast.caseExtra': ['Da liegt etwas drin, das nicht bestellt wurde', "There's something in there that wasn't ordered"],
   'toast.caseMissing': ['Auftrag noch nicht vollständig', 'Order not complete yet'], 'toast.sealed': ['Kiste versiegelt', 'Case sealed'],
@@ -302,6 +304,79 @@ export const DYN = {
   'why.': ['order', 'delivery', 'fuel', 'upgrade'],
   'err.': ['noStation', 'busy', 'station', 'money', 'level', 'need', 'owned', 'locked', 'empty', 'unknown', 'sealed', 'onroad', 'cap', 'notloaded', 'away', 'notSealed', 'x'],
 };
+// ---------- ui2 ----------
+// Laptop-Reiter Ausbau (Kategorien), Personal, Software, Flotte (Lkw-Typ, Halt, Vorfälle), Mengenrabatt, HUD (Lohn, Streik, Personal)
+Object.assign(S, {
+  'lt.tab.staff': ['Personal', 'Staff'], 'lt.tab.software': ['Software', 'Software'],
+  // Ausbau
+  'ui2.cat.hall': ['Halle', 'Hall'], 'ui2.cat.carry': ['Tragen', 'Carrying'], 'ui2.cat.tools': ['Werkzeuge', 'Tools'], 'ui2.cat.auto': ['Automaten', 'Automation'], 'ui2.cat.fleet': ['Flotte', 'Fleet'],
+  'ui2.up.sum': [v => `${v.a} von ${v.b} eingebaut · ${v.n} jetzt kaufbar`, v => `${v.a} of ${v.b} installed · ${v.n} available now`],
+  'ui2.up.setup': ['Einstellen', 'Configure'],
+  // Personal
+  'ui2.stf.sub': ['Je Rolle eine Person · Lohn läuft in Spielzeit', 'One person per role · wages run in game time'],
+  'ui2.stf.d.stocker': ['Räumt Ware vom Abladeplatz und vom Band in die etikettierten Regalfächer.', 'Moves goods from the drop zone and the belt into labelled shelf slots.'],
+  'ui2.stf.d.fitter': ['Holt Bausätze an die Werkbank, montiert sie und rüstet Mods nach Auftrag.', 'Brings kits to the workbench, assembles them and fits mods per order.'],
+  'ui2.stf.d.packer': ['Packt Ware aus den Regalen in die Auftragskisten und versiegelt sie.', 'Packs goods from the racks into order cases and seals them.'],
+  'ui2.stf.d.trucker': ['Lädt versiegelte Kisten auf den Lkw und schickt ihn los.', 'Loads sealed cases onto the truck and sends it off.'],
+  'ui2.stf.hireCost': ['Einstellen', 'Hiring fee'], 'ui2.stf.wage': ['Lohn', 'Wage'], 'ui2.stf.perMin': [v => `${v.n} / min`, v => `${v.n} / min`],
+  'ui2.stf.hire': ['Einstellen', 'Hire'], 'ui2.stf.fire': ['Kündigen', 'Dismiss'],
+  'ui2.stf.hired': [v => `${v.name} eingestellt`, v => `${v.name} hired`], 'ui2.stf.fired': [v => `${v.name} gekündigt`, v => `${v.name} dismissed`],
+  'ui2.stf.confHireT': [v => `${v.name} einstellen?`, v => `Hire a ${String(v.name).toLowerCase()}?`],
+  'ui2.stf.confHire': [v => `Einmalig ${v.cost}, danach ${v.wage} Lohn je Spielminute. Rutscht das Konto ins Minus, wird gestreikt.`, v => `One-off ${v.cost}, then ${v.wage} wage per game minute. If your balance goes negative, staff go on strike.`],
+  'ui2.stf.confFireT': [v => `${v.name} kündigen?`, v => `Dismiss the ${String(v.name).toLowerCase()}?`],
+  'ui2.stf.confFire': [v => `Die Einstellgebühr (${v.cost}) ist dann weg. Was die Person trägt, wird abgelegt.`, v => `The hiring fee (${v.cost}) is gone. Anything they carry is put down.`],
+  'ui2.stf.st.work': ['Arbeitet', 'Working'], 'ui2.stf.st.pause': ['Pause', 'Break'], 'ui2.stf.st.strike': ['Streik', 'Strike'], 'ui2.stf.st.none': ['Nicht besetzt', 'Vacant'],
+  'ui2.stf.count': ['Personal', 'Staff'], 'ui2.stf.wages': ['Lohn je Minute', 'Wages per minute'], 'ui2.stf.flow': ['Durchsatz netto', 'Net throughput'], 'ui2.stf.gross': ['Einnahmen', 'Income'],
+  'ui2.stf.paid': ['Löhne gesamt', 'Wages paid'],
+  'ui2.stf.flowHint': ['Einnahmen minus laufende Kosten der letzten 5 Minuten (ohne Ausbau und Einstellen)', 'Income minus running costs over the last 5 minutes (excluding upgrades and hiring)'],
+  'ui2.stf.strikeBar': ['Streik! Das Konto ist im Minus – das Personal arbeitet erst wieder, wenn es im Plus ist.', 'Strike! Your balance is negative – staff resume work once it is positive again.'],
+  // Software
+  'ui2.sw.sub': ['Regeln wirken nur mit dem passenden Ausbau', 'Rules only run with the matching upgrade'],
+  'ui2.sw.dispatch': ['Auto-Losschicken', 'Auto dispatch'], 'ui2.sw.reorder': ['Nachbestellen', 'Auto reorder'], 'ui2.sw.accept': ['Auto-Annehmen', 'Auto accept'], 'ui2.sw.insure': ['Versicherung', 'Insurance'],
+  'ui2.sw.on': ['An', 'On'], 'ui2.sw.off': ['Aus', 'Off'], 'ui2.sw.locked': ['Gesperrt', 'Locked'], 'ui2.sw.active': ['Aktiv', 'Active'],
+  'ui2.sw.needUp': [v => `Braucht den Ausbau „${v.name}“.`, v => `Needs the upgrade “${v.name}”.`], 'ui2.sw.toUp': ['Zum Ausbau', 'Go to upgrades'],
+  'ui2.sw.dispatchD': ['Ein Lkw fährt los, sobald die Pritsche voll ist – oder wenn die Wartezeit ab der ersten versiegelten Kiste um ist.', 'A truck leaves as soon as its bed is full – or once the wait time since the first sealed case is up.'],
+  'ui2.sw.wait': ['Wartezeit', 'Wait time'],
+  'ui2.sw.reorderD': ['Fällt der Bestand unter den Mindestwert, wird automatisch nachbestellt. Bestellte Ware unterwegs zählt mit.', 'When stock drops below the minimum, it reorders automatically. Items already on the way count.'],
+  'ui2.sw.pick': ['Ware wählen …', 'Choose an item …'], 'ui2.sw.add': ['Hinzufügen', 'Add'], 'ui2.sw.stock': ['Im Regal', 'On shelf'], 'ui2.sw.coming': ['unterwegs', 'on the way'],
+  'ui2.sw.min': ['Mindestbestand', 'Minimum stock'], 'ui2.sw.noRules': ['Noch keine Ware – oben eine auswählen.', 'No items yet – pick one above.'], 'ui2.sw.remove': ['Entfernen', 'Remove'],
+  'ui2.sw.acceptD': ['Nimmt das bestbezahlte passende Angebot an, sobald ein Packplatz frei ist.', 'Accepts the best-paying matching offer whenever a packing station is free.'],
+  'ui2.sw.minPay': ['Mindestlohn', 'Minimum pay'], 'ui2.sw.maxDist': ['Max. Entfernung', 'Max. distance'], 'ui2.sw.any': ['alle', 'any'], 'ui2.sw.km': [v => `${v.n} km`, v => `${v.n} km`],
+  'ui2.sw.clients': ['Kunden', 'Clients'], 'ui2.sw.allClients': ['Keiner gewählt = alle Kunden', 'None selected = all clients'],
+  'ui2.sw.insureD': [v => `Prämie ${v.p} % vom Ladungswert je Fahrt, ersetzt ${v.r} % bei einem Überfall.`, v => `Premium ${v.p} % of the cargo value per trip, covers ${v.r} % of a robbery.`],
+  'ui2.sw.refunds': ['Erstattet', 'Refunded'], 'ui2.sw.lost': ['Verlorene Kisten', 'Lost cases'], 'ui2.sw.armor': ['Gepanzerte Lkw – Überfälle sind ausgeschlossen.', 'Armored trucks – robberies cannot happen.'],
+  // Flotte
+  'ui2.fl.kind.std': ['Standard-Lkw', 'Standard truck'], 'ui2.fl.kind.heavy': ['Schwerlast-Lkw', 'Heavy truck'], 'ui2.fl.kind.armor': ['Gepanzerter Lkw', 'Armored truck'],
+  'ui2.fl.cap': [v => `Ladung ${v.n} Kisten`, v => `Capacity ${v.n} cases`], 'ui2.fl.armored': ['gepanzert', 'armored'], 'ui2.fl.insured': [v => `versichert (${v.n})`, v => `insured (${v.n})`],
+  'ui2.fl.hold.customs': ['Zollkontrolle', 'Customs check'], 'ui2.fl.hold.breakdown': ['Panne', 'Breakdown'], 'ui2.fl.hold.robbery': ['Überfall', 'Robbery'], 'ui2.fl.hold.hold': ['Halt', 'Stopped'],
+  'ui2.fl.holdNow': [v => `Steht: ${v.name} (+${v.n} s)`, v => `Stopped: ${v.name} (+${v.n} s)`], 'ui2.fl.after': [v => `Nach ${v.name}: +${v.n} s`, v => `After ${v.name}: +${v.n} s`],
+  'ui2.fl.events': ['Meldungen', 'Reports'], 'ui2.fl.noEvents': ['Keine Vorfälle – gute Fahrt!', 'No incidents – safe travels!'],
+  'ui2.ev.customs': [v => `Lkw ${v.n}: Zollkontrolle bei ${v.name} – ${v.d} s Verspätung`, v => `Truck ${v.n}: customs check near ${v.name} – ${v.d} s delay`],
+  'ui2.ev.breakdown': [v => `Lkw ${v.n}: Panne bei ${v.name} – ${v.d} s Verspätung`, v => `Truck ${v.n}: breakdown near ${v.name} – ${v.d} s delay`],
+  'ui2.ev.robbery': [v => `Lkw ${v.n} überfallen! Ladung im Wert von ${v.value} verloren`, v => `Truck ${v.n} robbed! Cargo worth ${v.value} lost`],
+  'ui2.ev.refund': [v => `Versicherung erstattet ${v.value}`, v => `Insurance pays out ${v.value}`], 'ui2.ev.noRefund': ['Nicht versichert – nichts erstattet', 'Not insured – no payout'],
+  'ui2.strike.on': ['Streik! Das Personal legt die Arbeit nieder – Konto im Minus.', 'Strike! Your staff stopped working – balance is negative.'],
+  'ui2.strike.off': ['Streik beendet – das Personal arbeitet wieder.', 'Strike over – staff are back at work.'],
+  // HUD
+  'ui2.hud.wage': [v => `Lohn −${v.n}/min`, v => `Wages −${v.n}/min`], 'ui2.hud.paid': [v => `${v.n} Lohn`, v => `${v.n} wages`],
+  'ui2.hud.strike': ['Streik', 'Strike'], 'ui2.hud.strikeWhy': ['Konto im Minus – Personal arbeitet erst wieder im Plus', 'Balance negative – staff only work when it is positive'],
+  'ui2.hud.staff': ['Personal', 'Staff'],
+  // Großhandel
+  'ui2.shop.bulk': ['Mengenrabatt je Ware', 'Bulk discount per item'], 'ui2.shop.from': [v => `ab ${v.n} −${v.p} %`, v => `${v.n}+ −${v.p} %`],
+  'ui2.shop.next': [v => `noch ${v.n} bis −${v.p} %`, v => `${v.n} more for −${v.p} %`], 'ui2.shop.saved': ['Rabatt', 'Discount'],
+  // Bücher
+  'why.wage': ['Löhne', 'Wages'], 'why.insurance': ['Versicherung', 'Insurance'], 'why.hire': ['Einstellung', 'Hiring'],
+  'stat.wages': ['Löhne', 'Wages'], 'stat.lost': ['Verlorene Kisten', 'Lost cases'], 'stat.refunds': ['Erstattungen', 'Refunds'],
+});
+DYN['lt.tab.'].push('staff', 'software');
+DYN['stat.'].push('wages', 'lost', 'refunds');
+DYN['why.'].push('wage', 'insurance', 'hire');
+Object.assign(DYN, {
+  'ui2.cat.': ['hall', 'carry', 'tools', 'auto', 'fleet'], 'staff.role.': ['stocker', 'fitter', 'packer', 'trucker'], 'ui2.stf.d.': ['stocker', 'fitter', 'packer', 'trucker'],
+  'ui2.stf.st.': ['work', 'pause', 'strike', 'none'], 'ui2.sw.': ['dispatch', 'reorder', 'accept', 'insure'], 'ui2.fl.kind.': ['std', 'heavy', 'armor'],
+  'ui2.fl.hold.': ['customs', 'breakdown', 'robbery', 'hold'], 'ui2.ev.': ['customs', 'breakdown', 'robbery'],
+  'staff.task.': ['idle', 'strike', 'stock', 'fetch', 'build', 'mod', 'store', 'pack', 'seal', 'load', 'dispatch', 'putaway', 'noSlot'],
+});
 export function t(key, v = {}) {
   const e = S[key]; if (!e) return key;
   const x = e[lang === 'de' ? 0 : 1]; return typeof x === 'function' ? x(v) : x;

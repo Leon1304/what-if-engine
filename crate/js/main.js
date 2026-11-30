@@ -50,6 +50,9 @@ function setupPost() {
   if (app.settings.quality === 'low') return;
   composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera));
   if (app.settings.quality === 'high') { gtao = new GTAOPass(scene, camera, innerWidth, innerHeight); gtao.updateGtaoMaterial({ radius: .45, distanceExponent: 1.4, thickness: 1, scale: 1.15 }); gtao.blendIntensity = .9; composer.addPass(gtao);
+    // halbe Auflösung für AO (spart viel GPU-Zeit, weich genug), Entrauschen etwas günstiger
+    const ss = gtao.setSize.bind(gtao); gtao.setSize = (w, h) => ss(Math.ceil(w / 2), Math.ceil(h / 2)); gtao.setSize(innerWidth * renderer.getPixelRatio(), innerHeight * renderer.getPixelRatio());
+    gtao.updatePdMaterial?.({ samples: 8, rings: 2, radius: 6 });
     // Rauch/Staub (Sprites) nicht in den AO-Normalen-Durchlauf, sonst dunkle Rechtecke
     gtao.overrideVisibility = function () { const c = this._visibilityCache; this.scene.traverse(o => { c.set(o, o.visible); if (o.isPoints || o.isLine || o.isSprite) o.visible = false; }); }; }
   composer.addPass(new OutputPass());
@@ -57,7 +60,7 @@ function setupPost() {
 app.applySettings = () => {
   camera.fov = app.settings.fov; camera.updateProjectionMatrix();
   if (app.player) app.player.sens = app.settings.sens;
-  renderer.setPixelRatio(app.settings.quality === 'low' ? 1 : Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(app.settings.quality === 'low' ? 1 : Math.min(devicePixelRatio, app.settings.quality === 'high' ? 1.5 : 1.25));
   renderer.shadowMap.enabled = app.settings.quality !== 'low';
   if (app.world?.sun) { const s = app.settings.quality === 'high' ? 4096 : 2048; if (app.world.sun.shadow.mapSize.x !== s) { app.world.sun.shadow.mapSize.set(s, s); app.world.sun.shadow.map?.dispose(); app.world.sun.shadow.map = null; } }
   app.audio?.setVolume(app.settings.vol, app.settings.music);
@@ -74,7 +77,8 @@ app.freePack = () => {
   // freier Packplatz = keine offene/versiegelte Kiste auf dessen Fläche
   for (let i = 0; i < app.stations.packs.length; i++) {
     const st = app.stations.packs[i], m = app.world.markWorld(st, 'm_case');
-    const busy = app.cases.all().some(C => C.state === 'world' && !C.carried && C.obj.position.distanceTo(m.p) < .9);
+    const busy = app.cases.all().some(C => C.state === 'world' && !C.carried && C.obj.position.distanceTo(m.p) < .9)
+      || app.eco.contracts().some(c => c.station === i && c.status === 'open');   // offener Auftrag gehört noch zu diesem Platz
     if (!busy) return i;
   }
   return -1;
@@ -124,12 +128,12 @@ function restore(d) {
   if (d.player) app.player.spawn(new THREE.Vector3().fromArray(d.player.p), d.player.yaw);
 }
 function clearWorld() {
+  // Module zuerst (Fahrzeuge koppeln Lasten ab, Personal legt ab), solange alle Körper noch existieren
+  for (const m of app.modules) { try { m.clear?.(); } catch (e) { console.error('[clear ' + m.name + ']', e); } }
   for (const it of [...app.items.map.values()]) app.items.remove(it);
   for (const C of app.cases.all()) app.cases.remove(C);
   app.interact.hand = []; app.interact.carry = null; app.interact._view();
-  for (const b of app.stations.benches) { if (b.asm?.grp) scene.remove(b.asm.grp); b.asm = null; b.mounted = null; }
-  app.stations.chuteQueue = []; app.stations.dropping = false;
-  for (const m of app.modules) m.clear?.();
+  app.stations.reset();
 }
 app.newGame = () => {
   clearWorld(); restore(null);
@@ -146,6 +150,7 @@ function onEco(ev) {
   if (ev.type === 'delivery') { app.stations.queueDelivery(ev.order); app.ui?.toast(t(app.automation?.belt ? 'auto.toast.delivery' : 'toast.delivery'), 'info'); app.audio?.play('bell'); app.events('deliveryReady', ev.order); }
   else if (ev.type === 'truckArrived') { for (const c of ev.contracts) app.cases.delivered(c.id ?? c); app.ui?.toast(t('toast.paid', { n: Math.round(ev.pay).toLocaleString(getLang() === 'de' ? 'de-DE' : 'en-US') }), 'money'); app.audio?.play('cash'); app.events('paid', ev); }
   else if (ev.type === 'truckBack') app.events('truckBack', ev);
+  else if (ev.type === 'tripEvent') { if (ev.kind === 'robbery') for (const c of ev.contracts || []) app.cases.delivered(c.id ?? c); app.events('tripEvent', ev); }   // geraubte Kisten verschwinden vom Lkw
   else if (ev.type === 'levelUp') { app.ui?.toast(t('toast.level', { n: ev.level }), 'level'); app.audio?.play('level'); app.events('levelUp', ev); }
   else app.events(ev.type, ev);
 }
@@ -182,9 +187,16 @@ function loop() {
     for (const ev of app.eco.update(dt)) onEco(ev);
     app.player.update(dt);
     app.phys.step(dt);
-    app.awake = app.items.sync(); app.cases.update(dt); app.stations.update(dt); for (const m of app.modules) m.update?.(dt); app.interact.update(dt);
+    app.awake = app.items.sync(); app.cases.update(dt); app.stations.update(dt);
+    for (const m of app.modules) safe(m.name, () => m.update?.(dt));
+    safe('interact', () => app.interact.update(dt));
   }
-  app.fx.update(dt); app.ui.update(dt);
+  safe('fx', () => app.fx.update(dt)); safe('ui', () => app.ui.update(dt));
   if (composer) composer.render(); else renderer.render(scene, camera);
+}
+// Ein Fehler in einem Modul/der Oberfläche darf das Bild nicht anhalten: melden (je Ort höchstens alle 5 s), weiterlaufen
+const errAt = {};
+function safe(name, f) {
+  try { f(); } catch (e) { const t = performance.now(); if (!(t - (errAt[name] || -1e9) < 5000)) { errAt[name] = t; console.error(`[${name}]`, e); } }
 }
 boot().catch(e => { console.error(e); app.ui?.fatal?.(e); });

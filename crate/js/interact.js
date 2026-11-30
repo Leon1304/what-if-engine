@@ -71,6 +71,7 @@ export class Interact {
     if (C && C.sealed) this.app.ui?.toast(this.app.t('toast.handsFull'), 'bad');
   }
   take(it) {
+    if (this.app.automation?.busyIt?.has(it.id) || this.app.staff?.res?.has('i' + it.id)) { this.app.ui?.toast(this.app.t('toast.reserved'), 'bad'); this.app.audio?.play('deny'); return false; }   // gerade von Automat/Personal unterwegs
     const h = this.handKind(), cap = this.app.eco.handCap(), w = kindOf(it.key).hand;
     if (h && !sameKind(h, it)) { this.app.ui?.toast(this.app.t('toast.oneKind'), 'bad'); this.app.audio?.play('deny'); return false; }
     if (this.handWeight() + w > cap) { this.app.ui?.toast(this.app.t('toast.handFull', { n: cap }), 'bad'); this.app.audio?.play('deny'); return false; }

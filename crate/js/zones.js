@@ -21,7 +21,7 @@ import { itemName } from './interact.js';
 import { getLang } from './i18n.js';
 
 const UP = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
-const _q = new THREE.Quaternion();
+const _q = new THREE.Quaternion(), _pv = new THREE.Vector3(), _c = new THREE.Vector3();
 const ease = t => t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
 const yawQ = ry => new THREE.Quaternion().setFromAxisAngle(UP, ry);
 
@@ -48,35 +48,47 @@ export class Zones {
   }
   init(app) {
     this.app = app;
+    const busy = () => !!(app.vehicles?.drive || app.vehicles?.push);   // fährt/schiebt → Fahrzeug-Haken hat Vorrang
     app.hooks.push({
-      key: (code, ia) => code === 'KeyL' ? this._keyLabel(ia) : code === 'KeyT' ? this._keyTidy(ia) : false,
-      use: ia => this._use(ia),
-      secondary: ia => this._secondary(ia),
-      prompt: (ia, P) => this._prompt(ia, P),
+      key: (code, ia) => busy() ? false : code === 'KeyL' ? this._keyLabel(ia) : code === 'KeyT' ? this._keyTidy(ia) : false,
+      use: ia => !busy() && this._use(ia),
+      secondary: ia => !busy() && this._secondary(ia),
+      prompt: (ia, P) => !busy() && this._prompt(ia, P),
     });
     app.on?.((name, d) => { if (name === 'upgrade') this._onUpgrade(d?.id); });
   }
   // ---------- Fächer ----------
+  // Fächer werden je Spielschritt einmal berechnet (Personal/Roboter fragen sehr oft); dirty() erzwingt Neuberechnung
   slots() {
-    const app = this.app, out = [], labels = app.eco.labels?.() || app.eco.S.labels || {};
+    const app = this.app, key = app.time;
+    if (this._sc && this._sck === key) return this._sc;
+    const out = [], labels = app.eco.labels?.() || app.eco.S.labels || {};
     for (const st of app.stations.racks) this._slotsOf(st, 'rack', labels, out);
     for (const st of app.world.byType?.hrack || []) this._slotsOf(st, 'hrack', labels, out);
+    for (const sl of out) { sl.qi = sl.q.clone().invert(); sl.r = Math.hypot(sl.area.w, sl.area.d, sl.area.h) / 2 + .6; }
+    this._sc = out; this._sck = key; this._byId = new Map(out.map(sl => [sl.id, sl]));
     return out;
   }
+  dirty() { this._sc = null; }
   _slotsOf(st, kind, labels, out = []) {
     const pre = kind === 'rack' ? 'slot_' : 'pal_';
     for (const [n, m] of Object.entries(st.marks)) {
       if (!n.startsWith(pre)) continue;
       const ud = kind === 'rack' ? m.ud : { w: 1.2, d: 1.0, h: 1.0, ...m.ud };
       const w = this.app.world.markWorld(st, n), id = st.spot.replace('spot_', '') + ':' + n;
-      out.push({ id, kind, st, mark: n, label: labels[id] || null, p: w.p, q: w.q, area: { w: +(ud?.w || 1), d: +(ud?.d || .75), h: +(ud?.h || .62) },
+      if (kind === 'hrack') {   // steht dort eine Palette, liegt die Ware auf ihrer Oberkante
+        const pal = this.app.vehicles?.pallets?.find(P => P.obj && P.obj.getWorldPosition(_pv).distanceTo(w.p) < .4);
+        if (pal) w.p.y += .144;
+      }
+      out.push({ id, kind, st, mark: n, label: labels[id] || null, p: w.p, q: w.q, area: { w: kind === 'rack' ? Math.max(+(ud?.w || 1), 1.12) : +(ud?.w || 1), d: +(ud?.d || .75), h: +(ud?.h || .62) },   // Regal: lange Waffen (bis 1,1 m) dürfen etwas überstehen
         front: new THREE.Vector3(0, 0, 1).applyQuaternion(st.obj.quaternion) });
     }
     return out;
   }
-  slot(id) { return this.slots().find(s => s.id === id) || null; }
+  slot(id) { this.slots(); return this._byId.get(id) || null; }
   _inside(s, it) {
-    const inv = s.q.clone().invert(), c = it.K.center.clone().applyQuaternion(it.pose.q).add(it.pose.p).sub(s.p).applyQuaternion(inv);
+    const p = it.pose.p; if (s.r && Math.abs(p.x - s.p.x) > s.r + .7 || Math.abs(p.z - s.p.z) > (s.r || 9) + .7) return false;   // schnell aussortieren
+    const c = _c.copy(it.K.center).applyQuaternion(it.pose.q).add(p).sub(s.p).applyQuaternion(s.qi || s.q.clone().invert());
     return Math.abs(c.x) < s.area.w / 2 + .05 && Math.abs(c.z) < s.area.d / 2 + .08 && c.y > -.05 && c.y < s.area.h + .1;
   }
   itemsIn(id) { const s = typeof id === 'string' ? this.slot(id) : id; if (!s) return []; return [...this.app.items.map.values()].filter(it => it.state === 'free' && this._inside(s, it)); }
@@ -97,6 +109,7 @@ export class Zones {
     this.app.stations.lay(s.q, s.p, s.area, its); return true;
   }
   labelSlot(id, k) {
+    this.dirty();
     const eco = this.app.eco;
     if (eco.setLabel) {
       const r = eco.setLabel(id, k);
@@ -130,6 +143,7 @@ export class Zones {
 
   // ---------- Aufbau nach Ausbaustand ----------
   refresh() {
+    this.dirty();
     const app = this.app, eco = app.eco; if (!eco || !app.world || !app.stations) return;
     const anim = !this.fresh; this.fresh = false;
     this._setup();

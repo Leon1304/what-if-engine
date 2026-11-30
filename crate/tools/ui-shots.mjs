@@ -1,4 +1,5 @@
-// Bilder der Oberfläche im headless Chromium (wie smoke.mjs): Menü, Einstellungen, Laden, Bestätigung, HUD mit Hinweis, Laptop (5 Reiter), Pausemenü – in DE und EN.
+// Bilder der Oberfläche im headless Chromium (wie smoke.mjs): Menü, Einstellungen, Laden, Bestätigung, HUD mit Hinweis, Laptop (7 Reiter), Pausemenü – in DE und EN.
+// Dazu Ausbau-Unterreiter, Personal einstellen (Klick + Bestätigung), Software-Regeln per Klick, Halt unterwegs, Mengenrabatt, HUD mit Lohn/Streik.
 // Prüft nebenbei: keine Seitenfehler, alle Klänge spielbar, Sprache schaltet um.
 //   node crate/tools/ui-shots.mjs [ausgabeordner]   → Bilder nach work/crate-ui/, endet mit UI-SHOTS OK
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { chromium } from 'playwright';
@@ -79,17 +80,71 @@ for (const L of ['de', 'en']) {
 
   // Laptop: alle Reiter
   await E(() => { __cc.ui.openLaptop(); __cc.ui.tab = 'contracts'; __cc.ui.renderLaptop(); }); await W(500); await shot(`${L}-07b-laptop-active`);
-  await E(() => { const u = __cc.ui; u.tab = 'shop'; u.shopCat = 'k'; u.cart = { 'k:kestrel': 2, 'm:reddot': 2, 'a:a762': 2 }; u.shopSel = 'k:kestrel'; u.renderLaptop(); }); await W(400); await shot(`${L}-08-laptop-shop`);
+  // Fortgeschrittener Stand für Ausbau/Personal/Software: Stufe 6, genug Geld, ein paar Ausbauten
+  await E(() => { const a = __cc, e = a.eco; e.S.xp = 3400; e.S.money = 90000; for (const id of ['z_racks', 'rack3', 'carry1', 'carry2', 'z_workshop', 'z_dock2', 'bigtruck', 'belt']) a.buyUpgrade(id); });
+  await E(() => { const u = __cc.ui; u.tab = 'shop'; u.shopCat = 'k'; u.cart = { 'k:kestrel': 22, 'm:reddot': 2, 'a:a762': 47, 'a:a9': 55 }; u.shopSel = 'k:kestrel'; u.renderLaptop(); }); await W(400); await shot(`${L}-08-laptop-shop`);
+  ok(await E(() => { const r = document.querySelectorAll('.cart-l li.disc').length, s = document.querySelector('.cart-l li.disc s'); return r === 3 && !!s && !!document.querySelector('.bulkbar span'); }), `${L}: Mengenrabatt im Warenkorb (durchgestrichen)`);
+  ok(await E(() => { const e = __cc.eco; return e.price('a:a9', 55) === Math.round(24 * 55 * .85) && e.price('k:kestrel', 22) === Math.round(400 * 22 * .92); }), `${L}: price() mit Rabatt`);
   await E(() => {
     // Lkw unterwegs für die Karte: Auftrag direkt als geladen losschicken
     const a = __cc, e = a.eco, c = e.contracts()[0];
     if (c && e.S.trucks[0].status === 'dock') { e.setStatus(c.id, 'loaded'); e.dispatch(0, [c.id]); e.update(20); }
     a.ui.tab = 'fleet'; a.ui.renderLaptop();
   }); await W(500); await shot(`${L}-09-laptop-fleet`);
-  await E(() => { __cc.ui.tab = 'upgrades'; __cc.ui.renderLaptop(); }); await W(400); await shot(`${L}-10-laptop-upgrades`);
+  // Halt unterwegs (Zoll) + Überfall-Meldung
+  const hold = await E(() => {
+    const a = __cc, e = a.eco, x = e.S.trucks[0];
+    if (x.status !== 'out') return { err: 'kein Lkw unterwegs: ' + x.status };
+    x.delay = 30; x.ev = { kind: 'customs', at: e.S.time + .5, done: false };
+    for (const ev of e.update(x.ev.at - e.S.time + 4)) a.events(ev.type, ev);
+    a.ui.onEvent('tripEvent', { truck: { id: 1, dest: 'islands' }, kind: 'robbery', value: 2380, refund: 1904, contracts: [{}] });
+    a.ui.tab = 'fleet'; a.ui.renderLaptop();
+    return { hold: e.truckPhase(x).hold, card: !!document.querySelector('.trk-c.held .hold.customs'), map: !!document.querySelector('.map .trk.hold'), toast: [...document.querySelectorAll('.toast span')].map(s => s.textContent).join(' | ') };
+  });
+  await W(400); await shot(`${L}-09b-laptop-fleet-hold`);
+  ok(hold.hold === 'customs' && hold.card && hold.map && /Zoll|customs/i.test(hold.toast), `${L}: Halt sichtbar (${hold.hold || hold.err}) + Meldung`);
+  // Ausbau: Unterreiter per Klick, fehlende Voraussetzungen
+  await E(() => { __cc.ui.tab = 'upgrades'; __cc.ui.upCat = 'hall'; __cc.ui.renderLaptop(); }); await W(400); await shot(`${L}-10-laptop-upgrades`);
+  await page.click('[data-act=upCat][data-c=auto]'); await W(300); await shot(`${L}-10b-laptop-upgrades-auto`);
+  ok(await E(() => __cc.ui.upCat === 'auto' && !!document.querySelector('.up[data-up=packbot] .reqs li.miss') && !!document.querySelector('.up.owned[data-up=belt]')), `${L}: Ausbau-Unterreiter Automaten (fehlt/gekauft)`);
+  // Personal: einstellen per Klick mit eigener Bestätigung
+  await E(() => { __cc.ui.tab = 'staff'; __cc.ui.renderLaptop(); }); await W(300);
+  await page.click('[data-act=hire][data-role=stocker]'); await W(300);
+  ok(await E(() => !document.getElementById('modal').hidden), `${L}: Bestätigung vor dem Einstellen`);
+  await page.click('#modal [data-m="1"]'); await W(400);
+  await page.click('[data-act=hire][data-role=fitter]'); await W(200); await page.click('#modal [data-m="1"]'); await W(900);
+  ok(await E(() => __cc.eco.staffCount('stocker') === 1 && __cc.eco.staffCount('fitter') === 1 && __cc.staff.workers.length === 2), `${L}: Lagerist + Monteur eingestellt`);
+  await W(800); await E(() => __cc.ui.tickStaff()); await shot(`${L}-15-laptop-staff`);
+  // Software: erst gesperrt, dann Regeln per Klick setzen
+  await E(() => { __cc.ui.tab = 'software'; __cc.ui.renderLaptop(); }); await W(300); await shot(`${L}-16a-laptop-software-locked`);
+  ok(await E(() => document.querySelectorAll('.sw.off').length === 4), `${L}: Software ohne Ausbau gesperrt`);
+  await E(() => { for (const id of ['sw_dispatch', 'sw_reorder', 'sw_accept', 'insurance']) __cc.buyUpgrade(id); __cc.ui.renderLaptop(); }); await W(300);
+  await page.click('[data-act=rule][data-rule=autoDispatch]'); await W(150);
+  await page.click('[data-act=rule][data-rule=insure]'); await W(150);
+  await page.click('[data-act=rule][data-rule=accept]'); await W(150);
+  await page.click('[data-act=ruleClient][data-c=starfall]'); await W(150);
+  await page.click('[data-act=ruleClient][data-c=vance]'); await W(150);
+  await page.selectOption('#reoSel', 'k:kestrel'); await page.click('[data-act=reoAdd]'); await W(150);
+  await page.selectOption('#reoSel', 'a:a762'); await page.click('[data-act=reoAdd]'); await W(150);
+  await page.click('[data-act=reoStep][data-key="k:kestrel"][data-n="1"]'); await W(150);
+  await page.click('[data-act=reoStep][data-key="a:a762"][data-n="5"]'); await W(150);
+  await E(() => { const r = document.querySelector('input[data-rule=autoDispatch][data-k=wait]'); r.value = 90; r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); });
+  await E(() => { const r = document.querySelector('input[data-rule=accept][data-k=minPay]'); r.value = 1500; r.dispatchEvent(new Event('change', { bubbles: true })); });
+  await W(300);
+  const R = await E(() => JSON.parse(JSON.stringify(__cc.eco.rules())));
+  ok(R.autoDispatch.on === true && R.autoDispatch.wait === 90 && R.insure === true && R.accept.on === true && R.accept.minPay === 1500 && R.accept.clients.join() === 'starfall,vance'
+    && R.reorder['k:kestrel'] === 6 && R.reorder['a:a762'] === 10, `${L}: Regeln per Klick gesetzt ${JSON.stringify(R)}`);
+  ok(await E(() => ['autoDispatch', 'reorder', 'accept', 'insure'].every(r => __cc.eco.ruleActive(r))), `${L}: alle Regeln aktiv`);
+  await shot(`${L}-16-laptop-software`);
   await E(() => { __cc.ui.tab = 'books'; __cc.ui.renderLaptop(); }); await W(400); await shot(`${L}-11-laptop-books`);
-  ok(await E(() => document.querySelectorAll('.lt-tabs button').length === 5), `${L}: Laptop mit 5 Reitern`);
+  ok(await E(() => !!document.querySelector('.ledger tr.ev.robbery')), `${L}: Überfall im Logbuch`);
+  ok(await E(() => document.querySelectorAll('.lt-tabs button').length === 7), `${L}: Laptop mit 7 Reitern`);
   await E(() => __cc.ui.closeLaptop());
+  // HUD: Lohn-Puls, Streik, Personal-Zeile
+  await E(() => { const a = __cc, e = a.eco; e.S.money = -400; for (const ev of e.update(.1)) a.events(ev.type, ev); a.ui.onEvent('wage', { n: 75 }); });
+  await W(500); await shot(`${L}-14-hud-staff`);
+  ok(await E(() => !document.querySelector('.h-strike').hidden && !document.querySelector('.h-wage').hidden && document.querySelectorAll('.h-side .sc.staff').length === 2), `${L}: HUD Streik + Lohn + Personal`);
+  await E(() => { const a = __cc, e = a.eco; e.S.money = 5000; for (const ev of e.update(.1)) a.events(ev.type, ev); });
   // Pausemenü
   await E(() => __cc.ui.openPause()); await W(700); await shot(`${L}-12-pause`);
   ok(await E(() => __cc.ui.mode === 'pause' && __cc.paused), `${L}: Pause hält das Spiel an`);

@@ -362,7 +362,7 @@ export class Staff {
   }
   // ---------- Reservierungen ----------
   _res(key, w) { const o = this.res.get(key); if (o && o !== w) return false; this.res.set(key, w); return true; }
-  _isRes(key, w) { const o = this.res.get(key); return !!o && o !== w; }
+  _isRes(key, w) { const o = this.res.get(key); if (o && o !== w) return true; return key[0] === 'i' && !!this.app.automation?.busyIt?.has(+key.slice(1)); }   // auch Automaten-Reservierung
   _unres(key) { this.res.delete(key); }
   _release(w) {
     for (const [k, o] of [...this.res]) if (o === w) this.res.delete(k);
@@ -632,7 +632,8 @@ export class Staff {
     for (const C of app.cases.all()) {
       if (C.state !== 'world' || C.sealed || C.carried || this._isRes('c' + C.id, w)) continue;
       const c = app.eco.contract(C.cid); if (!c || c.status !== 'open') continue;
-      const st = app.cases.status(C); if (st.extra.length) continue;
+      if (app.automation?.pbs?.some(P => P.i === c.station)) continue;   // dort packt der Roboter – nicht doppelt befüllen
+      const st = app.cases.status(C); if (st.extra.length) { app.cases.ejectExtras(C); continue; }
       if (st.done) { this._res('c' + C.id, w); return { kind: 'seal', gen: this._jobPack(w, C, null, []) }; }
       for (const r of st.rem) {
         const k = kindId(r.key, r.mods);
@@ -681,7 +682,8 @@ export class Staff {
   }
   _freeBed(T, w) {
     const on = this.app.cases.all().filter(C => C.state === 'world' && !C.carried);
-    return this._bedSlots(T).find(s => !this._isRes('bed' + T.i + s.nm, w) && !on.some(C => Math.hypot(C.obj.position.x - s.p.x, C.obj.position.z - s.p.z) < .6)) || null;
+    const xf = (this.app.automation?.loaders || []).map(L => L.xfer?.p1).filter(Boolean);   // Ziel des Verladebands
+    return this._bedSlots(T).find(s => !this._isRes('bed' + T.i + s.nm, w) && !on.some(C => Math.hypot(C.obj.position.x - s.p.x, C.obj.position.z - s.p.z) < .6) && !xf.some(p => Math.hypot(p.x - s.p.x, p.z - s.p.z) < .6)) || null;
   }
   _onBed(C) { return this.app.stations.trucks.some(T => T?.obj && this.app.stations.casesOnBed(T).includes(C)); }
   _truckStand(T, local) {
@@ -692,7 +694,7 @@ export class Staff {
   }
   _planTrucker(w) {
     const app = this.app, trucks = this._trucksReady(); if (!trucks.length) return null;
-    const waiting = app.cases.all().filter(C => C.sealed && C.state === 'world' && !C.carried && !C.truck && !this._isRes('c' + C.id, w) && !this._onBed(C));
+    const waiting = app.cases.all().filter(C => C.sealed && C.state === 'world' && !C.carried && !C.truck && C.body && !C.loader && !this._isRes('c' + C.id, w) && !this._onBed(C));
     for (const C of waiting) for (const T of trucks) { const s = this._freeBed(T, w); if (s) { this._res('c' + C.id, w); this._res('bed' + T.i + s.nm, w); return { kind: 'load', gen: this._jobLoad(w, C, T, s) }; } }
     const busy = this.workers.some(o => o !== w && o.role === 'trucker' && o.case);
     for (const T of trucks) {
@@ -704,7 +706,7 @@ export class Staff {
   *_jobLoad(w, C, T, bed) {
     const app = this.app, eco = app.eco, ready = () => this._trucksReady().includes(T);
     w.task = 'load'; w.taskArg = '#' + String(C.cid).padStart(3, '0');
-    const okC = () => C.sealed && C.state === 'world' && !C.carried && app.cases.list.get(C.id) === C;
+    const okC = () => C.sealed && C.state === 'world' && !C.carried && !!C.body && !C.loader && app.cases.list.get(C.id) === C;
     const dir = w.pos.clone().sub(C.obj.position); dir.y = 0; if (dir.lengthSq() < 1e-4) dir.set(1, 0, 0);
     const st = this.nav.approach(C.obj.position, dir, .85, 2.4) || this._caseStand(C); if (!st) return;
     if (!(yield* this._go(w, st, { face: C.obj.position, ok: okC }))) return;

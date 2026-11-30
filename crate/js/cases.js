@@ -101,12 +101,29 @@ export class Cases {
   // ordentlich einräumen (Taste T)
   tidy(C) { if (C.sealed) return; this._lay(C, this.itemsIn(C)); this.app.audio?.play('tidy'); }
   _lay(C, its) { const I = this.inner(C); this.app.stations.lay(I.q, I.floor, CRATE_IN, its); }
+  // Überzählige/falsche Ware aus einer offenen Kiste nehmen und vor die Kiste legen (Packroboter/Personal); Anzahl zurück
+  ejectExtras(C) {
+    if (C.sealed) return 0;
+    const st = this.status(C); if (!st.extra.length) return 0;
+    const want = st.extra.map(e => e.key + '|' + [...(e.mods || [])].sort().join(',')), its = this.itemsIn(C);
+    const front = new THREE.Vector3(0, 0, 1).applyQuaternion(C.obj.quaternion);
+    let n = 0;
+    for (const w of want) {
+      const it = its.find(x => x.key + '|' + [...x.mods].sort().join(',') === w); if (!it) continue;
+      its.splice(its.indexOf(it), 1);
+      const p = C.obj.position.clone().addScaledVector(front, .95 + n * .12); p.y = Math.max(p.y, 0) + .35;
+      this.app.items.free(it, p, it.pose.q.clone(), { lin: { x: front.x * .8, y: .5, z: front.z * .8 } }); n++;
+    }
+    if (n) this.app.audio?.play('put');
+    return n;
+  }
   // ---------- tragen ----------
   pick(C) {
     if (!C.sealed || C.truck) return false;
     this.app.phys.removeBody(C.body); C.body = null; C.carried = true; return true;
   }
   drop(C, pos, quat) {
+    if (C.body) { this.app.phys.removeBody(C.body); C.body = null; }   // nie zwei Körper für eine Kiste
     C.carried = false; C.obj.position.copy(pos); C.obj.quaternion.copy(quat); this._body(C, pos, quat);
   }
   attach(C, T) {
@@ -117,8 +134,8 @@ export class Cases {
     this.app.eco.setStatus?.(C.cid, 'loaded');
   }
   // Auftrag bezahlt → Kiste weg
-  delivered(cid) { const C = this.ofContract(cid); if (!C) return; C.obj.parent?.remove(C.obj); if (C.body) this.app.phys.removeBody(C.body); this.list.delete(C.id); }
-  remove(C) { C.obj.parent?.remove(C.obj); if (C.body) this.app.phys.removeBody(C.body); this.list.delete(C.id); }
+  delivered(cid) { const C = this.ofContract(cid); if (C) this.remove(C); }
+  remove(C) { C.obj.parent?.remove(C.obj); if (C.body) this.app.phys.removeBody(C.body); C.body = null; C.state = 'gone'; this.list.delete(C.id); }
   update(dt) {
     for (const C of this.list.values()) {
       if (C.body && !C.carried) { const t = C.body.translation(), r = C.body.rotation(); C.obj.position.set(t.x, t.y, t.z); C.obj.quaternion.set(r.x, r.y, r.z, r.w);

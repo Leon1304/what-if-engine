@@ -1,7 +1,8 @@
 // Oberfläche: Ladebild, Titel- und Pausemenü, HUD, Laptop „CALIBER OS“, eigene Bestätigungsfenster, Meldungen.
 // Schnittstelle (main.js): new UI(app) · bootProgress(p) · ready() · update(dt) · toast(text, kind) · openLaptop() · fatal(err) · play() · mode
 // mode: 'boot' | 'menu' | 'play' | 'laptop' | 'pause'. Kein Pointer Lock (headless) → bleibt im Spiel; nur ein verlorener Lock (Esc) öffnet die Pause.
-import { WEAPONS, MODS, AMMO, MOD_IDS, CLASSES, REGIONS, REGION_IDS, HOME, UPGRADES, LEVELS, kindOf, fitsMod } from './data.js';
+import { WEAPONS, MODS, AMMO, MOD_IDS, CLASSES, REGIONS, REGION_IDS, HOME, UPGRADES, LEVELS, kindOf, fitsMod,
+  UPGRADE_CATS, STAFF, STAFF_IDS, CLIENTS, CLIENT_IDS, BULK, INSURE_PREMIUM, INSURE_REFUND } from './data.js';
 import * as SAVE from './save.js';
 import { itemName, lineName } from './interact.js';
 import { Tutorial } from './tutorial.js';
@@ -17,6 +18,10 @@ const hours = s => { const m = Math.floor(s / 60); return m >= 60 ? `${Math.floo
 const lvlOf = xp => { let l = 0; while (l < LEVELS.length && xp >= LEVELS[l]) l++; return Math.max(1, l); };
 const cid3 = n => '#' + String(n).padStart(3, '0');
 const $ = (root, sel) => root.querySelector(sel);
+const DIST_MAX = Math.max(...Object.values(REGIONS).map(r => r.dist));      // Regler „max. Entfernung“ am Anschlag = alle
+const CAT_IC = { hall: 'hall', carry: 'dolly', tools: 'drill', auto: 'robot', fleet: 'truck' };
+const ROLE_COL = { stocker: '#f2701c', fitter: '#2f5fa8', packer: '#8a8f96', trucker: '#b8322a' };
+const HOLD_IC = { customs: 'idcard', breakdown: 'wrench', robbery: 'warn', hold: 'clock' };
 
 // Strich-Symbole (24er Raster)
 const IC = {
@@ -46,6 +51,19 @@ const IC = {
   warn: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 17.5v.5"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
   power: '<path d="M12 3v8"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/>',
+  // ui2: Ausbau-Kategorien, Personal, Software, Flotte
+  user: '<circle cx="12" cy="7.5" r="3.8"/><path d="M4.5 21c.6-4.4 3.6-7 7.5-7s6.9 2.6 7.5 7"/>',
+  shield: '<path d="M12 3l8 3v6c0 4.6-3.4 8-8 9-4.6-1-8-4.4-8-9V6z"/>',
+  chip: '<rect x="6" y="6" width="12" height="12" rx="1.5"/><rect x="9.5" y="9.5" width="5" height="5"/><path d="M9 2.5v3.5M15 2.5v3.5M9 18v3.5M15 18v3.5M2.5 9h3.5M2.5 15h3.5M18 9h3.5M18 15h3.5"/>',
+  hall: '<path d="M2 10l10-6 10 6v11H2z"/><path d="M6 21v-8h12v8M6 17h12"/>',
+  dolly: '<path d="M6 3v15h13"/><path d="M3 3h3"/><rect x="9" y="7" width="8" height="8"/><circle cx="7.5" cy="20" r="1.8"/><circle cx="17.5" cy="20" r="1.8"/>',
+  drill: '<path d="M3 7h11v6H3z"/><path d="M14 9h3l4 1-4 1h-3"/><path d="M6 13l-1.2 8h4.4L10 13"/>',
+  robot: '<path d="M3 21h9M7.5 21v-4l5-7 4.5 3"/><circle cx="7.5" cy="17" r="1.6"/><circle cx="12.5" cy="10" r="1.6"/><path d="M17 13l3-2.5M17 13l2.5 3"/>',
+  coffee: '<path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10.5h1.5a2.5 2.5 0 0 1 0 5H16M8 3v3M12 3v3"/>',
+  idcard: '<rect x="3" y="5" width="18" height="14" rx="1.5"/><circle cx="9" cy="11" r="2.2"/><path d="M5.5 16c.6-1.6 1.9-2.4 3.5-2.4s2.9.8 3.5 2.4M15 10h3.5M15 13.5h3.5"/>',
+  cycle: '<path d="M20 11a8 8 0 0 0-14.3-4.6L4 8.5M4 3.5v5h5M4 13a8 8 0 0 0 14.3 4.6l1.7-2.1M20 20.5v-5h-5"/>',
+  filter: '<path d="M3 4h18l-7 8.5V19l-4 2v-8.5z"/>',
+  bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
 };
 const ic = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[n] || ''}</svg>`;
 // Maus-Symbol mit hervorgehobener Taste
@@ -57,6 +75,7 @@ export class UI {
     this.app = app; this.mode = 'boot'; this.page = null; this.tab = 'contracts';
     this.cart = {}; this.shopCat = 'k'; this.shopQ = ''; this.shopSel = null; this.lockedOnce = false; this.locked = false;
     this.moneyShown = null; this.moneyTarget = null; this.hudT = 0; this.ltT = 0; this.orbitA = 0; this.pauseAt = 0; this.cache = {};
+    this.upCat = 'hall'; this.tripLog = []; this.reoSel = '';
     this.el = document.getElementById('ui');
     this.el.innerHTML = `
       <div id="boot"><div class="boot-in"><div class="logo big"><span>CRATE</span><em>&amp;</em><span>CALIBER</span></div>
@@ -64,7 +83,8 @@ export class UI {
       <div id="menu" hidden><div class="menu-shade"></div><aside class="menu-side"></aside><section class="menu-page" hidden></section><div class="menu-foot"></div></div>
       <div id="hud" hidden>
         <div class="hud-tl"><div class="h-money"><small></small><b>$0</b><em></em></div>
-          <div class="h-rep"><span class="h-lvl">1</span><div class="h-rep-r"><small></small><div class="h-bar"><i></i></div></div></div></div>
+          <div class="h-rep"><span class="h-lvl">1</span><div class="h-rep-r"><small></small><div class="h-bar"><i></i></div></div></div>
+          <div class="h-wage" hidden><span></span><em></em></div><div class="h-strike" hidden></div></div>
         <div class="h-obj" hidden></div>
         <div class="h-side"></div>
         <div class="cross"><i></i><i></i><i></i><i></i><b></b></div>
@@ -246,6 +266,39 @@ export class UI {
         if (r.ok) this.toast(t('lt.upBought', { name: t('up.' + ds.id) }), 'level'); else { this.toast(this.err(r.err), 'bad'); app.audio?.play('deny'); }
         this.renderLaptop(); break;
       }
+      // ui2: Ausbau-Filter, Reiterwechsel, Personal, Software-Regeln
+      case 'upCat': this.upCat = ds.c; this.renderLaptop(); break;
+      case 'gotoTab': this.tab = ds.tab; if (ds.c) this.upCat = ds.c; this.renderLaptop(); break;
+      case 'hire': case 'fire': {
+        const role = ds.role, S0 = STAFF[role], name = t('staff.role.' + role), hire = a === 'hire';
+        const ok = await this.confirm(hire
+          ? { title: t('ui2.stf.confHireT', { name }), text: t('ui2.stf.confHire', { cost: money(S0.hire), wage: money(S0.wage) }), ok: t('ui2.stf.hire') }
+          : { title: t('ui2.stf.confFireT', { name }), text: t('ui2.stf.confFire', { cost: money(S0.hire) }), ok: t('ui2.stf.fire'), danger: true });
+        if (!ok) return;
+        const r = hire ? app.eco.hire(role) : app.eco.fire(role);
+        if (r.ok) { app.refresh(); app.events(hire ? 'hire' : 'fire', { role }); this.toast(t(hire ? 'ui2.stf.hired' : 'ui2.stf.fired', { name }), hire ? 'good' : ''); }
+        else { this.toast(this.err(r.err), 'bad'); app.audio?.play('deny'); }
+        this.renderLaptop(); break;
+      }
+      case 'rule': {
+        const R = app.eco.rules(), n = ds.rule;
+        const r = n === 'insure' ? app.eco.setRule('insure', !R.insure) : app.eco.setRule(n, { [ds.k]: !R[n][ds.k] });
+        if (!r.ok) this.toast(this.err(r.err), 'bad');
+        this.renderLaptop(); break;
+      }
+      case 'ruleClient': {
+        const A = app.eco.rules().accept, c = ds.c, list = A.clients.includes(c) ? A.clients.filter(x => x !== c) : [...A.clients, c];
+        app.eco.setRule('accept', { clients: list }); this.renderLaptop(); break;
+      }
+      case 'reoAdd': {
+        const k = this.$('#reoSel')?.value || this.reoSel; if (!k) { this.toast(t('err.empty'), 'bad'); break; }
+        app.eco.setRule('reorder', { [k]: app.eco.rules().reorder[k] || 5 }); this.reoSel = ''; this.renderLaptop(); break;
+      }
+      case 'reoStep': {
+        const k = ds.key, cur = app.eco.rules().reorder[k] || 0;
+        app.eco.setRule('reorder', { [k]: Math.max(1, Math.min(999, cur + +ds.n)) }); this.renderLaptop(); break;
+      }
+      case 'reoDel': app.eco.setRule('reorder', { [ds.key]: 0 }); this.renderLaptop(); break;
     }
     void btn;
   }
@@ -262,7 +315,18 @@ export class UI {
       if (done) { SAVE.saveSettings(a.settings); if (k === 'vol') a.audio?.play('pick'); }
     }
     if (el.id === 'shopQ') { this.shopQ = el.value; this.renderShopGrid(); }
+    if (el.id === 'reoSel') this.reoSel = el.value;
+    // Software-Regler: beim Ziehen nur Anzeige, beim Loslassen Regel setzen
+    if (el.dataset.rule) {
+      const v = +el.value, k = el.dataset.k, out = el.closest('.sw-row')?.querySelector('output');
+      el.style.setProperty('--p', ((v - +el.min) / (+el.max - +el.min) * 100).toFixed(1) + '%');
+      if (out) out.textContent = this.ruleFmt(k, v);
+      if (done) { a.eco.setRule(el.dataset.rule, { [k]: this.ruleVal(k, v) }); a.audio?.play('ui_click'); this.renderLaptop(); }
+    }
   }
+  // Reglerwert → Regelwert / Anzeige (max. Entfernung am Anschlag = alle Regionen)
+  ruleVal(k, v) { return k === 'maxDist' && v >= DIST_MAX ? 999 : v; }
+  ruleFmt(k, v) { return k === 'wait' ? clock(v) : k === 'minPay' ? money(v) : v >= DIST_MAX ? this.app.t('ui2.sw.any') : this.app.t('ui2.sw.km', { n: v }); }
   async importFile(f) {
     if (!f) return;
     const ok = await this.app.importSave(f);
@@ -300,8 +364,28 @@ export class UI {
   onEvent(name, d) {
     if (name === 'newGame' || name === 'loaded') { this.moneyTarget = null; this.moneyShown = null; this.cart = {}; this.hudT = 99; }
     if (name === 'levelUp') { const b = this.$('.h-lvl'); if (b) { b.classList.remove('up'); void b.offsetWidth; b.classList.add('up'); } }
-    void d;
+    if (name === 'newGame' || name === 'loaded') this.tripLog = [];
+    const t = this.app.t;
+    // Lohn gebucht → kleiner Puls unter dem Konto
+    if (name === 'wage' && d?.n) {
+      const w = this.$('.h-wage'), em = w && $(w, 'em');
+      if (em) { em.textContent = t('ui2.hud.paid', { n: '−' + money(d.n) }); em.classList.remove('show'); void em.offsetWidth; em.classList.add('show'); w.classList.remove('pulse'); void w.offsetWidth; w.classList.add('pulse'); }
+    }
+    if (name === 'strike') { this.toast(t(d?.on ? 'ui2.strike.on' : 'ui2.strike.off'), d?.on ? 'bad' : 'good'); if (d?.on) this.app.audio?.play('deny'); this.hudT = 99; }
+    // Vorfall unterwegs: Meldung + Logbuch (Bücher, Flotte)
+    if (name === 'tripEvent' && d?.truck) {
+      const tr = d.truck, n = tr.id + 1, e = { t: this.app.eco.S.time, n, dest: tr.dest, kind: d.kind, delay: d.delay || 0, value: d.value || 0, refund: d.refund || 0, cases: (d.contracts || []).length };
+      this.tripLog.push(e); if (this.tripLog.length > 40) this.tripLog.shift();
+      if (d.kind === 'robbery') {
+        this.toast(t('ui2.ev.robbery', { n, value: money(e.value) }), 'bad');
+        this.toast(e.refund ? t('ui2.ev.refund', { value: money(e.refund) }) : t('ui2.ev.noRefund'), e.refund ? 'money' : 'bad');
+        this.app.audio?.play('deny');
+      } else this.toast(this.evText(e), 'info');
+      this.hudT = 99;
+    }
   }
+  // Text einer Meldung (Logbuch, Flotte)
+  evText(e) { const t = this.app.t; return e.kind === 'robbery' ? t('ui2.ev.robbery', { n: e.n, value: money(e.value) }) + (e.refund ? ' · ' + t('ui2.ev.refund', { value: money(e.refund) }) : '') : t('ui2.ev.' + e.kind, { n: e.n, name: e.dest ? t('region.' + e.dest) : '—', d: e.delay }); }
 
   // ---------- Sprache ----------
   applyLangDom() {
@@ -421,6 +505,13 @@ export class UI {
     this.setText('.h-lvl', String(L.lvl));
     this.setText('.h-rep small', L.need ? `${t('hud.rep')} · ${Math.floor(L.cur)} / ${L.need}` : `${t('hud.rep')} · ${t('hud.max')}`);
     this.$('.h-bar i').style.width = (L.frac * 100).toFixed(1) + '%';
+    // Lohn je Minute + Streik-Warnung (unter dem Ruf)
+    const wpm = eco.wagePerMin(), wg = this.$('.h-wage');
+    wg.hidden = !(wpm > 0);
+    if (wpm > 0) this.setHtml('.h-wage span', `${ic('user')}${esc(t('ui2.hud.wage', { n: money(wpm) }))}`);
+    const strike = !!eco.S.strike && eco.staffCount() > 0, sk = this.$('.h-strike');
+    sk.hidden = !strike;
+    if (strike) this.setHtml('.h-strike', `${ic('warn')}<div><b>${esc(t('ui2.hud.strike'))}</b><span>${esc(t('ui2.hud.strikeWhy'))}</span></div>`);
     // Fadenkreuz + Hinweis
     const P = I.prompt(), has = !!(P.title || P.keys.length > 0);
     const cr = this.$('.cross'); cr.classList.toggle('on', !!I.target && has); cr.classList.toggle('grab', P.keys.some(k => k[0] === 'LMB'));
@@ -474,9 +565,12 @@ export class UI {
       rows.push(`<div class="sc ${cls}"><b>${cid3(c.id)}</b><span>${esc(t('client.' + c.client))}</span><em>${esc(st)}</em></div>`);
     }
     const trucks = S.trucks.filter(x => x.status !== 'dock').map(x => {
-      const ph = eco.truckPhase(x), back = x.status === 'back', rem = back ? x.t0 + 2 * x.dur - S.time : x.t0 + x.dur - S.time;
-      return `<div class="sc truck"><b>${ic('truck')}${x.id + 1}</b><span>${esc(back ? t('hud.tBack') : t('region.' + x.dest))}</span><em>${clock(rem)}</em><i style="width:${(ph.phase === 'away' ? ph.p : back ? 1 : 0) * 100}%"></i></div>`;
+      const ph = eco.truckPhase(x), back = x.status === 'back', E = eco.eta(x), rem = (back ? E.back : E.arrive) - S.time;
+      const where = ph.hold ? `${ic(HOLD_IC[ph.hold] || 'clock')}${esc(t('ui2.fl.hold.' + (HOLD_IC[ph.hold] ? ph.hold : 'hold')))}` : esc(back ? t('hud.tBack') : t('region.' + x.dest));
+      return `<div class="sc truck${ph.hold ? ' hold' : ''}"><b>${ic('truck')}${x.id + 1}</b><span>${where}</span><em>${clock(rem)}</em><i style="width:${(ph.phase === 'away' ? ph.p : back ? 1 : 0) * 100}%"></i></div>`;
     });
+    // Personal: wer gerade was tut
+    const crew = this.crew().map(w => `<div class="sc staff ${w.st}"><b style="--c:${w.col}">${this.portrait(w.role, 'mini')}</b><span>${esc(w.name)} · ${esc(w.st === 'strike' ? t('staff.role.' + w.role) : w.task)}</span><em>${esc(t('ui2.stf.st.' + w.st))}</em></div>`);
     const ords = S.orders.map(o => `<div class="sc order"><b>${ic('crate')}</b><span>${esc(t('hud.delivery'))}</span><em>${clock(o.at - S.time)}</em></div>`);
     const q = a.stations.chuteQueue.length;
     if (q) ords.push(`<div class="sc chute"><b>${ic('down')}</b><span>${esc(t('hud.inChute'))}</span><em>${q}</em></div>`);
@@ -484,6 +578,7 @@ export class UI {
     if (rows.length) html += `<h5>${esc(t('hud.contracts'))}</h5>${rows.join('')}`;
     if (trucks.length) html += `<h5>${esc(t('hud.trucks'))}</h5>${trucks.join('')}`;
     if (ords.length) html += `<h5>${esc(t('hud.deliveries'))}</h5>${ords.join('')}`;
+    if (crew.length) html += `<h5>${esc(t('ui2.hud.staff'))}</h5>${crew.join('')}`;
     if (!html) html = `<div class="sc idle"><span>${esc(t('hud.noContracts'))}</span><em>${cap('Tab')}</em></div>`;
     this.setHtml('.h-side', html);
   }
@@ -492,38 +587,53 @@ export class UI {
   // Laptop
   // =====================================================================
   renderLaptop() {
-    const t = this.app.t, tabs = [['contracts', 'doc'], ['shop', 'cart'], ['fleet', 'map'], ['upgrades', 'wrench'], ['books', 'book']];
+    const t = this.app.t, eco = this.app.eco, tabs = [['contracts', 'doc'], ['shop', 'cart'], ['fleet', 'map'], ['upgrades', 'wrench'], ['staff', 'user'], ['software', 'chip'], ['books', 'book']];
     const tt = this.tut.tab();
     this.$('.lt-tabs').innerHTML = tabs.map(([id, icn]) => {
       let badge = '';
-      if (id === 'contracts') { const n = this.app.eco.offers().length; badge = `<sup>${n}</sup>`; }
+      if (id === 'contracts') { const n = eco.offers().length; badge = `<sup>${n}</sup>`; }
       if (id === 'shop' && Object.keys(this.cart).length) badge = `<sup>${Object.values(this.cart).reduce((a, b) => a + b, 0)}</sup>`;
+      if (id === 'upgrades') { const n = eco.upgradeList().filter(u => this.buyable(u)).length; if (n) badge = `<sup class="hot">${n}</sup>`; }
+      if (id === 'staff' && eco.staffCount()) badge = `<sup class="${eco.S.strike ? 'bad' : ''}">${eco.staffCount()}</sup>`;
+      if (id === 'software') { const n = ['autoDispatch', 'reorder', 'accept', 'insure'].filter(r => eco.ruleActive(r)).length; if (n) badge = `<sup>${n}</sup>`; }
       return `<button class="${this.tab === id ? 'on' : ''}${tt === id && this.tab !== id ? ' hint' : ''}" data-act="tab" data-tab="${id}">${ic(icn)}<span>${esc(t('lt.tab.' + id))}</span>${badge}</button>`;
     }).join('');
     this.renderLtStat();
-    const body = this.$('.lt-body');
+    const body = this.$('.lt-body'), y = this.tab === this.ltTab ? body.scrollTop : 0;
     body.className = 'lt-body tab-' + this.tab;
     if (this.tab === 'contracts') body.innerHTML = this.tabContracts();
     else if (this.tab === 'shop') { body.innerHTML = this.tabShop(); this.renderShopGrid(); this.renderInfo(); this.renderCart(); }
     else if (this.tab === 'fleet') body.innerHTML = this.tabFleet();
     else if (this.tab === 'upgrades') body.innerHTML = this.tabUpgrades();
+    else if (this.tab === 'staff') body.innerHTML = this.tabStaff();
+    else if (this.tab === 'software') body.innerHTML = this.tabSoftware();
     else body.innerHTML = this.tabBooks();
+    body.scrollTop = y; this.ltTab = this.tab;              // Scrollstand bleibt beim Neuzeichnen
     this.ltSig = this.sig();
   }
   renderLtStat() {
     const e = this.app.eco, t = this.app.t;
-    this.$('.lt-stat').innerHTML = `<span class="m">${money(e.S.money)}</span><span>${esc(t('hud.lvlShort', { n: e.level() }))}</span><span>${ic('clock')}${clock(e.S.time)}</span>`;
+    this.$('.lt-stat').innerHTML = `<span class="m${e.S.money < 0 ? ' neg' : ''}">${money(e.S.money)}</span><span>${esc(t('hud.lvlShort', { n: e.level() }))}</span><span>${ic('clock')}${clock(e.S.time)}</span>`;
   }
-  sig() { const e = this.app.eco, S = e.S; return [this.tab, S.money, e.level(), S.offers.map(o => o.id).join(), S.active.map(c => c.id + c.status).join(), S.orders.length, S.trucks.map(x => x.status).join(), this.tut.step()].join('|'); }
+  sig() {
+    const e = this.app.eco, S = e.S;
+    return [this.tab, S.money, e.level(), S.offers.map(o => o.id).join(), S.active.map(c => c.id + c.status).join(), S.orders.length, S.trucks.map(x => x.status).join(), this.tut.step(),
+      Object.keys(S.upgrades).length, e.staffCount(), S.strike, JSON.stringify(S.rules), this.tripLog.length].join('|');
+  }
   tickLaptop(dt) {
     this.ltT += dt; if (this.ltT < .5) return; this.ltT = 0;
-    const s = this.sig();
-    if (this.tab === 'fleet' || (s !== this.ltSig && this.tab !== 'shop')) { this.renderLaptop(); return; }
+    const s = this.sig(), body = this.$('.lt-body'), act = document.activeElement;
+    // Regler/Auswahl in Bedienung → nicht neu zeichnen
+    const busy = act && body.contains(act) && (act.tagName === 'SELECT' || (act.tagName === 'INPUT' && act.type === 'range'));
+    if (!busy && (this.tab === 'fleet' || (s !== this.ltSig && this.tab !== 'shop'))) { this.renderLaptop(); return; }
     this.renderLtStat();
     const S = this.app.eco.S;
     for (const el of this.el.querySelectorAll('[data-exp]')) el.textContent = clock(+el.dataset.exp - S.time);
+    if (this.tab === 'staff') this.tickStaff();
     if (this.tab === 'shop' && s !== this.ltSig) { this.ltSig = s; this.renderCart(); }
   }
+  // Ausbau jetzt kaufbar? (Stufe, Voraussetzung, Geld)
+  buyable(u) { return !u.owned && !u.locked && u.needOk && this.app.eco.S.money >= u.cost; }
 
   // ---------- a) Aufträge ----------
   lineHtml(l, cls = '') {
@@ -551,7 +661,7 @@ export class UI {
         what = s.done ? `<div class="ac-ok">${ic('check')}${esc(t('lt.readySeal'))}</div>`
           : `<ul class="tk-lines miss">${s.rem.map(l => this.lineHtml(l)).join('')}${s.extra.map(e => `<li class="bad"><b>✕</b><span>${esc(lineName(t, e))}</span></li>`).join('')}</ul>`;
       } else if (c.status === 'sealed') what = `<div class="ac-ok">${ic('crate')}${esc(t('lt.sealedHint'))}</div>`;
-      else if (onTruck) { what = `<div class="ac-ok">${ic('truck')}${esc(t('lt.onTruck', { n: onTruck.id + 1 }))} · <span data-exp="${onTruck.t0 + onTruck.dur}">${clock(onTruck.t0 + onTruck.dur - S.time)}</span></div>`; can = false; }
+      else if (onTruck) { const at = eco.eta(onTruck).arrive; what = `<div class="ac-ok">${ic('truck')}${esc(t('lt.onTruck', { n: onTruck.id + 1 }))} · <span data-exp="${at}">${clock(at - S.time)}</span></div>`; can = false; }
       return `<article class="act ${c.status}"><header><b>${cid3(c.id)}</b><span>${esc(t('client.' + c.client))} · ${esc(t('region.' + c.region))}</span><em class="st">${esc(t('status.' + c.status))}</em></header>
         <div class="ac-meta"><span>${esc(t('lt.station', { n: c.station + 1 }))}</span><span>${money(c.pay)}</span><span>+${c.xp} ${esc(t('lt.repShort'))}</span></div>${what}
         ${can ? `<button class="btn ghost sm" data-act="cancelC" data-id="${c.id}">${ic('x')}${esc(t('lt.cancel'))}</button>` : ''}</article>`;
@@ -565,7 +675,8 @@ export class UI {
     const t = this.app.t, cats = [['w', 'lt.cat.w'], ['k', 'lt.cat.k'], ['m', 'lt.cat.m'], ['a', 'lt.cat.a']];
     return `<div class="shop"><div class="shop-l"><div class="shop-bar"><div class="seg">${cats.map(([c, k]) => `<button class="${this.shopCat === c ? 'on' : ''}" data-act="cat" data-c="${c}">${esc(t(k))}</button>`).join('')}</div>
       <input type="search" id="shopQ" placeholder="${esc(t('lt.search'))}" value="${esc(this.shopQ)}" autocomplete="off"></div>
-      ${this.shopCat === 'k' ? `<div class="tipbar">${ic('star')}${esc(t('lt.kitTip'))}</div>` : ''}<div class="shop-grid"></div></div>
+      ${this.shopCat === 'k' ? `<div class="tipbar">${ic('star')}${esc(t('lt.kitTip'))}</div>` : ''}
+      <div class="bulkbar">${ic('down')}<b>${esc(t('ui2.shop.bulk'))}</b>${[...BULK].sort((x, y) => x.min - y.min).map(b => `<span>${esc(t('ui2.shop.from', { n: b.min, p: Math.round(b.off * 100) }))}</span>`).join('')}</div><div class="shop-grid"></div></div>
       <div class="shop-r"><div class="cart"></div><div class="info"></div></div></div>`;
   }
   itemTitle(key) { return itemName(this.app.t, { key, mods: [] }); }
@@ -627,14 +738,19 @@ export class UI {
   renderCart() {
     const box = this.$('.cart'); if (!box) return;
     const a = this.app, t = a.t, eco = a.eco, S = eco.S, keys = Object.keys(this.cart);
-    const total = keys.reduce((s, k) => s + kindOf(k).buy * this.cart[k], 0), after = S.money - total;
-    const tutOrd = this.tut.id() === 'order';
-    const lines = keys.map(k => `<li><span class="n">${esc(this.itemTitle(k))}</span><span class="qty"><button class="q" data-act="sub" data-key="${k}">${ic('minus')}</button><i>${this.cart[k]}</i><button class="q" data-act="add" data-key="${k}">${ic('plus')}</button></span><b>${money(kindOf(k).buy * this.cart[k])}</b></li>`).join('');
+    // Preise mit Mengenrabatt je Ware (eco.price), Listenpreis zum Vergleich
+    const total = keys.reduce((s, k) => s + eco.price(k, this.cart[k]), 0), full = keys.reduce((s, k) => s + kindOf(k).buy * this.cart[k], 0), after = S.money - total;
+    const tutOrd = this.tut.id() === 'order', tiers = [...BULK].sort((x, y) => x.min - y.min);
+    const lines = keys.map(k => {
+      const q = this.cart[k], off = eco.bulkOff(q), nx = tiers.find(b => b.min > q && b.off > off), list = kindOf(k).buy * q;
+      const hint = off ? `<em class="off">−${Math.round(off * 100)} %</em>` : nx && nx.min - q <= 5 ? `<em class="next">${esc(t('ui2.shop.next', { n: nx.min - q, p: Math.round(nx.off * 100) }))}</em>` : '';
+      return `<li class="${off ? 'disc' : ''}"><span class="n">${esc(this.itemTitle(k))}${hint}</span><span class="qty"><button class="q" data-act="sub" data-key="${k}">${ic('minus')}</button><i>${q}</i><button class="q" data-act="add" data-key="${k}">${ic('plus')}</button><button class="q x10" data-act="add" data-key="${k}" data-n="10">+10</button></span><b>${off ? `<s>${money(list)}</s>` : ''}${money(eco.price(k, q))}</b></li>`;
+    }).join('');
     const pend = S.orders.map(o => `<li>${ic('clock')}<span>${esc(t('lt.pending', { n: o.lines.reduce((x, l) => x + l.qty, 0) }))}</span><b data-exp="${o.at}">${clock(o.at - S.time)}</b></li>`).join('');
     box.innerHTML = `<h4>${ic('cart')}${esc(t('lt.cart'))}${keys.length ? `<button class="link" data-act="clearCart">${esc(t('lt.clear'))}</button>` : ''}</h4>
       <div class="need"><button class="btn ghost sm${tutOrd ? ' pulse' : ''}" data-act="need" data-kits="1" title="${esc(t('lt.needHint'))}">${ic('wrench')}${esc(t('lt.needKits'))}</button><button class="btn ghost sm" data-act="need" data-kits="0" title="${esc(t('lt.needHint'))}">${ic('crate')}${esc(t('lt.needFull'))}</button></div>
       ${keys.length ? `<ul class="cart-l">${lines}</ul>` : `<div class="empty sm">${esc(t('lt.cartEmpty'))}</div>`}
-      <div class="cart-sum"><div><span>${esc(t('lt.total'))}</span><b>${money(total)}</b></div><div class="${after < 0 ? 'neg' : ''}"><span>${esc(t('lt.after'))}</span><b>${money(after)}</b></div>
+      <div class="cart-sum"><div><span>${esc(t('lt.total'))}</span><b>${money(total)}</b></div>${full > total ? `<div class="saved"><span>${esc(t('ui2.shop.saved'))}</span><b><s>${money(full)}</s> −${money(full - total)}</b></div>` : ''}<div class="${after < 0 ? 'neg' : ''}"><span>${esc(t('lt.after'))}</span><b>${money(after)}</b></div>
         <div><span>${esc(t('lt.eta'))}</span><b>${clock(eco.deliveryDelay())}</b></div></div>
       <button class="btn hz wide" data-act="order"${!keys.length || after < 0 ? ' disabled' : ''}>${ic('truck')}${esc(t('lt.order'))}</button>
       ${pend ? `<ul class="pend">${pend}</ul>` : ''}`;
@@ -711,66 +827,219 @@ export class UI {
       let f = 0; if (ph.phase === 'away') f = ph.p < .5 ? ph.p * 2 : 2 - ph.p * 2; else if (x.status === 'back') f = 0;
       const p = x.dest === 'islands' ? [H[0] + (X(R.x) - H[0]) * f, H[1] + (R.y - H[1]) * f] : bez(R, f);
       routes += x.dest === 'islands' ? `<path class="route" d="M${H[0]} ${H[1]}L${X(R.x)} ${R.y}"/>` : `<path class="route" d="M${H[0]} ${H[1]}Q${(H[0] + X(R.x)) / 2 + (R.y - HOME.y) * .25} ${(H[1] + R.y) / 2 - (R.x - HOME.x) * .15} ${X(R.x)} ${R.y}"/>`;
-      trucks += `<g class="trk" transform="translate(${p[0].toFixed(2)} ${p[1].toFixed(2)})"><circle r="3.2"/><text y="1.3">${x.id + 1}</text></g>`;
+      trucks += `<g class="trk${ph.hold ? ' hold' : ''}" transform="translate(${p[0].toFixed(2)} ${p[1].toFixed(2)})">${ph.hold ? '<circle class="pulse" r="3.2"/>' : ''}<circle r="3.2"/><text y="1.3">${x.id + 1}</text>${ph.hold ? '<text class="bang" x="3.6" y="-2.4">!</text>' : ''}</g>`;
     }
     const home = `<g class="home" transform="translate(${H[0]} ${H[1]})"><rect x="-2.6" y="-2.6" width="5.2" height="5.2" transform="rotate(45)"/><text y="6.8">${esc(t('lt.home'))}</text></g>`;
     const svg = `<svg class="map" viewBox="0 0 160 100" preserveAspectRatio="xMidYMid meet">${this.mapBase()}<g class="routes">${routes}</g>${regions}${home}${trucks}</svg>`;
-    // Liste der Lkw
+    // Liste der Lkw: Typ + Ladekapazität, Restzeit aus eco.eta(), Halt (Zoll/Panne) sichtbar
+    const kind = eco.truckKind(), cap = eco.truckCap();
+    const kindTag = x => `<div class="tk-kind">${this.truckGlyph(kind)}<b>${esc(t('ui2.fl.kind.' + kind))}</b><span>${esc(t('ui2.fl.cap', { n: cap }))}</span>${eco.armored() && kind !== 'armor' ? `<em>${ic('shield')}${esc(t('ui2.fl.armored'))}</em>` : ''}${x?.insured ? `<em class="ins">${ic('shield')}${esc(t('ui2.fl.insured', { n: money(x.insured) }))}</em>` : ''}</div>`;
     const cards = [];
     for (let i = 0; i < 3; i++) {
       const x = S.trucks[i], T = a.stations.trucks[i];
       if (!x) { cards.push(`<article class="trk-c locked"><header><b>${ic('truck')}${esc(t('hud.truck', { n: i + 1 }))}</b><em class="st">${ic('lock')}${esc(t('lt.truckLocked'))}</em></header><p class="pg-note">${esc(t('lt.truckBuy', { name: t('up.' + ('truck' + (i + 1))) }))}</p></article>`); continue; }
       const ph = eco.truckPhase(x);
       if (x.status === 'dock') {
-        const on = T ? a.stations.casesOnBed(T) : [], sealed = on.filter(C => C.sealed).slice(0, eco.truckCap());
-        const ids = sealed.map(C => C.cid), fuel = ids.length ? eco.fuelCost(ids) : 0, trip = ids.length ? eco.tripTime(ids) : 0;
+        const on = T ? a.stations.casesOnBed(T) : [], sealed = on.filter(C => C.sealed).slice(0, cap);
+        const ids = sealed.map(C => C.cid), fuel = ids.length ? eco.fuelCost(ids) : 0, trip = ids.length ? eco.tripTime(ids) : 0, prem = ids.length ? eco.insurePremium(ids) : 0;
         const list = on.map(C => { const c = eco.contract(C.cid); return `<li class="${C.sealed ? '' : 'bad'}">${ic('crate')}<b>${cid3(C.cid)}</b><span>${esc(c ? t('client.' + c.client) + ' → ' + t('region.' + c.region) : '')}</span><em>${esc(C.sealed ? t('status.sealed') : t('lt.notSealed'))}</em></li>`; }).join('');
-        cards.push(`<article class="trk-c dock"><header><b>${ic('truck')}${esc(t('hud.truck', { n: i + 1 }))}</b><em class="st">${esc(t('phase.dock'))}</em></header>
-          <div class="ac-meta"><span>${esc(t('hud.truckLoad', { n: sealed.length, cap: eco.truckCap() }))}</span>${ids.length ? `<span>${esc(t('lt.trip'))} ${clock(trip * 2)}</span><span>${esc(t('lt.fuel'))} ${money(fuel)}</span>` : ''}</div>
+        const slots = Array.from({ length: cap }, (_, k) => `<i class="${k < sealed.length ? 'f' : k < on.length ? 'u' : ''}"></i>`).join('');
+        cards.push(`<article class="trk-c dock"><header><b>${ic('truck')}${esc(t('hud.truck', { n: i + 1 }))}</b><em class="st">${esc(t('phase.dock'))}</em></header>${kindTag(null)}
+          <div class="ac-meta"><span class="bedcap">${slots}${esc(t('hud.truckLoad', { n: sealed.length, cap }))}</span>${ids.length ? `<span>${esc(t('lt.trip'))} ${clock(trip * 2)}</span><span>${esc(t('lt.fuel'))} ${money(fuel)}</span>${prem ? `<span>${ic('shield')}${money(prem)}</span>` : ''}` : ''}</div>
           ${list ? `<ul class="bed">${list}</ul>` : `<p class="pg-note">${esc(t('lt.bedEmpty'))}</p>`}
           <button class="btn hz${this.tut.id() === 'dispatch' && sealed.length ? ' pulse' : ''}" data-act="dispatch" data-i="${i}"${sealed.length ? '' : ' disabled'}>${ic('play')}${esc(t('lt.dispatch'))}</button></article>`);
       } else {
-        const back = x.status === 'back', rem = back ? x.t0 + 2 * x.dur - S.time : x.t0 + x.dur - S.time, f = Math.min(1, (S.time - x.t0) / (2 * x.dur));
-        const label = ph.phase === 'leaving' ? t('phase.leaving') : ph.phase === 'arriving' ? t('phase.arriving') : back ? t('phase.back') : t('phase.away');
-        cards.push(`<article class="trk-c away"><header><b>${ic('truck')}${esc(t('hud.truck', { n: i + 1 }))}</b><em class="st">${esc(label)}</em></header>
-          <div class="ac-meta"><span>${ic('pin')}${esc((x.stops || []).map(r => t('region.' + r)).join(' · '))}</span><span>${esc(back ? t('lt.etaHome') : t('lt.etaDest'))} ${clock(rem)}</span></div>
-          <div class="prog"><i style="width:${(f * 100).toFixed(1)}%"></i><b style="left:50%"></b></div>
+        const back = x.status === 'back', E = eco.eta(x), d = x.delay || 0, rem = (back ? E.back : E.arrive) - S.time, TT = 2 * x.dur + d;
+        const f = Math.min(1, Math.max(0, (S.time - x.t0) / TT)), mark = (x.dur + d) / TT;
+        const label = ph.hold ? t('ui2.fl.hold.' + (HOLD_IC[ph.hold] ? ph.hold : 'hold')) : ph.phase === 'leaving' ? t('phase.leaving') : ph.phase === 'arriving' ? t('phase.arriving') : back ? t('phase.back') : t('phase.away');
+        const hk = HOLD_IC[ph.hold] ? ph.hold : 'hold';
+        const hold = ph.hold ? `<div class="hold ${hk}">${ic(HOLD_IC[hk])}<div><b>${esc(t('ui2.fl.holdNow', { name: t('ui2.fl.hold.' + hk), n: d }))}</b><span>${esc(t('region.' + x.dest))}</span></div></div>`
+          : x.ev?.done && x.ev.kind !== 'robbery' ? `<div class="hold past">${ic(HOLD_IC[x.ev.kind] || 'clock')}<span>${esc(t('ui2.fl.after', { name: t('ui2.fl.hold.' + (HOLD_IC[x.ev.kind] ? x.ev.kind : 'hold')), n: d }))}</span></div>` : '';
+        cards.push(`<article class="trk-c away${ph.hold ? ' held' : ''}"><header><b>${ic('truck')}${esc(t('hud.truck', { n: i + 1 }))}</b><em class="st">${esc(label)}</em></header>${kindTag(x)}
+          <div class="ac-meta"><span>${ic('pin')}${esc((x.stops || []).map(r => t('region.' + r)).join(' · '))}</span><span>${esc(back ? t('lt.etaHome') : t('lt.etaDest'))} <b class="eta" data-exp="${back ? E.back : E.arrive}">${clock(rem)}</b></span></div>
+          ${hold}<div class="prog${ph.hold ? ' held' : ''}"><i style="width:${(f * 100).toFixed(1)}%"></i><b style="left:${(mark * 100).toFixed(1)}%"></b></div>
           <ul class="bed">${x.load.map(id => { const c = eco.contract(id); return `<li>${ic('crate')}<b>${cid3(id)}</b><span>${esc(c ? t('client.' + c.client) : t('status.shipped'))}</span><em>${c ? money(c.pay) : ''}</em></li>`; }).join('')}</ul></article>`);
       }
     }
-    return `<div class="fleet"><div class="map-wrap">${svg}<div class="map-legend"><span><i class="lg-home"></i>${esc(t('lt.home'))}</span><span><i class="lg-reg"></i>${esc(t('lt.region'))}</span><span><i class="lg-trk"></i>${esc(t('lt.truckOnRoad'))}</span></div></div><div class="trk-list">${cards.join('')}</div></div>`;
+    // Meldungen (Zoll, Panne, Überfall)
+    const evs = this.tripLog.slice(-5).reverse().map(e => `<li class="${e.kind}">${ic(HOLD_IC[e.kind] || 'warn')}<span>${esc(this.evText(e))}</span><em>${clock(e.t)}</em></li>`).join('');
+    const log = `<section class="evlog"><h4>${ic('doc')}${esc(t('ui2.fl.events'))}</h4>${evs ? `<ul>${evs}</ul>` : `<p class="pg-note">${esc(t('ui2.fl.noEvents'))}</p>`}</section>`;
+    return `<div class="fleet"><div class="map-wrap">${svg}<div class="map-legend"><span><i class="lg-home"></i>${esc(t('lt.home'))}</span><span><i class="lg-reg"></i>${esc(t('lt.region'))}</span><span><i class="lg-trk"></i>${esc(t('lt.truckOnRoad'))}</span></div>${log}</div><div class="trk-list">${cards.join('')}</div></div>`;
+  }
+  // Seitenansicht des Lkw je Typ (Standard / Schwerlast / gepanzert)
+  truckGlyph(kind) {
+    const body = kind === 'heavy' ? '<rect x="1" y="4" width="25" height="10" rx="1" fill="#8a7a55"/><path d="M5 4v10M9 4v10M13 4v10M17 4v10M21 4v10" stroke="#6b5e40" stroke-width=".8"/>'
+      : kind === 'armor' ? '<path d="M2 5h20l2 2v7H2z" fill="#4d5641"/><path d="M4 8h18" stroke="#2f3624" stroke-width="1.2"/><circle cx="8" cy="10.5" r=".8" fill="#2f3624"/><circle cx="15" cy="10.5" r=".8" fill="#2f3624"/>'
+      : '<rect x="3" y="5" width="19" height="9" rx="1" fill="#c8b38a"/><path d="M3 8h19" stroke="#a08c66" stroke-width=".8"/>';
+    const w = kind === 'heavy' ? [5, 11, 20] : [7, 18];
+    return `<svg class="tglyph" viewBox="0 0 40 20">${body}<path d="M${kind === 'heavy' ? 26 : 24} 7h7l4 4v3H${kind === 'heavy' ? 26 : 24}z" fill="${kind === 'armor' ? '#3e4535' : '#d9533b'}"/><rect x="${kind === 'heavy' ? 28 : 26}" y="8" width="4" height="3" fill="#9fc3da"/>
+      ${[...w, 33].map(x => `<circle cx="${x}" cy="15.5" r="2.4" fill="#1b1e21" stroke="#5a6168" stroke-width=".8"/>`).join('')}</svg>`;
   }
 
-  // ---------- d) Ausbau ----------
+  // ---------- d) Ausbau (Unterreiter je Kategorie) ----------
   tabUpgrades() {
     const a = this.app, t = a.t, eco = a.eco, L = eco.level(), tutUp = this.tut.id() === 'upgrade';
-    const cards = eco.upgradeList().map(u => {
-      const U = UPGRADES[u.id], afford = eco.S.money >= u.cost;
-      let state = '', btn = '';
-      if (u.owned) state = `<div class="stamp">${esc(t('lt.owned'))}</div>`;
+    const all = eco.upgradeList(), cat = UPGRADE_CATS.includes(this.upCat) ? this.upCat : 'hall';
+    const sub = UPGRADE_CATS.map(c => {
+      const us = all.filter(u => u.cat === c), own = us.filter(u => u.owned).length, n = us.filter(u => this.buyable(u)).length;
+      return `<button class="${c === cat ? 'on' : ''}" data-act="upCat" data-c="${c}">${ic(CAT_IC[c])}<span>${esc(t('ui2.cat.' + c))}</span><small>${own}/${us.length}</small>${n ? `<sup>${n}</sup>` : ''}</button>`;
+    }).join('');
+    // Reihenfolge: kaufbar → gesperrt → eingebaut (sonst wie in data.js)
+    const rank = u => u.owned ? 3 : this.buyable(u) ? 0 : !u.locked && u.needOk ? 1 : 2;
+    const list = all.filter(u => u.cat === cat).map((u, i) => [u, i]).sort((x, y) => rank(x[0]) - rank(y[0]) || x[1] - y[1]).map(x => x[0]);
+    const cards = list.map(u => {
+      const afford = eco.S.money >= u.cost, sw = /^sw_/.test(u.id) || u.id === 'insurance';
+      let btn = '';
+      if (u.owned) btn = sw ? `<button class="btn ghost sm" data-act="gotoTab" data-tab="software">${ic('gear')}${esc(t('ui2.up.setup'))}</button>` : '';
       else if (u.locked) btn = `<button class="btn ghost" disabled>${ic('lock')}${esc(t('lt.needLvl', { n: u.lvl }))}</button>`;
-      else if (!u.needOk) btn = `<button class="btn ghost" disabled>${ic('lock')}${esc(t('lt.needUp', { name: t('up.' + U.need) }))}</button>`;
+      else if (!u.needOk) btn = `<button class="btn ghost" disabled>${ic('lock')}${esc(t('lt.needUp', { name: u.missing.map(n => t('up.' + n)).join(', ') }))}</button>`;
       else btn = `<button class="btn hz${tutUp && afford ? ' pulse' : ''}" data-act="upgrade" data-id="${u.id}"${afford ? '' : ' disabled'}>${ic('wrench')}${esc(afford ? t('lt.buy') : t('lt.noMoney'))}</button>`;
-      return `<article class="up${u.owned ? ' owned' : ''}${u.locked || !u.needOk ? ' locked' : ''}"><header><b>${esc(t('up.' + u.id))}</b><span class="lv">${esc(t('hud.lvlShort', { n: u.lvl }))}</span></header>
-        <p>${esc(t('upd.' + u.id))}</p>${U.need ? `<div class="req">${ic('lock')}${esc(t('lt.req', { name: t('up.' + U.need) }))}</div>` : ''}
-        <footer><span class="cost${!u.owned && !u.locked && u.needOk && !afford ? ' neg' : ''}">${money(u.cost)}</span>${btn}</footer>${state}</article>`;
+      const req = u.need.length ? `<ul class="reqs">${u.need.map(n => `<li class="${u.missing.includes(n) ? 'miss' : 'ok'}">${ic(u.missing.includes(n) ? 'lock' : 'check')}${esc(t('up.' + n))}</li>`).join('')}</ul>` : '';
+      const st = u.owned ? 'owned' : u.locked ? 'locked lvl' : !u.needOk ? 'locked' : afford ? 'ready' : 'poor';
+      return `<article class="up c-${u.cat} ${st}" data-up="${u.id}"><header><span class="up-ic">${ic(sw ? 'chip' : CAT_IC[u.cat])}${u.owned ? `<i>${ic('check')}</i>` : ''}</span><b>${esc(t('up.' + u.id))}</b><span class="lv${u.locked ? ' bad' : ''}">${esc(t('hud.lvlShort', { n: u.lvl }))}</span></header>
+        <p>${esc(t('upd.' + u.id))}</p>${req}
+        <footer><span class="cost${!u.owned && !u.locked && u.needOk && !afford ? ' neg' : ''}">${money(u.cost)}</span>${btn}</footer>${u.owned && !sw ? `<div class="stamp">${esc(t('lt.owned'))}</div>` : ''}</article>`;
     });
-    return `<h3>${esc(t('lt.tab.upgrades'))}<small>${esc(t('lt.upSub', { n: L }))}</small></h3><div class="ups">${cards.join('')}</div>`;
+    const own = all.filter(u => u.owned).length, now = all.filter(u => this.buyable(u)).length;
+    return `<h3>${esc(t('lt.tab.upgrades'))}<small>${esc(t('lt.upSub', { n: L }))} · ${esc(t('ui2.up.sum', { a: own, b: all.length, n: now }))}</small></h3>
+      <nav class="upcats">${sub}</nav><div class="ups">${cards.join('')}</div>`;
+  }
+
+  // ---------- Personal ----------
+  // Wer gerade was tut (Figuren aus staff.js, sonst nur Rollen laut Wirtschaft)
+  crew() {
+    const a = this.app, t = a.t, eco = a.eco, strike = !!eco.S.strike || !eco.staffActive();
+    const W = a.staff?.workers;
+    const list = W ? W.map(w => ({ role: w.role, name: w.name, task: w.task, arg: w.taskArg, note: w.note }))
+      : eco.staff().filter(s => s.n).map(s => ({ role: s.role, name: t('staff.role.' + s.role), task: 'idle' }));
+    return list.map(w => {
+      const st = strike ? 'strike' : !w.task || w.task === 'idle' ? 'pause' : 'work';
+      let task = strike ? t('staff.task.strike') : w.note === 'noSlot' ? t('staff.task.noSlot') : t('staff.task.' + (w.task || 'idle'), { name: w.arg || '' });
+      if (/^staff\.task\./.test(task)) task = t('ui2.stf.st.work');
+      return { ...w, st, task, col: ROLE_COL[w.role] || '#c8b38a' };
+    });
+  }
+  // Portrait im Figuren-Stil: Weste orange / Overall blau / Schürze grau / Jacke rot + Kappe
+  portrait(role, cls = '') {
+    const sk = '#d9a67c', skD = '#c08d63', hair = { stocker: '#3b2a1e', fitter: '#7a4a24', packer: '#1f1d1b', trucker: '#4a3526' }[role] || '#333';
+    const shirt = { stocker: '#5a6168', fitter: '#2f5fa8', packer: '#4f5d4b', trucker: '#b8322a' }[role] || '#555';
+    let over = '';
+    if (role === 'stocker') over = '<path d="M13.6 60l1.2-14.6c.8-4.2 3.6-6.6 8.4-8L27 46v14z" fill="#f2701c"/><path d="M46.4 60l-1.2-14.6c-.8-4.2-3.6-6.6-8.4-8L33 46v14z" fill="#e0611a"/><path d="M14.2 50h12.8v2.6H14zM33 50h12.8l.2 2.6H33z" fill="#ece8da"/><path d="M14.6 55h12.4v1.6H14.5zM33 55h12.4l.1 1.6H33z" fill="#ece8da" opacity=".7"/>';
+    if (role === 'fitter') over = '<path d="M20 44h20v16H20z" fill="#3a6cb8"/><path d="M22 37l1.5 7M38 37l-1.5 7" stroke="#22477e" stroke-width="2.4"/><circle cx="23.4" cy="45.4" r="1.2" fill="#d8d2c0"/><circle cx="36.6" cy="45.4" r="1.2" fill="#d8d2c0"/><path d="M26 48h8v6h-8z" fill="#2c5698"/><path d="M33 47l3-5" stroke="#9aa1a8" stroke-width="1.6"/><path d="M26.5 36.6l3.5 4 3.5-4" fill="#d8d2c0"/>';
+    if (role === 'packer') over = '<path d="M19 45h22l3 15H16z" fill="#8a8f96"/><path d="M19 45h22v2.2H19z" fill="#6f747a"/><path d="M21.5 45l3.5-8M38.5 45l-3.5-8" stroke="#6f747a" stroke-width="1.8"/><path d="M24 50h12v5H24z" fill="#7a7f86"/><path d="M30 50v5" stroke="#6f747a"/>';
+    if (role === 'trucker') over = '<path d="M30 39v21" stroke="#2a2a2a" stroke-width="1.3"/><path d="M22 37.4l8 6 8-6 2.6 2.6L30 47 19.4 40z" fill="#8f2620"/><path d="M15 52h7v3h-7zM38 52h7v3h-7z" fill="#8f2620"/>';
+    const cap = role === 'trucker' ? '<path d="M20.6 16.4C21.4 9.6 25 7 30 7s8.6 2.6 9.4 9.4z" fill="#b8322a"/><path d="M20 16h20.5l4 2.4H20z" fill="#7d211b"/><circle cx="30" cy="11" r="1.6" fill="#ece4cf"/>'
+      : `<path d="M21 19.5l.8-7.4L30 8l8.2 4.1.8 7.4-2.6-5L30 12.2l-6.4 2.3z" fill="${hair}"/>`;
+    return `<svg class="pt ${cls}" viewBox="0 0 60 60"><rect width="60" height="60" fill="#121a1f"/><circle cx="30" cy="27" r="23" fill="#1c2830"/>
+      <path d="M7 60l3.4-13.4C12.4 40.8 16 38 23 37h14c7 1 10.6 3.8 12.6 9.6L53 60z" fill="${shirt}"/><path d="M30 37h7c7 1 10.6 3.8 12.6 9.6L53 60H30z" fill="#000" opacity=".14"/>
+      <path d="M26 29h8v9l-4 3-4-3z" fill="${skD}"/>${over}
+      <path d="M21 19.5L23 12l7-3.4 7 3.4 2 7.5-1.6 8.2L30 33l-7.4-5.3z" fill="${sk}"/><path d="M30 8.6l7 3.4 2 7.5-1.6 8.2L30 33z" fill="${skD}"/>
+      <path d="M24.4 21h3.2M32.4 21h3.2" stroke="#2a2420" stroke-width="1.6"/><path d="M27.6 27.6h4.8" stroke="#8a5a40" stroke-width="1.1"/>${cap}</svg>`;
+  }
+  tabStaff() {
+    const a = this.app, t = a.t, eco = a.eco, S = eco.S, st = eco.stats(), crew = this.crew();
+    const strike = !!S.strike && eco.staffCount() > 0, wpm = eco.wagePerMin(), net = eco.perMinute(true), gross = eco.perMinute(false);
+    const tiles = [[t('ui2.stf.count'), `${eco.staffCount()} / ${STAFF_IDS.reduce((s, r) => s + STAFF[r].max, 0)}`, ''], [t('ui2.stf.wages'), wpm ? '−' + money(wpm) : money(0), wpm ? 'neg' : ''],
+      [t('ui2.stf.flow'), signed(net) + ' /min', net >= 0 ? 'pos' : 'neg', t('ui2.stf.flowHint')], [t('ui2.stf.gross'), money(gross) + ' /min', ''], [t('ui2.stf.paid'), money(st.wages || 0), '']];
+    const cards = eco.staff().map(s => {
+      const W = crew.filter(w => w.role === s.role), name = t('staff.role.' + s.role), on = s.n > 0, afford = S.money >= s.hire;
+      let btn;
+      if (on) btn = `<button class="btn ghost sm red-h" data-act="fire" data-role="${s.role}">${ic('x')}${esc(t('ui2.stf.fire'))}</button>`;
+      else if (s.locked) btn = `<button class="btn ghost" disabled>${ic('lock')}${esc(t('lt.needLvl', { n: s.lvl }))}</button>`;
+      else if (!s.needOk) btn = `<button class="btn ghost" disabled>${ic('lock')}${esc(t('err.need'))}</button>`;
+      else btn = `<button class="btn hz" data-act="hire" data-role="${s.role}"${afford ? '' : ' disabled'}>${ic('user')}${esc(afford ? t('ui2.stf.hire') : t('lt.noMoney'))}</button>`;
+      const stc = on ? (W[0]?.st || (strike ? 'strike' : 'pause')) : 'none';
+      return `<article class="stf ${stc}${s.locked ? ' locked' : ''}" data-role="${s.role}" style="--c:${ROLE_COL[s.role]}">
+        <div class="stf-pt">${this.portrait(s.role)}<span class="lv${s.locked ? ' bad' : ''}">${esc(t('hud.lvlShort', { n: s.lvl }))}</span></div>
+        <div class="stf-m"><header><b>${esc(name)}</b>${on && W[0] ? `<small>${esc(W[0].name)}</small>` : ''}</header>
+          <p>${esc(t('ui2.stf.d.' + s.role))}</p>
+          <div class="stf-st" data-stst="${s.role}">${this.staffStatus(s.role, on, W[0], strike)}</div>
+          <footer><div class="stf-c"><span><small>${esc(t('ui2.stf.hireCost'))}</small><b class="${!on && !afford && !s.locked ? 'neg' : ''}">${money(s.hire)}</b></span><span><small>${esc(t('ui2.stf.wage'))}</small><b>${esc(t('ui2.stf.perMin', { n: money(s.wage) }))}</b></span></div>${btn}</footer></div></article>`;
+    }).join('');
+    return `<h3>${esc(t('lt.tab.staff'))}<small>${esc(t('ui2.stf.sub'))}</small></h3>${strike ? `<div class="warnbar bad">${ic('warn')}${esc(t('ui2.stf.strikeBar'))}</div>` : ''}
+      <div class="tiles stf-tiles">${tiles.map(([k, v, c, h]) => `<div class="tile ${c}"${h ? ` title="${esc(h)}"` : ''}><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('')}</div><div class="stfs">${cards}</div>`;
+  }
+  staffStatus(role, on, w, strike) {
+    const t = this.app.t;
+    if (!on) return `<i class="dot"></i><b>${esc(t('ui2.stf.st.none'))}</b>`;
+    const st = w?.st || (strike ? 'strike' : 'pause');
+    return `<i class="dot"></i><b>${esc(t('ui2.stf.st.' + st))}</b>${w ? `<span>${ic(st === 'pause' ? 'coffee' : st === 'strike' ? 'warn' : 'bolt')}${esc(w.task)}</span>` : ''}`;
+  }
+  // Status-Zeilen ohne Neuzeichnen der Knöpfe aktualisieren
+  tickStaff() {
+    const eco = this.app.eco, crew = this.crew(), strike = !!eco.S.strike && eco.staffCount() > 0;
+    for (const el of this.el.querySelectorAll('[data-stst]')) {
+      const role = el.dataset.stst, w = crew.find(x => x.role === role), html = this.staffStatus(role, eco.staffCount(role) > 0, w, strike);
+      if (el.innerHTML !== html) el.innerHTML = html;
+      const card = el.closest('.stf'); if (card && w) { card.classList.remove('work', 'pause', 'strike'); card.classList.add(w.st); }
+    }
+  }
+
+  // ---------- Software (Regeln der sw_*-Ausbauten) ----------
+  tabSoftware() {
+    const a = this.app, t = a.t, eco = a.eco, R = eco.rules();
+    const toggle = (rule, k, on) => `<button class="tgl${on ? ' on' : ''}" data-act="rule" data-rule="${rule}"${k ? ` data-k="${k}"` : ''}><i></i><span>${esc(t(on ? 'ui2.sw.on' : 'ui2.sw.off'))}</span></button>`;
+    const range = (rule, k, min, max, step, v, label) => { const p = ((Math.min(max, v) - min) / (max - min) * 100).toFixed(1);
+      return `<label class="sw-row"><span>${esc(label)}</span><input type="range" data-rule="${rule}" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${Math.min(max, v)}" style="--p:${p}%"><output>${esc(this.ruleFmt(k, Math.min(max, v)))}</output></label>`; };
+    const panel = (id, up, icn, rule, body) => {
+      const has = eco.has(up), U = UPGRADES[up], act = has && eco.ruleActive(rule);
+      const pill = has ? `<em class="pill ${act ? 'on' : ''}">${esc(t(act ? 'ui2.sw.active' : 'ui2.sw.off'))}</em>` : `<em class="pill lock">${ic('lock')}${esc(t('ui2.sw.locked'))}</em>`;
+      const inner = has ? body() : `<div class="sw-lock">${ic('lock')}<p>${esc(t('ui2.sw.needUp', { name: t('up.' + up) }))}</p><div class="ac-meta"><span>${money(U.cost)}</span><span>${esc(t('hud.lvlShort', { n: U.lvl }))}</span></div>
+        <button class="btn ghost sm" data-act="gotoTab" data-tab="upgrades" data-c="${U.cat}">${ic('wrench')}${esc(t('ui2.sw.toUp'))}</button></div>`;
+      return `<section class="sw ${has ? '' : 'off'}${act ? ' act' : ''}" data-sw="${id}"><header>${ic(icn)}<b>${esc(t('ui2.sw.' + id))}</b>${pill}</header>${inner}</section>`;
+    };
+    // Auto-Losschicken
+    const pDispatch = panel('dispatch', 'sw_dispatch', 'truck', 'autoDispatch', () => `<p class="pg-note">${esc(t('ui2.sw.dispatchD'))}</p>
+      <div class="sw-row"><span>${esc(t('ui2.sw.dispatch'))}</span>${toggle('autoDispatch', 'on', R.autoDispatch.on)}</div>${range('autoDispatch', 'wait', 0, 300, 5, R.autoDispatch.wait, t('ui2.sw.wait'))}`);
+    // Nachbestellen
+    const pReorder = panel('reorder', 'sw_reorder', 'cycle', 'reorder', () => {
+      const stock = a.automation?._stockAll?.() || a.zones?.stock?.() || {}, keys = Object.keys(R.reorder), groups = ['k', 'w', 'm', 'a'];
+      const coming = k => eco.S.orders.reduce((s, o) => s + o.lines.reduce((x, l) => x + (l.key === k ? l.qty : 0), 0), 0);
+      const free = eco.shopList().filter(x => !x.locked && !keys.includes(x.key));
+      const opts = groups.map(g => { const L = free.filter(x => x.key[0] === g); return L.length ? `<optgroup label="${esc(t('lt.cat.' + g))}">${L.map(x => `<option value="${x.key}"${this.reoSel === x.key ? ' selected' : ''}>${esc(this.itemTitle(x.key))} · ${money(x.price)}</option>`).join('')}</optgroup>` : ''; }).join('');
+      const rows = keys.map(k => {
+        const n = stock[k] || 0, c = coming(k), min = R.reorder[k], lvl = n + c >= min ? 'ok' : n + c > 0 ? 'low' : 'out';
+        return `<li class="${lvl}"><span class="it-ic">${this.glyph(k)}</span><span class="n"><b>${esc(this.itemTitle(k))}</b><small>${esc(t('ui2.sw.stock'))} <i>${n}</i>${c ? ` · ${esc(t('ui2.sw.coming'))} <i>${c}</i>` : ''}</small></span>
+          <span class="bar"><i style="width:${Math.min(100, (n + c) / min * 100).toFixed(0)}%"></i></span>
+          <span class="qty"><button class="q" data-act="reoStep" data-key="${k}" data-n="-1">${ic('minus')}</button><i title="${esc(t('ui2.sw.min'))}">${min}</i><button class="q" data-act="reoStep" data-key="${k}" data-n="1">${ic('plus')}</button><button class="q" data-act="reoStep" data-key="${k}" data-n="5">+5</button></span>
+          <button class="iconbtn sm" data-act="reoDel" data-key="${k}" title="${esc(t('ui2.sw.remove'))}">${ic('trash')}</button></li>`;
+      }).join('');
+      return `<p class="pg-note">${esc(t('ui2.sw.reorderD'))}</p><div class="reo-add"><select id="reoSel"><option value="">${esc(t('ui2.sw.pick'))}</option>${opts}</select><button class="btn ghost sm" data-act="reoAdd">${ic('plus')}${esc(t('ui2.sw.add'))}</button></div>
+        ${rows ? `<div class="reo-h"><span>${esc(t('ui2.sw.stock'))}</span><span>${esc(t('ui2.sw.min'))}</span></div><ul class="reo">${rows}</ul>` : `<div class="empty sm">${esc(t('ui2.sw.noRules'))}</div>`}`;
+    });
+    // Auto-Annehmen
+    const pAccept = panel('accept', 'sw_accept', 'filter', 'accept', () => {
+      const A = R.accept, L = eco.level(), dist = A.maxDist >= 999 ? DIST_MAX : A.maxDist;
+      const regs = REGION_IDS.map(r => `<em class="chip${REGIONS[r].dist <= A.maxDist ? ' on' : ''}">${esc(t('region.' + r))}</em>`).join('');
+      const cl = CLIENT_IDS.map(c => { const on = A.clients.includes(c); return `<button class="cl${on ? ' on' : ''}${CLIENTS[c].lvl > L ? ' dim' : ''}" data-act="ruleClient" data-c="${c}">${ic(on ? 'check' : 'plus')}${esc(t('client.' + c))}</button>`; }).join('');
+      return `<p class="pg-note">${esc(t('ui2.sw.acceptD'))}</p><div class="sw-row"><span>${esc(t('ui2.sw.accept'))}</span>${toggle('accept', 'on', A.on)}</div>
+        ${range('accept', 'minPay', 0, 10000, 100, A.minPay, t('ui2.sw.minPay'))}${range('accept', 'maxDist', 35, DIST_MAX, 5, dist, t('ui2.sw.maxDist'))}<div class="regs">${regs}</div>
+        <div class="sw-sub"><span>${esc(t('ui2.sw.clients'))}</span><small>${esc(t('ui2.sw.allClients'))}</small></div><div class="cls">${cl}</div>`;
+    });
+    // Versicherung
+    const pInsure = panel('insure', 'insurance', 'shield', 'insure', () => { const st = eco.stats();
+      return `<p class="pg-note">${esc(t('ui2.sw.insureD', { p: Math.round(INSURE_PREMIUM * 100), r: Math.round(INSURE_REFUND * 100) }))}</p><div class="sw-row"><span>${esc(t('ui2.sw.insure'))}</span>${toggle('insure', '', R.insure)}</div>
+        ${eco.armored() ? `<div class="tipbar">${ic('shield')}${esc(t('ui2.sw.armor'))}</div>` : ''}<div class="ac-meta"><span>${esc(t('ui2.sw.refunds'))} <b>${money(st.refunds || 0)}</b></span><span>${esc(t('ui2.sw.lost'))} <b>${st.lost || 0}</b></span></div>`; });
+    return `<h3>${esc(t('lt.tab.software'))}<small>${esc(t('ui2.sw.sub'))}</small></h3><div class="sws"><div class="sw-col">${pDispatch}${pAccept}</div><div class="sw-col">${pReorder}${pInsure}</div></div>`;
   }
 
   // ---------- e) Bücher ----------
   tabBooks() {
     const a = this.app, t = a.t, S = a.eco.S, st = a.eco.stats();
     const tiles = [['earned', money(st.earned), 'pos'], ['spent', money(st.spent), 'neg'], ['profit', signed(st.earned - st.spent), st.earned >= st.spent ? 'pos' : 'neg'],
-      ['delivered', st.delivered], ['contracts', st.contracts], ['built', st.built], ['modded', st.modded], ['ordered', st.ordered], ['time', hours(S.time)]];
+      ['delivered', st.delivered], ['contracts', st.contracts], ['built', st.built], ['modded', st.modded], ['ordered', st.ordered], ['time', hours(S.time)],
+      ['wages', money(st.wages || 0), st.wages ? 'neg' : ''], ['lost', st.lost || 0, st.lost ? 'neg' : ''], ['refunds', money(st.refunds || 0), st.refunds ? 'pos' : '']];
     // Kontostand rückwärts aus den Buchungen
     const log = S.log.slice(-40); let bal = S.money; const pts = [bal];
     for (let i = log.length - 1; i >= 0; i--) { bal -= log[i].n; pts.unshift(bal); }
     const mx = Math.max(...pts, 1), mn = Math.min(...pts, 0), W = 300, Hh = 70;
     const P = pts.map((v, i) => [(i / Math.max(1, pts.length - 1)) * W, Hh - ((v - mn) / (mx - mn || 1)) * (Hh - 8) - 4]);
     const chart = `<svg class="chart" viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none"><path class="area" d="M0 ${Hh}L${P.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L')}L${W} ${Hh}Z"/><polyline points="${P.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')}"/></svg>`;
-    const why = w => { const [k, id] = String(w || '').split(':'); const s = t('why.' + k); return (s === 'why.' + k ? (w || '—') : s) + (id ? ' · ' + t('up.' + id) : ''); };
-    const rows = S.log.slice().reverse().map(e => `<tr><td>${clock(e.t)}</td><td>${esc(why(e.why))}</td><td class="${e.n >= 0 ? 'pos' : 'neg'}">${signed(e.n)}</td></tr>`).join('');
+    const why = w => { const [k, id] = String(w || '').split(':'); const s = t('why.' + k); return (s === 'why.' + k ? (w || '—') : s) + (id ? ' · ' + (k === 'hire' ? t('staff.role.' + id) : t('up.' + id)) : ''); };
+    // Buchungen + Vorfälle unterwegs (Zoll, Panne, Überfall) nach Zeit gemischt
+    const ent = [...S.log.map(e => ({ t: e.t, html: `<tr><td>${clock(e.t)}</td><td>${esc(why(e.why))}</td><td class="${e.n >= 0 ? 'pos' : 'neg'}">${signed(e.n)}</td></tr>` })),
+      ...this.tripLog.map(e => ({ t: e.t, html: `<tr class="ev ${e.kind}"><td>${clock(e.t)}</td><td>${ic(HOLD_IC[e.kind] || 'warn')}${esc(this.evText(e))}</td><td class="${e.kind === 'robbery' ? 'neg lost' : ''}">${e.kind === 'robbery' ? `<s>${money(e.value)}</s>` : `+${e.delay} s`}</td></tr>` }))];
+    const rows = ent.reverse().sort((x, y) => y.t - x.t).map(e => e.html).join('');
     return `<div class="books"><section><h3>${esc(t('lt.stats'))}</h3><div class="tiles">${tiles.map(([k, v, c]) => `<div class="tile ${c || ''}"><small>${esc(t('stat.' + k))}</small><b>${esc(v)}</b></div>`).join('')}</div>
       <h3>${esc(t('lt.balance'))}<small>${money(S.money)}</small></h3>${chart}</section>
       <section><h3>${esc(t('lt.log'))}<small>${esc(t('lt.logSub'))}</small></h3>${rows ? `<table class="ledger"><thead><tr><th>${esc(t('lt.time'))}</th><th>${esc(t('lt.what'))}</th><th>${esc(t('lt.amount'))}</th></tr></thead><tbody>${rows}</tbody></table>` : `<div class="empty">${esc(t('lt.noLog'))}</div>`}</section></div>`;
