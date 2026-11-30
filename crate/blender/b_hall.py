@@ -134,31 +134,6 @@ def text_bm(body, size, maxw=None, fnt='impact', align='CENTER'):
 def floor_text(grp, mat, body, size, x, y, rz, z=.003, maxw=None):
     add(grp, mat, xf(text_bm(body, size, maxw), rz, (x, y, z)))
 
-# ---------------------------------------------------------------- Halle: Maße
-HX, HY = 16.0, 11.0
-BRI, BRO = -0.06, 0.36                          # Backstein innen/außen (d: Abstand nach außen von der Innenlinie)
-RIDGE, EAVE = 9.0, 7.0
-ALPHA = math.atan2(RIDGE - EAVE, HY)
-def zr(t): return RIDGE - (RIDGE - EAVE) * abs(t) / HY          # Oberkante Binder / Unterkante Pfette bei Abstand t vom First
-def rn(side): return Vector((0, side * math.sin(ALPHA), math.cos(ALPHA)))
-def RP(x, side, t, n=0.0): return Vector((x, side * t, zr(t) + .16)) + rn(side) * n   # Punkt auf der Dachhaut
-
-# Wände als gedrehte „Nordwand“: s entlang der Wand, d nach außen. N: s = x, S: s = −x, W: s = y, E: s = −y
-ROT = {'N': 0.0, 'S': pi, 'W': pi / 2, 'E': -pi / 2}
-OFF = {'N': (0, HY), 'S': (0, -HY), 'W': (-HX, 0), 'E': (HX, 0)}
-HALF = {'N': HX, 'S': HX, 'W': HY, 'E': HY}
-def WP(w, s, t, d):
-    c, si = round(math.cos(ROT[w])), round(math.sin(ROT[w]))
-    return Vector((s * c - d * si + OFF[w][0], s * si + d * c + OFF[w][1], t))
-def onw(w, bm):
-    return xf(bm, ROT[w], (OFF[w][0], OFF[w][1], 0))
-def wadd(grp, mat, w, bm, bev=None): add(grp, mat, onw(w, bm), bev)
-def ws(w, x, y): return {'N': x, 'S': -x, 'W': y, 'E': -y}[w]
-INW = {w: (WP(w, 0, 0, -1) - WP(w, 0, 0, 0)) for w in 'NSWE'}
-
-def top_in(w): return (lambda s: 7.16) if w in 'NS' else (lambda s: zr(s) + .155)
-def top_out(w): return (lambda s: 7.10) if w in 'NS' else (lambda s: zr(s) + .155)
-
 PROF = [(0, 0), (.32, 0), (.42, 1), (.78, 1), (.88, 0)]
 def sheet(P, s0, s1, t0, top, holes=(), period=.25, depth=.035, levels=(), D=None, step=None):
     """Trapezblech/Wandfläche: P(s, t, n) → Punkt, n = Rippenhöhe. Löcher (s0, s1, t0, t1). Gibt bmesh zurück."""
@@ -229,6 +204,74 @@ def segs(a, b, holes):
     if cur < b: out.append((cur, b))
     return out
 
+def bake_all(objs, dist=1.5, strength=.55, samples=16):
+    sc = bpy.context.scene
+    sc.render.engine = 'CYCLES'; sc.cycles.samples = samples; sc.cycles.seed = 0
+    if hasattr(sc.cycles, 'device'): sc.cycles.device = 'CPU'
+    if sc.world is None: sc.world = bpy.data.worlds.new('World')
+    sc.world.light_settings.distance = dist
+    skip = [o for o in OBJ.values() if o not in objs]
+    for o in skip: o.hide_render = True
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in objs:
+        me = o.data
+        for a in [a for a in me.color_attributes if a.name == 'AO']: me.color_attributes.remove(a)
+        ca = me.color_attributes.new('AO', 'BYTE_COLOR', 'CORNER'); me.color_attributes.active_color = ca
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    sc.render.bake.target = 'VERTEX_COLORS'
+    bpy.ops.object.bake(type='AO')
+    for o in skip: o.hide_render = False
+    for o in objs:
+        ca = o.data.color_attributes['AO']; n = len(ca.data)
+        a = np.empty(n * 4, dtype=np.float32); ca.data.foreach_get('color', a); a = a.reshape(n, 4)
+        v = 1 - strength * (1 - a[:, 0]); a[:, 0] = a[:, 1] = a[:, 2] = v; a[:, 3] = 1
+        ca.data.foreach_set('color', a.ravel())
+def white_ao(o):
+    me = o.data
+    for a in [a for a in me.color_attributes if a.name == 'AO']: me.color_attributes.remove(a)
+    ca = me.color_attributes.new('AO', 'BYTE_COLOR', 'CORNER'); me.color_attributes.active_color = ca
+    n = len(ca.data); ca.data.foreach_set('color', np.ones(n * 4, dtype=np.float32))
+
+def grime(o, spots, seed=1):
+    """Flecken/Spuren (Weltkoordinaten = lokale, Halle liegt im Ursprung) in die AO-Farbe multiplizieren."""
+    me = o.data; ca = me.color_attributes['AO']; n = len(me.loops)
+    vi = np.empty(n, dtype=np.int32); me.loops.foreach_get('vertex_index', vi)
+    co = np.empty(len(me.vertices) * 3, dtype=np.float32); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)[vi]
+    a = np.empty(n * 4, dtype=np.float32); ca.data.foreach_get('color', a); a = a.reshape(n, 4)
+    f = np.ones(n, dtype=np.float32)
+    for (cx, cy), r, k in spots:
+        d = np.sqrt((co[:, 0] - cx) ** 2 + (co[:, 1] - cy) ** 2)
+        f *= 1 - k * np.clip(1 - d / r, 0, 1) ** 1.5
+    a[:, :3] *= f[:, None]; ca.data.foreach_set('color', a.ravel())
+
+# @@ENDE_HILFEN – b_hall2.py übernimmt alles bis hier (Palette, Sammel-Meshes, Grundformen, Text, sheet, AO-Bake)
+
+# ---------------------------------------------------------------- Halle: Maße
+HX, HY = 16.0, 11.0
+BRI, BRO = -0.06, 0.36                          # Backstein innen/außen (d: Abstand nach außen von der Innenlinie)
+RIDGE, EAVE = 9.0, 7.0
+ALPHA = math.atan2(RIDGE - EAVE, HY)
+def zr(t): return RIDGE - (RIDGE - EAVE) * abs(t) / HY          # Oberkante Binder / Unterkante Pfette bei Abstand t vom First
+def rn(side): return Vector((0, side * math.sin(ALPHA), math.cos(ALPHA)))
+def RP(x, side, t, n=0.0): return Vector((x, side * t, zr(t) + .16)) + rn(side) * n   # Punkt auf der Dachhaut
+
+# Wände als gedrehte „Nordwand“: s entlang der Wand, d nach außen. N: s = x, S: s = −x, W: s = y, E: s = −y
+ROT = {'N': 0.0, 'S': pi, 'W': pi / 2, 'E': -pi / 2}
+OFF = {'N': (0, HY), 'S': (0, -HY), 'W': (-HX, 0), 'E': (HX, 0)}
+HALF = {'N': HX, 'S': HX, 'W': HY, 'E': HY}
+def WP(w, s, t, d):
+    c, si = round(math.cos(ROT[w])), round(math.sin(ROT[w]))
+    return Vector((s * c - d * si + OFF[w][0], s * si + d * c + OFF[w][1], t))
+def onw(w, bm):
+    return xf(bm, ROT[w], (OFF[w][0], OFF[w][1], 0))
+def wadd(grp, mat, w, bm, bev=None): add(grp, mat, onw(w, bm), bev)
+def ws(w, x, y): return {'N': x, 'S': -x, 'W': y, 'E': -y}[w]
+INW = {w: (WP(w, 0, 0, -1) - WP(w, 0, 0, 0)) for w in 'NSWE'}
+
+def top_in(w): return (lambda s: 7.16) if w in 'NS' else (lambda s: zr(s) + .155)
+def top_out(w): return (lambda s: 7.10) if w in 'NS' else (lambda s: zr(s) + .155)
+
 # ---------------------------------------------------------------- Kollision (erst nach dem AO-Bake als Objekte)
 COLS = []
 def col(name, x0, x1, y0, y1, z0, z1): COLS.append((name, bx(min(x0, x1), max(x0, x1), min(y0, y1), max(y0, y1), z0, z1)))
@@ -246,7 +289,10 @@ OPEN['N'].append((-13.5, -12.5, 0.0, 2.15, 'staff'))
 for xc in (-13.33, -8.0, -2.67, 2.67, 8.0, 13.33): OPEN['N'].append((xc - 1.4, xc + 1.4, 3.5, 5.3, 'hwin'))
 for xc in (-13.33, 2.67, 8.0, 13.33): OPEN['S'].append((-xc - 1.4, -xc + 1.4, 3.5, 5.3, 'hwin'))
 for yc in (-8.25, -2.75, 2.75, 8.25): OPEN['W'].append((yc - 1.3, yc + 1.3, 3.5, 5.3, 'hwin'))
-OPEN['W'] += [(-8.6, -6.6, 1.0, 2.2, 'lwin'), (6.8, 8.4, 1.0, 2.2, 'lwin')]
+OPEN['W'] += [(-8.6, -6.6, 1.0, 2.2, 'lwin')]
+# Durchbruch zu Halle 2 (Westwand, nördlich der Abladefläche): 5 m breit, 3,2 m hoch; zu bis zum Kauf (Teil annex_wall)
+ANX_Y0, ANX_Y1, ANX_H = 5.7, 10.7, 3.2
+OPEN['W'].append((ANX_Y0, ANX_Y1, 0.0, ANX_H, 'annex'))
 for w in OPEN: OPEN[w].sort()
 TRX = [-10.67, -5.33, 0.0, 5.33, 10.67]
 COLPOS = {'N': TRX, 'S': TRX, 'W': [-5.5, 0.0, 5.5], 'E': [-9.4, -3.0, 3.0, 9.4]}
@@ -282,11 +328,11 @@ for w in 'NSWE':
                 wadd('shell', 'steel_grey', w, cyl(.018, .04, at=(s + ds, dd, .025), seg=6))
     # Kollision Wand (Torlöcher bleiben offen)
     top = 7.2 if w in 'NS' else 9.2
-    dock = [(h[0], h[1]) for h in H if h[3] >= 3.5 and h[2] == 0.0 and h[1] - h[0] > 3]
-    for i, (a, b) in enumerate(segs(-(L + .36), L + .36, dock)):
+    dock = [(h[0], h[1], h[3]) for h in H if h[2] == 0.0 and h[1] - h[0] > 3]      # Tore + Durchbruch
+    for i, (a, b) in enumerate(segs(-(L + .36), L + .36, [d[:2] for d in dock])):
         colw(f'col_wall_{w}{i}', w, a, b, -.10, .36, 0, top)
-    for i, (a, b) in enumerate(dock):
-        colw(f'col_lintel_{w}{i}', w, a, b, -.10, .36, 3.6, top)
+    for i, (a, b, hz) in enumerate(dock):
+        colw(f'col_lintel_{w}{i}', w, a, b, -.10, .36, hz, top)
 
 # einzelne hervorstehende Ziegel (hellere Steine im Verband)
 log('Ziegel')
@@ -539,15 +585,34 @@ def railing(p0, p1, gap=None, name='rail'):
         for z in (.08,):
             add('in', 'hazard_y', beam(qa.to_3d() + Vector((0, 0, z)), qb.to_3d() + Vector((0, 0, z)), .03, .12))
         lo, hi = Vector((min(qa.x, qb.x), min(qa.y, qb.y))), Vector((max(qa.x, qb.x), max(qa.y, qb.y)))
-        col(f'col_{name}_{int(a * 10)}', lo.x - .06, hi.x + .06, lo.y - .06, hi.y + .06, 0, 1.15)
-RN, RS, RE = PC.y + PR + .45, PC.y - PR - .45, PC.x + PR + .45     # 5.55, −0.35, −9.35
-railing((-15.88, RN), (RE, RN), name='rail_n')
+        c = (qa + qb) / 2; colr(f'col_{name}_{int(a * 10)}', c.x, c.y, (qb - qa).length + .12, .12, 0, 1.15, math.atan2(d.y, d.x))   # auch schräg
+RN, RS, RE = PC.y + PR + .45, PC.y - PR - .45, PC.x + PR + .2      # 5.55, −0.35, −9.6 (Gang zum Nordwest-Bereich 1,25 m)
+BELT_X = -10.6                                                       # Förderband verlässt die Abladefläche nach Norden
+# Nordseite bis zur Bandlücke, dann schräge Ecke zum Ostgeländer: Gang Regal 2 ↔ Geländer ≥ 1,6 m (Hauptweg vom Spawn)
+CH0, CH1 = Vector((BELT_X + .45, RN)), Vector((RE, 4.2))
+railing((-15.88, RN), (BELT_X - .45, RN), name='rail_n')
+railing(CH0, CH1, name='rail_ne')
+# Kettenabsperrung über der Bandlücke (Band läuft später darunter durch, Oberkante 0,8 m)
+def chain(p0, p1, z, sag=.09, n=14):
+    p0, p1 = Vector((p0[0], p0[1], 0)), Vector((p1[0], p1[1], 0))
+    pts = [p0.lerp(p1, i / n) + Vector((0, 0, z - sag * 4 * (i / n) * (1 - i / n))) for i in range(n + 1)]
+    for i, (a, b) in enumerate(zip(pts, pts[1:])):
+        add('in', 'hazard_y' if i % 2 == 0 else 'hazard_k', tube(a, b, .018, 6))
+    for q in (pts[0], pts[-1]):
+        add('in', 'steel_grey', tube(q + Vector((0, -.06, 0)), q + Vector((0, .06, 0)), .012, 6))
+    m = pts[n // 2]
+    add('in', 'sign_y', bx(m.x - .14, m.x + .14, m.y - .006, m.y + .006, m.z - .26, m.z - .04), (.004, 1))
+    b = text_bm('NO ENTRY', .05, .24); b.transform(Matrix.Translation((m.x, m.y - .007, m.z - .15)) @ TXT_FRONT); add('in', 'hazard_k', b)
+    b = text_bm('NO ENTRY', .05, .24); b.transform(Matrix.Translation((m.x, m.y + .007, m.z - .15)) @ Matrix.Rotation(pi, 4, 'Z') @ TXT_FRONT); add('in', 'hazard_k', b)
+    col('col_chain_belt', p0.x, p1.x, p0.y - .05, p0.y + .05, z - sag - .05, z + .05)
+chain((BELT_X - .45, RN), (BELT_X + .45, RN), 1.0)
 railing((-15.88, RS), (RE, RS), name='rail_s')
-railing((RE, RS), (RE, RN), gap=(1.75, 4.15), name='rail_e')
+railing((RE, RS), (RE, CH1.y), gap=(1.75, 4.15), name='rail_e')
 sign('in', (-12.61, RN + .045, .78), pi, .62, .44, 'danger', ('DANGER', 'FALLING GOODS'))
 sign('in', (-12.61, RS - .045, .78), 0, .62, .44, 'keepout', ('RESTRICTED', 'KEEP OUT'))
 sign('in', (RE + .045, RS + 1.0, .78), pi / 2, .7, .4, 'yellow', ('LOADING BAY',))
-sign('in', (RE + .045, RN - 1.0, .78), pi / 2, .62, .44, 'danger', ('DANGER', 'KEEP OUT'))
+_dn = (CH1 - CH0).normalized(); _nn = Vector((-_dn.y, _dn.x)) if -_dn.y > 0 else Vector((_dn.y, -_dn.x)); _cm = (CH0 + CH1) / 2 + _nn * .045
+sign('in', (_cm.x, _cm.y, .78), math.atan2(_nn.x, -_nn.y), .62, .44, 'danger', ('DANGER', 'KEEP OUT'))
 # Schacht-Deckenkasten: Flansch-Unterkante 7,06 m (dort endet p_chute, 3,1 × 1,8 m, um 90° gedreht), Kanal durchs Dach
 CH_Z = 7.06
 add('roof', 'frame_dark', bx(PC.x - 1.05, PC.x + 1.05, PC.y - 1.72, PC.y + 1.72, CH_Z, CH_Z + .08), (.012, 1))
@@ -606,7 +671,7 @@ for i in range(7):
     s = 13.6 + rr.uniform(-.55, .55); z = rr.uniform(1.25, 1.85)
     wadd('in', rr.choice(('paper', 'paper', 'sign_y', 'hall_panel')), w, bx(s - .1, s + .1, -.115, -.11, z - .14, z + .14))
 w = 'W'
-P = WP('W', -5.6, 2.05, -.06)
+P = WP('W', -5.2, 2.05, -.06)
 add('in', 'paint_w', tube((P.x, P.y, P.z), (P.x + .04, P.y, P.z), .17, 16))
 add('in', 'frame_dark', tube((P.x + .02, P.y, P.z), (P.x + .055, P.y, P.z), .19, 16, caps=False))
 add('in', 'hazard_k', beam((P.x + .045, P.y, P.z), (P.x + .045, P.y - .1, P.z + .03), .012, .012))
@@ -654,7 +719,7 @@ sign('in', (10.0, RY0 - .07, 1.6), 0, .62, .44, 'danger', ('WARNING', 'EAR PROTE
 # ---------------------------------------------------------------- Wand-Einbauten: Kabelpritsche, Rohre, Schaltschrank, Brandschutz
 for w in 'NSW':
     L = HALF[w] - .1
-    holes = []
+    holes = [(ANX_Y0 - .1, L + .2)] if w == 'W' else []
     for a, b in segs(-L, L, holes):
         wadd('in', 'steel_grey', w, bx(a, b, -.44, -.14, 3.2, 3.215))
         for dd in (-.44, -.15): wadd('in', 'steel_grey', w, bx(a, b, dd, dd + .012, 3.2, 3.3))
@@ -671,8 +736,8 @@ for w in 'NSW':
             wadd('roof', 'frame_dark', w, bx(s - .03, s + .03, -.42, -.06, 5.8, 5.84))
             wadd('roof', 'frame_dark', w, bx(s - .03, s + .03, -.34, -.06, 6.1, 6.13))
             s += 2.67
-# Schaltschrank Westwand (bei der Personaltür)
-w = 'W'; cs = 9.7
+# Schaltschrank Nordwand (zwischen Personaltür und Leiter; die Westwand bekommt den Durchbruch)
+w = 'N'; cs = -11.72
 cab = bx(cs - .6, cs + .6, -.46, -.06, 0, 2.0); add_cab = cab
 wadd('in', 'hall_cab', w, cab, (.012, 2))
 for sg in (-1, 1):
@@ -702,7 +767,7 @@ def extinguisher(w, s):
     add('in', 'frame_dark', beam(WP(w, s - .02, 1.13, -.17), WP(w, s - .14, 1.12, -.17), .03, .015))
     wadd('in', 'sign_red', w, bx(s - .14, s + .14, -.075, -.065, 1.35, 1.63), (.003, 1))
     plate_text('in', w, 'FIRE', .1, s, 1.49, -.077, 'paint_w')
-extinguisher('N', -11.6); extinguisher('W', -3.5); extinguisher('S', -11.6); extinguisher('E', -3.0 + .35)
+extinguisher('N', -14.3); extinguisher('W', -3.15); extinguisher('S', -11.6); extinguisher('E', -3.0 + .35)
 w = 'W'
 wadd('in', 'paint_w', w, bx(-2.3, -1.7, -.075, -.065, 1.6, 2.1), (.003, 1))
 plate_text('in', w, 'NO', .13, -2.0, 1.98, -.077, 'sign_red'); plate_text('in', w, 'SMOKING', .1, -2.0, 1.72, -.077, 'sign_red', .5)
@@ -726,7 +791,7 @@ def drum(x, y, m, grp='in', tilt=0):
     add(grp, 'steel_grey', cyl(.035, .015, at=(x + .14, y + .05, .88), seg=8))
     add(grp, 'steel_grey', cyl(.025, .015, at=(x - .15, y - .04, .88), seg=8))
     col(f'col_drum_{int(x * 10)}_{int(y * 10)}', x - .3, x + .3, y - .3, y + .3, 0, .9)
-drum(-15.35, 6.25, 'hall_drum_b'); drum(-14.7, 6.3, 'sign_red'); drum(-15.32, 6.9, 'hall_drum_b')
+drum(1.25, -10.55, 'hall_drum_b'); drum(1.22, -9.93, 'sign_red')          # (früher Nordwest, dort ist jetzt der Durchbruch)
 drum(13.95, 10.45, 'hall_drum_g'); drum(13.95, 9.8, 'hall_drum_b')
 
 def pallet(grp, x, y, z, rz=0.0, m='wood', tilt=None):
@@ -758,6 +823,139 @@ add('in', 'wood_d', cyl(.2, .44, at=(cx - .22, cy, .5), seg=12, axis='X'))
 add('in', 'sign_y', cyl(.36, .42, at=(cx - .21, cy, .5), seg=16, axis='X'))
 add('in', 'steel_grey', cyl(.06, .6, at=(cx - .3, cy, .5), seg=8, axis='X'))
 col('col_cabledrum', cx - .3, cx + .3, cy - .5, cy + .5, 0, 1.0)
+
+# ---------------------------------------------------------------- Durchbruch zu Halle 2 (Westwand): Rahmen, Rollladenkasten, Sperrfläche
+log('Durchbruch, Pausenecke')
+AX = -15.94                                       # Innenfläche Westwand
+ANX_C = (ANX_Y0 + ANX_Y1) / 2
+for yj, sg in ((ANX_Y0, -1), (ANX_Y1, 1)):
+    add('shell', 'hall_frame', bx(-16.42, -15.88, yj, yj + sg * .14, 0, ANX_H + .14), (.015, 2))
+    for k in range(7):                            # gelb-schwarze Manschette an der Laibung (innen)
+        add('shell', 'hazard_y' if k % 2 == 0 else 'hazard_k', bx(-15.9, -15.86, yj - sg * .01, yj + sg * .16, k * .2, k * .2 + .2))
+    add('shell', 'steel_grey', recess(bx(-16.07, -15.95, yj - sg * .07, yj, 0, ANX_H), (0, -sg, 0), .02, .04), (.006, 1))   # Führungsschiene
+    # Rammschutz-Eckwinkel vor der Laibung
+    for z0, z1, m in ((0, .3, 'hazard_y'), (.3, .5, 'hazard_k'), (.5, .8, 'hazard_y'), (.8, 1.0, 'hazard_k'), (1.0, 1.2, 'hazard_y')):
+        add('in', m, bx(-15.86, -15.74, yj + sg * .02, yj + sg * .17, z0, z1), (.01, 1))
+    for z in (.15, .95): add('in', 'steel_grey', cyl(.012, .03, at=(-15.73, yj + sg * .095, z), seg=6, axis='X'))
+add('shell', 'hall_frame', bx(-16.42, -15.88, ANX_Y0 - .14, ANX_Y1 + .14, ANX_H, ANX_H + .14), (.015, 2))
+# Rollladenkasten innen über der Öffnung, Motor, Taster
+hb = bx(-15.94, -15.58, ANX_Y0 - .04, ANX_Y1 + .2, ANX_H + .02, ANX_H + .3)
+recess(hb, (1, 0, 0), .05, .015); add('in', 'steel_grey', hb, (.015, 2))
+for yy in (ANX_Y0 - .04, ANX_Y1 + .2): add('in', 'hall_frame', bx(-15.96, -15.56, yy - .02, yy + .02, ANX_H + .01, ANX_H + .31), (.006, 1))
+add('in', 'hall_drum_b', tube((-15.74, ANX_Y0 - .06, ANX_H + .16), (-15.74, ANX_Y0 - .38, ANX_H + .16), .11, 12), (.008, 1))
+add('in', 'hall_frame', tube((-15.74, ANX_Y0 - .38, ANX_H + .16), (-15.74, ANX_Y0 - .44, ANX_H + .16), .075, 10))
+add('in', 'frame_dark', tube((-15.66, ANX_Y1 + .1, ANX_H + .02), (-15.66, ANX_Y1 + .1, 1.45), .01, 6))
+add('in', 'hazard_y', bx(-15.72, -15.6, ANX_Y1 + .04, ANX_Y1 + .16, 1.05, 1.45), (.01, 1))
+for z, m in ((1.36, 'hall_exit'), (1.22, 'sign_red'), (1.1, 'hazard_k')): add('in', m, cyl(.022, .02, at=(-15.73, ANX_Y1 + .1, z), seg=8, axis='X'))
+plate_text('in', 'W', 'HALL 2', .16, ANX_C, ANX_H + .16, -.445, 'paint_w')
+# Sperrfläche vor dem Durchbruch (wie vor den Ladetoren)
+rect_lines(-15.88, -14.75, ANX_Y0 + .05, ANX_Y1 - .05, .08, 'nse')
+for k in range(9):
+    y0 = ANX_Y0 + .05 + k * .55
+    pq = [(-14.75, y0), (-14.75, y0 + .2), (-15.88, y0 + .2 + 1.13), (-15.88, y0 + 1.13)]
+    pq = [(x, max(ANX_Y0 + .05, min(ANX_Y1 - .05, yy))) for x, yy in pq]
+    if abs(pq[1][1] - pq[0][1]) + abs(pq[2][1] - pq[3][1]) > .02: add('in', 'hazard_y', fpoly(pq, Z_LINE))
+
+# ---------------------------------------------------------------- Rolltor-Teil annex_wall (Gruppe 'annex' → eigenes Objekt, Ursprung oben Mitte)
+AW0, AW1 = ANX_Y0 + .06, ANX_Y1 - .06
+for i in range(32):
+    z = i * .1
+    add('annex', 'steel_grey', bx(-16.02, -15.98, AW0, AW1, z + .002, z + .098), (.008, 1))
+    if i not in (0, 1):
+        for xs in (-1, 1): add('annex', 'steel_grey', bx(-16.0 + xs * .02, -16.0 + xs * .025, AW0 + .02, AW1 - .02, z + .035, z + .065))
+    for yy in (AW0, AW1 - .03): add('annex', 'frame_dark', bx(-16.03, -15.97, yy, yy + .03, z + .01, z + .09))
+add('annex', 'steel_grey', bx(-16.04, -15.96, AW0, AW1, .02, .1), (.01, 1))
+add('annex', 'rubber', bx(-16.03, -15.97, AW0, AW1, 0, .02))
+for xs in (-1, 1):
+    x0 = -16.0 + xs * .04
+    k = 0; yy = AW0
+    while yy < AW1 - 1e-6:
+        e = min(yy + .3, AW1); add('annex', 'hazard_y' if k % 2 == 0 else 'hazard_k', bx(min(x0, x0 + xs * .004), max(x0, x0 + xs * .004), yy, e, .025, .095)); yy = e; k += 1
+    for yh in (ANX_C - 1.2, ANX_C + 1.2):
+        add('annex', 'chrome', tube((x0, yh - .1, .06), (x0 + xs * .05, yh - .1, .06), .01, 6)); add('annex', 'chrome', tube((x0, yh + .1, .06), (x0 + xs * .05, yh + .1, .06), .01, 6))
+        add('annex', 'chrome', tube((x0 + xs * .05, yh - .1, .06), (x0 + xs * .05, yh + .1, .06), .012, 8))
+for xs, rot in ((-1, -pi / 2), (1, pi / 2)):    # Schablonenschrift beidseitig (innen +x, Halle-2-Seite −x)
+    for body, size, z, mw in (('HALL 2', .62, 1.95, 3.0), ('EXPANSION AREA', .2, 1.32, 2.4)):
+        b = text_bm(body, size, mw); b.transform(Matrix.Translation((-16.0 + xs * .0255, ANX_C, z)) @ Matrix.Rotation(rot, 4, 'Z') @ TXT_FRONT)
+        add('annex', 'hazard_y' if size > .5 else 'paint_w', b)
+    for yy in (ANX_C - 1.9, ANX_C + 1.9):
+        add('annex', 'sign_red', bx(-16.0 + xs * .025, -16.0 + xs * .027, yy - .18, yy + .18, 1.6, 1.96))
+
+# ---------------------------------------------------------------- Pausenecke (Nische zwischen Abladefläche und Büro, an der Westwand)
+TB = Vector((-13.9, -2.4))                        # Tischmitte (lang in y)
+add('in', 'hall_carpet_b', bx(-15.2, -12.65, -3.35, -1.45, 0, .008), (.003, 1))
+add('in', 'wood', bx(TB.x - .4, TB.x + .4, TB.y - .6, TB.y + .6, .72, .76), (.012, 2))
+add('in', 'frame_dark', bx(TB.x - .36, TB.x + .36, TB.y - .56, TB.y + .56, .68, .72))
+for sx in (-1, 1):
+    for sy in (-1, 1):
+        add('in', 'steel_grey', tube((TB.x + sx * .33, TB.y + sy * .52, 0), (TB.x + sx * .33, TB.y + sy * .52, .7), .022, 8))
+        add('in', 'rubber', cyl(.026, .015, at=(TB.x + sx * .33, TB.y + sy * .52, 0), seg=8))
+col('col_break_table', TB.x - .4, TB.x + .4, TB.y - .6, TB.y + .6, 0, .76)
+# Tassen, Pizzakarton, Zeitung
+for (dx, dy, m) in ((-.2, -.35, 'paint_w'), (.18, .3, 'sign_red'), (.22, -.1, 'hall_drum_b')):
+    add('in', m, cyl(.04, .09, at=(TB.x + dx, TB.y + dy, .76), seg=10), (.006, 1))
+    add('in', m, torus(.026, .008, at=(TB.x + dx + .045, TB.y + dy, .805), seg=8, seg2=4, axis='Y'))
+    add('in', 'hall_drum_g' if m == 'paint_w' else 'hall_carpet_b', cyl(.034, .002, at=(TB.x + dx, TB.y + dy, .84), seg=10))
+pz = bx(TB.x - .2, TB.x + .2, TB.y - .05, TB.y + .35, .76, .8); add('in', 'cardboard', pz, (.006, 1))
+add('in', 'sign_red', bx(TB.x - .12, TB.x + .12, TB.y + .05, TB.y + .25, .8, .802))
+add('in', 'paper', xf(bx(-.14, .14, -.2, .2, .76, .768), .25, (TB.x - .1, TB.y - .1, 0)), (.002, 1))
+def chair(x, y, rz, m):
+    bms = []
+    bms.append(('steel_grey', bx(-.2, .2, -.19, .19, .43, .45)))
+    bms.append((m, bx(-.22, .22, -.21, .21, .45, .49)))
+    for sx in (-1, 1):
+        for sy in (-1, 1): bms.append(('steel_grey', tube((sx * .18, sy * .17, 0), (sx * .19, sy * .18, .44), .013, 6)))
+        bms.append(('steel_grey', tube((sx * .19, .18, .45), (sx * .19, .21, .86), .013, 6)))
+    bms.append((m, bx(-.21, .21, .19, .23, .6, .86)))
+    for mm, b in bms:
+        bev = (.01, 1) if mm == m else None
+        add('in', mm, xf(b, rz, (x, y, 0)), bev)
+    colr(f'col_chair_{int(-x * 10)}_{int(-y * 10)}', x, y, .46, .46, 0, .88, rz)
+STAFF = [(-14.72, -2.05, pi / 2), (-14.72, -2.75, pi / 2), (-13.08, -2.05, -pi / 2), (-13.08, -2.75, -pi / 2)]
+for (x, y, rz), m in zip(STAFF, ('hall_drum_b', 'sign_red', 'hall_drum_b', 'hall_drum_g')):
+    chair(x, y, rz, m)                    # Sitzrichtung = lokale −y (zum Tisch), Lehne hinten
+# Spind (Westwand)
+LK0, LK1 = -4.45, -3.55
+add('in', 'hall_cab', bx(-15.94, -15.44, LK0, LK1, .08, 1.88), (.012, 2))
+add('in', 'frame_dark', bx(-15.92, -15.46, LK0 + .02, LK1 - .02, 0, .08))
+for i in range(2):
+    y0 = LK0 + .03 + i * .435
+    d = bx(-15.445, -15.43, y0, y0 + .41, .12, 1.84); add('in', 'hall_drum_g', d, (.004, 1))
+    for k in range(4): add('in', 'frame_dark', bx(-15.432, -15.426, y0 + .1, y0 + .31, 1.62 + k * .04, 1.64 + k * .04))
+    for k in range(3): add('in', 'frame_dark', bx(-15.432, -15.426, y0 + .1, y0 + .31, .22 + k * .04, .24 + k * .04))
+    add('in', 'chrome', bx(-15.43, -15.4, y0 + .33, y0 + .36, .95, 1.15), (.004, 1))
+    add('in', 'paint_w', bx(-15.43, -15.427, y0 + .12, y0 + .29, 1.45, 1.52))
+add('in', 'sign_y', dome(.15, at=(-15.7, -3.8, 1.88), seg=12, rings=4, h=.13), (.004, 1))
+add('in', 'sign_y', cyl(.18, .015, at=(-15.7, -3.8, 1.88), seg=12))
+col('col_locker', -15.94, -15.42, LK0, LK1, 0, 1.88)
+# Küchenzeile: Unterschrank mit Kühlschrank, Arbeitsplatte, Kaffeemaschine, Mikrowelle, Tassen
+KC0, KC1 = -1.55, -.55
+add('in', 'hall_panel', bx(-15.94, -15.42, KC0, KC1, .08, .88), (.01, 2))
+add('in', 'frame_dark', bx(-15.92, -15.44, KC0 + .02, KC1 - .02, 0, .08))
+add('in', 'paint_w', bx(-15.425, -15.41, KC0 + .03, KC0 + .5, .1, .86), (.004, 1))
+add('in', 'hall_panel', bx(-15.425, -15.41, KC0 + .52, KC1 - .03, .1, .86), (.004, 1))
+add('in', 'chrome', bx(-15.41, -15.39, KC0 + .42, KC0 + .45, .45, .75)); add('in', 'chrome', bx(-15.41, -15.39, KC0 + .56, KC0 + .59, .7, .8))
+add('in', 'wood_d', bx(-15.94, -15.38, KC0 - .02, KC1 + .02, .88, .92), (.008, 1))
+cm = Vector((-15.72, KC1 - .25))                  # Kaffeemaschine
+add('in', 'frame_dark', bx(cm.x - .14, cm.x + .14, cm.y - .13, cm.y + .13, .92, 1.0), (.01, 1))
+add('in', 'frame_dark', bx(cm.x - .16, cm.x - .04, cm.y - .13, cm.y + .13, 1.0, 1.34), (.01, 1))
+add('in', 'frame_dark', bx(cm.x - .16, cm.x + .14, cm.y - .13, cm.y + .13, 1.3, 1.38), (.012, 1))
+add('in', 'glass', cyl(.075, .16, at=(cm.x + .05, cm.y, 1.0), seg=12, r2=.06))
+add('in', 'wood_d', cyl(.06, .05, at=(cm.x + .05, cm.y, 1.01), seg=12))
+add('in', 'hall_red_lamp', cyl(.012, .01, at=(cm.x + .1, cm.y - .12, .95), seg=6, axis='Y'))
+mw = Vector((-15.7, KC0 + .3))                    # Mikrowelle
+add('in', 'paint_w', bx(mw.x - .19, mw.x + .17, mw.y - .25, mw.y + .23, .92, 1.2), (.012, 1))
+add('in', 'hall_window_d', bx(mw.x + .17, mw.x + .175, mw.y - .2, mw.y + .1, .96, 1.16))
+add('in', 'frame_dark', bx(mw.x + .17, mw.x + .175, mw.y + .13, mw.y + .2, .96, 1.16))
+for i, (dy, m) in enumerate(((-.38, 'paint_w'), (-.3, 'sign_y'), (-.22, 'hall_drum_b'))):
+    add('in', m, cyl(.04, .09, at=(-15.55, KC1 + dy, .92), seg=10), (.006, 1))
+add('in', 'paint_w', cyl(.06, .26, at=(-15.86, KC1 - .08, .92), seg=12))
+col('col_kitchen', -15.94, -15.38, KC0 - .02, KC1 + .02, 0, 1.38)
+sign('in', (-15.92, (KC0 + KC1) / 2, 1.82), pi / 2, .9, .2, 'white', ('BREAK AREA',))
+# Mülleimer
+add('in', 'steel_grey', cyl(.19, .62, at=(-15.62, -2.2, 0), seg=14, r2=.21), (.01, 1))
+add('in', 'frame_dark', cyl(.22, .04, at=(-15.62, -2.2, .62), seg=14), (.006, 1))
+col('col_bin_break', -15.84, -15.4, -2.42, -1.98, 0, .66)
 
 # ---------------------------------------------------------------- Dach: Binder, Pfetten, Haut, Oberlichter, Leuchten
 log('Dach')
@@ -1005,67 +1203,36 @@ add(G, 'hall_alu', bx(57.7, 58.0, 14.0, 18.5, 0, 3.0)); add(G, 'glass', bx(57.65
 # ---------------------------------------------------------------- Objekte bauen
 log('Objekte')
 hall = root('hall', kind='hall', size=json.dumps([32, 22]), floor=0.0)
-OBJ = {}
+OBJ = {}; ANXP = []
 for (grp, mat), bm in ACC.items():
     me = bpy.data.meshes.new(f'hall_{grp}_{mat}'); bm.to_mesh(me); bm.free()
+    if grp == 'annex':
+        me.materials.append(M(mat)); o = bpy.data.objects.new(me.name, me); bpy.context.scene.collection.objects.link(o); ANXP.append(o); continue
     me.materials.append(M(mat))
     o = bpy.data.objects.new(me.name, me); bpy.context.scene.collection.objects.link(o); o.parent = hall
     o['grp'] = grp
     OBJ[(grp, mat)] = o
 ACC.clear()
-tris = {}
+# annex_wall: ein Mesh, Ursprung oben Mitte der Öffnung (Spiel fährt es hoch / blendet es aus), Kind von hall
+ANX = join(ANXP, 'annex_wall'); ANX_O = Vector((-16.0, ANX_C, ANX_H))
+ANX.data.transform(Matrix.Translation(-ANX_O)); ANX.location = ANX_O; ANX.parent = hall
+ANX['part'] = 'annex_wall'; ANX['w'] = ANX_Y1 - ANX_Y0; ANX['h'] = ANX_H; ANX['upgrade'] = 'hall2'
+tris = {'annex': sum(len(p.vertices) - 2 for p in ANX.data.polygons)}
 for (grp, mat), o in OBJ.items():
     n = sum(len(p.vertices) - 2 for p in o.data.polygons); tris[grp] = tris.get(grp, 0) + n
 log('Dreiecke je Gruppe:', tris, 'gesamt', sum(tris.values()))
 
 # ---------------------------------------------------------------- AO (ein gemeinsamer Bake, Glas/Leuchtflächen werfen keinen Schatten)
-def bake_all(objs, dist=1.5, strength=.55, samples=16):
-    sc = bpy.context.scene
-    sc.render.engine = 'CYCLES'; sc.cycles.samples = samples; sc.cycles.seed = 0
-    if hasattr(sc.cycles, 'device'): sc.cycles.device = 'CPU'
-    if sc.world is None: sc.world = bpy.data.worlds.new('World')
-    sc.world.light_settings.distance = dist
-    skip = [o for o in OBJ.values() if o not in objs]
-    for o in skip: o.hide_render = True
-    bpy.ops.object.select_all(action='DESELECT')
-    for o in objs:
-        me = o.data
-        for a in [a for a in me.color_attributes if a.name == 'AO']: me.color_attributes.remove(a)
-        ca = me.color_attributes.new('AO', 'BYTE_COLOR', 'CORNER'); me.color_attributes.active_color = ca
-        o.select_set(True)
-    bpy.context.view_layer.objects.active = objs[0]
-    sc.render.bake.target = 'VERTEX_COLORS'
-    bpy.ops.object.bake(type='AO')
-    for o in skip: o.hide_render = False
-    for o in objs:
-        ca = o.data.color_attributes['AO']; n = len(ca.data)
-        a = np.empty(n * 4, dtype=np.float32); ca.data.foreach_get('color', a); a = a.reshape(n, 4)
-        v = 1 - strength * (1 - a[:, 0]); a[:, 0] = a[:, 1] = a[:, 2] = v; a[:, 3] = 1
-        ca.data.foreach_set('color', a.ravel())
-def white_ao(o):
-    me = o.data
-    for a in [a for a in me.color_attributes if a.name == 'AO']: me.color_attributes.remove(a)
-    ca = me.color_attributes.new('AO', 'BYTE_COLOR', 'CORNER'); me.color_attributes.active_color = ca
-    n = len(ca.data); ca.data.foreach_set('color', np.ones(n * 4, dtype=np.float32))
-
-def grime(o, spots, seed=1):
-    """Flecken/Spuren (Weltkoordinaten = lokale, Halle liegt im Ursprung) in die AO-Farbe multiplizieren."""
-    me = o.data; ca = me.color_attributes['AO']; n = len(me.loops)
-    vi = np.empty(n, dtype=np.int32); me.loops.foreach_get('vertex_index', vi)
-    co = np.empty(len(me.vertices) * 3, dtype=np.float32); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)[vi]
-    a = np.empty(n * 4, dtype=np.float32); ca.data.foreach_get('color', a); a = a.reshape(n, 4)
-    f = np.ones(n, dtype=np.float32)
-    for (cx, cy), r, k in spots:
-        d = np.sqrt((co[:, 0] - cx) ** 2 + (co[:, 1] - cy) ** 2)
-        f *= 1 - k * np.clip(1 - d / r, 0, 1) ** 1.5
-    a[:, :3] *= f[:, None]; ca.data.foreach_set('color', a.ravel())
-
 glassy = {'glass', 'light_warm', 'hall_red_lamp', 'hall_exit'}
 if NOAO:
     for o in OBJ.values(): white_ao(o)
+    white_ao(ANX)
 else:
     log('AO-Bake …')
+    ANX.hide_render = True
     bake_all([o for (g, m), o in OBJ.items() if m not in glassy and g != 'far'], dist=1.5)
+    ANX.hide_render = False
+    bake_all([ANX], dist=.4)
     bake_all([o for (g, m), o in OBJ.items() if m not in glassy and g == 'far'], dist=3.0, samples=8)
     for (g, m), o in OBJ.items():
         if m in glassy: white_ao(o)
@@ -1073,6 +1240,7 @@ else:
 # gemalte Abnutzung: Backstein unten dunkler, Boden mit Fahrspuren und Flecken
 for key in (('shell', 'brick'), ('shell', 'tin_red')):
     wear(OBJ[key], bottom=.7 if key[1] == 'brick' else 0, amount=.22, seed=4)
+wear(ANX, bottom=.5, amount=.2, seed=6)
 rs = random.Random(9)
 spots = [((rs.uniform(-15, 15), rs.uniform(-10, 10)), rs.uniform(.6, 2.2), rs.uniform(.04, .1)) for _ in range(60)]
 spots += [((x, rs.uniform(-1.5, 1.5)), rs.uniform(1.0, 1.8), .07) for x in np.arange(-10, 15, 1.5)]
@@ -1125,6 +1293,113 @@ for name, at, colr_, power, kind, aim in LIGHTS:
     pr = dict(color=colr_, power=power, kind=kind)
     if aim: pr['aim'] = json.dumps(b2t(aim)); pr['angle'] = .9
     mark(name, at, hall, 0.0, **pr)
+
+# ---------------------------------------------------------------- Ausbau-Marken (crate/AUSBAU.md Abschnitt 5)
+# annex_wall: eigener Kollisionsquader als Kind (Spiel entfernt ihn mit dem Teil)
+_cb = bx(-16.36, -15.94, ANX_Y0, ANX_Y1, 0, ANX_H); _cb.transform(Matrix.Translation(-ANX_O))
+_me = bpy.data.meshes.new('col_annex_wall'); _cb.to_mesh(_me); _cb.free()
+_co = bpy.data.objects.new('col_annex_wall', _me); bpy.context.scene.collection.objects.link(_co); _co.parent = ANX
+_co['col'] = 1; _co['of'] = 'annex_wall'; _co.hide_render = True; _co.display_type = 'WIRE'
+ANX_COL = _co
+
+# Bauzäune: Marke = Mitte eines 2,4-m-Feldes (Feld läuft entlang lokaler x-Achse, Plane/Vorderseite −y zeigt aus der Zone heraus)
+def rz_out(nx, ny): return math.atan2(nx, -ny)
+def diag(p0, p1, outside):
+    p0, p1 = Vector(p0), Vector(p1); d = (p1 - p0).normalized(); n = Vector((d.y, -d.x))
+    if n.dot(Vector(outside)) < 0: n = -n
+    c = (p0 + p1) / 2; return (c.x, c.y, rz_out(n.x, n.y))
+def endp(p0, dy, L=2.4, sgx=1):            # Ende eines schrägen 2,4-m-Feldes, das um dy in y steigt
+    return (p0[0] + sgx * math.sqrt(L * L - dy * dy), p0[1] + dy)
+W_, E_, S_, N_ = rz_out(-1, 0), rz_out(1, 0), rz_out(0, -1), rz_out(0, 1)
+ZONES = {
+    # Regale 3–6: Westlinie quer zur Regalgasse (Regal 1/2 frei), Südlinie hinter den Regalrücken, Schrägfeld bis zur Schießstand-Wand
+    'z_racks': [(-4.85, 8.65, W_), (-4.85, 6.25, W_), (-3.65, 5.05, S_), (-1.25, 5.05, S_), (1.15, 5.05, S_),
+                diag((2.35, 5.05), endp((2.35, 5.05), 2.2), (1, -.4))],
+    # Schießstand-Bucht: ein Feld vor dem Eingang (Lücke 3,5…5,7 m)
+    'z_range': [(4.7, 7.3, S_)],
+    # Werkstatt (Werkbank 2, Montageautomat, Mod-Roboter, Druckluft): Rechteck x 5,6…10,4, y −10,7…−5,9 an der Südwand
+    'z_workshop': [(5.6, -9.5, W_), (5.6, -7.1, W_), (6.8, -5.9, N_), (9.2, -5.9, N_), (10.4, -7.1, E_), (10.4, -9.5, E_)],
+    # Tor 2 + Packplatz 2: Süd- und Westlinie, Schrägfeld bis an die Linie von z_dock3
+    'z_dock2': [(14.15, -1.65, S_), (11.75, -1.65, S_), (10.55, -.45, W_), (10.55, 1.95, W_),
+                diag((10.55, 3.15), endp((10.55, 3.15), .9), (-.4, 1))],
+    # Tor 3 (y 4,2…7,8) + Packplatz 3 (Südost, y −10,5…−8,5): zwei Gruppen
+    'z_dock3': [(14.15, 4.2, S_), (11.75, 4.2, S_), (10.55, 5.4, W_), diag((10.55, 6.6), endp((10.55, 6.6), .82), (-.4, 1)),
+                (11.9, -7.9, N_), (14.3, -7.9, N_), (10.7, -9.1, W_)],
+    # Schauraum (beide Lochwände + Neon): Frontlinie vor den Lochwänden, Ostlinie bis zur Südwand; Westseite = Büro-Glaswand
+    'z_showroom': [(-9.3, -8.45, N_), (-6.9, -8.45, N_), (-4.5, -8.45, N_), (-2.1, -8.45, N_), (-.9, -9.65, E_)],
+}
+for zid, fl in ZONES.items():
+    for i, (x, y, rz) in enumerate(fl, 1): mark(f'zone_{zid}_{i}', (x, y, 0), hall, rz, zone=zid, len=2.4)
+
+# Maschinen- und Parkplätze (rz wie bei allen Marken: Bedienseite = lokale −y; foot = [Breite lokal x, Tiefe lokal y] freigehaltene Grundfläche)
+BELT = [(-12.6, 1.6), (-12.6, 4.6), (BELT_X, 4.6), (BELT_X, 5.6)]    # unter der Schachtmündung → Norden → Osten → Norden (durch die Kettenlücke)
+for i, (x, y) in enumerate(BELT):
+    nx, ny = BELT[min(i + 1, len(BELT) - 1)]; px, py = BELT[max(i - 1, 0)]
+    dx, dy = (nx - x, ny - y) if i < len(BELT) - 1 else (x - px, y - py)
+    mark(f'spot_belt_{i}', (x, y, 0), hall, math.atan2(dy, dx), top=.8, w=.7,
+         kind='start' if i == 0 else 'end' if i == len(BELT) - 1 else 'corner')
+LOADERS = {1: ('spot_pack_3', -8.5, -7.5), 2: ('spot_pack_1', -2.2, -1.2), 3: ('spot_pack_2', 3.8, 4.8)}
+for bay, (pk, y0, y1) in LOADERS.items():
+    pts = [(13.0, y0), (13.0, y1), (15.0, y1)]
+    for i, (x, y) in enumerate(pts):
+        a = pts[min(i + 1, 2)]; b = pts[max(i - 1, 0)]
+        dx, dy = (a[0] - x, a[1] - y) if i < 2 else (x - b[0], y - b[1])
+        mark(f'spot_loader_{bay}_{i}', (x, y, 0), hall, math.atan2(dy, dx), top=.8, w=.7, bay=bay, pack=pk,
+             kind='start' if i == 0 else 'end' if i == 2 else 'corner')
+MACH = [
+    ('spot_sorter', (BELT_X, 6.4, 0), pi / 2, {'foot': [1.4, 1.2], 'top': .8}),          # Durchlauf lokal +x (= Norden), Bildschirm nach Osten
+    ('spot_assembler', (6.4, -7.6, 0), pi / 2, {'foot': [2.0, 1.2]}),
+    ('spot_modbot', (9.75, -10.25, 0), pi, {'foot': [.8, .8], 'reach': 1.3}),
+    ('spot_air', (6.3, -10.5, 0), pi, {'foot': [.6, .6]}),
+    ('spot_server', (-15.38, -6.1, 0), pi / 2, {'foot': [.7, 1.0]}),
+    ('spot_forklift', (-6.65, 4.1, 0), 0.0, {'foot': [2.6, 1.3]}),
+    ('spot_cart', (-4.95, 4.1, 0), pi / 2, {'foot': [.6, .6]}),
+    ('spot_jack', (4.65, -8.6, 0), -pi / 2, {'foot': [1.6, .7]}),
+    ('spot_pallets', (4.65, -10.15, 0), pi / 2, {'foot': [1.2, .8], 'n': 6}),
+]
+for i, (x, y, rz) in enumerate(STAFF, 1): MACH.append((f'spot_staff_{i}', (x, y, 0), rz, {'pose': 'sit', 'seat': .46}))
+for name, at, rz, pr in MACH: mark(name, at, hall, rz, **pr)
+
+# Laufwege-Netz: nav_<n>, Prop links = JSON-Liste der Nachbarn (beidseitig), station = was hier bedient wird, zone = gesperrt bis Ausbau
+NAV = [  # key, (x, y), station, zone
+    ('C1', (-8.6, 2.6), None, None), ('PAD', (-10.9, 2.6), 'pad', None), ('G', (-9.0, 5.3), None, None),
+    ('SO', (-9.05, 6.45), 'sorter', None), ('N1', (-9.3, 7.8), None, None), ('W1', (-14.0, 8.2), None, None),
+    ('SD', (-13.0, 9.9), 'spawn', None), ('HX', (-15.25, ANX_C), 'hall2', 'hall2'),
+    ('A1', (-6.7, 8.15), None, None), ('R1', (-6.7, 9.3), 'rack_1', None), ('R2', (-6.7, 7.0), 'rack_2', None),
+    ('A2', (-3.4, 8.15), None, 'z_racks'), ('R3', (-3.4, 9.3), 'rack_3', 'z_racks'), ('R4', (-3.4, 7.0), 'rack_4', 'z_racks'),
+    ('A3', (-.1, 8.15), None, 'z_racks'), ('R5', (-.1, 9.3), 'rack_5', 'z_racks'), ('R6', (-.1, 7.0), 'rack_6', 'z_racks'),
+    ('A4', (2.5, 8.15), None, 'z_racks'), ('A5', (2.5, 6.0), None, 'z_racks'),
+    ('C3b', (2.5, 3.4), None, None), ('C2', (-5.0, .9), None, None), ('C3', (0.0, .9), None, None), ('C4', (5.0, .9), None, None),
+    ('C5', (9.4, .9), None, None), ('C6', (9.4, 4.4), None, None), ('RGo', (4.6, 6.2), None, None), ('RG', (4.6, 8.6), 'range', 'z_range'),
+    ('C0', (-8.8, -2.0), None, None), ('ST', (-12.2, -2.4), 'staff', None), ('OD', (-11.7, -3.7), None, None),
+    ('OI', (-11.7, -5.4), 'office', None), ('OF', (-12.5, -9.4), None, None), ('DK', (-13.9, -9.35), 'desk', None),
+    ('SF', (-14.4, -10.05), 'safe', None), ('SV', (-14.35, -6.1), 'server', None),
+    ('SR', (-5.33, -6.2), None, None), ('PW1', (-8.0, -9.45), 'pegwall_1', 'z_showroom'), ('PW2', (-2.67, -9.45), 'pegwall_2', 'z_showroom'),
+    ('SB', (2.67, -5.0), None, None), ('B1', (2.67, -9.3), 'bench_1', None), ('K', (8.0, -4.8), None, None),
+    ('ASM', (7.65, -7.6), 'assembler', 'z_workshop'), ('B2', (8.0, -9.3), 'bench_2', 'z_workshop'),
+    ('AIR', (6.3, -9.55), 'air', 'z_workshop'), ('MB', (9.75, -9.15), 'modbot', 'z_workshop'),
+    ('Q', (9.6, -2.7), None, None), ('P1', (11.75, -3.0), 'pack_1', None), ('J', (12.0, -5.0), None, None),
+    ('T1', (14.3, -6.0), 'dock_1', None), ('O1', (17.0, -6.0), 'bay_1', None), ('P3', (11.75, -9.4), 'pack_3', 'z_dock3'),
+    ('D2', (11.75, .6), None, 'z_dock2'), ('P2', (11.75, 3.0), 'pack_2', 'z_dock2'), ('T2', (14.3, 0.0), 'dock_2', 'z_dock2'),
+    ('O2', (17.0, 0.0), 'bay_2', 'z_dock2'), ('D3', (11.6, 5.7), None, 'z_dock3'), ('T3', (14.3, 6.0), 'dock_3', 'z_dock3'),
+    ('O3', (17.0, 6.0), 'bay_3', 'z_dock3'),
+]
+EDGES = ('C1-PAD C1-G C1-C2 C1-C0 G-SO SO-N1 N1-A1 N1-W1 W1-SD W1-HX '
+         'A1-R1 A1-R2 A1-A2 A2-R3 A2-R4 A2-A3 A3-R5 A3-R6 A3-A4 A4-A5 A5-C3b C3b-C3 C3b-C4 C3b-RGo '
+         'C2-C3 C3-C4 C4-C5 C5-C6 C6-RGo RGo-RG C0-ST C0-OD ST-OD OD-OI OI-OF OF-DK DK-SF OI-SV '
+         'C2-SR C0-SR SR-PW1 SR-PW2 C3-SB SR-SB SB-B1 SB-K K-C4 K-ASM ASM-B2 B2-AIR B2-MB K-Q K-J '
+         'C5-Q Q-P1 P1-J J-T1 T1-O1 J-P3 C5-D2 D2-P2 D2-T2 T2-O2 C6-D3 D3-T3 T3-O3').split()
+NAVN = {k: f'nav_{i}' for i, (k, *_r) in enumerate(NAV)}
+LINKS = {k: [] for k, *_r in NAV}
+for e in EDGES:
+    a, b = e.split('-'); LINKS[a].append(NAVN[b]); LINKS[b].append(NAVN[a])
+LINKS['HX'].append('nav_h2_0')                    # Verbindung durch den Durchbruch in hall2.glb
+for k, (x, y), st, zn in NAV:
+    pr = {'links': json.dumps(LINKS[k])}
+    if st: pr['station'] = st
+    if zn: pr['zone'] = zn
+    mark(NAVN[k], (x, y, 0), hall, 0.0, **pr)
+log(len(NAV), 'nav-Knoten,', len(EDGES) + 1, 'Kanten,', sum(len(v) for v in ZONES.values()), 'Zaunfelder')
 
 out = export_lib([hall], 'hall')
 log('Export fertig')

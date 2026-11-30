@@ -50,8 +50,17 @@ export class World {
   _hall() {
     const r = A.tpl('hall');
     if (r) {
-      const grp = A.staticGroup('hall'); this.scene.add(grp); this.hall = grp;
-      this.phys.addStatic(A.colBoxes(r), grp, { type: 'wall' });
+      // Teil annex_wall (Wand zu Halle 2) getrennt: eigene Gruppe + eigene col, zones.js öffnet sie nach dem Kauf
+      const an = A.partNodes('hall').annex_wall, inA = an ? (p => p === an) : null;
+      const grp = A.staticGroup('hall', inA); this.scene.add(grp); this.hall = grp;
+      this.phys.addStatic(A.colBoxes(r, r, inA), grp, { type: 'wall' });
+      if (an) {
+        const g = A.nodeGroup(an), m = new THREE.Matrix4().copy(r.matrixWorld).invert().multiply(an.matrixWorld);
+        m.decompose(g.position, g.quaternion, g.scale); this.scene.add(g); g.updateMatrixWorld(true);
+        const bb = new THREE.Box3().setFromObject(g), sz = bb.getSize(new THREE.Vector3());
+        this.annex = { obj: g, rest: g.position.clone(), height: sz.y, width: Math.max(sz.x, sz.z), center: bb.getCenter(new THREE.Vector3()).sub(g.position) };
+        this.annex.cols = this.phys.addStatic(A.colBoxes(an, an), g, { type: 'annex', obj: g });
+      }
       const mk = A.marks(r);
       for (const [n, m] of Object.entries(mk)) this.spots[n] = { p: m.p.clone(), q: m.q.clone(), ud: m.ud };
     } else {

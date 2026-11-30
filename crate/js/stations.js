@@ -77,7 +77,7 @@ export class Stations {
     let all = true;
     for (const s of a.list) {
       if (s.t < 0) { all = false; continue; }
-      if (s.t < 1) { s.t = Math.min(1, s.t + dt / .38); all = all && s.t >= 1;
+      if (s.t < 1) { s.t = Math.min(1, s.t + dt * (this.app.eco.has('air') ? 2 : 1) / .38); all = all && s.t >= 1;   // Druckluft: doppelt so schnell
         const e = ease(s.t); s.g.position.lerpVectors(s.start.p, s.end.p, e).addScaledVector(UP, Math.sin(e * Math.PI) * .18); s.g.quaternion.slerpQuaternions(s.start.q, s.end.q, e);
         if (s.t >= 1) this.app.audio?.play('click');
       }
@@ -168,6 +168,7 @@ export class Stations {
   _updateChute(dt) {
     const want = this.dropping ? 1 : 0; this.flap += (want - this.flap) * Math.min(1, dt * 6);
     const fl = this.chute?.parts?.flap; if (fl) fl.quaternion.copy(fl.userData.rest).multiply(_q.setFromAxisAngle(X, -this.flap * 1.2));
+    if (this.app.automation?.feedChute?.(dt)) return;   // Förderband: Ware fällt einzeln auf den Bandanfang (automation.js)
     if (!this.dropping) return;
     this.dropT += dt;
     const drop = this.app.world.markWorld(this.chute, 'm_drop');
@@ -257,16 +258,19 @@ export class Stations {
   }
   _makeTruck(T) {
     const sp = this.app.world.spots['spot_bay_' + (T.i + 1)]; if (!sp) return;
-    const obj = this.app.world._meshOf('p_truck') || this.app.world._fallbackProp('p_truck');
-    obj.position.copy(sp.p); obj.quaternion.copy(sp.q); this.app.scene.add(obj); T.obj = obj; T.home = { p: sp.p.clone(), q: sp.q.clone() };
-    const r = A.tpl('p_truck');
-    if (r) for (const [pn, node] of Object.entries(A.partNodes('p_truck'))) {
-      if (!pn.startsWith('wheel')) continue;
+    // Modell nach Ausbau: std → p_truck, heavy → p_truck_heavy, armor → p_truck_armor (Tausch im Dock: vehicles.js)
+    T.kind = this.app.eco.truckKind(); const want = { heavy: 'p_truck_heavy', armor: 'p_truck_armor' }[T.kind], nm = want && A.has(want) ? want : 'p_truck';
+    const obj = this.app.world._meshOf(nm) || this.app.world._fallbackProp('p_truck');
+    obj.position.copy(sp.p); obj.quaternion.copy(sp.q); this.app.scene.add(obj); T.obj = obj; T.home = { p: sp.p.clone(), q: sp.q.clone() }; T.wheels = []; T.gate = null;
+    const r = A.tpl(nm);
+    if (r) for (const [pn, node] of Object.entries(A.partNodes(nm))) {
+      if (!pn.startsWith('wheel') && pn !== 'gate') continue;
       const g = A.nodeGroup(node), m = new THREE.Matrix4().copy(r.matrixWorld).invert().multiply(node.matrixWorld);
-      m.decompose(g.position, g.quaternion, g.scale); g.userData.rest = g.quaternion.clone(); obj.add(g); T.wheels.push(g);
+      m.decompose(g.position, g.quaternion, g.scale); g.userData.rest = g.quaternion.clone(); obj.add(g);
+      if (pn === 'gate') { g.userData.open = +(node.userData.open ?? -1.57); T.gate = g; } else T.wheels.push(g);
     }
     T.marks = r ? A.marks(r) : {};
-    const split = r ? A.colSplit('p_truck') : { body: this.app.world._fallbackBoxes('p_truck') };
+    const split = r ? A.colSplit(nm) : { body: this.app.world._fallbackBoxes('p_truck') };
     T.body = this.app.phys.addBody({ boxes: split.body, pos: obj.position, quat: obj.quaternion, type: 'kinematic', groups: GROUPS.truck, owner: { type: 'truck', T } });
   }
   // Kistenplätze: Bereich der Pritsche (lokal) aus bed_*-Marken
@@ -288,6 +292,7 @@ export class Stations {
     const res = eco.dispatch(tr.id, sealed.map(C => C.cid));
     if (!res.ok) { for (const C of sealed) eco.setStatus(C.cid, 'sealed'); return res; }
     for (const C of sealed) this.app.cases.attach(C, T);
+    this.app.events?.('truckLoaded', { T });   // Paletten auf der Pritsche fahren mit (vehicles.js)
     this.app.audio?.play('truck'); return { ok: true, n: sealed.length };
   }
   _updateTrucks(dt) {

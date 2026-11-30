@@ -71,6 +71,9 @@ export class Items {
   }
   // unsichtbar ohne Körper: in der Hand oder verpackt
   stash(it, state, ref = null) { this._clear(it); it.state = state; it.ref = ref; }
+  // sichtbar ohne Physik (Förderband, Greifer, Drohne – automation.js); Lage danach per move()
+  show(it, pos, quat, state = 'auto', ref = null) { this._clear(it); it.state = state; it.ref = ref; this._addInst(it); it.pose.p.copy(pos); it.pose.q.copy(quat); this._write(it); }
+  move(it, pos, quat) { it.pose.p.copy(pos); if (quat) it.pose.q.copy(quat); this._write(it); }
   remove(it) { this._clear(it); it.state = 'gone'; this.map.delete(it.id); }
   _clear(it) {
     if (it.body) { this.phys.removeBody(it.body); it.body = null; }

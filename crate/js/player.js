@@ -23,6 +23,7 @@ export class Player {
   spawn(p, yaw = 0) { this.pos.copy(p); this.yaw = yaw; this.pitch = 0; this.vy = 0; this.phys.setPlayer(p); this.sync(0); }
   forward(out = new THREE.Vector3()) { return out.set(0, 0, -1).applyQuaternion(this.cam.quaternion); }
   update(dt) {
+    if (this.ride) return this.ride(dt);   // fährt (Gabelstapler): Fahrzeug steuert Körper und Kamera (vehicles.js)
     const k = this.enabled ? this.keys : {};
     const f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0), r = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0);
     const run = k.ShiftLeft || k.ShiftRight, speed = (run ? 6.2 : 3.7) * this.slow;

@@ -49,7 +49,9 @@ function setupPost() {
   composer = null; gtao = null;
   if (app.settings.quality === 'low') return;
   composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera));
-  if (app.settings.quality === 'high') { gtao = new GTAOPass(scene, camera, innerWidth, innerHeight); gtao.updateGtaoMaterial({ radius: .45, distanceExponent: 1.4, thickness: 1, scale: 1.15 }); gtao.blendIntensity = .9; composer.addPass(gtao); }
+  if (app.settings.quality === 'high') { gtao = new GTAOPass(scene, camera, innerWidth, innerHeight); gtao.updateGtaoMaterial({ radius: .45, distanceExponent: 1.4, thickness: 1, scale: 1.15 }); gtao.blendIntensity = .9; composer.addPass(gtao);
+    // Rauch/Staub (Sprites) nicht in den AO-Normalen-Durchlauf, sonst dunkle Rechtecke
+    gtao.overrideVisibility = function () { const c = this._visibilityCache; this.scene.traverse(o => { c.set(o, o.visible); if (o.isPoints || o.isLine || o.isSprite) o.visible = false; }); }; }
   composer.addPass(new OutputPass());
 }
 app.applySettings = () => {
@@ -141,7 +143,7 @@ app.pause = p => { app.paused = p; if (p) app.player?.unlock(); };
 
 // ---------- Ereignisse der Wirtschaft ----------
 function onEco(ev) {
-  if (ev.type === 'delivery') { app.stations.queueDelivery(ev.order); app.ui?.toast(t('toast.delivery'), 'info'); app.audio?.play('bell'); app.events('deliveryReady', ev.order); }
+  if (ev.type === 'delivery') { app.stations.queueDelivery(ev.order); app.ui?.toast(t(app.automation?.belt ? 'auto.toast.delivery' : 'toast.delivery'), 'info'); app.audio?.play('bell'); app.events('deliveryReady', ev.order); }
   else if (ev.type === 'truckArrived') { for (const c of ev.contracts) app.cases.delivered(c.id ?? c); app.ui?.toast(t('toast.paid', { n: Math.round(ev.pay).toLocaleString(getLang() === 'de' ? 'de-DE' : 'en-US') }), 'money'); app.audio?.play('cash'); app.events('paid', ev); }
   else if (ev.type === 'truckBack') app.events('truckBack', ev);
   else if (ev.type === 'levelUp') { app.ui?.toast(t('toast.level', { n: ev.level }), 'level'); app.audio?.play('level'); app.events('levelUp', ev); }
@@ -160,7 +162,7 @@ async function boot() {
   app.player = new Player(camera, app.phys, canvas); app.player.onStep = v => app.audio?.play('step', { vol: v });
   app.interact = new Interact(app);
   app.zones = app.use(new Zones()); app.vehicles = app.use(new Vehicles()); app.automation = app.use(new Automation()); app.staff = app.use(new Staff());
-  app.eco = new Economy(); app.stations.refresh();
+  app.eco = new Economy(); app.refresh();   // auch Module (Bauzäune, Anbauwand …) schon im Menü-Hintergrund
   const sp = app.world.spawnPose(); app.player.spawn(sp.p, sp.yaw);
   app.applySettings(); bar(1);
   // Waren-Darstellungen vorab bauen (erste Anzeige ohne Ruckler)
@@ -174,7 +176,8 @@ function loop() {
   requestAnimationFrame(loop);
   const now = performance.now(), dt = Math.min(.05, (now - last) / 1000); last = now;
   fpsAcc += dt; fpsN++; if (fpsAcc > 1) { app.fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; }
-  if (!app.paused) {
+  // app.timeScale (Tests/Zeitraffer): mehrere Spielschritte je Bild
+  if (!app.paused) for (let k = 0, n = Math.max(1, app.timeScale | 0); k < n; k++) {
     app.time += dt;
     for (const ev of app.eco.update(dt)) onEco(ev);
     app.player.update(dt);

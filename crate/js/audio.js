@@ -1,7 +1,7 @@
 // Klänge rein synthetisch (WebAudio, keine Dateien): Effekte, Hallen-Ambiente, prozedurale Lo-Fi-Musik.
 // Schnittstelle: new Audio() · play(name, opt) · setVolume(sfx, music) · mood('menu'|'play') · unlock()
 // AudioContext entsteht erst nach dem ersten Klick/Tastendruck (Browser-Regel). Mehrfach-Abspielen je Klang begrenzt (LIMIT).
-const LIMIT = { rattle: 6, step: 2, shot: 4, click: 6, clack: 4, pick: 5, put: 5, truck: 1, bell: 2, cash: 2, level: 1, upgrade: 1 };
+const LIMIT = { rattle: 6, step: 2, shot: 4, click: 6, clack: 4, pick: 5, put: 5, truck: 1, bell: 2, cash: 2, level: 1, upgrade: 1, beep: 1, hydraulic: 2, cart: 2, forklift_engine: 1 };
 const mtof = m => 440 * 2 ** ((m - 69) / 12);
 
 export class Audio {
@@ -205,6 +205,69 @@ export class Audio {
     [[0, [60, 64, 67]], [.18, [62, 65, 69]], [.36, [64, 67, 72, 76]]].forEach(([d, ch]) => ch.forEach(m => { this._osc(b, 'sawtooth', mtof(m), t + d, .5 + d, { gain: .06, a: .02 }); this._osc(b, 'triangle', mtof(m), t + d, .6 + d, { gain: .1, a: .01 }); }));
     this._metal(b, t + .36, 2093, 1.2, .1);
     return 1.6;
+  }
+  // ---------- Fahrzeuge (vehicles.js) ----------
+  s_beep(t) { const b = this._bus(.3, .2); this._osc(b, 'square', 1030, t, .22, { gain: .18, curve: 'lin', a: .005 }); return .5; }   // Rückfahrwarner
+  s_hydraulic(t) {   // Ventil klackt, Pumpe zischt an
+    const b = this._bus(.4, .2); this._metal(b, t, 520, .12, .08); this._nz(b, t, .35, { type: 'bandpass', f: 1400, f2: 700, q: 2, gain: .25, a: .03 });
+    this._osc(b, 'sawtooth', 140, t + .02, .3, { gain: .08, f2: 190 }); return .4;
+  }
+  // ---------- Automaten (automation.js); o.vol = Nähe 0..1 ----------
+  s_belt(t, o) {   // Bandmotor brummt, Rollen klappern leise
+    const v = o.vol ?? .5, b = this._bus(.3 * v, .15), lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420; lp.connect(b);
+    this._osc(lp, 'sawtooth', 58, t, 1.3, { gain: .35, a: .15, curve: 'lin' }); this._osc(lp, 'square', 116, t, 1.3, { gain: .08, a: .15, curve: 'lin' });
+    for (let i = 0; i < 5; i++) this._nz(b, t + i * .24 + Math.random() * .05, .04, { f: 1800 + Math.random() * 600, q: 3, gain: .12 });
+    return 1.3;
+  }
+  s_scan(t, o) { const b = this._bus(.3 * (o.vol ?? .6), .1); this._osc(b, 'sine', 1760, t, .07, { gain: .3 }); this._osc(b, 'sine', 2350, t + .08, .1, { gain: .25 }); this._nz(b, t, .05, { type: 'highpass', f: 5000, gain: .1 }); return .2; }
+  s_press(t, o) {   // Hydraulikpresse: Zischen, dumpfer Schlag
+    const b = this._bus(.55 * (o.vol ?? .6), .3);
+    this._nz(b, t, .25, { type: 'bandpass', f: 2200, f2: 900, q: 1.5, gain: .25, a: .03 });
+    this._osc(b, 'sine', 80, t + .22, .3, { gain: .8, f2: 38 }); this._metal(b, t + .22, 260, .4, .15); this._nz(b, t + .22, .12, { type: 'lowpass', f: 900, gain: .4 });
+    return .6;
+  }
+  s_servo(t, o) {   // Servomotor des Roboterarms surrt auf und ab
+    const b = this._bus(.22 * (o.vol ?? .6), .1);
+    this._osc(b, 'sawtooth', 300, t, .55, { gain: .12, f2: 520, a: .05 }); this._osc(b, 'sine', 900, t, .55, { gain: .06, f2: 1300, a: .05 });
+    return .6;
+  }
+  s_drone(t, o) {   // Lagerdrohne hebt ab
+    const b = this._bus(.25 * (o.vol ?? .6), .15);
+    this._osc(b, 'sawtooth', 180, t, .9, { gain: .1, f2: 240, a: .12 }); this._osc(b, 'sawtooth', 183, t, .9, { gain: .08, f2: 246, a: .12 }); this._nz(b, t, .9, { f: 2600, q: .8, gain: .12, a: .15 });
+    return 1;
+  }
+  s_alarm(t, o) { const b = this._bus(.35 * (o.vol ?? .6), .25); for (let i = 0; i < 3; i++) this._osc(b, 'square', i % 2 ? 660 : 880, t + i * .16, .13, { gain: .14, curve: 'lin' }); return .5; }
+  s_cart(t) {   // Räder der Sackkarre/des Hubwagens rattern an
+    const b = this._bus(.45, .15);
+    for (let i = 0; i < 4; i++) { const d = t + i * .05 + Math.random() * .02; this._nz(b, d, .05, { f: 500 + Math.random() * 400, q: 1.5, gain: .3 }); this._metal(b, d, 900 + Math.random() * 300, .06, .03); }
+    return .3;
+  }
+  s_forklift_engine(t) {   // Anlasser + Motor springt an
+    const b = this._bus(.5, .2), lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 500; lp.connect(b);
+    for (let i = 0; i < 4; i++) this._osc(lp, 'sawtooth', 22 + i * 2, t + i * .11, .1, { gain: .25 });
+    this._osc(lp, 'sawtooth', 30, t + .45, .9, { gain: .4, f2: 46 }); this._nz(b, t + .45, .8, { type: 'lowpass', f: 300, f2: 120, gain: .4, brown: true });
+    return 1.4;
+  }
+  // Dauerklang: hum(id, lautstärke 0..1, tempo) – 'forklift_engine' (Motor), 'hydraulic' (Pumpe), 'cart' (Rollen). Ohne Aufruf (> 0,2 s, z. B. Pause) blendet er aus.
+  hum(id, level, rate = 1) {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    const c = this.ctx, t = c.currentTime, H = this.hums || (this.hums = {});
+    let h = H[id];
+    if (!h) {
+      if (level <= .001) return;
+      const g = c.createGain(); g.gain.value = 0; g.connect(this.sfx); const w = c.createGain(); w.gain.value = .12; g.connect(w); w.connect(this.verb);
+      h = H[id] = { g, osc: [], f: [], lp: null, last: 0 };
+      const osc = (ty, f, a, out) => { const o = c.createOscillator(), og = c.createGain(); o.type = ty; o.frequency.value = f; og.gain.value = a; o.connect(og); og.connect(out); o.start(); h.osc.push(o); h.f.push(f); };
+      const noise = (type, f, a, q = 1) => { const s = c.createBufferSource(), fl = c.createBiquadFilter(), ng = c.createGain(); s.buffer = this.brownBuf; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; ng.gain.value = a; s.connect(fl); fl.connect(ng); ng.connect(g); s.start(); };
+      if (id === 'forklift_engine') { const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420; lp.Q.value = 2; lp.connect(g); h.lp = lp; osc('sawtooth', 34, .5, lp); osc('square', 17, .3, lp); osc('triangle', 68, .22, lp); noise('lowpass', 220, .5); }
+      else if (id === 'hydraulic') { const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 800; bp.Q.value = 1.5; bp.connect(g); osc('sawtooth', 150, .35, bp); osc('sawtooth', 151.5, .25, bp); noise('highpass', 1800, .25); }
+      else { noise('bandpass', 380, 1.2, 1.2); noise('highpass', 2200, .12); }
+      setInterval(() => { if (performance.now() - h.last > 200) h.g.gain.setTargetAtTime(0, this.ctx.currentTime, .08); }, 100);
+    }
+    h.last = performance.now();
+    h.g.gain.setTargetAtTime(Math.max(0, level) * (id === 'forklift_engine' ? .3 : id === 'hydraulic' ? .18 : .35), t, .08);
+    h.osc.forEach((o, i) => o.frequency.setTargetAtTime(h.f[i] * rate, t, .12));
+    if (h.lp) h.lp.frequency.setTargetAtTime(380 * rate, t, .12);
   }
   // ---------- Hallen-Ambiente ----------
   _ambience() {

@@ -8,7 +8,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { kindOf, MODS, WEAPONS, KIT } from './data.js';
 
-const FILES = ['hall', 'props', 'weapons', 'mods'];
+const FILES = ['hall', 'props', 'weapons', 'mods', 'auto', 'hall2', 'vehicles', 'staff'];
 const roots = new Map();          // Name → Object3D (Wurzel aus dem GLB)
 const mats = new Map();           // Palettenname → gemeinsames Material
 const kinds = new Map();          // 'w:falcon|reddot,supp_r' → Darstellung
@@ -80,10 +80,11 @@ function collect(node, base, out = new Map(), skip = null) {
   return out;
 }
 // Kollisionsquader (col) unter node relativ zu base: [{c:[x,y,z], h:[hx,hy,hz], q:[x,y,z,w]}]
-export function colBoxes(node, base = node) {
+export function colBoxes(node, base = node, skip = null) {   // skip(p): Teilbaum auslassen (z. B. Anbauwand)
   const inv = new THREE.Matrix4().copy(base.matrixWorld).invert(), out = [];
   node.traverse(o => {
     if (!o.isMesh || !isCol(o)) return;
+    if (skip) for (let p = o; p && p !== node; p = p.parent) if (skip(p)) return;
     o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox;
     const m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
     m.decompose(p, q, s);
@@ -131,10 +132,10 @@ function merged(groups) {
   return out;
 }
 // Statisches Objekt (Halle, Möbel): zusammengeführte Meshes je Material als Group
-export function staticGroup(name) {
+export function staticGroup(name, skip = null) {   // skip(p): Teilbaum auslassen
   const r = roots.get(name); if (!r) return null;
   const grp = new THREE.Group(); grp.name = name;
-  for (const { geometry, material: m } of merged(collect(r, r))) {
+  for (const { geometry, material: m } of merged(collect(r, r, new Map(), skip))) {
     const mesh = new THREE.Mesh(geometry, m); mesh.castShadow = !m.transparent && !m.emissive?.getHex(); mesh.receiveShadow = true; grp.add(mesh);
   }
   return grp;
@@ -146,9 +147,10 @@ export function partNodes(name) {
   return out;
 }
 // Group aus einem Teilbaum (z. B. Deckel), Ursprung = Drehpunkt des Teils
-export function nodeGroup(node) {
+// own = true: verschachtelte Teile (z. B. Roboterarm-Glieder) weglassen, nur das Teil selbst
+export function nodeGroup(node, own = false) {
   const grp = new THREE.Group();
-  for (const { geometry, material: m } of merged(collect(node, node))) { const mesh = new THREE.Mesh(geometry, m); mesh.castShadow = true; mesh.receiveShadow = true; grp.add(mesh); }
+  for (const { geometry, material: m } of merged(collect(node, node, new Map(), own ? (p => !!p.userData?.part) : null))) { const mesh = new THREE.Mesh(geometry, m); mesh.castShadow = true; mesh.receiveShadow = true; grp.add(mesh); }
   return grp;
 }
 // Statische Gruppe ohne bewegliche Teile (die setzt das Spiel einzeln ein)
