@@ -313,7 +313,7 @@ export const DYN = {
   'lt.tab.': ['contracts', 'shop', 'fleet', 'upgrades', 'books'],
   'stat.': ['earned', 'spent', 'profit', 'delivered', 'contracts', 'built', 'modded', 'ordered', 'time'],
   'toast.dispatch.': ['empty', 'notSealed', 'busy', 'x', 'away', 'cap', 'notloaded', 'onroad', 'unknown'],
-  'why.': ['order', 'delivery', 'fuel', 'upgrade'],
+  'why.': ['order', 'delivery', 'fuel', 'upgrade', 'secret'],
   'err.': ['noStation', 'busy', 'station', 'money', 'level', 'need', 'owned', 'locked', 'empty', 'unknown', 'sealed', 'onroad', 'cap', 'notloaded', 'away', 'notSealed', 'x'],
 };
 // ---------- ui2 ----------
@@ -377,6 +377,9 @@ Object.assign(S, {
   'ui2.shop.bulk': ['Mengenrabatt je Ware', 'Bulk discount per item'], 'ui2.shop.from': [v => `ab ${v.n} −${v.p} %`, v => `${v.n}+ −${v.p} %`],
   'ui2.shop.next': [v => `noch ${v.n} bis −${v.p} %`, v => `${v.n} more for −${v.p} %`], 'ui2.shop.saved': ['Rabatt', 'Discount'],
   // Bücher
+  'why.secret': ['Fundsache', 'Lucky find'],
+  'secret.title': ['Kleiner roter Knopf', 'Small red button'], 'secret.sub': ['Wer hat den denn hier versteckt?', 'Who hid this here?'], 'secret.press': ['Drücken', 'Press'],
+  'secret.toast': [v => `Psst … +$${v.n}`, v => `Psst … +$${v.n}`],
   'why.wage': ['Löhne', 'Wages'], 'why.insurance': ['Versicherung', 'Insurance'], 'why.hire': ['Einstellung', 'Hiring'],
   'stat.wages': ['Löhne', 'Wages'], 'stat.lost': ['Verlorene Kisten', 'Lost cases'], 'stat.refunds': ['Erstattungen', 'Refunds'],
 });
