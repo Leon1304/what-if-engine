@@ -3,14 +3,15 @@
 import * as THREE from 'three';
 import RAPIER from 'rapier';
 
-export const G = { STATIC: 1, ITEM: 2, PLAYER: 4, CASE: 8, TRUCK: 16, SENSOR: 32 };
+export const G = { STATIC: 1, ITEM: 2, PLAYER: 4, CASE: 8, TRUCK: 16, SENSOR: 32, MATE: 64 };   // MATE: Figuren der Koop-Mitspieler (nur gegen die eigene Spielfigur)
 const grp = (member, filter) => ((member & 0xffff) << 16) | (filter & 0xffff);
 export const GROUPS = {
   static: grp(G.STATIC, 0xffff),
   item:   grp(G.ITEM, G.STATIC | G.ITEM | G.CASE | G.TRUCK),
   case:   grp(G.CASE, G.STATIC | G.ITEM | G.CASE | G.TRUCK | G.PLAYER),
   truck:  grp(G.TRUCK, G.ITEM | G.CASE | G.PLAYER),
-  player: grp(G.PLAYER, G.STATIC | G.CASE | G.TRUCK),
+  player: grp(G.PLAYER, G.STATIC | G.CASE | G.TRUCK | G.MATE),
+  mate:   grp(G.MATE, G.PLAYER),
 };
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _v = new THREE.Vector3();
 

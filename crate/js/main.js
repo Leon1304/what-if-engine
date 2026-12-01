@@ -38,6 +38,7 @@ import { Hands } from './hands.js';
 import { Weather } from './weather.js';
 import { Surface } from './surface.js';
 import { Secret } from './secret.js';
+import { Coop } from './coop.js';
 
 const app = window.__cc = { t, setLang, getLang, paused: true, time: 0, listeners: [], modules: [], hooks: [] };
 // Erweiterungs-Module (zones, vehicles, automation, staff …): app.use(mod) mit optional
@@ -103,7 +104,8 @@ function snapshot() {
   return { v: SAVE_VERSION, at: Date.now(), eco: app.eco.S, items: app.modules.reduce((l, m) => m.saveItems ? m.saveItems(l) : l, app.items.save()), cases: app.cases.save(), st: app.stations.save(), mods: Object.fromEntries(app.modules.filter(m => m.name && m.save).map(m => [m.name, m.save()])),
     player: { p: app.player.pos.toArray().map(v => +v.toFixed(3)), yaw: +app.player.yaw.toFixed(3) } };
 }
-app.save = (slot = app.slot || 'auto') => { if (!app.eco) return false; const ok = SAVE.write(slot, snapshot()); if (ok) app.slot = slot; app.events('saved', { slot }); return ok; };
+// app.coopLock: Welt stammt von einem Koop-Host (Gast) → nie speichern, bis ein eigener Stand geladen/neu begonnen ist
+app.save = (slot = app.slot || 'auto') => { if (!app.eco || app.coopLock) return false; const ok = SAVE.write(slot, snapshot()); if (ok) app.slot = slot; app.events('saved', { slot }); return ok; };
 app.exportSave = () => SAVE.download(snapshot());
 function restore(d) {
   app.eco = new Economy(d?.eco);
@@ -138,12 +140,15 @@ function clearWorld() {
   app.stations.reset();
 }
 app.newGame = () => {
-  clearWorld(); restore(null);
+  app.coopLock = false; clearWorld(); restore(null);
   const sp = app.world.spawnPose(); app.player.spawn(sp.p, sp.yaw); app.slot = 'auto';
   app.events('newGame'); app.save('auto');
 };
-app.load = slot => { const d = SAVE.read(slot); if (!d) return false; clearWorld(); restore(d); app.slot = slot; app.events('loaded', { slot }); return true; };
-app.importSave = async file => { const d = await SAVE.fromFile(file); if (!d) return false; clearWorld(); restore(d); app.slot = 'auto'; app.save('auto'); return true; };
+app.load = slot => { const d = SAVE.read(slot); if (!d) return false; app.coopLock = false; clearWorld(); restore(d); app.slot = slot; app.events('loaded', { slot }); return true; };
+app.importSave = async file => { const d = await SAVE.fromFile(file); if (!d) return false; app.coopLock = false; clearWorld(); restore(d); app.slot = 'auto'; app.save('auto'); app.events('imported'); return true; };
+// Koop (coop.js): Stand des Hosts an Gäste geben / beim Gast übernehmen (ohne Speichern)
+app.snapshot = snapshot;
+app.applySnapshot = d => { clearWorld(); restore(SAVE.migrate(d)); };
 app.hasSave = slot => !!SAVE.read(slot);
 app.pause = p => { app.paused = p; if (p) app.player?.unlock(); };
 
@@ -177,6 +182,7 @@ async function boot() {
   app.hands = app.use(new Hands());   // eigene Hände in der Ich-Sicht, Ansehen-Modus (V)
   app.surface = app.use(new Surface());   // Abnutzung/Decals, Oberflächen-Korn, Bodenspiegelung (nach Halle 2/Labor/Laden: braucht deren Böden)
   app.outdoor = app.use(new Outdoor());   // Tauben im Hof, Straßenverkehr, Passanten, Wind
+  app.coop = app.use(new Coop());   // Koop: Raum mit Code, Mitspieler-Figuren (Gast: Welt vom Host, speichert nie)
   app.secret = app.use(new Secret());   // versteckter Knopf hinter dem Büro-Schreibtisch (vor laptop3d: das setzt zuletzt die Kamera)
   app.laptop3d = app.use(new Laptop3D()); app.clipboard = app.use(new Clipboard());   // Laptop auf dem Büro-Bildschirm (zuletzt: setzt die Kamera), Auftrags-Klemmbrett
   app.eco = new Economy(); app.refresh();   // auch Module (Bauzäune, Anbauwand …) schon im Menü-Hintergrund
@@ -196,11 +202,11 @@ function loop() {
   // app.timeScale (Tests/Zeitraffer): mehrere Spielschritte je Bild
   if (!app.paused) for (let k = 0, n = Math.max(1, app.timeScale | 0); k < n; k++) {
     app.time += dt;
-    for (const ev of app.eco.update(dt)) onEco(ev);
+    if (!app.coop?.guest) for (const ev of app.eco.update(dt)) onEco(ev);   // Koop-Gast: Wirtschaft läuft beim Host (Uhr/Geld kommen von dort)
     app.player.update(dt);
     app.phys.step(dt);
     app.awake = app.items.sync(); app.cases.update(dt); app.stations.update(dt);
-    for (const m of app.modules) safe(m.name, () => m.update?.(dt));
+    for (const m of app.modules) if (!app.coop?.skip(m.name)) safe(m.name, () => m.update?.(dt));
     safe('interact', () => app.interact.update(dt));
   }
   // Atmosphäre läuft auch im Menü/Pause weiter (Licht, Leben, Kamerafahrt im Titelmenü)

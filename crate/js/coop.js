@@ -1,0 +1,440 @@
+// Koop (Etappe 1): Raum mit Code öffnen/beitreten, zusammen herumlaufen und sich sehen.
+// Host-Modell: Die Welt gehört dem Host (sein Spielstand, sein Autosave). Ein Gast bekommt beim Beitreten den Stand des Hosts
+// (app.snapshot), speichert selbst nie (app.coopLock) und darf in Etappe 1 nichts anfassen (Interaktions-Haken ganz vorn, Laptop gesperrt).
+// Netz: PeerJS (WebRTC direkt Browser↔Browser, Vermittlung über den öffentlichen PeerJS-Server) oder – für Tests/zwei Tabs –
+// BroadcastChannel (?net=local bzw. app.coop.net = 'local'). Nachrichten als JSON-Text, große (Spielstand) in Stücken.
+// Protokoll (Gast ↔ Host, der Host verteilt weiter):
+//   Gast→Host hello {name, look, v} · Host→Gast welcome {id, snap, spawn, players, code} | reject {why}
+//   join {id, name, look} · leave {id} · p {i, p, y, a} (Lage, 15/s in Bewegung, sonst 2/s = Lebenszeichen)
+//   s {time, money, xp} (Host, 1/s) · world {snap} (Host hat anderen Stand geladen) · end (Host schließt) · bye (Gast geht)
+// Speichern (Host): mods.coop.players[name] = {p, yaw} – kommt ein Gast wieder, steht er da, wo er aufgehört hat.
+import * as THREE from 'three';
+import { makePerson, placePerson, removePerson } from './people.js';
+import { G, GROUPS } from './physics.js';
+import { SAVE_VERSION } from './data.js';
+
+export const PROTO = 1, MAX_GUESTS = 3, LOOKS = 6;
+const PEER_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/+esm', PREFIX = 'crate-caliber-';
+const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', CHUNK = 15000, TIMEOUT = 10, SEND_MOVE = 1 / 15, SEND_IDLE = .5;
+// Farbpunkt je Figur (people.glb f_cust_0..5: grauer Jogger, Lederjacke, blauer Trainingsanzug, Anzug mit roter Krawatte, Ockerjacke, hellblaue Jacke)
+export const LOOK_COL = ['#8b9098', '#5d5450', '#2f5fc0', '#a3242e', '#c8822e', '#6aa2dc'];
+// Simulations-Module, die beim Gast in Etappe 1 ruhen (Wirtschaft läuft nur beim Host)
+const GUEST_SKIP = new Set(['vehicles', 'automation', 'lab', 'police']);
+const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const newCode = () => Array.from({ length: 5 }, () => CODE_ABC[Math.floor(Math.random() * CODE_ABC.length)]).join('');
+export const cleanCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/[IO01]/g, c => ({ I: 'J', O: '0', 0: 'Q', 1: 'L' }[c] || c)).slice(0, 5);
+const cleanName = s => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16);
+
+// ---------------------------------------------------------------------------
+// Verbindungen: beide Netze liefern dieselbe Schnittstelle
+//   host(code) · join(code) · send(id, text) · close(id?) · Rückrufe onOpen(id) · onText(id, text) · onClose(id)
+// ---------------------------------------------------------------------------
+class PeerNet {
+  async _lib() { if (!PeerNet.lib) PeerNet.lib = (await import(PEER_URL)).Peer; return PeerNet.lib; }
+  async host(code) {
+    const Peer = await this._lib(); this.conns = new Map(); this.n = 0;
+    await new Promise((res, rej) => {
+      let up = false; const p = this.peer = new Peer(PREFIX + code, { debug: 0 });
+      p.on('open', () => { up = true; res(); });
+      p.on('error', e => { if (!up) { p.destroy(); rej(new Error(e.type === 'unavailable-id' ? 'taken' : 'net')); } });
+      p.on('disconnected', () => { if (up && !p.destroyed) p.reconnect(); });   // Vermittlung weg: bestehende Verbindungen laufen weiter
+      p.on('connection', c => {
+        c.on('open', () => { const id = ++this.n; this.conns.set(id, c); c.on('data', d => this.onText?.(id, d)); c.on('close', () => { if (this.conns.delete(id)) this.onClose?.(id); }); this.onOpen?.(id); });
+      });
+    });
+  }
+  async join(code) {
+    const Peer = await this._lib(); this.conns = new Map();
+    await new Promise((res, rej) => {
+      let up = false; const p = this.peer = new Peer({ debug: 0 });
+      const fail = why => { if (up) return; up = true; clearTimeout(to); p.destroy(); rej(new Error(why)); };
+      const to = setTimeout(() => fail('timeout'), 15000);
+      p.on('error', e => { if (!up) fail(e.type === 'peer-unavailable' ? 'notfound' : 'net'); else if (e.type === 'peer-unavailable') this.onClose?.(0); });
+      p.on('open', () => {
+        const c = p.connect(PREFIX + code, { reliable: true, serialization: 'raw' });
+        c.on('open', () => { if (up) return; up = true; clearTimeout(to); this.conns.set(0, c); c.on('data', d => this.onText?.(0, d)); c.on('close', () => { if (this.conns.delete(0)) this.onClose?.(0); }); res(); });
+      });
+    });
+  }
+  send(id, s) { const c = this.conns?.get(id); if (c?.open) try { c.send(s); } catch (e) { /* Kanal zu */ } }
+  close(id) {
+    if (id != null) { const c = this.conns.get(id); this.conns.delete(id); c?.close(); return; }
+    for (const c of this.conns?.values() || []) try { c.close(); } catch (e) { /* egal */ }
+    this.conns?.clear(); setTimeout(() => this.peer?.destroy(), 300);
+  }
+}
+// Zwei Tabs im selben Browser (Tests, Ausprobieren ohne Internet)
+class LocalNet {
+  host(code) {
+    this.ch = new BroadcastChannel('crate-coop-' + code); this.conns = new Map(); this.n = 0; this.me = 'host';
+    this.ch.onmessage = ({ data: m }) => {
+      if (m.to !== 'host') return;
+      if (m.k === 'open') { const id = ++this.n; this.conns.set(id, m.from); this.ch.postMessage({ k: 'ok', to: m.from }); this.onOpen?.(id); return; }
+      const id = [...this.conns].find(([, tok]) => tok === m.from)?.[0]; if (id == null) return;
+      if (m.k === 'msg') this.onText?.(id, m.d); else if (m.k === 'close') { this.conns.delete(id); this.onClose?.(id); }
+    };
+    return Promise.resolve();
+  }
+  join(code) {
+    this.ch = new BroadcastChannel('crate-coop-' + code); this.conns = new Map(); this.me = 'g' + Math.random().toString(36).slice(2);
+    return new Promise((res, rej) => {
+      const to = setTimeout(() => { this.ch.close(); rej(new Error('notfound')); }, 3000);
+      this.ch.onmessage = ({ data: m }) => {
+        if (m.to !== this.me) return;
+        if (m.k === 'ok') { clearTimeout(to); this.conns.set(0, 'host'); res(); }
+        else if (m.k === 'msg') this.onText?.(0, m.d); else if (m.k === 'close') { this.conns.delete(0); this.onClose?.(0); }
+      };
+      this.ch.postMessage({ k: 'open', from: this.me, to: 'host' });
+    });
+  }
+  send(id, s) { const to = this.conns?.get(id); if (to) this.ch.postMessage({ k: 'msg', from: this.me, to, d: s }); }
+  close(id) {
+    const ids = id != null ? [id] : [...(this.conns?.keys() || [])];
+    for (const i of ids) { const to = this.conns.get(i); if (to) this.ch.postMessage({ k: 'close', from: this.me, to }); this.conns.delete(i); }
+    if (id == null) setTimeout(() => this.ch?.close(), 50);
+  }
+}
+
+// ---------------------------------------------------------------------------
+export class Coop {
+  constructor() {
+    this.name = 'coop'; this.role = null; this.code = ''; this.status = ''; this.err = ''; this.players = new Map();   // id → {id, name, look, w, tag, body, tgt, seen}
+    this.known = {}; this.myId = 0; this.sendT = 0; this.syncT = 0; this.last = null; this.parts = new Map(); this.net = null;
+    this.mode = new URLSearchParams(location.search).get('net') === 'local' ? 'local' : 'peer';
+  }
+  get guest() { return this.role === 'guest'; }
+  get host() { return this.role === 'host'; }
+  get active() { return !!this.role; }
+  init(app) {
+    this.app = app;
+    const s = app.settings;
+    if (!s.coopName) s.coopName = (app.getLang() === 'de' ? 'Spieler ' : 'Player ') + (10 + Math.floor(Math.random() * 90));
+    if (!(s.coopLook >= 0)) s.coopLook = Math.floor(Math.random() * LOOKS);
+    // Gast: nichts anfassen (Haken ganz vorn, damit Stapler/Labor/Knopf nicht vorher greifen)
+    const g = () => this.guest;
+    app.hooks.unshift({ primary: g, secondary: g, use: g, key: g, prompt: (ia, P) => { if (!this.guest) return false; if (ia.target) P.sub = app.t('coop.noTouch'); return true; } });
+    app.on((name, d) => {   // Host lädt einen anderen Stand → Gäste bekommen ihn auch
+      if (this.host && (name === 'newGame' || name === 'imported' || (name === 'loaded' && d?.slot))) this._toAll({ t: 'world', snap: app.snapshot() });
+    });
+    addEventListener('pagehide', () => { if (this.active) this.leave('quiet'); });
+    this.badge = document.createElement('div'); this.badge.id = 'coopBadge'; this.badge.hidden = true;
+    const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+    this._ui = () => { const ui = document.getElementById('ui'); if (ui && !this.badge.parentNode) ui.appendChild(this.badge); };
+  }
+  skip(name) { return this.guest && GUEST_SKIP.has(name); }
+  save() { return { players: this.known }; }
+  load(d) { if (!this.guest) this.known = d?.players && typeof d.players === 'object' ? { ...d.players } : {}; }
+  clear() { if (!this.guest) this.known = {}; }
+
+  // ---------- Raum öffnen / beitreten / verlassen ----------
+  async openRoom() {
+    if (this.active || this.busy) return { ok: false };
+    this.busy = true; this.err = ''; this.status = 'opening'; this._refresh();
+    try {
+      for (let k = 0; k < 4; k++) {
+        const code = newCode(), net = this._net();
+        try { await net.host(code); this.net = net; this.code = code; break; } catch (e) { if (e.message !== 'taken') throw e; }
+      }
+      if (!this.net) throw new Error('net');
+      this.role = 'host'; this.myId = 0; this.status = 'open'; this._wire();
+      this.app.events('coop', { host: true, code: this.code });
+      return { ok: true, code: this.code };
+    } catch (e) { this.err = e.message || 'net'; this.status = ''; return { ok: false, err: this.err }; }
+    finally { this.busy = false; this._refresh(); }
+  }
+  async joinRoom(code, name, look) {
+    code = cleanCode(code); if (this.active || this.busy) return { ok: false };
+    if (code.length !== 5) { this.err = 'code'; this._refresh(); return { ok: false, err: 'code' }; }
+    this.busy = true; this.err = ''; this.status = 'joining'; this._refresh();
+    const net = this._net();
+    try {
+      await net.join(code);
+      this.net = net; this.role = 'guest'; this.code = code; this._wire();
+      const w = new Promise((res, rej) => { this._welcome = { res, rej }; setTimeout(() => rej(new Error('timeout')), 20000); });
+      this._send(0, { t: 'hello', name: cleanName(name) || 'Player', look: look | 0, v: SAVE_VERSION, proto: PROTO });
+      const m = await w;
+      this._enter(m);
+      return { ok: true };
+    } catch (e) {
+      this.err = e.message || 'net'; this.status = ''; this.role = null;
+      try { net.close(); } catch (x) { /* egal */ } this.net = null;
+      return { ok: false, err: this.err };
+    } finally { this._welcome = null; this.busy = false; this._refresh(); }
+  }
+  // why: 'quiet' (Seite zu) · undefined (selbst verlassen) · 'hostLeft' · 'lost' · 'kicked'
+  leave(why) {
+    if (!this.active) return;
+    const was = this.role;
+    if (this.host) this._toAll({ t: 'end' }); else if (why !== 'lost' && why !== 'hostLeft') this._send(0, { t: 'bye' });
+    const net = this.net; this.net = null; setTimeout(() => net?.close(), 60);
+    for (const id of [...this.players.keys()]) this._removeAvatar(id);
+    this.role = null; this.code = ''; this.status = ''; this.parts.clear();
+    if (why === 'quiet') return;
+    const a = this.app;
+    if (was === 'guest') {
+      // Die Welt ist jetzt die Kopie des Hosts: nicht speichern, bis ein eigener Stand geladen ist (main.js: coopLock)
+      a.coopLock = true;
+      if (why) a.ui?.toast(a.t(why === 'hostLeft' ? 'coop.t.hostLeft' : why === 'kicked' ? 'coop.t.kicked' : 'coop.t.lost'), 'bad');
+      a.ui?.showMenu();
+    }
+    a.events('coop', { left: true, why }); this._refresh();
+  }
+  _net() { return (this.app.coopNet || this.mode) === 'local' ? new LocalNet() : new PeerNet(); }
+  _wire() {
+    const n = this.net;
+    n.onOpen = id => { this.players.set(id, { id, pending: true, seen: performance.now() }); };
+    n.onText = (id, s) => this._recv(id, s);
+    n.onClose = id => this._gone(id);
+  }
+
+  // ---------- Senden (mit Stücken für große Nachrichten) ----------
+  _send(id, m) {
+    if (!this.net) return; const s = JSON.stringify(m);
+    if (s.length <= CHUNK) return this.net.send(id, s);
+    const mid = Math.random().toString(36).slice(2, 8), n = Math.ceil(s.length / CHUNK);
+    for (let i = 0; i < n; i++) this.net.send(id, JSON.stringify({ t: '~', m: mid, i, n, s: s.slice(i * CHUNK, (i + 1) * CHUNK) }));
+  }
+  _toAll(m, except = -1) { for (const [id, P] of this.players) if (id !== except && !P.pending && id !== 0) this._send(id, m); }
+  _recv(id, s) {
+    let m; try { m = JSON.parse(s); } catch (e) { return; }
+    if (m.t === '~') {   // Stück: sammeln
+      const k = id + ':' + m.m; let b = this.parts.get(k); if (!b) this.parts.set(k, b = []);
+      b[m.i] = m.s; if (b.filter(x => x != null).length < m.n) return;
+      this.parts.delete(k); try { m = JSON.parse(b.join('')); } catch (e) { return; }
+    }
+    const P = this.players.get(id); if (P) P.seen = performance.now();
+    if (this.host) this._hostMsg(id, m); else this._guestMsg(m);
+  }
+  _gone(id) {
+    if (this.guest && id === 0) { this.leave('lost'); return; }
+    const P = this.players.get(id); if (!P) return;
+    const name = P.name; this._removeAvatar(id);
+    if (this.host && name) { this._toAll({ t: 'leave', id }); this.app.ui?.toast(this.app.t('coop.t.left', { name }), ''); this.app.save?.(); }
+    this._refresh();
+  }
+
+  // ---------- Host ----------
+  _hostMsg(id, m) {
+    const a = this.app, P = this.players.get(id); if (!P) return;
+    if (m.t === 'hello') {
+      if (m.proto !== PROTO || m.v !== SAVE_VERSION) { this._send(id, { t: 'reject', why: 'version' }); setTimeout(() => this.net?.close(id), 300); this.players.delete(id); return; }
+      if ([...this.players.values()].filter(x => !x.pending).length >= MAX_GUESTS) { this._send(id, { t: 'reject', why: 'full' }); setTimeout(() => this.net?.close(id), 300); this.players.delete(id); return; }
+      let name = cleanName(m.name) || 'Player'; const taken = new Set([a.settings.coopName, ...[...this.players.values()].map(x => x.name)]);
+      for (let k = 2; taken.has(name); k++) name = cleanName(m.name).slice(0, 13) + ' ' + k;
+      const look = ((m.look | 0) % LOOKS + LOOKS) % LOOKS, spawn = this._spawnFor(name);
+      Object.assign(P, { pending: false, name, look });
+      this._addAvatar(id, name, look, spawn.p, spawn.yaw);
+      const me = this._myPose(), players = [{ id: 0, name: a.settings.coopName, look: a.settings.coopLook, p: me.p, y: me.y }];
+      for (const [i, x] of this.players) if (i !== id && !x.pending && x.w) players.push({ id: i, name: x.name, look: x.look, p: x.w.pos.toArray(), y: x.tgt.y });
+      a.save?.();   // frischer Stand
+      this._send(id, { t: 'welcome', id, name, code: this.code, snap: a.snapshot(), spawn: { p: spawn.p.toArray(), yaw: spawn.yaw }, players });
+      this._toAll({ t: 'join', id, name, look, p: spawn.p.toArray(), y: spawn.yaw }, id);
+      a.ui?.toast(a.t('coop.t.joined', { name }), 'good'); a.audio?.play('ui_ok'); a.events('coop', { joined: name });
+      this._refresh();
+    } else if (m.t === 'p' && !P.pending) {
+      this._pose(id, m); this._toAll({ ...m, i: id }, id);
+      this.known[P.name] = { p: m.p.map(v => +(+v).toFixed(2)), yaw: +(+m.y).toFixed(3) };
+    } else if (m.t === 'bye') { this.net?.close(id); this._gone(id); }
+  }
+  // Startplatz: gemerkter Platz (wenn frei), sonst neben dem Host
+  _spawnFor(name) {
+    const a = this.app, k = this.known[name];
+    if (k?.p && this._free(new THREE.Vector3().fromArray(k.p))) return { p: new THREE.Vector3().fromArray(k.p), yaw: k.yaw || 0 };
+    const me = a.player.pos, yaw = a.player.yaw;
+    for (let i = 0; i < 16; i++) {
+      const ang = yaw + Math.PI / 2 + (i % 8) * Math.PI / 4, r = i < 8 ? 1.4 : 2.4;
+      const p = new THREE.Vector3(me.x + Math.sin(ang) * r, me.y, me.z + Math.cos(ang) * r);
+      if (this._free(p) && !this._taken(p)) return { p, yaw };
+    }
+    return { p: me.clone().add(new THREE.Vector3(.9, 0, 0)), yaw };
+  }
+  _free(p) {
+    const ph = this.app.phys;
+    return !ph.overlaps([{ c: [0, .95, 0], h: [.3, .8, .3], q: [0, 0, 0, 1] }], p, new THREE.Quaternion(), ((0xffff) << 16) | (G.STATIC | G.CASE | G.TRUCK));
+  }
+  _taken(p) { for (const P of this.players.values()) if (P.w && P.w.pos.distanceTo(p) < .9) return true; return false; }
+
+  // ---------- Gast ----------
+  _guestMsg(m) {
+    const a = this.app;
+    if (m.t === 'welcome') { this._welcome?.res(m); return; }
+    if (m.t === 'reject') { this._welcome?.rej(new Error(m.why || 'net')); return; }
+    if (m.t === 'join') { this._addAvatar(m.id, m.name, m.look, new THREE.Vector3().fromArray(m.p), m.y); a.ui?.toast(a.t('coop.t.joined', { name: m.name }), 'good'); this._refresh(); }
+    else if (m.t === 'leave') { const n = this.players.get(m.id)?.name; this._removeAvatar(m.id); if (n) a.ui?.toast(a.t('coop.t.left', { name: n }), ''); this._refresh(); }
+    else if (m.t === 'p') this._pose(m.i, m);
+    else if (m.t === 's') { const S = a.eco?.S; if (S) { S.time = m.time; S.money = m.money; S.xp = m.xp; } }
+    else if (m.t === 'world') { const me = this._myPose(); a.applySnapshot(m.snap); a.player.spawn(new THREE.Vector3().fromArray(me.p), me.y); a.ui?.toast(a.t('coop.t.world'), 'info'); }
+    else if (m.t === 'end') this.leave(m.kick ? 'kicked' : 'hostLeft');
+  }
+  _enter(m) {
+    const a = this.app;
+    a.coopLock = true; this.myId = m.id; this.myName = m.name;
+    a.applySnapshot(m.snap);
+    a.player.spawn(new THREE.Vector3().fromArray(m.spawn.p), m.spawn.yaw);
+    this.players.set(0, { id: 0, seen: performance.now() });   // Verbindung zum Host (Lebenszeichen)
+    for (const x of m.players) this._addAvatar(x.id, x.name, x.look, new THREE.Vector3().fromArray(x.p), x.y);
+    this.status = 'in';
+    a.ui?.play(); a.ui?.toast(a.t('coop.t.welcome', { code: this.code }), 'good'); a.audio?.play('ui_ok');
+    a.events('coop', { guest: true, code: this.code });
+  }
+
+  // ---------- Figuren der anderen ----------
+  _addAvatar(id, name, look, p, yaw) {
+    const a = this.app; let P = this.players.get(id);
+    if (!P) this.players.set(id, P = { id, seen: performance.now() });
+    if (P.w) this._dropAvatar(P);
+    const w = makePerson(a, 'cust_' + (((look | 0) % LOOKS + LOOKS) % LOOKS));
+    w.pos.copy(p); placePerson(a, w, p, yaw + Math.PI); w.obj.position.y = p.y; w.isMate = true;
+    w.obj.traverse(o => { o.userData.coop = id; });
+    const tag = nameTag(name, LOOK_COL[look] || '#ccc'); tag.position.y = 2.12; w.obj.add(tag);
+    const ph = a.phys, R = ph.R;
+    const body = ph.world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(p.x, p.y + .9, p.z));
+    const col = ph.world.createCollider(R.ColliderDesc.capsule(.55, .28).setCollisionGroups(GROUPS.mate), body);
+    col.setEnabled(false);   // erst einschalten, wenn man nicht mehr ineinander steht
+    Object.assign(P, { name, look, w, tag, body, col, tgt: { p: p.clone(), y: yaw, a: 0 } });
+    return P;
+  }
+  _dropAvatar(P) {
+    if (!P?.w) return;
+    removePerson(P.w); P.tag?.material.map.dispose(); P.tag?.material.dispose();
+    if (P.body) this.app.phys.world.removeRigidBody(P.body);
+    P.w = P.tag = P.body = P.col = null;
+  }
+  _removeAvatar(id) { this._dropAvatar(this.players.get(id)); this.players.delete(id); }
+  _pose(id, m) {
+    const P = this.players.get(id); if (!P?.tgt || !Array.isArray(m.p)) return;
+    P.tgt.p.set(+m.p[0] || 0, +m.p[1] || 0, +m.p[2] || 0); P.tgt.y = +m.y || 0; P.tgt.a = +m.a || 0;
+  }
+  _myPose() { const pl = this.app.player; return { p: pl.pos.toArray().map(v => +v.toFixed(3)), y: +pl.yaw.toFixed(3), a: +pl.pitch.toFixed(2) }; }
+
+  // ---------- pro Bild (auch in Pause/Menü: Verbindung bleibt lebendig) ----------
+  frame(dt) {
+    this._ui();
+    if (!this.active) return;
+    const a = this.app, now = performance.now();
+    // eigene Lage senden: in Bewegung oft, sonst als Lebenszeichen
+    const me = this._myPose(), moved = !this.last || Math.hypot(me.p[0] - this.last.p[0], me.p[1] - this.last.p[1], me.p[2] - this.last.p[2]) > .004 || Math.abs(me.y - this.last.y) > .004 || Math.abs(me.a - this.last.a) > .01;
+    this.sendT += dt;
+    if (this.sendT >= (moved ? SEND_MOVE : SEND_IDLE)) {
+      this.sendT = 0; this.last = me; const m = { t: 'p', i: this.myId, ...me };
+      if (this.host) this._toAll(m); else this._send(0, m);
+    }
+    if (this.host) {
+      this.syncT += dt;
+      if (this.syncT > 1) { this.syncT = 0; const S = a.eco?.S; if (S) this._toAll({ t: 's', time: S.time, money: S.money, xp: S.xp }); }
+    }
+    // Zeitüberschreitung
+    for (const [id, P] of [...this.players]) if (now - (P.seen || now) > TIMEOUT * 1000) { if (this.guest && id === 0) { this.leave('lost'); return; } this.net?.close(id); this._gone(id); }
+    // Figuren nachführen
+    const k = 1 - Math.exp(-dt * 12), mePos = a.player.pos;
+    for (const P of this.players.values()) {
+      const w = P.w; if (!w) continue;
+      const tp = P.tgt.p, ox = w.pos.x, oz = w.pos.z;
+      if (w.pos.distanceTo(tp) > 4) w.pos.copy(tp); else w.pos.lerp(tp, k);
+      const moved2 = Math.hypot(w.pos.x - ox, w.pos.z - oz), dh = wrap(P.tgt.y + Math.PI - w.heading);
+      w.heading = wrap(w.heading + dh * k); w.dist += moved2 + Math.abs(dh * k) * .15; w.speedNow = dt > 0 ? moved2 / dt : 0; w.turning = Math.abs(dh) > .25;
+      w.obj.position.copy(w.pos); w.obj.rotation.y = w.heading;
+      a.staff?._animate(w, Math.max(dt, 1e-4));
+      const head = w.parts.head; if (head) head.rotateX(-Math.max(-.7, Math.min(.7, P.tgt.a)) * .7);
+      P.body?.setNextKinematicTranslation({ x: w.pos.x, y: w.pos.y + .9, z: w.pos.z });
+      if (P.col && !P.col.isEnabled() && Math.hypot(w.pos.x - mePos.x, w.pos.z - mePos.z) > .75) P.col.setEnabled(true);
+    }
+    if (dt > 0 && (this.badgeT = (this.badgeT || 0) + dt) > .5) { this.badgeT = 0; this._badge(); }
+  }
+  list() {
+    const a = this.app, out = [];
+    if (this.host) out.push({ id: 0, name: a.settings.coopName, look: a.settings.coopLook, me: true, host: true });
+    for (const P of this.players.values()) if (P.name) out.push({ id: P.id, name: P.name, look: P.look, host: P.id === 0 });
+    if (this.guest) out.push({ id: this.myId, name: this.myName, look: a.settings.coopLook, me: true });
+    return out.sort((x, y) => (y.host - x.host) || x.id - y.id);
+  }
+  kick(id) { if (!this.host) return; this._send(id, { t: 'end', kick: true }); setTimeout(() => { this.net?.close(id); this._gone(id); }, 200); }
+
+  // ---------- Oberfläche: Menüseite „Koop“ (ui.js renderPage/act) und Anzeige im Spiel ----------
+  _refresh() { const u = this.app.ui; if (u && u.page === 'coop' && (u.mode === 'menu' || u.mode === 'pause')) u.renderPage(); this._badge(); }
+  _badge() {
+    const b = this.badge; if (!b) return;
+    const on = this.active && this.app.ui?.mode !== 'menu'; b.hidden = !on; if (!on) return;
+    const html = `<b>${esc(this.app.t('coop.badge'))} · ${esc(this.code)}</b>` + this.list().map(p => `<span><i style="background:${LOOK_COL[p.look] || '#999'}"></i>${esc(p.name)}${p.me ? ' ·' : ''}</span>`).join('');
+    if (html !== this.badgeHtml) { this.badgeHtml = html; b.innerHTML = html; }
+  }
+  page() {
+    const a = this.app, t = a.t, s = a.settings, pause = a.ui.mode === 'pause';
+    const looks = `<div class="co-looks">${LOOK_COL.map((c, i) => `<button class="co-look${s.coopLook === i ? ' on' : ''}" data-act="coop" data-do="look" data-v="${i}" style="--c:${c}" title="${i + 1}"></button>`).join('')}</div>`;
+    const me = `<div class="co-me"><label><span>${esc(t('coop.name'))}</span><input id="coName" maxlength="16" value="${esc(s.coopName)}" ${this.active ? 'disabled' : ''}></label><div><span>${esc(t('coop.look'))}</span>${looks}</div></div>`;
+    const ek = 'coop.err.' + this.err, err = this.err ? `<p class="co-err">${esc(t(ek) === ek ? t('coop.err.net') : t(ek))}</p>` : '';
+    const list = () => `<ul class="co-list">${this.list().map(p => `<li><i style="background:${LOOK_COL[p.look] || '#999'}"></i><b>${esc(p.name)}</b>${p.host ? `<em>${esc(t('coop.hostTag'))}</em>` : ''}${p.me ? `<em>${esc(t('coop.you'))}</em>` : ''}${this.host && !p.me ? `<button class="iconbtn red" data-act="coop" data-do="kick" data-id="${p.id}" title="${esc(t('coop.kick'))}">${X}</button>` : ''}</li>`).join('')}</ul>`;
+    const netNote = `<p class="pg-note">${esc(t(this.mode === 'local' ? 'coop.noteLocal' : 'coop.notePeer'))}</p>`;
+    if (this.host) return `<p class="pg-note">${esc(t('coop.openNote'))}</p>
+      <div class="co-code"><small>${esc(t('coop.code'))}</small><b>${esc(this.code)}</b><button class="btn ghost sm" data-act="coop" data-do="copy">${esc(t('coop.copy'))}</button></div>
+      <h4 class="co-h">${esc(t('coop.players', { n: this.list().length, max: MAX_GUESTS + 1 }))}</h4>${list()}
+      <p class="pg-note">${esc(t('coop.saveNote'))}</p>
+      <div class="pg-foot"><button class="btn red" data-act="coop" data-do="close">${esc(t('coop.close'))}</button></div>`;
+    if (this.guest) return `<p class="pg-note">${esc(t('coop.inNote', { code: this.code }))}</p>
+      <h4 class="co-h">${esc(t('coop.players', { n: this.list().length, max: MAX_GUESTS + 1 }))}</h4>${list()}
+      <p class="pg-note">${esc(t('coop.guestNote'))}</p>
+      <div class="pg-foot"><button class="btn red" data-act="coop" data-do="leave">${esc(t('coop.leave'))}</button></div>`;
+    const busy = this.busy ? `<p class="co-busy">${esc(t('coop.st.' + this.status))}</p>` : '';
+    if (pause) return `${me}<div class="co-box"><h4 class="co-h">${esc(t('coop.hostH'))}</h4><p class="pg-note">${esc(t('coop.hostText'))}</p>${netNote}
+      <button class="btn hz" data-act="coop" data-do="open" ${this.busy ? 'disabled' : ''}>${esc(t('coop.open'))}</button>${busy}${err}</div>`;
+    return `${me}<div class="co-box"><h4 class="co-h">${esc(t('coop.joinH'))}</h4><p class="pg-note">${esc(t('coop.joinText'))}</p>
+      <div class="co-join"><input id="coCode" maxlength="6" placeholder="ABCDE" autocomplete="off" spellcheck="false" value="${esc(this.lastCode || '')}"><button class="btn hz" data-act="coop" data-do="join" ${this.busy ? 'disabled' : ''}>${esc(t('coop.join'))}</button></div>${busy}${err}${netNote}</div>
+      <div class="co-box"><h4 class="co-h">${esc(t('coop.hostH'))}</h4><p class="pg-note">${esc(t('coop.hostHint'))}</p></div>`;
+  }
+  async act(ds) {
+    const a = this.app, s = a.settings, nameEl = document.getElementById('coName');
+    if (nameEl && !this.active) { const n = cleanName(nameEl.value); if (n) s.coopName = n; }
+    const keep = () => a.applySettings();
+    switch (ds.do) {
+      case 'look': s.coopLook = +ds.v; keep(); this._refresh(); break;
+      case 'open': { keep(); const r = await this.openRoom(); if (r.ok) a.audio?.play('ui_ok'); break; }
+      case 'join': {
+        keep(); const code = document.getElementById('coCode')?.value || ''; this.lastCode = cleanCode(code);
+        await this.joinRoom(code, s.coopName, s.coopLook); break;
+      }
+      case 'copy': try { await navigator.clipboard.writeText(this.code); a.ui.toast(a.t('coop.copied'), 'good'); } catch (e) { a.ui.toast(this.code, 'info'); } break;
+      case 'kick': this.kick(+ds.id); break;
+      case 'close': if (await a.ui.confirm({ title: a.t('coop.close'), text: a.t('coop.closeQ'), ok: a.t('coop.close'), danger: true })) { this.leave(); this._refresh(); } break;
+      case 'leave': if (await a.ui.confirm({ title: a.t('coop.leave'), text: a.t('coop.leaveQ'), ok: a.t('coop.leave'), danger: true })) this.leave(); break;
+    }
+  }
+}
+const X = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+
+// Namensschild über dem Kopf (durch Wände sichtbar: man findet sich in der Halle)
+function nameTag(name, col) {
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 112; const g = cv.getContext('2d');
+  g.font = '700 58px "Barlow Condensed", "Arial Narrow", sans-serif'; const w = Math.min(470, g.measureText(name).width + 96);
+  g.fillStyle = 'rgba(18,20,22,.82)'; g.beginPath(); g.roundRect(256 - w / 2, 14, w, 84, 16); g.fill();
+  g.fillStyle = col; g.beginPath(); g.arc(256 - w / 2 + 40, 56, 15, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#f1ead6'; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText(name, 256 - w / 2 + 68, 58, w - 84);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+  s.scale.set(.82, .18, 1); s.renderOrder = 6; return s;
+}
+
+const CSS = `
+#coopBadge { position: fixed; left: 20px; top: 176px; z-index: 5; display: flex; flex-direction: column; gap: 3px; padding: 8px 12px 9px; background: rgba(18,20,22,.72); border-left: 3px solid var(--hz); pointer-events: none;
+  font: 600 14px var(--cond); letter-spacing: .03em; color: var(--text); }
+#coopBadge b { font: 700 12px var(--cond); color: var(--hz); text-transform: uppercase; letter-spacing: .12em; }
+#coopBadge span { display: flex; align-items: center; gap: 7px; } #coopBadge i, .co-list i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+#ui[data-mode=laptop] #coopBadge { display: none; }
+.co-me { display: grid; grid-template-columns: 1fr auto; gap: 18px; align-items: end; padding: 12px 14px; background: var(--panel2); border: 1px solid var(--line); margin-bottom: 14px; }
+.co-me label, .co-me > div { display: grid; gap: 6px; } .co-me span { font: 700 12px var(--cond); text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+.co-me input, .co-join input { padding: 8px 12px; background: #0d1215; border: 1px solid #2e3a42; color: var(--text); font: 600 17px 'Barlow'; outline: none; }
+.co-me input:focus, .co-join input:focus { border-color: var(--hz); } .co-me input:disabled { opacity: .6; }
+.co-looks { display: flex; gap: 6px; } .co-look { width: 30px; height: 30px; border-radius: 50%; border: 2px solid transparent; background: var(--c); cursor: pointer; box-shadow: inset 0 -3px 0 rgba(0,0,0,.25); }
+.co-look.on { border-color: var(--hz); box-shadow: 0 0 0 2px #17181a inset; } .co-look:hover { transform: translateY(-1px); }
+.co-box { padding: 14px; border: 1px solid var(--line); margin-bottom: 14px; }
+.co-h { margin: 0 0 8px; font: 700 15px var(--cond); text-transform: uppercase; letter-spacing: .1em; color: var(--tan); }
+.co-join { display: flex; gap: 8px; margin: 4px 0 10px; } .co-join input { width: 170px; font: 26px var(--stencil); letter-spacing: .2em; text-transform: uppercase; text-align: center; }
+.co-code { display: flex; align-items: center; gap: 18px; padding: 14px 18px; margin: 6px 0 16px; background: var(--paper); color: #1b1c1a; box-shadow: inset 0 -4px 0 var(--paper-d); }
+.co-code small { font: 700 13px var(--cond); text-transform: uppercase; letter-spacing: .12em; } .co-code b { font: 46px/1 var(--stencil); letter-spacing: .18em; flex: 1; }
+.co-code .btn.ghost { color: #1b1c1a; border-color: #8f8668; }
+.co-list { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 6px; }
+.co-list li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--panel2); border: 1px solid var(--line); }
+.co-list b { font: 700 17px var(--cond); letter-spacing: .03em; } .co-list em { font: 700 11px var(--cond); font-style: normal; text-transform: uppercase; letter-spacing: .1em; padding: 1px 6px; background: #2a3036; color: #e7d9b0; }
+.co-list .iconbtn { margin-left: auto; width: 28px; height: 28px; }
+.co-err { color: var(--red); font-weight: 600; margin: 8px 0 0; } .co-busy { color: var(--hz); margin: 8px 0 0; font: 600 15px var(--cond); letter-spacing: .05em; }
+`;

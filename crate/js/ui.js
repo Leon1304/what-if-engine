@@ -184,6 +184,7 @@ export class UI {
   }
   openLaptop() {
     if (this.mode !== 'play' && this.mode !== 'laptop') return;
+    if (this.app.coop?.guest) { this.toast(this.app.t('coop.noLaptop'), 'info'); this.app.audio?.play('deny'); return; }
     const a = this.app, again = this.mode === 'laptop'; this.mode = 'laptop';
     if (a.player) { a.player.enabled = false; a.player.keys = {}; }
     a.player?.unlock();
@@ -225,10 +226,12 @@ export class UI {
         app.newGame(); this.play(); break;
       }
       case 'page': this.setPage(ds.p); break;
+      case 'coop': await app.coop?.act(ds); break;   // Koop-Seite (coop.js)
       case 'resume': this.play(); break;
       case 'mainmenu': {
-        if (!await this.confirm({ title: t('conf.menuTitle'), text: t('conf.menuText'), ok: t('menu.mainmenu') })) return;
-        app.save('auto'); this.showMenu(); break;
+        if (app.coop?.guest) { if (await this.confirm({ title: t('coop.leave'), text: t('coop.leaveQ'), ok: t('coop.leave'), danger: true })) app.coop.leave(); return; }
+        if (!await this.confirm({ title: t('conf.menuTitle'), text: t(app.coop?.host ? 'coop.menuQ' : 'conf.menuText'), ok: t('menu.mainmenu') })) return;
+        app.save('auto'); app.coop?.leave(); this.showMenu(); break;
       }
       case 'skipTut': {
         if (!await this.confirm({ title: t('conf.skipTitle'), text: t('conf.skipText'), ok: t('tut.skip') })) return;
@@ -475,10 +478,18 @@ export class UI {
   renderMenu() {
     const t = this.app.t, pause = this.mode === 'pause', side = this.$('.menu-side');
     const items = [];
-    if (pause) {
+    const co = this.app.coop;
+    if (pause && co?.guest) {   // Koop-Gast: kein Speichern/Laden (die Welt gehört dem Host)
+      items.push(['resume', t('menu.resume'), '', 'play']);
+      items.push(['page:coop', t('menu.coop'), co.code, 'user']);
+      items.push(['page:settings', t('menu.settings'), '', 'gear']);
+      items.push(['page:manual', t('menu.manual'), '', 'book']);
+      items.push(['mainmenu', t('coop.leave'), '', 'power']);
+    } else if (pause) {
       items.push(['resume', t('menu.resume'), '', 'play']);
       items.push(['page:save', t('menu.save'), '', 'save']);
       items.push(['page:load', t('menu.load'), '', 'folder']);
+      items.push(['page:coop', t('menu.coop'), co?.host ? co.code : '', 'user']);
       items.push(['page:settings', t('menu.settings'), '', 'gear']);
       items.push(['page:manual', t('menu.manual'), '', 'book']);
       if (this.tut.active()) items.push(['skipTut', t('tut.skip'), '', 'x']);
@@ -488,6 +499,7 @@ export class UI {
       if (slot) { const i = SAVE.info(slot); items.push(['continue', t('menu.continue'), `${this.slotName(slot)} · ${money(i.money)} · ${t('hud.lvlShort', { n: lvlOf(i.xp) })}`, 'play']); }
       items.push(['new', t('menu.new'), slot ? '' : t('menu.newSub'), 'crate']);
       items.push(['page:load', t('menu.load'), '', 'folder']);
+      items.push(['page:coop', t('menu.coopJoin'), '', 'user']);
       items.push(['page:settings', t('menu.settings'), '', 'gear']);
       items.push(['page:manual', t('menu.manual'), '', 'book']);
     }
@@ -505,11 +517,12 @@ export class UI {
   renderPage() {
     const box = this.$('.menu-page'), t = this.app.t, p = this.page;
     box.hidden = !p; this.$('#menu').classList.toggle('paged', !!p); if (!p) { box.innerHTML = ''; return; }
-    const title = { load: t('menu.load'), save: t('menu.save'), settings: t('menu.settings'), manual: t('menu.manual') }[p];
+    const title = { load: t('menu.load'), save: t('menu.save'), settings: t('menu.settings'), manual: t('menu.manual'), coop: t('menu.coop') }[p];
     let body = '';
     if (p === 'load' || p === 'save') body = this.pageSlots(p);
     else if (p === 'settings') body = this.pageSettings();
     else if (p === 'manual') body = this.pageManual();
+    else if (p === 'coop') body = this.app.coop?.page() || '';
     box.innerHTML = `<header><h2>${esc(title)}</h2><button class="iconbtn" data-act="page" data-p="${p}" title="${esc(t('ui.close'))}">${ic('x')}</button></header><div class="pg-body pg-${p}">${body}</div>`;
     box.classList.remove('in'); void box.offsetWidth; box.classList.add('in');
   }
@@ -1385,7 +1398,7 @@ export class UI {
       c.position.set(Math.cos(r) * 10.5, 3.4 + Math.sin(r * .7) * .3, Math.sin(r) * 6.8);
       c.lookAt(Math.cos(r + 1.9) * 3, 1.1, Math.sin(r + 1.9) * 2);
     }
-    if (a.started && a.eco) this.tut.update(dt);
+    if (a.started && a.eco && !a.coop?.guest) this.tut.update(dt);
     if (this.el.dataset.mode !== this.mode) this.el.dataset.mode = this.mode;
     if (this.mode === 'play' || this.mode === 'laptop') this.updateHud(dt);
     if (this.mode === 'laptop') this.tickLaptop(dt);

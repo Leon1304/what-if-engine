@@ -617,6 +617,45 @@ Object.assign(S, {
   'clip.left': [v => `Es fehlen noch ${v.n} Teile`, v => `${v.n} items still missing`], 'clip.done': ['Vollständig – Deckel zu (E)', 'Complete – close the lid (E)'],
   'clip.shipped': ['Geliefert und bezahlt', 'Delivered and paid'], 'clip.paid': ['BEZAHLT', 'PAID'],
 });
+// ---------- Koop (coop.js) ----------
+Object.assign(S, {
+  'menu.coop': ['Koop', 'Co-op'], 'menu.coopJoin': ['Koop beitreten', 'Join co-op'],
+  'coop.name': ['Dein Name', 'Your name'], 'coop.look': ['Figur', 'Look'],
+  'coop.joinH': ['Einem Raum beitreten', 'Join a room'],
+  'coop.joinText': ['Gib den Raum-Code ein, den dir der Host nennt. Du spielst dann in seiner Halle; dein eigener Spielstand bleibt unberührt.', "Enter the room code your host gives you. You'll play in their warehouse; your own save stays untouched."],
+  'coop.join': ['Beitreten', 'Join'],
+  'coop.hostH': ['Selbst hosten', 'Host yourself'],
+  'coop.hostHint': ['Spiel laden oder neu starten, dann im Pausenmenü (Esc) unter „Koop“ einen Raum öffnen.', 'Load or start a game, then open a room under “Co-op” in the pause menu (Esc).'],
+  'coop.hostText': ['Öffnet deinen aktuellen Spielstand für bis zu drei Mitspieler. Gespeichert wird weiter bei dir.', 'Opens your current game for up to three players. Saving stays on your side.'],
+  'coop.open': ['Raum öffnen', 'Open room'],
+  'coop.openNote': ['Der Raum ist offen. Gib deinen Mitspielern diesen Code – sie geben ihn im Hauptmenü unter „Koop beitreten“ ein.', 'The room is open. Give your friends this code – they enter it in the main menu under “Join co-op”.'],
+  'coop.code': ['Raum-Code', 'Room code'], 'coop.copy': ['Kopieren', 'Copy'], 'coop.copied': ['Code kopiert', 'Code copied'],
+  'coop.players': [v => `Spieler ${v.n} / ${v.max}`, v => `Players ${v.n} / ${v.max}`],
+  'coop.hostTag': ['Host', 'Host'], 'coop.you': ['du', 'you'], 'coop.kick': ['Aus dem Raum werfen', 'Remove from room'],
+  'coop.saveNote': ['Gespeichert wird bei dir (Autosave und Plätze). Der Stand bleibt ein normaler Spielstand – solo oder im Koop weiterspielbar. Mitspieler stehen beim nächsten Mal wieder dort, wo sie aufgehört haben.', 'Saving happens on your side (autosave and slots). It stays a normal save – keep playing solo or in co-op. Players reappear where they left off next time.'],
+  'coop.close': ['Raum schließen', 'Close room'], 'coop.closeQ': ['Alle Mitspieler werden getrennt. Dein Spiel läuft weiter.', 'All players will be disconnected. Your game keeps running.'],
+  'coop.leave': ['Raum verlassen', 'Leave room'], 'coop.leaveQ': ['Du gehst zurück ins Hauptmenü. Gespeichert wird beim Host.', 'You return to the main menu. The host keeps the save.'],
+  'coop.menuQ': ['Der Raum wird geschlossen und alle Mitspieler getrennt. Der aktuelle Stand wird gespeichert.', 'The room closes and all players are disconnected. The current state is saved.'],
+  'coop.inNote': [v => `Verbunden mit Raum ${v.code}.`, v => `Connected to room ${v.code}.`],
+  'coop.guestNote': ['Erste Koop-Stufe: ihr lauft zusammen durch die Halle und seht euch. Anfassen, Laptop und Fahrzeuge kommen in den nächsten Stufen; bis dahin zeigt deine Halle den Stand vom Beitreten.', 'First co-op stage: walk the warehouse together and see each other. Picking things up, the laptop and vehicles come in the next stages; until then your view shows the state from when you joined.'],
+  'coop.notePeer': ['Verbindung direkt von Browser zu Browser (WebRTC). Für den Verbindungsaufbau wird der öffentliche PeerJS-Dienst genutzt; er sieht nur den Raum-Code.', 'Direct browser-to-browser connection (WebRTC). The public PeerJS service is used to set it up; it only sees the room code.'],
+  'coop.noteLocal': ['Testmodus: verbindet nur Tabs in diesem Browser.', 'Test mode: connects tabs in this browser only.'],
+  'coop.st.opening': ['Raum wird geöffnet …', 'Opening room …'], 'coop.st.joining': ['Verbinde …', 'Connecting …'],
+  'coop.err.code': ['Der Code hat fünf Zeichen.', 'The code has five characters.'],
+  'coop.err.notfound': ['Kein offener Raum mit diesem Code.', 'No open room with this code.'],
+  'coop.err.timeout': ['Keine Antwort – Code prüfen oder später nochmal.', 'No answer – check the code or try again later.'],
+  'coop.err.net': ['Verbindung fehlgeschlagen (Internet oder Firewall?).', 'Connection failed (internet or firewall?).'],
+  'coop.err.version': ['Andere Spielversion – beide die Seite neu laden.', 'Different game version – both reload the page.'],
+  'coop.err.full': ['Der Raum ist voll.', 'The room is full.'],
+  'coop.t.joined': [v => `${v.name} ist dabei`, v => `${v.name} joined`], 'coop.t.left': [v => `${v.name} ist gegangen`, v => `${v.name} left`],
+  'coop.t.welcome': [v => `Koop: Raum ${v.code}`, v => `Co-op: room ${v.code}`],
+  'coop.t.hostLeft': ['Der Host hat den Raum geschlossen', 'The host closed the room'], 'coop.t.lost': ['Verbindung zum Host verloren', 'Lost connection to the host'],
+  'coop.t.kicked': ['Du wurdest aus dem Raum genommen', 'You were removed from the room'], 'coop.t.world': ['Der Host hat einen anderen Spielstand geladen', 'The host loaded a different save'],
+  'coop.noTouch': ['Koop-Gast: Anfassen kommt in der nächsten Stufe', 'Co-op guest: interacting comes in the next stage'],
+  'coop.noLaptop': ['Den PC bedient im Koop vorerst der Host', 'For now the host runs the PC in co-op'],
+  'coop.badge': ['Koop', 'Co-op'],
+});
+Object.assign(DYN, { 'coop.err.': ['code', 'notfound', 'timeout', 'net', 'version', 'full'], 'coop.st.': ['opening', 'joining'] });
 export function t(key, v = {}) {
   const e = S[key]; if (!e) return key;
   const x = e[lang === 'de' ? 0 : 1]; return typeof x === 'function' ? x(v) : x;
