@@ -5,6 +5,7 @@
 // Fehlt ein Modell (GLB noch nicht gebaut), gibt es einen farbigen Ersatzquader, damit das Spiel trotzdem läuft.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';   // GLBs sind mit EXT_meshopt_compression gepackt (tools/compress.mjs)
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { kindOf, MODS, WEAPONS, KIT } from './data.js';
 
@@ -34,7 +35,7 @@ export function flatMat(name, hex, rough = .7, metal = 0) {
 }
 
 export async function loadAll(onProgress) {
-  const loader = new GLTFLoader(); let done = 0;
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); let done = 0;
   await Promise.all(FILES.map(async f => {
     try {
       const g = await loader.loadAsync(`assets/${f}.glb?v=${window.__CC_BUILD || 1}`);

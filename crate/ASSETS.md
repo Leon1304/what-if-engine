@@ -86,3 +86,9 @@ Jede feste Fläche, auf der etwas liegen oder an der etwas abprallen soll, brauc
 - `case_contract`: Boden + 4 Wände (hohl!) und Deckel (`case_contract.lid.col_0`, Kind des Deckels). Kleine Dinge (Mods, Munition, Bausätze, Koffer): ein Quader genügt, sonst nimmt das Spiel die Bounding Box.
 - `hall`: `col_*` wie gehabt (Wände, Pfeiler, Geländer, Schwellen, Deko); Boden ist automatisch eine Ebene bei z = 0.
 - Waffen brauchen keine `col`: das Spiel baut die Form aus den Bounding Boxes der Bauteile `w_<id>.<teil>`.
+
+## Packen (letzter Schritt nach jedem Blender-Export)
+Alle GLBs werden zusätzlich mit EXT_meshopt_compression gepackt (verlustfrei, ca. −40 % Datei, −40 % Übertragung).
+Nach dem Bauen: `node crate/tools/compress.mjs` (packt alle noch ungepackten crate/assets/*.glb; einmalig vorher `cd crate && npm install`).
+Bauskripte, die eine GLB nach dem Export noch mit gltf-transform bearbeiten, müssen das VOR dem Packen tun.
+Das Spiel liest beides (gepackt und ungepackt).
