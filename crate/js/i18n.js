@@ -391,6 +391,8 @@ Object.assign(S, {
   'bench.part.other': [v => `Hier liegen schon Teile der ${v.name}`, v => `Parts of the ${v.name} are already here`],
   'bench.part.dup': ['Dieses Teil liegt schon da', 'That part is already here'], 'bench.part.full': ['Lochwand voll – erst eine Waffe abnehmen', 'Display board full – take a gun off first'],
   'bench.part.x': ['Das passt hier nicht', "That doesn't go here"],
+  'bulk.truck': [v => `Großlieferung (${v.n} Stück) kommt per Lieferwagen – Paletten im Hof neben den Toren`, v => `Bulk delivery (${v.n} pcs) arriving by van – pallets in the yard next to the docks`],
+  'bulk.chute': [v => `Sammellieferung (${v.n} Stück) im Schacht – kommt in einem Schwall`, v => `Bulk delivery (${v.n} pcs) in the chute – drops all at once`],
   'why.secret': ['Fundsache', 'Lucky find'],
   'secret.title': ['Kleiner roter Knopf', 'Small red button'], 'secret.sub': ['Wer hat den denn hier versteckt?', 'Who hid this here?'], 'secret.press': ['Drücken', 'Press'],
   'secret.toast': [v => `Psst … +$${v.n}`, v => `Psst … +$${v.n}`],

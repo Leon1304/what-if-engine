@@ -37,6 +37,7 @@ import { Laptop3D, Clipboard } from './laptop3d.js';
 import { Hands } from './hands.js';
 import { Weather } from './weather.js';
 import { Surface } from './surface.js';
+import { Bulk } from './bulk.js';
 import { Secret } from './secret.js';
 import { Coop } from './coop.js';
 
@@ -154,7 +155,7 @@ app.pause = p => { app.paused = p; if (p) app.player?.unlock(); };
 
 // ---------- Ereignisse der Wirtschaft ----------
 function onEco(ev) {
-  if (ev.type === 'delivery') { app.stations.queueDelivery(ev.order); app.ui?.toast(t(app.automation?.belt ? (app.stations.chuteAuto ? 'auto.toast.delivery' : 'panel.toast.delivery') : 'toast.delivery'), 'info'); app.audio?.play('bell'); app.events('deliveryReady', ev.order); }
+  if (ev.type === 'delivery') { if (app.stations.queueDelivery(ev.order) !== 'truck') app.ui?.toast(t(app.automation?.belt ? (app.stations.chuteAuto ? 'auto.toast.delivery' : 'panel.toast.delivery') : 'toast.delivery'), 'info'); app.audio?.play('bell'); app.events('deliveryReady', ev.order); }
   else if (ev.type === 'truckArrived') { for (const c of ev.contracts) app.cases.delivered(c.id ?? c); app.ui?.toast(t('toast.paid', { n: Math.round(ev.pay).toLocaleString(getLang() === 'de' ? 'de-DE' : 'en-US') }), 'money'); app.audio?.play('cash'); app.events('paid', ev); }
   else if (ev.type === 'truckBack') app.events('truckBack', ev);
   else if (ev.type === 'tripEvent') { if (ev.kind === 'robbery') for (const c of ev.contracts || []) app.cases.delivered(c.id ?? c); app.events('tripEvent', ev); }   // geraubte Kisten verschwinden vom Lkw
@@ -173,7 +174,7 @@ async function boot() {
   app.phys.makePlayer(app.world.spawnPose().p);
   app.player = new Player(camera, app.phys, canvas); app.player.onStep = v => app.audio?.play('step', { vol: v });
   app.interact = new Interact(app);
-  app.zones = app.use(new Zones()); app.vehicles = app.use(new Vehicles()); app.automation = app.use(new Automation()); app.staff = app.use(new Staff()); app.tote = app.use(new Tote());
+  app.zones = app.use(new Zones()); app.vehicles = app.use(new Vehicles()); app.use(new Bulk()); app.automation = app.use(new Automation()); app.staff = app.use(new Staff()); app.tote = app.use(new Tote());
   app.icons = new Icons(app);   // Warenbilder (Etiketten, HUD, Laptop)
   app.light = app.use(new Light()); app.gi = app.use(new GI());   // vorberechnetes indirektes Licht (Lightmaps, nach light: liest dessen Tageszeit)
   app.life = app.use(new Life()); app.cine = app.use(new Cine());   // Licht/Atmosphäre, Lebendigkeit, Kamerafahrten

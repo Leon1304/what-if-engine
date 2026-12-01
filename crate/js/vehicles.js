@@ -87,7 +87,7 @@ export class Vehicles {
     let made = false;
     for (const k of ['cart', 'jack', 'forklift']) if (eco.has(k) && !this.V[k]) { this.V[k] = this._make(k); made = true; }
     if (made) for (const V of Object.values(this.V)) if (V.parked) this._settle(V);
-    if (eco.has('jack') && !this.pallets.length) this._defaultPallets();
+    if (eco.has('jack') && !this.pallets.some(P => !P.del)) this._defaultPallets();   // Lieferpaletten (bulk.js, del) zählen nicht
     this._checkTrucks(true);
   }
   // Hallen-Marke: Modell steht wie gebaut (Front +x) in der Marken-Drehung → Gier = Marke + alpha; Ersatzplatz: Gier direkt
@@ -662,7 +662,7 @@ export class Vehicles {
     const r = a => a.map(x => +x.toFixed(4));
     return {
       v: Object.values(this.V).map(V => ({ k: V.kind, p: r(V.pos.toArray()), yaw: +V.yaw.toFixed(4), h: +V.h.toFixed(3), lift: V.liftT ? 1 : 0, load: V.load.map(C => C.id) })),
-      pal: this.pallets.map(P => ({ id: P.id, truck: P.truck, p: r(P.obj.position.toArray()), q: r(P.obj.quaternion.toArray()) })),
+      pal: this.pallets.map(P => ({ id: P.id, truck: P.truck, p: r(P.obj.position.toArray()), q: r(P.obj.quaternion.toArray()), ...(P.del ? { del: 1 } : {}) })),
       drive: this.drive ? this.drive.kind : null,
     };
   }
@@ -679,7 +679,7 @@ export class Vehicles {
         const p = new THREE.Vector3().fromArray(s.p), q = new THREE.Quaternion().fromArray(s.q), T = s.truck != null ? this.app.stations.trucks[s.truck] : null;
         if (T?.obj && this._phase(s.truck) !== 'dock') { const P = this._makePallet(p, q, s.id); this.app.phys.removeBody(P.body); P.body = null; P.truck = s.truck; T.obj.add(P.obj); P.obj.position.copy(p); P.obj.quaternion.copy(q); }
         else if (T?.obj) { T.obj.updateMatrixWorld(true); const m = new THREE.Matrix4().compose(p, q, new THREE.Vector3(1, 1, 1)).premultiply(T.obj.matrixWorld); m.decompose(p, q, _s); this._makePallet(p.add(new THREE.Vector3(0, .02, 0)), q, s.id); }
-        else this._makePallet(p, q, s.id);
+        else this._makePallet(p, q, s.id).del = !!s.del;
       }
     }
     // gehobene Lasten wieder an die Gabeln koppeln – erst nach dem nächsten Physik-Schritt (neue Körper sind vorher für Abfragen unsichtbar)

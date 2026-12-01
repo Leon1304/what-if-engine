@@ -289,8 +289,11 @@ export class Stations {
     this.app.items.fixed(it, p, q, 'display', { wall: wall.st.spot, hook: free }); this.app.audio?.play('clack'); return true;
   }
   // ---------- Lieferschacht ----------
+  // → 'truck' (Großlieferung per Lieferwagen, bulk.js), 'chute' (Sammellieferung: fällt in einem Schwall) oder null (normal)
   queueDelivery(order) {
-    for (const l of order.lines) for (let i = 0; i < l.qty; i++) this.chuteQueue.push(...expandKit({ key: l.key, mods: l.mods || [] }));
+    const mode = this.app.bulk?.arrive?.(order) || null; if (mode === 'truck') return mode;
+    for (const l of order.lines) for (let i = 0; i < l.qty; i++) this.chuteQueue.push(...expandKit({ key: l.key, mods: l.mods || [] }).map(d => mode === 'chute' ? { ...d, bulk: true } : d));
+    return mode;
   }
   releaseChute() {
     if (!this.chuteQueue.length || this.dropping) return false;
@@ -306,9 +309,9 @@ export class Stations {
     this.dropT += dt;
     const drop = this.app.world.markWorld(this.chute, 'm_drop');
     while (this.dropT > 0 && this.chuteQueue.length) {
-      this.dropT -= 1 / 9;
-      const d = this.chuteQueue.shift(), it = this.app.items.create(d.key, d.mods);
-      const p = drop.p.clone().add(new THREE.Vector3((Math.random() - .5) * .3, -.25, (Math.random() - .5) * .3));
+      const d = this.chuteQueue.shift(), it = this.app.items.create(d.key, d.mods), sp = d.bulk ? .75 : .3;
+      this.dropT -= 1 / (d.bulk ? 34 : 9);   // Sammellieferung: ein Schwall
+      const p = drop.p.clone().add(new THREE.Vector3((Math.random() - .5) * sp, -.25, (Math.random() - .5) * sp));
       const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.random() * 6, Math.random() * 6, Math.random() * 6));
       this.app.items.free(it, p, q, { lin: { x: (Math.random() - .5) * .8, y: -2.5, z: (Math.random() - .5) * .8 }, ang: { x: (Math.random() - .5) * 8, y: (Math.random() - .5) * 8, z: (Math.random() - .5) * 8 } });
       this.app.fx?.watchImpact?.(it, 1.1);   // Atmosphäre (fx.js): Staubwolke, wenn die Ware auf den Haufen schlägt
