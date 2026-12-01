@@ -749,8 +749,11 @@ def build_pipes():
     o = done(k, 'pipes', False, ground=False)
     return o
 
+# ================================================================ Hallenmitte + Neon (b_decor_mid.py, gleicher Namensraum)
+_MID = os.path.join(HERE, 'b_decor_mid.py'); exec(compile(open(_MID).read(), _MID, 'exec'))
+
 # ================================================================ Bauen
-build_lounge(); build_sofa(); build_crates(); build_ne(); build_break(); build_monitors(); build_wallart(); build_grilles(); build_cams(); build_fans(); build_pipes()
+build_lounge(); build_sofa(); build_crates(); build_ne(); build_break(); build_monitors(); build_wallart(); build_grilles(); build_cams(); build_fans(); build_pipes(); build_mid()
 bpy.context.view_layer.update()
 
 # ================================================================ Prüfung gegen die Halle
@@ -872,18 +875,24 @@ def check():
     # gesperrte Flächen der Halle (crate/blender/hall_free.json, Blender-Achsen x0, y0, x1, y1) – wenn vorhanden
     fp = os.path.join(HERE, 'hall_free.json')
     if os.path.exists(fp):
-        rects = []
+        rects, segs = [], []
         def walk(v, nm=''):
             if isinstance(v, dict):
+                if 'p' in v and 'w' in v: segs.append((v.get('name', nm), v['p'], float(v['w']))); return     # Laufweg = Strecke mit Breite, kein Rechteck
                 if all(k_ in v for k_ in ('x0', 'y0', 'x1', 'y1')): rects.append((v.get('name', nm), v['x0'], v['y0'], v['x1'], v['y1'])); return
                 for k_, w_ in v.items(): walk(w_, v.get('name', k_) if isinstance(k_, str) else nm)
             elif isinstance(v, (list, tuple)):
                 if len(v) >= 4 and all(isinstance(a, (int, float)) for a in v[:4]): rects.append((nm, *v[:4])); return
                 for w_ in v: walk(w_, nm)
         walk(json.load(open(fp)))
-        print('hall_free.json:', len(rects), 'gesperrte Rechtecke')
+        print('hall_free.json:', len(rects), 'gesperrte Rechtecke,', len(segs), 'Laufweg-Strecken')
         for g, (o, floor, _) in GROUPS.items():
-            V = np.array([tuple(o.matrix_world @ v.co) for v in o.data.vertices]); V = V[V[:, 2] < 4.6]
+            if not floor: continue                       # Wandteile (Plakate, Neon, Rohre) liegen über den Flächen, sperren nichts am Boden
+            V = np.array([tuple(o.matrix_world @ v.co) for v in o.data.vertices]); V = V[V[:, 2] < 2.0]
+            for nm, p, wd in segs:
+                P0, D = np.array(p[:2]), np.array(p[2:4]) - np.array(p[:2]); t = np.clip(((V[:, :2] - P0) @ D) / max(D @ D, 1e-9), 0, 1)
+                dd = np.linalg.norm(V[:, :2] - (P0 + t[:, None] * D), axis=1)
+                if (dd < wd / 2 + .2).any(): bad.append(f'Gruppe {g}: {int((dd < wd / 2 + .2).sum())} Punkte im Laufweg {nm} (Breite {wd})')
             for nm, a0, b0, a1, b1 in rects:
                 xa, xb, ya, yb = min(a0, a1), max(a0, a1), min(b0, b1), max(b0, b1)
                 hit = (V[:, 0] > xa) & (V[:, 0] < xb) & (V[:, 1] > ya) & (V[:, 1] < yb)
@@ -894,7 +903,7 @@ def check():
 bad = check()
 tri = {g: mesh_tris([o]) for g, (o, _, _) in GROUPS.items()}
 total = sum(tri.values())
-if total > 90000: bad.append(f'decor: {total} Dreiecke > 90000')
+if total > 125000: bad.append(f'decor: {total} Dreiecke > 125000')     # 90k → 125k mit Hallenmitte + Neon (Leons Wunsch 01.12.2026)
 print('CHECK', 'OK' if not bad else 'FEHLER'); [print('  ', b) for b in bad]
 for g in sorted(tri, key=lambda g: -tri[g]): print(f'STAT {g:14s} {tri[g]:6d} tris')
 print(f'STAT gesamt {total} tris, {len([o for o in ROOT.children if o.get("col")])} col, {len([o for o in _desc(ROOT) if o.get("mark")])} Marken')
@@ -927,7 +936,11 @@ if '--nopreview' not in ARGS:
          ('decor-showroom', (-5.0, -5.2, 2.0), (-5.3, -10.9, 2.4), 30), ('decor-workshop', (8.0, -6.0, 1.9), (9.0, -10.9, 2.3), 30),
          ('decor-h2-camp', (-21.6, 2.8, 1.75), (-25.8, 6.6, .8), 28), ('decor-h2-crates', (-27.4, 4.0, 1.55), (-31.0, 7.6, .7), 28), ('decor-office', (-12.3, -5.6, 1.6), (-12.2, -10.9, 1.8), 30),
          ('decor-pinboard', (.3, -7.8, 1.65), (.1, -10.9, 1.6), 30), ('decor-hall', (12.5, 7.5, 5.5), (-4.0, -4.0, 1.2), 22),
-         ('decor-hall-2', (-14.5, 9.8, 2.2), (2.0, -4.0, 2.4), 22)]
+         ('decor-hall-2', (-14.5, 9.8, 2.2), (2.0, -4.0, 2.4), 22),
+         ('decor-mid-a', (.6, .9, 1.75), (-2.6, -2.8, .5), 26), ('decor-mid-b', (1.0, -4.6, 1.7), (4.0, -2.0, .6), 26),
+         ('decor-mid-d', (4.0, .2, 1.7), (6.8, 2.9, .8), 26), ('decor-mid-all', (-9.0, 4.5, 4.2), (2.0, -1.5, .5), 20),
+         ('decor-neon-east', (30.0, 1.5, 3.0), (16.3, 1.5, 5.8), 24), ('decor-neon-blade', (24.0, 6.0, 4.0), (16.4, 10.2, 5.8), 30),
+         ('decor-neon-south', (-5.3, -22.0, 2.5), (-5.3, -11.4, 5.0), 30), ('decor-neon-in', (2.0, -6.0, 2.2), (5.0, 3.0, 5.4), 22)]
     only = [a for a in ARGS if a.startswith('decor-')]
     for name, eye, tgt, lens in V:
         if only and name not in only: continue

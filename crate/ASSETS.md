@@ -75,6 +75,14 @@ Plätze als Marken (Kinder von `hall`, rz = Blickrichtung der Bedienseite):
 `spot_shutter_1..3` (Rolltor oben Mitte), `spot_desk`, `spot_safe`, `spot_chute`, `spot_pad` (Mitte Abladefläche, Prop `r`),
 `spot_pegwall_1..2`, `spot_range`, `spot_neon`, `spot_chute_panel` (Schaltpult vor dem Südgeländer der Abladefläche), Lichter `light_*` (Props `color`, `power`, `kind = point|spot`).
 
+## decor.glb – statische Deko in Welt-Koordinaten (`crate/blender/b_decor.py` + `b_decor_mid.py`)
+- Wände/Ecken (Lounge, Pausenecke, Plakate, Graffiti, Kameras, Ventilatoren, Rohre) und seit 01.12.2026 die **Hallenmitte**: drei Inseln zwischen den Laufwegen
+  (A Umschlagplatz mit Paletten/Munition/Waffenkisten, B Kleinwagen unter Plane, D Lkw-Werkstatt mit Motorkran/Reifen/Werkzeugwagen).
+- **Neon** als echte Röhren (`neon_bm`: Schriftkontur mit `bevel_depth`, ohne Füllung; `neon_line` für freie Formen): außen Giebel-Logo, OPEN-Ausleger, LOADING-Pfeile (Ost),
+  Revolver + ARMS · PARTS · AMMO (Süd); innen ALL SALES / FINAL (Nord), CASH ONLY (Ost). Außen alles über z 4,6 (Hof-Sperrfläche `yard`).
+- `check()` prüft: ≥ 0,8 m zu jeder nav-Kante, keine Spots/Bänder/Bauzäune, nicht in der Hallenhülle, Bodengruppen gegen `hall_free.json` (Rechtecke + Laufweg-Strecken mit Breite),
+  ≤ 125 000 Dreiecke. Schräge Kollision in mehrere Stücke teilen (die Prüfung rechnet mit achsparallelen Hüllen). Danach `node crate/tools/compress.mjs crate/assets/decor.glb`.
+
 ## hands.glb – eigene Hände in der Ich-Sicht (`crate/blender/b_hands.py`, Spiel: `crate/js/hands.js`)
 Zwei Arme (Wurzeln `fp_r`, `fp_l`; links = gespiegelt) in dunkelbrauner Lederjacke (Stauchfalten, Nähte, Ärmel-Reißverschluss) mit taktischen
 Handschuhen (Knöchelschale mit Höckern und Lüftungsschlitzen, gesteppte Handrücken-Polster, Klett-Riegel mit Zuglasche, Handfläche/Fingerkuppen
