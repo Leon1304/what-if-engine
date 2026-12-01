@@ -1,0 +1,114 @@
+{
+ "v": 1,
+ "files": {
+  "shop": {
+   "res": 1024,
+   "maps": {
+    "sky": {
+     "file": "gi/shop_sky.jpg",
+     "scale": 0.73442,
+     "bytes": 101343
+    },
+    "sun": {
+     "file": "gi/shop_sun.jpg",
+     "scale": 0.31962,
+     "bytes": 104073
+    },
+    "lamp": {
+     "file": "gi/shop_lamp.jpg",
+     "scale": 6.2487,
+     "bytes": 65613
+    },
+    "ny": {
+     "file": "gi/shop_ny.png",
+     "scale": 1,
+     "bytes": 8237
+    }
+   },
+   "gain": {}
+  },
+  "hall": {
+   "res": 2048,
+   "maps": {
+    "sky": {
+     "file": "gi/hall_sky.jpg",
+     "scale": 0.74435,
+     "bytes": 242078
+    },
+    "sun": {
+     "file": "gi/hall_sun.jpg",
+     "scale": 0.41389,
+     "bytes": 266869
+    },
+    "lamp": {
+     "file": "gi/hall_lamp.jpg",
+     "scale": 0.64343,
+     "bytes": 388105
+    },
+    "night": {
+     "file": "gi/hall_night.jpg",
+     "scale": 0.096965,
+     "bytes": 272114
+    },
+    "ny": {
+     "file": "gi/hall_ny.png",
+     "scale": 1,
+     "bytes": 12266
+    }
+   },
+   "gain": {}
+  },
+  "hall2": {
+   "res": 2048,
+   "maps": {
+    "sky": {
+     "file": "gi/hall2_sky.jpg",
+     "scale": 0.4894,
+     "bytes": 284767
+    },
+    "sun": {
+     "file": "gi/hall2_sun.jpg",
+     "scale": 0.40083,
+     "bytes": 339267
+    },
+    "lamp": {
+     "file": "gi/hall2_lamp.jpg",
+     "scale": 1.6719,
+     "bytes": 328730
+    },
+    "ny": {
+     "file": "gi/hall2_ny.png",
+     "scale": 1,
+     "bytes": 10799
+    }
+   },
+   "gain": {}
+  },
+  "lab": {
+   "res": 1024,
+   "maps": {
+    "sky": {
+     "file": "gi/lab_sky.jpg",
+     "scale": 0.73525,
+     "bytes": 72980
+    },
+    "sun": {
+     "file": "gi/lab_sun.jpg",
+     "scale": 0.40783,
+     "bytes": 75093
+    },
+    "lamp": {
+     "file": "gi/lab_lamp.jpg",
+     "scale": 3.5576,
+     "bytes": 84526
+    },
+    "ny": {
+     "file": "gi/lab_ny.png",
+     "scale": 1,
+     "bytes": 5553
+    }
+   },
+   "gain": {}
+  }
+ }
+}

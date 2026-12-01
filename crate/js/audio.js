@@ -1,7 +1,7 @@
 // Klänge rein synthetisch (WebAudio, keine Dateien): Effekte, Hallen-Ambiente, prozedurale Lo-Fi-Musik.
 // Schnittstelle: new Audio() · play(name, opt) · setVolume(sfx, music) · mood('menu'|'play') · unlock()
 // AudioContext entsteht erst nach dem ersten Klick/Tastendruck (Browser-Regel). Mehrfach-Abspielen je Klang begrenzt (LIMIT).
-const LIMIT = { steam: 2, buzz: 2, flap: 3, coo: 2, passby: 2, rattle: 6, step: 2, shot: 4, click: 6, clack: 4, pick: 5, put: 5, truck: 1, bell: 2, cash: 2, level: 1, upgrade: 1, beep: 1, hydraulic: 2, cart: 2, forklift_engine: 1, siren: 2, bubble: 2, hiss: 2, till: 2, shopbell: 1, water: 2, secret_door: 1 };
+const LIMIT = { spark: 2, steam: 2, buzz: 2, flap: 3, coo: 2, passby: 2, rattle: 6, step: 2, shot: 4, click: 6, clack: 4, pick: 5, put: 5, truck: 1, bell: 2, cash: 2, level: 1, upgrade: 1, beep: 1, hydraulic: 2, cart: 2, forklift_engine: 1, siren: 2, bubble: 2, hiss: 2, till: 2, shopbell: 1, water: 2, secret_door: 1 };
 const mtof = m => 440 * 2 ** ((m - 69) / 12);
 
 export class Audio {
@@ -271,6 +271,11 @@ export class Audio {
     return 1.4;
   }
   // ---------- Atmosphäre (light.js/life.js/fx.js): opt.vol, opt.pan ----------
+  s_spark(t, o) {   // Funken an der Werkbank: kurzes Knistern + heller Zischer
+    const b = this._bus(.35 * (o.vol ?? 1), .2);
+    for (let i = 0; i < 7; i++) this._nz(b, t + Math.random() * .22, .02 + Math.random() * .03, { type: 'highpass', f: 3500 + Math.random() * 3000, gain: .25 + Math.random() * .25 });
+    this._nz(b, t, .3, { f: 5200, f2: 2400, q: 2, gain: .12, a: .01 }); return .4;
+  }
   s_steam(t, o) {   // Druckluftstoß am Schacht: scharfes Zischen, das in Rauschen ausläuft
     const b = this._bus(.55 * (o.vol ?? 1), .45, o.pan || 0);
     this._nz(b, t, 1.9, { type: 'highpass', f: 3800, f2: 900, gain: .5, a: .012 });
@@ -362,13 +367,20 @@ export class Audio {
       const noise = (type, f, a, q = 1) => { const s = c.createBufferSource(), fl = c.createBiquadFilter(), ng = c.createGain(); s.buffer = this.brownBuf; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; ng.gain.value = a; s.connect(fl); fl.connect(ng); ng.connect(g); s.start(); };
       if (id === 'forklift_engine') { const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420; lp.Q.value = 2; lp.connect(g); h.lp = lp; osc('sawtooth', 34, .5, lp); osc('square', 17, .3, lp); osc('triangle', 68, .22, lp); noise('lowpass', 220, .5); }
       else if (id === 'hydraulic') { const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 800; bp.Q.value = 1.5; bp.connect(g); osc('sawtooth', 150, .35, bp); osc('sawtooth', 151.5, .25, bp); noise('highpass', 1800, .25); }
+      else if (id === 'rain') {   // Regen: weißes Rauschen durch Tiefpass (rate = Helligkeit: draußen ~7, unterm Blechdach ~2), dazu dumpfes Grollen und unruhiges Prasseln
+        const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600; lp.Q.value = .4; lp.connect(g); h.lp = lp;
+        const w = c.createBufferSource(); w.buffer = this.noiseBuf; w.loop = true; const wg = c.createGain(); wg.gain.value = .5; w.connect(wg); wg.connect(lp); w.start();
+        const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 7.3; lg.gain.value = .18; lfo.connect(lg); lg.connect(wg.gain); lfo.start();
+        const lfo2 = c.createOscillator(), lg2 = c.createGain(); lfo2.frequency.value = .23; lg2.gain.value = .12; lfo2.connect(lg2); lg2.connect(wg.gain); lfo2.start();
+        noise('lowpass', 160, .9);
+      }
       else { noise('bandpass', 380, 1.2, 1.2); noise('highpass', 2200, .12); }
       setInterval(() => { if (performance.now() - h.last > 200) h.g.gain.setTargetAtTime(0, this.ctx.currentTime, .08); }, 100);
     }
     h.last = performance.now();
-    h.g.gain.setTargetAtTime(Math.max(0, level) * (id === 'forklift_engine' ? .3 : id === 'hydraulic' ? .18 : .35), t, .08);
+    h.g.gain.setTargetAtTime(Math.max(0, level) * (id === 'forklift_engine' ? .3 : id === 'hydraulic' ? .18 : id === 'rain' ? .3 : .35), t, id === 'rain' ? .6 : .08);
     h.osc.forEach((o, i) => o.frequency.setTargetAtTime(h.f[i] * rate, t, .12));
-    if (h.lp) h.lp.frequency.setTargetAtTime(380 * rate, t, .12);
+    if (h.lp) h.lp.frequency.setTargetAtTime(380 * rate, t, id === 'rain' ? .8 : .12);
   }
   // ---------- Hallen-Ambiente ----------
   _ambience() {

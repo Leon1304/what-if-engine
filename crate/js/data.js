@@ -292,18 +292,28 @@ export const OFFER_LIFE = 300;
 export const CRATE_IN = { w: 1.12, d: .62, h: .44 };
 export const SAVE_VERSION = 3;
 
-// ---------- Tageszeit (gleiche Kurve wie light.js: 0 = Morgen … 1 = Abend, Pendel mit 960 s Periode, Start .62) ----------
-// hour = 6 + tod × 14 (Wanduhr in life.js). Reine Funktion der Spielzeit S.time.
-export const DAY = { period: 960, start: .62, amp: .42, h0: 6, h1: 20 };
-export const todAt = t => .5 + DAY.amp * Math.sin((t || 0) * 2 * Math.PI / DAY.period + Math.asin((DAY.start - .5) / DAY.amp));
-export const hourAt = t => DAY.h0 + todAt(t) * (DAY.h1 - DAY.h0);
+// ---------- Tageszeit: voller 24-h-Tag (Leons Optik-Wunsch: echte Nächte mit Laternen/Sternen) ----------
+// Ein Spieltag = period s Spielzeit; der helle Teil (dawn…dusk Uhr) nimmt dayFrac davon ein, die Nacht läuft schneller.
+// Start bei start Uhr (Nachmittag wie bisher). Reine Funktion der Spielzeit S.time.
+//   hourAt(t) → 0…24 · todAt(t) → 0 (6 Uhr) … 1 (20 Uhr), nachts 1 bzw. 0 (für Laden/Licht-Kurven) · dayAt(t) → laufender Tag (Wechsel um Mitternacht)
+export const DAY = { period: 1200, dawn: 5.5, dusk: 20.5, dayFrac: .75, start: 14.7 };
+const _dayH = DAY.dusk - DAY.dawn, _nightH = 24 - _dayH;
+const _u0 = (DAY.start - DAY.dawn) / _dayH * DAY.dayFrac;       // Phase bei t = 0
+const _phase = t => (t || 0) / DAY.period + _u0;
+const _hourU = u => { u -= Math.floor(u); return u < DAY.dayFrac ? DAY.dawn + u / DAY.dayFrac * _dayH : (DAY.dusk + (u - DAY.dayFrac) / (1 - DAY.dayFrac) * _nightH) % 24; };
+export const hourAt = t => _hourU(_phase(t));
+export const todAt = t => { const h = hourAt(t); return h >= 6 && h <= 20 ? (h - 6) / 14 : h > 20 ? 1 : 0; };
+// Phase von Mitternacht (u bei 0 Uhr) → Tageszähler wechselt um 0 Uhr
+const _uMid = DAY.dayFrac + (24 - DAY.dusk) / _nightH * (1 - DAY.dayFrac);
+export const dayAt = t => Math.floor(_phase(t) - _uMid + 1);
+export const dayStartAt = t => (dayAt(t) - 1 + _uMid - _u0) * DAY.period;   // Spielzeit, zu der der laufende Tag (0 Uhr) begann
 
 // ---------- Hinterhofladen ----------
 // Kundschaft je Minute = base × Straßenruf × Uhrzeit × Leuchtschild × Sortiment × Preis × Qualität (siehe Economy.customerRate)
 export const SHOP = {
   base: 1.8, rep0: 10, priceMin: .7, priceMax: 1.5, priceStep: .05,
   neon: 1.35, caseKinds: 2,                 // shop_case: zählt wie 2 Arten mehr im Sortiment (Vitrine)
-  evening: [.6, 1.6], eveningH: [11, 18.5],  // Faktor morgens → abends, Übergang 11–18,5 Uhr
+  evening: [.6, 1.6], eveningH: [10, 17.5],  // Faktor morgens → abends, Übergang 10–17,5 Uhr; nachts bleibt es voll (bis 5 Uhr)
   repSale: .35, repMiss: 1, repRefuse: .5,  // Straßenruf je verkaufter Einheit / verpasstem / abgewiesenem Kunden
   patience: [35, 90], qty: [1, 3], drugWeight: 3,   // Labor-Ware wird 3× so oft verlangt wie eine Waffen-/Munitionsart
 };

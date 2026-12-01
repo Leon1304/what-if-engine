@@ -2,7 +2,7 @@
 // Zustand S ist reines JSON (Speicherstand). Jede Zeitabhängigkeit hängt an S.time; Zufall über Seed + Zähler in S.
 //
 // Labor / Laden / Hitze / laufende Kosten (v3, Plan crate/LABOR.md) – neue Methoden:
-//   Uhrzeit:   hour() → 6…20 (gleiche Kurve wie light.js, siehe DAY/todAt in data.js) · tod() → 0 (Morgen) … 1 (Abend)
+//   Uhrzeit:   hour() → 0…24 (voller Tag, siehe DAY/hourAt in data.js) · tod() → 0 (6 Uhr) … 1 (20 Uhr), nachts geklemmt
 //   Labor:     labRecipe(station) → {in, out, dur, …} | null · labResult(station, quality, input?) → Schlüssel
 //              (growbox/dryrack → 'b:haze', reactor → 'b:ice', press → 'b:pills', packtable + input 'b:ice' → 'd:ice' / 'd:ice_p' bei quality ≥ .8)
 //              packYield() → 5 · noteLab(station) → {ok, heat} (nach jedem fertigen Durchgang aufrufen: Hitze + Statistik)
@@ -532,7 +532,7 @@ export class Economy {
     const h = ctx.hour ?? this.hour(), neon = ctx.neon ?? this.has('shop_neon');
     const kinds = [...new Set((ctx.stockKinds || []).filter(k => this.shopSellable(k)))];
     const repF = .5 + this.S.shop.streetRep / 50;
-    const hourF = SHOP.evening[0] + (SHOP.evening[1] - SHOP.evening[0]) * sstep(SHOP.eveningH[0], SHOP.eveningH[1], h);
+    const hs = (h + 19) % 24, hourF = SHOP.evening[0] + (SHOP.evening[1] - SHOP.evening[0]) * sstep(SHOP.eveningH[0] - 5, SHOP.eveningH[1] - 5, hs);   // Tag ab 5 Uhr gezählt: morgens ruhig, abends und nachts voll
     const base = SHOP.base * repF * hourF * (neon ? SHOP.neon : 1);
     if (!kinds.length) return base * .2;                       // leeres Regal: nur Laufkundschaft
     const nK = kinds.length + (this.has('shop_case') ? SHOP.caseKinds : 0);

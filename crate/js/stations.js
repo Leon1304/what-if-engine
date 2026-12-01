@@ -271,6 +271,7 @@ export class Stations {
       const p = drop.p.clone().add(new THREE.Vector3((Math.random() - .5) * .3, -.25, (Math.random() - .5) * .3));
       const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.random() * 6, Math.random() * 6, Math.random() * 6));
       this.app.items.free(it, p, q, { lin: { x: (Math.random() - .5) * .8, y: -2.5, z: (Math.random() - .5) * .8 }, ang: { x: (Math.random() - .5) * 8, y: (Math.random() - .5) * 8, z: (Math.random() - .5) * 8 } });
+      this.app.fx?.watchImpact?.(it, .8);   // Atmosphäre (fx.js): Staubwolke, wenn die Ware auf den Haufen schlägt
       this.app.audio?.play('rattle', { vol: .5 });
     }
     if (!this.chuteQueue.length) { this.dropping = false; this.app.events?.('delivered'); }

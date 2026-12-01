@@ -1,5 +1,6 @@
 // Lebendigkeit: flackernde Leuchtstoffröhren, Rundumleuchten an Toren/Einfahrt, blinkende Status-LEDs,
-// vorbeifahrende Lkw auf der Straße, Tauben unter dem Dach, Feuerkörbe (light_fire-Marken), drehende Ventilatoren/Überwachungskameras.
+// Tauben unter dem Dach, Feuerkörbe (light_fire-Marken), drehende Ventilatoren/Überwachungskameras.
+// (Verkehr, Tauben im Hof, Passanten und Wind: outdoor.js; birdKit() hier teilen sich beide Taubenschwärme.)
 // Alles prozedural (keine neuen Modelle). Abschaltbar über app.gfx('life').
 // Modul (app.use): init · refresh · frame(dt) (läuft auch im Menü) · applySettings()
 // Haken für andere Module: life.spin(obj, speed, axis) (Ventilatorblätter) · life.watch(obj) (Überwachungskamera schwenkt)
@@ -23,10 +24,10 @@ void main() { float a = pow(1. - vUv.x, 2.2) * smoothstep(0., .5, vUv.y) * smoot
   gl_FragColor = vec4(uCol * max(a, 0.), 0.); }`;
 
 export class Life {
-  constructor() { this.name = 'life'; this.t = 0; this.spins = []; this.watches = []; this.hands = []; this.beacons = []; this.leds = []; this.cars = []; this.birds = []; this.fires = []; this.flicks = []; this.scanT = 0; }
+  constructor() { this.name = 'life'; this.t = 0; this.spins = []; this.watches = []; this.hands = []; this.beacons = []; this.leds = []; this.birds = []; this.fires = []; this.flicks = []; this.scanT = 0; }
   init(app) {
     this.app = app; this.root = new THREE.Group(); this.root.name = 'life'; app.scene.add(this.root);
-    this._flickers(); this._beacons(); this._leds(); this._traffic(); this._birds();
+    this._flickers(); this._beacons(); this._leds(); this._birds();
     this.refresh(); this.applySettings();
   }
   applySettings() {
@@ -160,56 +161,9 @@ export class Life {
     if (this.ledMesh.instanceColor) this.ledMesh.instanceColor.needsUpdate = true;
   }
 
-  // ---------- Verkehr auf der Straße (x ≈ 48, längs z) ----------
-  _traffic() {
-    const names = ['p_truck', 'p_truck_heavy', 'p_truck_armor', 'p_truck'].filter(n => A.has(n));
-    for (const nm of names) {
-      const obj = this.app.world._meshOf(nm); if (!obj) continue;
-      const r = A.tpl(nm), wheels = [];
-      if (r) for (const [pn, node] of Object.entries(A.partNodes(nm))) {
-        const g = A.nodeGroup(node), m = new THREE.Matrix4().copy(r.matrixWorld).invert().multiply(node.matrixWorld);
-        m.decompose(g.position, g.quaternion, g.scale); obj.add(g); if (pn.startsWith('wheel')) { g.userData.rest = g.quaternion.clone(); wheels.push(g); }
-      }
-      obj.visible = false; this.root.add(obj);
-      this.cars.push({ obj, wheels, on: false, z: 0, dir: 1, v: 10, passed: false });
-    }
-    this.carT = rr(2, 8);
-  }
-  _updTraffic(dt) {
-    if ((this.carT -= dt) <= 0) {
-      this.carT = rr(6, 22); const c = this.cars.filter(c => !c.on)[Math.floor(R() * this.cars.length)];
-      if (c) { c.on = true; c.dir = R() < .5 ? 1 : -1; c.z = -c.dir * 140; c.v = rr(8.5, 13); c.passed = false; c.obj.visible = true;
-        c.obj.position.set(c.dir > 0 ? 46.4 : 50.1, 0, c.z); c.obj.rotation.set(0, c.dir > 0 ? -Math.PI / 2 : Math.PI / 2, 0); }
-    }
-    const cam = this.app.camera.position;
-    for (const c of this.cars) {
-      if (!c.on) continue;
-      c.z += c.dir * c.v * dt; c.obj.position.z = c.z;
-      const roll = c.z * c.dir / .52; for (const w of c.wheels) w.quaternion.copy(w.userData.rest).multiply(_q.setFromAxisAngle(_v.set(0, 0, 1), -roll));
-      if (!c.passed && (c.z - cam.z) * c.dir > -6) { c.passed = true; this.snd('passby', _v.set(c.obj.position.x, 1, cam.z), 1, 90); }
-      if (Math.abs(c.z) > 145) { c.on = false; c.obj.visible = false; }
-    }
-  }
-
   // ---------- Tauben ----------
   _birds() {
-    const col = (g, hex) => { const c = new THREE.Color(hex), n = g.getAttribute('position').count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
-    const part = (geo, hex, s, p, r = [0, 0, 0]) => { const g = geo.index ? geo.toNonIndexed() : geo; g.scale(...s); g.rotateX(r[0]); g.rotateY(r[1]); g.rotateZ(r[2]); g.translate(...p); g.deleteAttribute('uv'); return col(g, hex); };
-    const body = mergeGeometries([
-      part(new THREE.IcosahedronGeometry(1, 1), '#6b727d', [.075, .07, .14], [0, 0, 0]),
-      part(new THREE.IcosahedronGeometry(1, 1), '#6d8a7c', [.05, .05, .055], [0, .05, .08]),          // Hals (grün schimmernd)
-      part(new THREE.IcosahedronGeometry(1, 0), '#5d6570', [.04, .04, .045], [0, .085, .125]),        // Kopf
-      part(new THREE.ConeGeometry(.012, .035, 4), '#3a3633', [1, 1, 1], [0, .08, .17], [Math.PI / 2, 0, 0]),
-      part(new THREE.BoxGeometry(.06, .012, .11), '#4c535d', [1, 1, 1], [0, .015, -.16], [-.15, 0, 0]),
-      part(new THREE.ConeGeometry(.008, .05, 4), '#b8665a', [1, 1, 1], [.03, -.07, .01]), part(new THREE.ConeGeometry(.008, .05, 4), '#b8665a', [1, 1, 1], [-.03, -.07, .01]),
-    ].map(g => { for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k); return g; }));
-    body.computeVertexNormals();
-    const wingG = s => { const g = new THREE.BufferGeometry(); const v = [0, 0, .06, 0, 0, -.06, .2 * s, 0, -.1, 0, 0, .06, .2 * s, 0, -.1, .17 * s, 0, .03];
-      g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); return col(g, '#69717c'); };
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .9, side: THREE.DoubleSide });
-    const ob = mat.onBeforeCompile; mat.onBeforeCompile = sh => { cloudShader(sh, this.app.fx.U);
-      sh.fragmentShader = sh.fragmentShader.replace('getPointLightInfo( pointLight, geometryPosition, directLight );', 'getPointLightInfo( pointLight, geometryPosition, directLight ); directLight.color = min(directLight.color, vec3(1.3));'); };
-    mat.userData.ccCloud = true; mat.customProgramCacheKey = () => 'ccBird1'; void ob;
+    const { body, wingG, mat } = birdKit(this.app);
     const n = this.app.settings.quality === 'low' ? 3 : 6;
     for (let i = 0; i < n; i++) {
       const g = new THREE.Group(), b = new THREE.Mesh(body, mat); b.castShadow = true; g.add(b);
@@ -332,8 +286,32 @@ export class Life {
     this.t += dt;
     if (this._pq?.length) this._pq.shift()();
     if ((this.scanT -= dt) <= 0) { this.scanT = 3; this._scan(); if (this.app.stations?.chute && !this.leds.some(l => l.chute)) this._ledPlace(); }
-    this._updFlicker(dt); this._updBeacons(dt); this._updLeds(); this._updTraffic(dt); this._updBirds(dt); this._updFires(dt); this._updSpin();
+    this._updFlicker(dt); this._updBeacons(dt); this._updLeds(); this._updBirds(dt); this._updFires(dt); this._updSpin();
   }
+}
+
+// Taube: Körper (eine Geometrie mit Vertexfarben), Flügel-Geometrie je Seite, gemeinsames Material (Wolkenschatten, gedeckelte Punktlichter)
+let _bird = null;
+export function birdKit(app) {
+  if (_bird) return _bird;
+  const col = (g, hex) => { const c = new THREE.Color(hex), n = g.getAttribute('position').count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+  const part = (geo, hex, s, p, r = [0, 0, 0]) => { const g = geo.index ? geo.toNonIndexed() : geo; g.scale(...s); g.rotateX(r[0]); g.rotateY(r[1]); g.rotateZ(r[2]); g.translate(...p); g.deleteAttribute('uv'); return col(g, hex); };
+  const body = mergeGeometries([
+    part(new THREE.IcosahedronGeometry(1, 1), '#6b727d', [.075, .07, .14], [0, 0, 0]),
+    part(new THREE.IcosahedronGeometry(1, 1), '#6d8a7c', [.05, .05, .055], [0, .05, .08]),          // Hals (grün schimmernd)
+    part(new THREE.IcosahedronGeometry(1, 0), '#5d6570', [.04, .04, .045], [0, .085, .125]),        // Kopf
+    part(new THREE.ConeGeometry(.012, .035, 4), '#3a3633', [1, 1, 1], [0, .08, .17], [Math.PI / 2, 0, 0]),
+    part(new THREE.BoxGeometry(.06, .012, .11), '#4c535d', [1, 1, 1], [0, .015, -.16], [-.15, 0, 0]),
+    part(new THREE.ConeGeometry(.008, .05, 4), '#b8665a', [1, 1, 1], [.03, -.07, .01]), part(new THREE.ConeGeometry(.008, .05, 4), '#b8665a', [1, 1, 1], [-.03, -.07, .01]),
+  ].map(g => { for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k); return g; }));
+  body.computeVertexNormals();
+  const wingG = s => { const g = new THREE.BufferGeometry(); const v = [0, 0, .06, 0, 0, -.06, .2 * s, 0, -.1, 0, 0, .06, .2 * s, 0, -.1, .17 * s, 0, .03];
+    g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); return col(g, '#69717c'); };
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .9, side: THREE.DoubleSide });
+  mat.onBeforeCompile = sh => { cloudShader(sh, app.fx.U);
+    sh.fragmentShader = sh.fragmentShader.replace('getPointLightInfo( pointLight, geometryPosition, directLight );', 'getPointLightInfo( pointLight, geometryPosition, directLight ); directLight.color = min(directLight.color, vec3(1.3));'); };
+  mat.userData.ccCloud = true; mat.customProgramCacheKey = () => 'ccBird1';
+  return (_bird = { body, wingG, mat });
 }
 
 // Insel-Nummer je Vertex (zusammenhängende Flächen) + Box je Insel

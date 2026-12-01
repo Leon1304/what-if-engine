@@ -26,11 +26,17 @@ import { Tote } from './tote.js';
 import { Icons } from './icons.js';
 import { Post, GFX_DEF } from './post.js';
 import { Light } from './light.js';
+import { GI } from './gi.js';
 import { Life } from './life.js';
 import { Cine } from './cine.js';
 import { Lab } from './lab.js';
 import { Shop } from './shop.js';
 import { Police } from './police.js';
+import { Outdoor } from './outdoor.js';
+import { Laptop3D, Clipboard } from './laptop3d.js';
+import { Hands } from './hands.js';
+import { Weather } from './weather.js';
+import { Surface } from './surface.js';
 
 const app = window.__cc = { t, setLang, getLang, paused: true, time: 0, listeners: [], modules: [], hooks: [] };
 // Erweiterungs-Module (zones, vehicles, automation, staff …): app.use(mod) mit optional
@@ -163,8 +169,14 @@ async function boot() {
   app.interact = new Interact(app);
   app.zones = app.use(new Zones()); app.vehicles = app.use(new Vehicles()); app.automation = app.use(new Automation()); app.staff = app.use(new Staff()); app.tote = app.use(new Tote());
   app.icons = new Icons(app);   // Warenbilder (Etiketten, HUD, Laptop)
-  app.light = app.use(new Light()); app.life = app.use(new Life()); app.cine = app.use(new Cine());   // Licht/Atmosphäre, Lebendigkeit, Kamerafahrten
+  app.light = app.use(new Light()); app.gi = app.use(new GI());   // vorberechnetes indirektes Licht (Lightmaps, nach light: liest dessen Tageszeit)
+  app.life = app.use(new Life()); app.cine = app.use(new Cine());   // Licht/Atmosphäre, Lebendigkeit, Kamerafahrten
+  app.weather = app.use(new Weather());   // Regen (gespeichert), nasse Flächen, kleine Effekte (Funken, Dampf, Atem)
   app.lab = app.use(new Lab()); app.shop = app.use(new Shop()); app.police = app.use(new Police());   // Drogenlabor, Hinterhofladen, Polizei (LABOR.md)
+  app.hands = app.use(new Hands());   // eigene Hände in der Ich-Sicht, Ansehen-Modus (V)
+  app.surface = app.use(new Surface());   // Abnutzung/Decals, Oberflächen-Korn, Bodenspiegelung (nach Halle 2/Labor/Laden: braucht deren Böden)
+  app.outdoor = app.use(new Outdoor());   // Tauben im Hof, Straßenverkehr, Passanten, Wind
+  app.laptop3d = app.use(new Laptop3D()); app.clipboard = app.use(new Clipboard());   // Laptop auf dem Büro-Bildschirm (zuletzt: setzt die Kamera), Auftrags-Klemmbrett
   app.eco = new Economy(); app.refresh();   // auch Module (Bauzäune, Anbauwand …) schon im Menü-Hintergrund
   const sp = app.world.spawnPose(); app.player.spawn(sp.p, sp.yaw);
   app.applySettings(); bar(1);

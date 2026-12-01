@@ -9,7 +9,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';   
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { kindOf, MODS, WEAPONS, KIT } from './data.js';
 
-const FILES = ['hall', 'props', 'weapons', 'mods', 'auto', 'hall2', 'vehicles', 'staff', 'bench', 'decor', 'lab', 'labkit', 'labgoods', 'shop', 'people'];   // bench/decor/lab*/shop/people dürfen (noch) fehlen
+const FILES = ['hall', 'props', 'weapons', 'mods', 'auto', 'hall2', 'vehicles', 'staff', 'bench', 'decor', 'lab', 'labkit', 'labgoods', 'shop', 'people', 'traffic', 'hands'];   // bench/decor/lab*/shop/people/traffic/hands dürfen (noch) fehlen
 const roots = new Map();          // Name → Object3D (Wurzel aus dem GLB)
 const mats = new Map();           // Palettenname → gemeinsames Material
 const kinds = new Map();          // 'w:falcon|reddot,supp_r' → Darstellung
@@ -29,7 +29,16 @@ export function material(src) {
   if (name === 'lab_film') { m.transparent = true; m.opacity = .26; m.depthWrite = false; m.roughness = .12; m.metalness = 0; m.envMapIntensity = 1.8; }   // Klarsichtfolie der Drogenpäckchen
   mats.set(name, m); return m;
 }
-export const allMaterials = () => [...mats.values()];
+// Lightmap-Materialien (gi.js): Klon je Palettenmaterial UND Datei, weil jede GLB ihren eigenen Lightmap-Atlas hat.
+// Gleicher Name wie das Original (Namensabfragen anderer Module greifen weiter), userData.gi = Datei. gi.js setzt lightMap/-Intensity.
+const giMats = new Map();
+const giAble = m => !m.transparent && !(m.emissive && m.emissive.getHex()) && m.isMeshStandardMaterial;
+export function giMat(base, file) {
+  const k = file + '|' + base.name; if (giMats.has(k)) return giMats.get(k);
+  const m = base.clone(); m.userData = { gi: file }; giMats.set(k, m); return m;
+}
+export const giMaterials = () => [...giMats.values()];
+export const allMaterials = () => [...mats.values(), ...giMats.values()];
 export function flatMat(name, hex, rough = .7, metal = 0) {
   if (mats.has(name)) return mats.get(name);
   const m = new THREE.MeshStandardMaterial({ name, color: hex, roughness: rough, metalness: metal, vertexColors: true }); mats.set(name, m); return m;
@@ -51,8 +60,9 @@ export const tpl = name => roots.get(name);
 
 // ---------- Geometrie-Helfer ----------
 // Quantisierte Attribute (KHR_mesh_quantization) in Float32 umwandeln, damit Transformieren und Zusammenführen geht
-function toFloat(geo) {
+function toFloat(geo, uv1 = false) {
   const g = new THREE.BufferGeometry();
+  if (uv1) { const a = geo.getAttribute('uv1'), arr = new Float32Array(a.count * 2); for (let i = 0; i < a.count; i++) { arr[i * 2] = a.getX(i); arr[i * 2 + 1] = a.getY(i); } g.setAttribute('uv1', new THREE.BufferAttribute(arr, 2)); }   // Lightmap-UV (gi.js)
   for (const k of ['position', 'normal', 'color']) {
     const a = geo.getAttribute(k); if (!a) continue;
     const n = k === 'color' ? 3 : 3, arr = new Float32Array(a.count * n);
@@ -65,6 +75,7 @@ function toFloat(geo) {
   else g.setIndex([...Array(g.getAttribute('position').count).keys()]);
   return g;
 }
+const fileOf = o => { for (let p = o; p; p = p.parent) if (p.userData?.file) return p.userData.file; return null; };
 const isCol = o => !!(o.userData && (o.userData.col || /col(_?\d+)?$/.test(o.name)));   // GLTFLoader entfernt Punkte aus Namen → auf userData.col verlassen
 const isMark = o => !o.isMesh && !o.isGroup && o.userData && !o.userData.pivot && (o.userData.mark || /^(m_|spot_|slot_|hook_|bed_|light_)/.test(o.name));
 
@@ -75,8 +86,11 @@ function collect(node, base, out = new Map(), skip = null) {
     if (!o.isMesh || isCol(o)) return;
     for (let p = o; p && p !== node; p = p.parent) { if (isCol(p) || (skip && skip(p))) return; }
     m.multiplyMatrices(inv, o.matrixWorld);
-    const g = toFloat(o.geometry); g.applyMatrix4(m);
-    const mat = material(Array.isArray(o.material) ? o.material[0] : o.material);
+    let mat = material(Array.isArray(o.material) ? o.material[0] : o.material);
+    // Lightmap-UV (TEXCOORD_1 aus tools/gi.mjs) → eigenes Material je Datei, sonst UV weglassen (gleiche Attribute zum Zusammenführen)
+    const lm = !!o.geometry.getAttribute('uv1') && giAble(mat), file = lm ? fileOf(o) : null;
+    if (file) mat = giMat(mat, file);
+    const g = toFloat(o.geometry, !!file); g.applyMatrix4(m);
     if (!out.has(mat)) out.set(mat, []); out.get(mat).push(g);
   });
   return out;
@@ -117,7 +131,8 @@ function colBoxesOf(o, base) {
   return [{ c: c.toArray(), h: [Math.abs(h.x), Math.abs(h.y), Math.abs(h.z)], q: q.toArray() }];
 }
 // Blender hängt bei gleichen Namen .001 an (GLTFLoader macht daraus 001) → abschneiden
-export const markName = n => n.replace(/\.?0\d\d$/, '');
+// GLTFLoader macht doppelte Knotennamen eindeutig (m_optic → m_optic_5): Waffen-Halterungen wieder auf den Grundnamen (sonst fehlen die Mods am Modell)
+export const markName = n => n.replace(/\.?0\d\d$/, '').replace(/^(m_(?:optic|muzzle|under|side|mag))_\d+$/, '$1');
 // Marken (Empties) relativ zu base: name → {p: Vector3, q: Quaternion, ud}
 export function marks(node, base = node) {
   const inv = new THREE.Matrix4().copy(base.matrixWorld).invert(), out = {};

@@ -1,6 +1,8 @@
 // Nachbearbeitung je Grafikstufe: Szene (MSAA + Tiefentextur) → AO (hoch) → durchscheinende Effekte (fx.scene, weich an Geometrie)
 //   → weicher Bloom nur für helle Lichter → Abschluss (AgX, Farbkorrektur, Vignette, Filmkorn, Randfarbsaum, Abblende).
-// Niedrig: kein Composer, Szene + fx.scene direkt (Hardware-Tiefentest), keine Nachbearbeitung.
+// Niedrig: kein Composer, Szene + fx.scene direkt (Hardware-Tiefentest, MSAA des Canvas), keine Nachbearbeitung.
+// Kantenglättung app.gfx('aa'): 'taa' (Kamera-Jitter + Reprojektion über die Tiefe, Varianz-Clipping gegen Geisterbilder; vor fx/Bloom),
+//   'smaa' oder 'fxaa' (am Ende auf dem fertigen Bild). Niedrig: 'msaa' (Canvas).
 // Schnittstelle (main.js): new Post(app) · setup() (nach Einstellungen) · setSize(w, h) · render() · fade (0..1, Abblende für Kamerafahrten)
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -11,21 +13,25 @@ import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { CopyShader } from 'three/addons/shaders/CopyShader.js';
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 
 // Standardwerte der neuen Grafik-Schalter je Stufe (app.gfx(k) liest Einstellung, sonst diese)
 export const GFX_DEF = {
-  low: { post: false, rays: false, life: true, intro: true, camBob: true, dayCycle: true },
-  mid: { post: true, rays: true, life: true, intro: true, camBob: true, dayCycle: true },
-  high: { post: true, rays: true, life: true, intro: true, camBob: true, dayCycle: true },
+  low: { post: false, rays: false, life: true, intro: true, camBob: true, dayCycle: true, gi: true, decals: true, grain: false, floorRefl: false, aa: 'msaa' },
+  mid: { post: true, rays: true, life: true, intro: true, camBob: true, dayCycle: true, gi: true, decals: true, grain: true, floorRefl: true, aa: 'taa' },
+  high: { post: true, rays: true, life: true, intro: true, camBob: true, dayCycle: true, gi: true, decals: true, grain: true, floorRefl: true, aa: 'taa' },
 };
+
+for (const [q, on] of [['low', false], ['mid', true], ['high', true]]) GFX_DEF[q].laptop3d = on;   // Laptop auf dem Büro-Bildschirm (laptop3d.js), niedrig: flach
+for (const [q, on] of [['low', false], ['mid', true], ['high', true]]) Object.assign(GFX_DEF[q], { weather: on, haze: on });   // Regen/Nässe + Raumdunst (weather.js, light.js), niedrig: aus
 
 const FINAL = {
   uniforms: { tDiffuse: { value: null }, toneMappingExposure: { value: 1 }, uRes: { value: new THREE.Vector2(1, 1) }, uTime: { value: 0 },
-    uGrade: { value: 1 }, uVig: { value: .3 }, uGrain: { value: .02 }, uCA: { value: .0 }, uFade: { value: 0 } },
+    uGrade: { value: 1 }, uVig: { value: .3 }, uGrain: { value: .02 }, uCA: { value: .0 }, uFade: { value: 0 }, uSharp: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
   fragmentShader: /* glsl */`
     #include <tonemapping_pars_fragment>
-    uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uTime, uGrade, uVig, uGrain, uCA, uFade; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uTime, uGrade, uVig, uGrain, uCA, uFade, uSharp; varying vec2 vUv;
     float h12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
     vec3 tm(vec3 c) { return sRGBTransferOETF(vec4(AgXToneMapping(c), 1.)).rgb; }
     void main() {
@@ -35,6 +41,12 @@ const FINAL = {
         c = vec3(texture2D(tDiffuse, vUv - o).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv + o).b);
       } else c = texture2D(tDiffuse, vUv).rgb;
       c = tm(max(c, 0.));
+      if (uSharp > 0.) {   // leichtes Nachschärfen nach TAA (Kreuz-Nachbarn im Anzeigeraum, begrenzt gegen Säume)
+        vec2 px = 1. / uRes;
+        vec3 n = tm(max(texture2D(tDiffuse, vUv + vec2(px.x, 0.)).rgb, 0.)) + tm(max(texture2D(tDiffuse, vUv - vec2(px.x, 0.)).rgb, 0.))
+          + tm(max(texture2D(tDiffuse, vUv + vec2(0., px.y)).rgb, 0.)) + tm(max(texture2D(tDiffuse, vUv - vec2(0., px.y)).rgb, 0.));
+        c = clamp(c + clamp((c - n * .25) * uSharp, -.06, .06), 0., 1.);
+      }
       // Farbkorrektur im Anzeigeraum: kühle Schatten, warme Lichter, sanfte S-Kurve, etwas Sättigung
       float l = dot(c, vec3(.2126, .7152, .0722));
       vec3 g = c;
@@ -56,7 +68,87 @@ const FINAL = {
 };
 
 // merkt sich die Tiefentextur der Szene (für weiche Partikel), zeichnet nichts
-class DepthTap extends Pass { constructor(fx) { super(); this.fx = fx; this.needsSwap = false; } render(r, w, read) { this.fx.U.tDepth.value = read.depthTexture; } }
+class DepthTap extends Pass { constructor(fx, post) { super(); this.fx = fx; this.post = post; this.needsSwap = false; } render(r, w, read) { if (this.fx) this.fx.U.tDepth.value = read.depthTexture; this.post.depthTex = read.depthTexture; } }
+// ---------- TAA: zeitliche Kantenglättung ----------
+// Jedes Bild mit Subpixel-Versatz (Halton 2/3); Verlauf per Tiefe auf das alte Bild zurückgerechnet (Kamerabewegung),
+// bewegte Ware/Figuren: Verlauf wird auf die Farbspanne der 3×3-Nachbarschaft (YCoCg, Varianz) geklemmt → kein Geisterbild.
+// Verlauf mit Catmull-Rom gelesen (bleibt scharf). Schnitt/Teleport → Verlauf verworfen.
+const TAA_FS = /* glsl */`
+  uniform sampler2D tCur, tHist, tDepth; uniform mat4 uInvVP, uPrevVP; uniform vec2 uRes; uniform float uK;
+  varying vec2 vUv;
+  vec3 tmw(vec3 c) { return c / (1. + max(c.r, max(c.g, c.b))); }
+  vec3 itm(vec3 c) { return c / max(1e-4, 1. - max(c.r, max(c.g, c.b))); }
+  vec3 toY(vec3 c) { return vec3(dot(c, vec3(.25, .5, .25)), dot(c, vec3(.5, 0., -.5)), dot(c, vec3(-.25, .5, -.25))); }
+  vec3 fromY(vec3 c) { return vec3(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z); }
+  vec3 cur(vec2 o) { return toY(tmw(max(texture2D(tCur, vUv + o / uRes).rgb, 0.))); }
+  vec3 hist(vec2 uv) {
+    vec2 sp = uv * uRes, t1 = floor(sp - .5) + .5, f = sp - t1;
+    vec2 w0 = f * (-.5 + f * (1. - .5 * f)), w1 = 1. + f * f * (-2.5 + 1.5 * f), w2 = f * (.5 + f * (2. - 1.5 * f)), w3 = f * f * (-.5 + .5 * f);
+    vec2 w12 = w1 + w2, t0 = (t1 - 1.) / uRes, t3 = (t1 + 2.) / uRes, t12 = (t1 + w2 / w12) / uRes;
+    vec3 c = texture2D(tHist, vec2(t12.x, t0.y)).rgb * w12.x * w0.y + texture2D(tHist, vec2(t0.x, t12.y)).rgb * w0.x * w12.y
+      + texture2D(tHist, t12).rgb * w12.x * w12.y + texture2D(tHist, vec2(t3.x, t12.y)).rgb * w3.x * w12.y + texture2D(tHist, vec2(t12.x, t3.y)).rgb * w12.x * w3.y;
+    float ws = w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y;
+    return max(c / ws, 0.);
+  }
+  void main() {
+    vec3 c = cur(vec2(0.)), m1 = c, m2 = c * c, lo = c, hi = c;
+    for (int i = 0; i < 8; i++) {
+      vec2 o = i == 0 ? vec2(-1., -1.) : i == 1 ? vec2(0., -1.) : i == 2 ? vec2(1., -1.) : i == 3 ? vec2(-1., 0.) : i == 4 ? vec2(1., 0.) : i == 5 ? vec2(-1., 1.) : i == 6 ? vec2(0., 1.) : vec2(1., 1.);
+      vec3 s = cur(o); m1 += s; m2 += s * s; lo = min(lo, s); hi = max(hi, s);
+    }
+    vec3 mu = m1 / 9., sg = sqrt(max(m2 / 9. - mu * mu, 0.));
+    vec3 mn = max(lo, mu - sg * 1.1), mx = min(hi, mu + sg * 1.1);
+    // nächste Tiefe im Kreuz (Kanten bewegter Dinge mitnehmen)
+    vec2 px = 1. / uRes; float d = texture2D(tDepth, vUv).r;
+    d = min(d, min(min(texture2D(tDepth, vUv + vec2(px.x, 0.)).r, texture2D(tDepth, vUv - vec2(px.x, 0.)).r), min(texture2D(tDepth, vUv + vec2(0., px.y)).r, texture2D(tDepth, vUv - vec2(0., px.y)).r)));
+    vec4 wp = uInvVP * vec4(vUv * 2. - 1., d * 2. - 1., 1.); wp /= wp.w;
+    vec4 pp = uPrevVP * wp; vec2 puv = pp.xy / pp.w * .5 + .5;
+    float k = uK * step(0., puv.x) * step(puv.x, 1.) * step(0., puv.y) * step(puv.y, 1.);
+    vec3 h = toY(tmw(hist(puv)));
+    // in die Nachbarschafts-Box klemmen (Richtung Mitte)
+    vec3 pc = .5 * (mx + mn), ec = .5 * (mx - mn) + 1e-5, v = h - pc, a = abs(v / ec);
+    float ma = max(a.x, max(a.y, a.z)); if (ma > 1.) h = pc + v / ma;
+    float vel = length((puv - vUv) * uRes);
+    k *= 1. - .3 * clamp(vel / 24., 0., 1.);
+    gl_FragColor = vec4(itm(fromY(mix(c, h, k))), 1.);
+  }`;
+const HALTON = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
+class TAAPass extends Pass {
+  constructor(post, w, h) {
+    super(); this.post = post; this.needsSwap = false; this.n = 0; this.reset = true;   // Ergebnis zurück in den Lesepuffer: Pufferfolge (und deren Tiefe) bleibt wie ohne TAA
+    const opt = { type: THREE.HalfFloatType, depthBuffer: false };
+    this.h = [new THREE.WebGLRenderTarget(w, h, opt), new THREE.WebGLRenderTarget(w, h, opt)];
+    this.mat = new THREE.ShaderMaterial({ uniforms: { tCur: { value: null }, tHist: { value: null }, tDepth: { value: null }, uInvVP: { value: new THREE.Matrix4() }, uPrevVP: { value: new THREE.Matrix4() }, uRes: { value: new THREE.Vector2(w, h) }, uK: { value: 0 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: TAA_FS, depthTest: false, depthWrite: false });
+    this.q = new FullScreenQuad(this.mat);
+    this.copy = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.clone(CopyShader.uniforms), vertexShader: CopyShader.vertexShader, fragmentShader: CopyShader.fragmentShader, depthTest: false, depthWrite: false }));
+    this.prevVP = new THREE.Matrix4(); this.prevPos = new THREE.Vector3(); this.prevDir = new THREE.Vector3();
+  }
+  setSize(w, h) { for (const t of this.h) t.setSize(w, h); this.mat.uniforms.uRes.value.set(w, h); this.reset = true; }
+  // vor dem Szenen-Durchlauf: Projektion um einen Subpixel versetzen (Original in this.saved, unjitter() stellt es wieder her)
+  jitter(cam, w, h) {
+    const i = (this.n++ % 8) + 1, jx = (HALTON(i, 2) - .5) * 2 / w, jy = (HALTON(i, 3) - .5) * 2 / h, e = cam.projectionMatrix.elements;
+    this.saved = cam.projectionMatrix.clone(); e[8] += jx; e[9] += jy; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+  }
+  unjitter(cam) { if (!this.saved) return; cam.projectionMatrix.copy(this.saved); cam.projectionMatrixInverse.copy(this.saved).invert(); this.saved = null; }
+  render(r, write, read) {
+    const cam = this.post.app.camera, U = this.mat.uniforms, [hr, hw] = this.h;
+    cam.updateMatrixWorld();
+    // Schnitt/Teleport erkennen → Verlauf verwerfen
+    const pos = new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld), dir = new THREE.Vector3(0, 0, -1).transformDirection(cam.matrixWorld);
+    const cut = this.reset || pos.distanceTo(this.prevPos) > 1.5 || dir.dot(this.prevDir) < .9;
+    U.tCur.value = read.texture; U.tHist.value = hr.texture; U.tDepth.value = this.post.depthTex || read.depthTexture;
+    U.uInvVP.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse); U.uPrevVP.value.copy(this.prevVP); U.uK.value = cut ? 0 : .9;
+    const ac = r.autoClear; r.autoClear = false;   // sonst löscht das Zurückkopieren die Szenen-Tiefe (tDepth) im Lesepuffer
+    r.setRenderTarget(hw); this.q.render(r);
+    this.copy.material.uniforms.tDiffuse.value = hw.texture; r.setRenderTarget(this.renderToScreen ? null : read); this.copy.render(r);
+    r.autoClear = ac;
+    // nächstes Bild: unversetzte Projektion × Ansicht dieses Bildes
+    this.prevVP.multiplyMatrices(this.saved || cam.projectionMatrix, cam.matrixWorldInverse); this.prevPos.copy(pos); this.prevDir.copy(dir);
+    this.h = [hw, hr]; this.reset = false;
+  }
+  dispose() { for (const t of this.h) t.dispose(); this.mat.dispose(); this.q.dispose(); this.copy.dispose(); }
+}
 // durchscheinende Effekte in den Puffer; liegt die Szenen-Tiefe noch am Lesepuffer, erst kopieren (keine Rückkopplung)
 class FXPass extends Pass {
   constructor(fx, camera) { super(); this.fx = fx; this.camera = camera; this.copy = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.clone(CopyShader.uniforms), vertexShader: CopyShader.vertexShader, fragmentShader: CopyShader.fragmentShader, depthTest: false, depthWrite: false })); }
@@ -83,7 +175,8 @@ export class Post {
   constructor(app) { this.app = app; this.composer = null; this.fade = 0; this.t = 0; this.q = null; }
   setup() {
     const { renderer: R, scene, camera, fx, settings } = this.app, q = settings.quality, on = this.app.gfx('post');
-    this.composer?.dispose?.(); this.composer = null; this.gtao = null; this.bloom = null; this.final = null; this.q = q;
+    this.composer?.dispose?.(); this.taa?.dispose(); this.composer = null; this.gtao = null; this.bloom = null; this.final = null; this.taa = null; this.smaa = null; this.fxaaPass = null; this.q = q;
+    const aa = this.aa = q === 'low' ? 'msaa' : String(this.app.gfx('aa'));
     if (q === 'low') { fx?.setSoft(false); return; }
     const pr = R.getPixelRatio(), w = Math.max(1, innerWidth * pr | 0), h = Math.max(1, innerHeight * pr | 0);
     const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.samples ?? 0 });   // MSAA auf Halbfloat-Puffern ist sehr teuer → FXAA am Ende
@@ -92,7 +185,7 @@ export class Post {
     // zweiter Puffer braucht eine eigene Tiefentextur (clone() teilt sie sonst → Rückkopplung/überschriebene Tiefe)
     C.renderTarget2.depthTexture = new THREE.DepthTexture(w, h); C.renderTarget2.depthTexture.type = THREE.UnsignedIntType;
     C.addPass(new RenderPass(scene, camera));
-    if (fx) { C.addPass(new DepthTap(fx)); fx.setSoft(true); }
+    C.addPass(new DepthTap(fx, this)); if (fx) fx.setSoft(true);
     if (q === 'high') {
       const g = this.gtao = new GTAOPass(scene, camera, w, h); g.updateGtaoMaterial({ radius: .45, distanceExponent: 1.4, thickness: 1, scale: 1.15 }); g.blendIntensity = .9;
       // halbe Auflösung für AO (spart viel GPU-Zeit, weich genug)
@@ -102,6 +195,7 @@ export class Post {
       g.overrideVisibility = function () { const c = this._visibilityCache; this.scene.traverse(o => { c.set(o, o.visible); if (o.isPoints || o.isLine || o.isSprite || o.userData.noAO) o.visible = false; }); };
       C.addPass(g);
     }
+    if (aa === 'taa') C.addPass(this.taa = new TAAPass(this, w, h));   // vor fx/Bloom: Partikel/Strahlen bleiben weich, Bloom sieht ruhige Kanten
     if (fx) C.addPass(new FXPass(fx, camera));
     if (on) {
       // Bloom: Startauflösung verkleinert (hoch 1/2, mittel 1/4), nur sehr helle Pixel (Lampen, Neon, Glut)
@@ -114,8 +208,10 @@ export class Post {
       C.addPass(b);
     }
     const f = this.final = new FinalPass(); C.addPass(f);
-    if (this.fxaa !== false) { const fx2 = this.fxaaPass = new ShaderPass(FXAAShader); fx2.uniforms.resolution.value.set(1 / w, 1 / h); C.addPass(fx2); } else this.fxaaPass = null;
+    if (aa === 'smaa') C.addPass(this.smaa = new SMAAPass(w, h));
+    else if (aa === 'fxaa' && this.fxaa !== false) { const fx2 = this.fxaaPass = new ShaderPass(FXAAShader); fx2.uniforms.resolution.value.set(1 / w, 1 / h); C.addPass(fx2); }
     const u = f.mat.uniforms;
+    u.uSharp.value = aa === 'taa' ? .35 : 0;
     u.uGrade.value = on ? 1 : 0; u.uVig.value = on ? .32 : 0; u.uGrain.value = on ? (q === 'high' ? .022 : .016) : 0; u.uCA.value = on && q === 'high' ? .006 : 0;
     C.setPixelRatio(1); C.setSize(w, h);
   }
@@ -127,7 +223,8 @@ export class Post {
     const sm = R.shadowMap; if (sm.enabled) { sm.autoUpdate = false; if ((this.n = (this.n || 0) + 1) % 2 === 0 || this.q === 'low' || this.forceShadow) sm.needsUpdate = true; }
     if (this.composer) {
       const u = this.final.mat.uniforms; u.uTime.value = this.t; u.uFade.value = this.fade;
-      this.composer.render(dt);
+      const T = this.taa; if (T) { const rt = this.composer.readBuffer; T.jitter(camera, rt.width, rt.height); }
+      try { this.composer.render(dt); } finally { T?.unjitter(camera); }
     } else {
       R.render(scene, camera);
       if (fx && fx.scene2.children.some(o => o.visible)) { const ac = R.autoClear; R.autoClear = false; R.render(fx.scene2, camera); R.autoClear = ac; }

@@ -75,6 +75,15 @@ Plätze als Marken (Kinder von `hall`, rz = Blickrichtung der Bedienseite):
 `spot_shutter_1..3` (Rolltor oben Mitte), `spot_desk`, `spot_safe`, `spot_chute`, `spot_pad` (Mitte Abladefläche, Prop `r`),
 `spot_pegwall_1..2`, `spot_range`, `spot_neon`, `spot_chute_panel` (Schaltpult vor dem Südgeländer der Abladefläche), Lichter `light_*` (Props `color`, `power`, `kind = point|spot`).
 
+## hands.glb – eigene Hände in der Ich-Sicht (`crate/blender/b_hands.py`, Spiel: `crate/js/hands.js`)
+Zwei Arme (Wurzeln `fp_r`, `fp_l`; links = gespiegelt) in dunkelbrauner Lederjacke (Stauchfalten, Nähte, Ärmel-Reißverschluss) mit taktischen
+Handschuhen (Knöchelschale mit Höckern und Lüftungsschlitzen, gesteppte Handrücken-Polster, Klett-Riegel mit Zuglasche, Handfläche/Fingerkuppen
+sandfarben). Maße in three.js-Achsen: Finger nach −z, Handfläche nach −y, Daumen der rechten Hand nach −x; Teile unrotiert, Ursprung = Drehpunkt:
+`upper` (Ellenbogen, Ärmel +z zur Schulter, 0,30 m + 16 cm Überstand) · `fore` (Handgelenk, Ärmel +z zum Ellenbogen, 0,27 m) · `hand` (Handgelenk)
+mit `thumb1→thumb2`, `index1→index2`, `middle…`, `ring…`, `pinky…` (Glied 1 = Grundglied am Knöchel, Glied 2 = Mittel+Endglied). Beugen = Drehung um
+lokales x (negativ = zur Handfläche). Das Spiel fasst die Teile je Material zu SkinnedMeshes zusammen (ein Knochen je Teil, starre Gewichte).
+Budget ≈ 7 k Dreiecke je Arm. Fehlt die Datei, läuft das Spiel ohne Hände weiter.
+
 ## Physik (Rapier) – Kollisionsquader `col`
 Das Spiel simuliert echte Physik (Ware fällt aus dem Schacht, stapelt sich, wird in Kisten geworfen, Kisten auf die Pritsche).
 Jede feste Fläche, auf der etwas liegen oder an der etwas abprallen soll, braucht einen **unsichtbaren Quader**: Kind-Mesh
@@ -92,3 +101,16 @@ Alle GLBs werden zusätzlich mit EXT_meshopt_compression gepackt (verlustfrei, c
 Nach dem Bauen: `node crate/tools/compress.mjs` (packt alle noch ungepackten crate/assets/*.glb; einmalig vorher `cd crate && npm install`).
 Bauskripte, die eine GLB nach dem Export noch mit gltf-transform bearbeiten, müssen das VOR dem Packen tun.
 Das Spiel liest beides (gepackt und ungepackt).
+
+## Lightmaps (vorberechnetes indirektes Licht) – hall, hall2, lab, shop
+Nach jedem Neubau einer dieser vier GLBs (Bauskript + Packen) die Lightmaps neu backen, sonst fehlt die zweite UV:
+```
+node crate/tools/gi.mjs all            # prep → Blender (crate/blender/bake_gi.py, Cycles/Metal) → apply; ~30–40 min
+node crate/tools/gi-shots.mjs          # Vorher/Nachher-Bilder nach work/crate-gi/, endet mit GI OK
+```
+- `bake_gi.py` legt je Datei ebene Stellvertreter-Rechtecke vor Wände/Böden/Decken (Gruppen nach Achse und Ebene), packt sie in
+  einen Atlas (hall 2048², sonst 1024²) und backt getrennt: `sky` (Himmel direkt+indirekt), `sun` (Sonne nur indirekt),
+  `lamp` (Lampen-Bounce), `night` (Außenlampen, nur hall). Alle Flächen der Empfänger bekommen die UV ihres (nächsten) Rechtecks.
+- `gi.mjs apply` schreibt nur `TEXCOORD_1` in die vorhandenen GLBs (Knotenliste wird verglichen, Marken/col/Props bleiben),
+  Karten als JPEG nach `crate/assets/gi/`, Liste `crate/assets/gi.json`. Empfänger-Regeln: `receiver()` in `bake_gi.py`.
+- Im Spiel: `js/gi.js` mischt die Kanäle je Tageszeit/Ausbau zu einer Lightmap je Datei (Grafik-Schalter `gi`).

@@ -304,6 +304,8 @@ Object.assign(S, {
   'set.post': ['Filmlook', 'Film look'], 'set.rays': ['Lichtstrahlen & Staub', 'Light shafts & dust'],
   'set.life': ['Belebte Halle', 'Living hall'], 'set.dayCycle': ['Tageszeit-Verlauf', 'Time of day'],
   'set.camBob': ['Kamera-Wippen', 'Camera bob'], 'set.intro': ['Intro-Kamerafahrt', 'Intro camera flight'],
+  'set.weather': ['Regen & nasse Flächen', 'Rain & wet surfaces'], 'set.haze': ['Raumdunst', 'Indoor haze'],
+  'weather.rain': ['Es fängt an zu regnen', 'It\'s starting to rain'],
   'set.fxHint': ['Filmlook: Bloom, Farbkorrektur, Vignette, Körnung · Belebte Halle: Tauben, Verkehr, flackernde Lampen, Rundumleuchten. Standardwerte richten sich nach der Qualität; Lichtstrahlen brauchen Schatten (Mittel/Hoch).', 'Film look: bloom, grading, vignette, grain · Living hall: pigeons, traffic, flickering lamps, beacons. Defaults follow the quality setting; light shafts need shadows (medium/high).'],
   'cine.sub': ['Lager · Werkbank · Versand', 'Storage · Workbench · Shipping'], 'cine.skip': ['Klick oder Taste: überspringen', 'Click or any key: skip'],
 });
@@ -414,7 +416,7 @@ Object.assign(S, {
   'tote.left': [v => `Passt nicht zum Auftrag: ${v.n} – bleibt in der Sammelkiste`, v => `Not needed by this order: ${v.n} – stays in the tote`],
 });
 // Atmosphäre-Schalter in den Einstellungen (ui.js: 'set.' + k)
-Object.assign(DYN, { 'set.': ['post', 'rays', 'life', 'dayCycle', 'camBob', 'intro'] });
+Object.assign(DYN, { 'set.': ['post', 'rays', 'life', 'dayCycle', 'camBob', 'intro', 'weather', 'haze'] });
 // ---------- Labor, Hinterhofladen, Polizei (lab.js, shop.js, police.js; alles erfunden, LABOR.md) ----------
 Object.assign(S, {
   'good.i_seeds': ['Haze-Setzlinge', 'Haze seedlings'], 'good.i_fert': ['Nährlösung', 'Nutrient mix'], 'good.i_reag_a': ['Reagenz „Azur“', 'Reagent "Azure"'],
@@ -552,6 +554,24 @@ DYN['ui2.cat.'].push('lab', 'shop'); DYN['staff.role.'].push('clerk'); DYN['ui2.
 Object.assign(DYN, { 'lt.cat.': ['w', 'k', 'a', 'm', 'i', 'b', 'd'], 'why.ev.': ['customs', 'breakdown', 'robbery', 'raid'], 'lu.g.': ['i', 'b', 'd'], 'lu.sub.': ['i', 'b', 'd'],
   'lu.store.g.': ['d', 'w', 'a'], 'lu.store.c.': ['arrive', 'queue', 'window', 'leave'], 'lu.st.': ['idle', 'loaded', 'ready', 'grow', 'harvest', 'run', 'dry', 'pack', 'open', 'closed', 'none'],
   'lab.mini.': ['reactor', 'press'], 'lu.heat.': ['calm', 'warm', 'hot'], 'lu.cost.': ['rent', 'power', 'wages'] });
+// Eigene Hände / Ansehen-Modus (hands.js)
+Object.assign(S, {
+  'key.inspect': ['Ansehen', 'Inspect'], 'set.hands': ['Hände anzeigen', 'Show hands'], 'set.gi': ['Indirektes Licht', 'Indirect light'], 'set.decals': ['Gebrauchsspuren', 'Wear & decals'], 'set.grain': ['Oberflächen-Korn', 'Surface grain'], 'set.floorRefl': ['Bodenspiegelung', 'Floor reflections'], 'set.aa': ['Kantenglättung', 'Anti-aliasing'],
+  'man.k.v': ['Ware in der Hand ansehen (Maus dreht, Mausrad zoomt)', 'Inspect the item in your hand (mouse rotates, wheel zooms)'],
+  'insp.cat.k': ['Bausatz', 'Kit'], 'insp.cat.m': ['Mod', 'Mod'], 'insp.cat.a': ['Munition', 'Ammunition'], 'insp.cat.lab': ['Laborware', 'Lab goods'],
+  'insp.mods': ['Anbauteile', 'Attachments'], 'insp.noMods': ['Keine Mods angebaut', 'No mods attached'],
+  'insp.free': [v => `Frei: ${v.name}`, v => `Free: ${v.name}`], 'insp.value': ['Wert', 'Value'],
+  'insp.inHand': [v => `${v.n} in der Hand`, v => `${v.n} in hand`],
+  'insp.keys': ['Maus: drehen · Mausrad: Zoom · V / Esc: zurück', 'Mouse: rotate · Wheel: zoom · V / Esc: back'],
+});
+DYN['insp.cat.'] = ['k', 'm', 'a', 'lab']; DYN['set.'].push('hands');
+// Laptop im Bild, Klemmbrett (laptop3d.js)
+Object.assign(S, {
+  'set.laptop3d': ['Laptop im Bild (Büro-Bildschirm)', 'Laptop on the office screen'],
+  'clip.order': ['Auftrag', 'Order'], 'clip.none': ['Keine offenen Aufträge', 'No open orders'], 'clip.hint': ['Neue Aufträge am Laptop (Tab)', 'New orders on the laptop (Tab)'],
+  'clip.left': [v => `Es fehlen noch ${v.n} Teile`, v => `${v.n} items still missing`], 'clip.done': ['Vollständig – Deckel zu (E)', 'Complete – close the lid (E)'],
+  'clip.shipped': ['Geliefert und bezahlt', 'Delivered and paid'], 'clip.paid': ['BEZAHLT', 'PAID'],
+});
 export function t(key, v = {}) {
   const e = S[key]; if (!e) return key;
   const x = e[lang === 'de' ? 0 : 1]; return typeof x === 'function' ? x(v) : x;

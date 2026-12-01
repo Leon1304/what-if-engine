@@ -1,8 +1,9 @@
 // Oberfläche: Ladebild, Titel- und Pausemenü, HUD, Laptop „CALIBER OS“, eigene Bestätigungsfenster, Meldungen.
 // Schnittstelle (main.js): new UI(app) · bootProgress(p) · ready() · update(dt) · toast(text, kind) · openLaptop() · fatal(err) · play() · mode
 // mode: 'boot' | 'menu' | 'play' | 'laptop' | 'pause'. Kein Pointer Lock (headless) → bleibt im Spiel; nur ein verlorener Lock (Esc) öffnet die Pause.
+// Laptop: app.events('laptop', { open: true|false, d3 }) beim Öffnen/Schließen; d3 = Oberfläche liegt auf dem Büro-Bildschirm (laptop3d.js), sonst flach.
 import { WEAPONS, MODS, AMMO, MOD_IDS, CLASSES, REGIONS, REGION_IDS, HOME, UPGRADES, LEVELS, kindOf, fitsMod,
-  UPGRADE_CATS, STAFF, STAFF_IDS, CLIENTS, CLIENT_IDS, BULK, INSURE_PREMIUM, INSURE_REFUND, LAB_RECIPES, PRIME_Q, HEAT, SHOP, DAY } from './data.js';
+  UPGRADE_CATS, STAFF, STAFF_IDS, CLIENTS, CLIENT_IDS, BULK, INSURE_PREMIUM, INSURE_REFUND, LAB_RECIPES, PRIME_Q, HEAT, SHOP, DAY, dayAt, dayStartAt } from './data.js';
 import * as SAVE from './save.js';
 import { itemName, lineName } from './interact.js';
 import { Tutorial } from './tutorial.js';
@@ -152,8 +153,10 @@ export class UI {
   }
 
   // ---------- Modi ----------
+  // Laptop verlassen (egal wohin): Ereignis für Hände/Tutorial
+  leaveLaptop() { if (this.mode === 'laptop') this.app.events('laptop', { open: false, d3: !!this.app.laptop3d?.active }); }
   showMenu() {
-    this.mode = 'menu'; this.page = null; this.app.pause(true);
+    this.leaveLaptop(); this.mode = 'menu'; this.page = null; this.app.pause(true);
     this.$('#hud').hidden = true; this.$('#laptop').hidden = true;
     const m = this.$('#menu'); m.hidden = false; m.classList.remove('pause');
     if (this.app.interact) this.app.interact.view.visible = false;
@@ -162,8 +165,9 @@ export class UI {
   }
   play() {
     const a = this.app;
-    this.mode = 'play'; this.page = null;
-    this.$('#menu').hidden = true; this.$('#laptop').hidden = true; this.$('#hud').hidden = false; this.closeModal(false);
+    this.leaveLaptop(); this.mode = 'play'; this.page = null;
+    this.$('#menu').hidden = true; this.$('#hud').hidden = false; this.closeModal(false);
+    if (!a.laptop3d?.active) this.$('#laptop').hidden = true;   // 3D: bleibt während der Rückfahrt auf dem Bildschirm (laptop3d blendet aus)
     if (a.player) { a.player.enabled = true; a.player.keys = {}; }
     if (a.interact) a.interact.view.visible = true;
     a.pause(false); a.started = true; a.player?.lock();
@@ -171,19 +175,22 @@ export class UI {
   }
   openPause() {
     if (this.mode === 'pause' || this.mode === 'menu' || this.mode === 'boot') return;
-    this.mode = 'pause'; this.page = null; this.pauseAt = performance.now();
+    this.leaveLaptop(); this.mode = 'pause'; this.page = null; this.pauseAt = performance.now();
     this.app.pause(true); this.$('#laptop').hidden = true;
     const m = this.$('#menu'); m.hidden = false; m.classList.add('pause');
     this.renderMenu(); this.app.audio?.play('ui_click');
   }
   openLaptop() {
     if (this.mode !== 'play' && this.mode !== 'laptop') return;
-    const a = this.app; this.mode = 'laptop';
+    const a = this.app, again = this.mode === 'laptop'; this.mode = 'laptop';
     if (a.player) { a.player.enabled = false; a.player.keys = {}; }
     a.player?.unlock();
     const want = this.tut.tab(); if (want) this.tab = want;
-    this.$('#laptop').hidden = false; this.$('#laptop').classList.remove('in'); void this.$('#laptop').offsetWidth; this.$('#laptop').classList.add('in');
-    this.renderLaptop(); a.audio?.play('ui_ok'); a.events('laptop');
+    const L = this.$('#laptop'), d3 = a.laptop3d?.open?.() || false;   // 3D: Kamera fährt vor den Büro-Bildschirm, Oberfläche liegt darauf
+    L.hidden = false;
+    if (!d3) { L.classList.remove('in'); void L.offsetWidth; L.classList.add('in'); }
+    else if (a.interact?.view) a.interact.view.visible = false;
+    this.renderLaptop(); if (!again) { a.audio?.play('ui_ok'); a.events('laptop', { open: true, d3 }); }
   }
   closeLaptop() { if (this.mode !== 'laptop') return; this.app.audio?.play('ui_click'); this.play(); }
 
@@ -245,6 +252,7 @@ export class UI {
       // Einstellungen
       case 'quality': app.settings.quality = ds.v; app.applySettings(); this.renderPage(); break;
       case 'gfx': app.settings[ds.k] = ds.v === '1'; app.applySettings(); this.renderPage(); break;   // Atmosphäre-Schalter (post.js GFX_DEF)
+      case 'gfxs': app.settings[ds.k] = ds.v; app.applySettings(); this.renderPage(); break;   // Auswahl-Schalter (z. B. Kantenglättung aa)
       case 'lang': app.setLang(ds.v); app.settings.lang = ds.v; SAVE.saveSettings(app.settings); this.relabel(); break;
       // Laptop
       case 'ltClose': this.closeLaptop(); break;
@@ -525,13 +533,13 @@ export class UI {
       <div class="set-grp"><h4>${esc(t('set.audio'))}</h4>${row('vol', t('set.sfx'), 0, 1, .01)}${row('music', t('set.music'), 0, 1, .01)}</div>
       <div class="set-grp"><h4>${esc(t('set.gfx'))}</h4><div class="set-row"><span>${esc(t('set.quality'))}</span>${seg('quality', s.quality, [['low', t('set.low')], ['mid', t('set.mid')], ['high', t('set.high')]])}</div>
         <p class="pg-note">${esc(t('set.qualityHint'))}</p></div>
-      <div class="set-grp"><h4>${esc(t('set.fx'))}</h4>${['post', 'rays', 'life', 'dayCycle', 'camBob', 'intro'].map(k => `<div class="set-row"><span>${esc(t('set.' + k))}</span><div class="seg">${[[1, t('set.on')], [0, t('set.off')]].map(([v, l]) => `<button class="${+this.app.gfx(k) === v ? 'on' : ''}" data-act="gfx" data-k="${k}" data-v="${v}">${esc(l)}</button>`).join('')}</div></div>`).join('')}
+      <div class="set-grp"><h4>${esc(t('set.fx'))}</h4>${['post', 'gi', 'rays', 'haze', 'weather', 'decals', 'grain', 'floorRefl', 'life', 'dayCycle', 'camBob', 'intro', 'hands', 'laptop3d'].map(k => `<div class="set-row"><span>${esc(t('set.' + k))}</span><div class="seg">${[[1, t('set.on')], [0, t('set.off')]].map(([v, l]) => `<button class="${+this.app.gfx(k) === v ? 'on' : ''}" data-act="gfx" data-k="${k}" data-v="${v}">${esc(l)}</button>`).join('')}</div></div>`).join('')}<div class="set-row"><span>${esc(t('set.aa'))}</span><div class="seg">${['taa', 'smaa', 'fxaa'].map(v => `<button class="${this.app.gfx('aa') === v ? 'on' : ''}" data-act="gfxs" data-k="aa" data-v="${v}">${v.toUpperCase()}</button>`).join('')}</div></div>
         <p class="pg-note">${esc(t('set.fxHint'))}</p></div>
       <div class="set-grp"><h4>${esc(t('set.lang'))}</h4><div class="set-row"><span>${esc(t('set.langLabel'))}</span>${seg('lang', getLang(), [['de', 'Deutsch'], ['en', 'English']])}</div></div>`;
   }
   pageManual() {
     const t = this.app.t;
-    const keys = [['W A S D', 'man.k.move'], ['Shift', 'man.k.run'], ['Space', 'man.k.jump'], ['LMB', 'man.k.lmb'], ['RMB', 'man.k.rmb'], ['E', 'man.k.e'], ['F', 'man.k.f'],
+    const keys = [['W A S D', 'man.k.move'], ['Shift', 'man.k.run'], ['Space', 'man.k.jump'], ['LMB', 'man.k.lmb'], ['RMB', 'man.k.rmb'], ['E', 'man.k.e'], ['F', 'man.k.f'], ['V', 'man.k.v'],
       ['G', 'man.k.g'], ['Q', 'man.k.q'], ['T', 'man.k.t'], ['Tab', 'man.k.tab'], ['Esc', 'man.k.esc']];
     const steps = ['man.s1', 'man.s2', 'man.s3', 'man.s4', 'man.s5', 'man.s6', 'man.s7'];
     const tips = ['man.t1', 'man.t2', 'man.t3', 'man.t4', 'man.t5', 'man.t6'];
@@ -1290,8 +1298,8 @@ export class UI {
 
   // ---------- lab-ui: Hinterhofladen ----------
   storeToday() {
-    const S = this.app.eco.S, day = Math.floor(S.time / DAY.period);
-    if (!this.rev || this.rev.day !== day) { const t0 = day * DAY.period; this.rev = { day, base: (S.shop?.revenue || 0) - S.log.filter(e => e.why === 'shop' && e.t >= t0).reduce((x, e) => x + e.n, 0) }; }
+    const S = this.app.eco.S, day = dayAt(S.time);
+    if (!this.rev || this.rev.day !== day) { const t0 = dayStartAt(S.time); this.rev = { day, base: (S.shop?.revenue || 0) - S.log.filter(e => e.why === 'shop' && e.t >= t0).reduce((x, e) => x + e.n, 0) }; }
     return Math.max(0, (S.shop?.revenue || 0) - this.rev.base);
   }
   tabStore() {

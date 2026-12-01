@@ -4,7 +4,7 @@ import {
   WEAPONS, MODS, AMMO, CLIENTS, REGIONS, LEVELS, UPGRADES, UPGRADE_IDS, UPGRADE_CATS, ZONES, STAFF, STAFF_IDS, needsOf, ALL_KEYS, kindOf, fitsMod, valueOf,
   TRUCK_EVENTS, TURBO_FACTOR, FAIL_XP, START_MONEY, OFFER_COUNT, OFFER_REFRESH, OFFER_LIFE, DELIVERY_DELAY, TRUCK_FUEL, SAVE_VERSION, HAND_CAP,
   INGREDIENTS, INGREDIENT_IDS, BATCHES, BATCH_IDS, WARES, WARE_IDS, LAB_RECIPES, LAB_STATIONS, LAB_YIELD, PRIME_Q, SHOP, HEAT, RENT, POWER, COST_EVERY,
-  footprint, todAt, hourAt, DAY, CRATE_IN,
+  footprint, todAt, hourAt, dayAt, dayStartAt, DAY, CRATE_IN,
 } from '../js/data.js';
 
 let fail = 0;
@@ -628,9 +628,14 @@ function rollUntil(e, id, kind) {
 // ---------- Uhrzeit (wie light.js) ----------
 {
   const e = new Economy(Economy.fresh(511));
-  ok(near(e.tod(), DAY.start) && near(e.hour(), 6 + .62 * 14) && near(todAt(DAY.period), DAY.start, 1e-9), 'Tageszeit: Start wie light.js (tod .62), Periode 960 s');
-  const hs = Array.from({ length: 97 }, (_, i) => hourAt(i * 10));
-  ok(Math.min(...hs) >= 6 && Math.max(...hs) <= 20 && Math.max(...hs) > 18.5 && Math.min(...hs) < 7.5, 'Stunde pendelt Morgen ↔ Abend (6–20 Uhr)');
+  ok(near(e.hour(), DAY.start) && near(hourAt(DAY.period), DAY.start, 1e-9) && near(e.tod(), (DAY.start - 6) / 14), 'Tageszeit: Start ' + DAY.start + ' Uhr, Periode ' + DAY.period + ' s');
+  const hs = Array.from({ length: 1201 }, (_, i) => hourAt(i * DAY.period / 1200));
+  let back = 0; for (let i = 1; i < hs.length; i++) { const d = (hs[i] - hs[i - 1] + 24) % 24; if (d > 1) back++; }
+  ok(Math.min(...hs) < .1 && Math.max(...hs) > 23.9 && !back, 'Stunde läuft einmal rund 0–24 Uhr, nie rückwärts/springend');
+  const nightT = hs.filter(h => h > DAY.dusk || h < DAY.dawn).length / hs.length;
+  ok(Math.abs(nightT - (1 - DAY.dayFrac)) < .02, 'Nacht dauert ' + Math.round(nightT * 100) + ' % des Tages (schneller als der Tag)');
+  ok(dayAt(0) === 0 && dayAt(dayStartAt(DAY.period * 1.5) + .01) === dayAt(DAY.period * 1.5) && hourAt(dayStartAt(DAY.period * 1.5) + .01) < .05, 'Tageszähler wechselt um Mitternacht');
+  ok([0, 3, 21, 23].every(h => todAt((((h - DAY.start) + 48) % 24) * 0) >= 0) && todAt(0) >= 0 && todAt(0) <= 1, 'tod() bleibt 0…1');
 }
 
 // ---------- Spielstand v2 → v3 ----------

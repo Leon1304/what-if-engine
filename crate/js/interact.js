@@ -1,6 +1,7 @@
 // Zielen und Handeln: Strahl aus der Bildmitte, Hand (Stapel einer Warenart), Kiste tragen.
 // Linke Maus = aufheben (halten: weiter aufheben) · Rechte Maus = ablegen/einsetzen (halten: weiter) · G = werfen · Q = alles ausschütten
-// E = benutzen (Laptop, Schacht, Deckel, Montage, Lkw) · F = Mod abnehmen · T = ordentlich einräumen · Tab = Laptop
+// E = benutzen (Laptop, Schacht, Deckel, Montage, Lkw) · F = Mod abnehmen · T = ordentlich einräumen · Tab = Laptop · V = ansehen (hands.js)
+// Ereignisse für die Hände (hands.js): pick, put, throw, carry, placeCase, lid {open}, asmStep, attach, unmod, lever
 import * as THREE from 'three';
 import * as A from './assets.js';
 import { G } from './physics.js';
@@ -91,7 +92,7 @@ export class Interact {
       const tw = this.tItem(), tgt = tw?.state === 'mount' ? tw : null;
       if (k.t === 'k') { if (S.freeHook(b) < 0) { this.app.ui?.toast(this.app.t('bench.full'), 'bad'); this.app.audio?.play('deny'); return; } this._fromHand(h); this.app.items.remove(h); S.startKit(b, k.id); this.app.events?.('kit', { wid: k.id }); return; }
       if (k.t === 'w') { if (S.hangOn(b, h)) this._fromHand(h); return; }
-      if (k.t === 'm' && tgt) { if (S.attachMod(b, h, tgt)) { this._fromHand(h); this.app.items.remove(h); } return; }
+      if (k.t === 'm' && tgt) { if (S.attachMod(b, h, tgt)) { this._fromHand(h); this.app.items.remove(h); this.app.events?.('attach'); } return; }
     }
     if (st?.type === 'pegwall' && k.t === 'w') { const wall = S.walls.find(w => w.st === st); if (wall && S.hang(wall, h)) this._fromHand(h); return; }
     this.placeOne(h);
@@ -146,7 +147,7 @@ export class Interact {
     const p = this.origin.clone().addScaledVector(this.dir, .7).add(new THREE.Vector3(0, -.15, 0)).sub(it.K.center.clone().applyQuaternion(restQuat(it.key, this.app.player.yaw)));
     this._fromHand(it); const v = this.dir.clone().multiplyScalar(7.5).add(new THREE.Vector3(0, 1.2, 0));
     this.app.items.free(it, p, restQuat(it.key, this.app.player.yaw), { lin: v, ang: { x: (Math.random() - .5) * 10, y: (Math.random() - .5) * 10, z: (Math.random() - .5) * 10 } });
-    this.app.audio?.play('whoosh');
+    this.app.audio?.play('whoosh'); this.app.events?.('throw', { key: it.key });
   }
   placeCase() {
     const C = this.carry, t = this.target;
@@ -162,9 +163,9 @@ export class Interact {
   use() {
     if (this._hook('use')) return;
     const S = this.app.stations, st = this.tStation(), C = this.tCase(), T = this.tTruck(), b = this.benchFor();
-    if (b && b.asm && !b.asm.auto) return S.stepKit(b);
+    if (b && b.asm && !b.asm.auto) { this.app.events?.('asmStep'); return S.stepKit(b); }
     if (C) {
-      const r = this.app.cases.toggle(C);
+      const r = this.app.cases.toggle(C); if (r.ok) this.app.events?.('lid', { open: !r.sealed });
       if (!r.ok && r.err) { this.app.ui?.toast(this.app.t(r.err === 'extra' ? 'toast.caseExtra' : 'toast.caseMissing'), 'bad'); this.app.audio?.play('deny'); }
       else if (r.sealed) { this.app.ui?.toast(this.app.t('toast.sealed'), 'good'); this.app.events?.('sealed', { C }); }
       return;
@@ -180,7 +181,7 @@ export class Interact {
       return;
     }
   }
-  unmod() { const it = this.tItem(), b = this.benchFor(); if (b && it?.state === 'mount') this.app.stations.removeMod(b, it); }
+  unmod() { const it = this.tItem(), b = this.benchFor(); if (b && it?.state === 'mount') { this.app.stations.removeMod(b, it); this.app.events?.('unmod'); } }
   tidy() {
     const C = this.tCase(); if (C) return this.app.cases.tidy(C);
     const st = this.tStation(), it = this.tItem();
@@ -191,15 +192,15 @@ export class Interact {
   _view() {
     const h = this.handKind(), id = h ? h.K.id + '#' + Math.min(this.hand.length, 4) : null;
     if (id === this.viewKind) return; this.viewKind = id;
-    this.view.clear(); if (!h) return;
-    const k = kindOf(h.key), n = Math.min(this.hand.length, k.t === 'w' ? 2 : 4);
+    this.view.clear(); if (!h) { this.app.hands?.layout(null); return; }
+    const k = kindOf(h.key), n = Math.min(this.hand.length, k.t === 'w' ? 2 : 4), ms = [];
+    for (let i = 0; i < n; i++) { const m = A.kindMesh(h.K); m.traverse(o => { if (o.isMesh) { o.castShadow = false; o.renderOrder = 2; } }); ms.push(m); this.view.add(m); }
+    if (this.app.hands?.layout(ms, h.K, k)) return;   // eigene Hände (hands.js) halten die Ware
     for (let i = 0; i < n; i++) {
-      const m = A.kindMesh(h.K); m.traverse(o => { if (o.isMesh) { o.castShadow = false; o.renderOrder = 2; } });
-      const s = k.t === 'w' ? .85 : 1;
+      const m = ms[i], s = k.t === 'w' ? .85 : 1;
       m.scale.setScalar(s);
       if (k.t === 'w') { m.rotation.set(.04, Math.PI / 2 + .1, 0); m.position.set(.2 + i * .05, -.24 - i * .03, -.42); }
       else { m.rotation.set(.25, .4, 0); m.position.set(.3 - i * .02, -.3 + i * (h.K.size.y + .005), -.55); m.position.sub(h.K.center.clone().multiplyScalar(s)); }
-      this.view.add(m);
     }
   }
   // ---------- pro Bild ----------
@@ -211,7 +212,8 @@ export class Interact {
       else if (this.rmb && !this.carry) { this.rep = 0; this.secondary(); }
     }
     if (this.pour > 0) { this.pourT = (this.pourT || 0) + dt; while (this.pourT > .06 && this.pour > 0 && this.hand.length) { this.pourT -= .06; this.pour--; this.placeOne(this.hand[this.hand.length - 1]); } if (!this.hand.length) this.pour = 0; }
-    // Handbewegung
+    // Handbewegung (mit eigenen Händen übernimmt hands.js Wippen, Nachziehen und Kistenlage)
+    if (this.app.hands) return;
     const p = this.app.player; this.sway += dt; const bob = Math.sin(p.bob) * .012;
     this.view.position.set(0, bob - (p.kick || 0) * .03, p.kick * .06);
     if (this.carry) this.carry.obj.position.set(0, -.72 + bob, -1.05);
@@ -261,6 +263,7 @@ export class Interact {
     }
     if (h && !keys.find(x => x[0] === 'RMB')) keys.push(['RMB', !this.carry && this._caseMagnet() ? t('key.putCase') : t('key.put')]);
     if (h) keys.push(['G', t('key.throw')], ['Q', t('key.pour')]);
+    if (h && this.app.hands) keys.push(['V', t('key.inspect')]);
     return P;
   }
   save() { return { hand: this.hand.map(it => ({ key: it.key, mods: it.mods })), carry: this.carry ? this.carry.id : null }; }
