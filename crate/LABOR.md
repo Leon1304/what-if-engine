@@ -21,9 +21,9 @@ Mengen, Temperaturen oder Anleitungen. Kein Konsum, keine Gewalt-/Gore-Darstellu
 | `b:haze` | Haze-Ernte, getrocknet (Bündel) | Zwischenprodukt | Growbox → Trockengestell |
 | `b:ice` | Blue Ice, Kristallblech | Zwischenprodukt | Reaktor |
 | `b:pills` | Pink Panther, Pillenschale | Zwischenprodukt | Pillenpresse |
-| `d:haze`, `d:haze_p` | Green Haze (Tütchen) Standard / Prime | Ware | Packtisch |
-| `d:ice`, `d:ice_p` | Blue Ice (Tütchen) Standard / Prime | Ware | Packtisch |
-| `d:pills`, `d:pills_p` | Pink Panther (Döschen) Standard / Prime | Ware | Packtisch |
+| `d:haze`, `d:haze_p` | Green Haze (praller Klarsichtbeutel mit Blüten) Standard / Prime | Ware | Packtisch |
+| `d:ice`, `d:ice_p` | Blue Ice (Vakuum-Ziegel, durchsichtig, Klebeband) Standard / Prime | Ware | Packtisch |
+| `d:pills`, `d:pills_p` | Pink Panther (Zipbeutel mit Pillen, Kopfkarte) Standard / Prime | Ware | Packtisch |
 Prime = Minispiel-Qualität ≥ 80 %. 1 Zwischenprodukt + 1 Verpackung → 5 Einheiten Ware. Ware lagert in Regalen/Hochregalen wie alles andere (Etiketten, Bilder).
 
 ## 2. Labor-Stationen (Ausbauten, Kategorie `lab`)

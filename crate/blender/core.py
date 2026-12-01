@@ -84,13 +84,14 @@ PAL = {
     'neon':       ('#ff5a3c', .4, 0),
 }
 EMIT = {'light_warm': 3.0, 'screen': 1.5, 'neon': 4.0}
+ALPHA = {'glass': .35}          # durchsichtige Materialien (Alpha, BLENDED); Skripte ergänzen z. B. 'lab_film'
 
 def M(key):
     """Material aus der Palette (gleicher Name in allen GLBs → three.js fasst gleiche Materialien zusammen)."""
     hexc, rough, metal = PAL[key]
     m = _g['mat'](key, hexc, rough, metal, emit=hexc if key in EMIT else None, ei=EMIT.get(key, 1.0))
-    if key == 'glass':
-        b = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'); b.inputs['Alpha'].default_value = .35
+    if key in ALPHA:
+        b = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'); b.inputs['Alpha'].default_value = ALPHA[key]
         try: m.surface_render_method = 'BLENDED'
         except Exception: pass
     return m

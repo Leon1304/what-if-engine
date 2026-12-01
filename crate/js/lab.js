@@ -101,7 +101,8 @@ export class Lab {
       if (!on) { this.door.open = false; this.door.a = 0; this._doorPose(); }
       for (const c of this.door.cols) c.setEnabled(on && !this.door.open);
     }
-    for (const L of this.lights) { L.intensity = on ? L.userData.on : 0; L.visible = !!on; }   // aus = unsichtbar (kostet sonst Shader-Zeit)
+    for (const L of this.lights) { L.intensity = on ? L.userData.on : 0; L.userData.want = !!on; }   // sichtbar nur in der Nähe (_lightLod)
+    this._lightLod();
     for (const [id, [type, spot]] of Object.entries(UPS)) if (on && eco.has(id) && !this.st.find(s => s.spot === spot)) this._place(type, spot);
     if (on) for (const n of ['spot_lab_rack_1', 'spot_lab_rack_2']) if (app.world.spots[n] && !this.racks.find(s => s.spot === n)) {
       const st = app.world.place('xshelf', 'p_rack', n); if (st) this.racks.push(st);
@@ -322,9 +323,16 @@ export class Lab {
   }
 
   // ---------- pro Bild ----------
+  // Lampen kosten in jedem Shader Zeit: Laborlampen nur, wenn die Kamera im/am Labor ist (aus = unsichtbar).
+  // three.js hält beide Shader-Varianten im Cache – Umschalten kostet nach dem ersten Mal fast nichts.
+  _lightLod() {
+    const near = !!this.inner && (this._lb ||= new THREE.Box3()).copy(this.inner).expandByScalar(7).containsPoint(this.app.camera.position);
+    for (const L of this.lights) L.visible = !!L.userData.want && near;
+  }
   update(dt) {
     const app = this.app, eco = app.eco; if (!eco) return;
     const now = eco.S.time;
+    this._lightLod();
     this._doorStep(dt);
     for (const st of this.st) {
       const S = st.S;

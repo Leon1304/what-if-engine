@@ -184,8 +184,9 @@ export class Shop {
         }
       }
     }
-    this.neonL.intensity = on && eco.has('shop_neon') ? 6 : 0; this.neonL.visible = this.neonL.intensity > 0;
-    for (const L of this.lights || []) { L.intensity = on ? L.userData.on : 0; L.visible = !!on; }
+    this.neonL.intensity = on && eco.has('shop_neon') ? 6 : 0; this.neonL.userData.want = this.neonL.intensity > 0;
+    for (const L of this.lights || []) { L.intensity = on ? L.userData.on : 0; L.userData.want = !!on; }
+    this._lightLod();
     app.zones?.dirty?.();
   }
   _fbExtra(id, sp) {
@@ -306,9 +307,16 @@ export class Shop {
     removePerson(this.clerk.w); this.clerk = null;
   }
   // ---------- pro Bild ----------
+  // Ladenlampen nur in der Nähe sichtbar (kosten sonst in jedem Shader Zeit; siehe lab.js _lightLod)
+  _lightLod() {
+    const s = this.app.world?.spots?.spot_shop_window, near = !!s && this.app.camera.position.distanceTo(s.p) < 26;
+    if (this.neonL) this.neonL.visible = !!this.neonL.userData.want && near;
+    for (const L of this.lights || []) L.visible = !!L.userData.want && near;
+  }
   update(dt) {
     const app = this.app, eco = app.eco; if (!eco) return;
     const on = eco.has('shop');
+    this._lightLod();
     // Rollgitter
     this.open += ((on ? 1 : 0) - this.open) * Math.min(1, dt * 1.5);
     const sh = this.parts.shutter; if (sh) { sh.scale.y = Math.max(.06, 1 - this.open * .94); }

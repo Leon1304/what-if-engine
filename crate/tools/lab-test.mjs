@@ -50,6 +50,16 @@ const room = await E(() => { const S = __cc.world.spots; if (S.nav_lab_2 && S.na
   const d = S.spot_lab_door.p, c = __cc.lab.inner.getCenter(d.clone()), dir = c.clone().sub(d).setY(0).normalize();
   return { p: d.clone().addScaledVector(dir, 1.6).setY(2.3).toArray(), l: c.clone().addScaledVector(dir, 2).setY(.7).toArray() }; });
 await shot('01-labor', room);
+// zu Fuß aus Halle 2 durch die offene Geheimtür bis in die Labormitte (echte Kollision der Spielfigur)
+const walkIn = await E(async () => {
+  const A = __cc, S = A.world.spots, sleep = ms => new Promise(r => setTimeout(r, ms)), path = ['nav_lab_0', 'nav_lab_1', 'nav_lab_2', 'nav_lab_3'].filter(n => S[n]).map(n => [S[n].p.x, S[n].p.z]);
+  const c = A.lab.inner.getCenter(new A.camera.position.constructor()); path.push([c.x, c.z]);
+  const h2 = S.nav_lab_0.p; A.player.spawn(new A.camera.position.constructor(h2.x + 2.5, 0, h2.z), 0); await sleep(300);
+  for (const [x, z] of path) { const t0 = performance.now(); while (performance.now() - t0 < 6000) { const p = A.player.pos, dx = x - p.x, dz = z - p.z; if (Math.hypot(dx, dz) < .35) break; A.player.yaw = Math.atan2(-dx, -dz); A.player.keys.KeyW = true; await sleep(40); } }
+  A.player.keys.KeyW = false; await sleep(200);
+  return { inLab: A.lab.inLab(A.player.pos.clone().setY(1)), p: A.player.pos.toArray().map(v => +v.toFixed(2)), path: path.length };
+});
+ok(walkIn.inLab, 'zu Fuß durch die Geheimtür ins Labor: ' + JSON.stringify(walkIn));
 
 // ---------- Growbox ----------
 ok(await E(() => __in('growbox', 'i:seeds') && __in('growbox', 'i:fert')), 'Growbox: Setzlinge + Nährlösung eingelegt');
@@ -124,6 +134,13 @@ const rk = await E(() => { const Z = __cc.zones, s = Z.slots()[0], its = [...__c
 ok(rk.n === 3 && rk.img, `Regalfach ${rk.id}: ${rk.n}× Blue Ice Prime, Etikett mit Bild`);
 await W(800);
 { const g = await E(id => { const s = __cc.zones.slot(id); return { p: s.p.clone().addScaledVector(s.front, 1.5).setY(s.p.y + .5).toArray(), l: s.p.toArray() }; }, rk.id); await shot('06-regal', g); }
+// je Sorte ein eigenes Fach: durchsichtige Päckchen, Sorten unterscheidbar
+const rk2 = await E(() => { const Z = __cc.zones, ss = Z.slots().filter(s => !Z.itemsIn(s).length).slice(0, 6), ks = ['d:haze', 'd:haze_p', 'd:ice', 'd:ice_p', 'd:pills', 'd:pills_p'], out = [];
+  ss.forEach((s, i) => { Z.labelSlot(s.id, ks[i]); for (let j = 0; j < 6; j++) Z.placeInto(s.id, __mk(ks[i])); out.push(Z.itemsIn(s).filter(it => it.key === ks[i]).length); });
+  return { ids: ss.map(s => s.id), n: out }; });
+ok(rk2.n.length === 6 && rk2.n.every(n => n >= 4), 'Regal: je Sorte ein Fach mit Päckchen ' + JSON.stringify(rk2.n));
+await W(1200);
+{ const g = await E(ids => { const a = __cc.zones.slot(ids[0]), b = __cc.zones.slot(ids[Math.min(2, ids.length - 1)]), c = a.p.clone().lerp(b.p, .5); return { p: c.clone().addScaledVector(a.front, 1.6).setY(c.y + .6).toArray(), l: c.toArray() }; }, rk2.ids); await shot('06b-regal-sorten', g); }
 
 // ---------- Versteck + Razzia ----------
 const setup = await E(() => {
@@ -144,10 +161,15 @@ await E(() => { __cc.eco.S.heat = 100; __cc.timeScale = 4; });
 await until(() => !!__cc.police.R, 60000, 'Razzia beginnt');
 await E(() => { __cc.timeScale = 1; });
 await until(() => __cc.police.R?.phase === 'search', 20000, 'Polizei sucht');
+// Beamte laufen nie durch Wände/Regale: Stichproben, ob ihre Position frei ist; Wege nur über das Laufnetz
+await E(() => { window.__copBad = []; window.__copN = 0; window.__copIv = setInterval(() => { const R = __cc.police.R, nav = __cc.staff?.nav; if (!R || !nav) return;
+  for (const C of R.cops) { __copN++; if (!nav.free(C.w.pos, .12)) __copBad.push(C.w.pos.toArray().map(v => +v.toFixed(2)).join('/')); } }, 100); });
 await W(2500);
 { const g = await E(() => { const c = __cc.police.R.cops[0].w; return { p: [c.pos.x + 3, 2.2, c.pos.z + 2.5], l: [c.pos.x, 1, c.pos.z] }; }); await shot('07-razzia', g); }
 await E(() => { __cc.timeScale = 3; });
 await until(() => !__cc.police.R, 120000, 'Razzia vorbei');
+{ const cb = await E(() => { clearInterval(__copIv); return { n: __copN, bad: [...new Set(__copBad)], nop: __cc.police.noPath || 0 }; });
+  ok(cb.n > 20 && cb.bad.length <= 2, `Beamte nie in Wänden/Regalen (${cb.n} Stichproben, ${cb.bad.length} schlecht${cb.bad.length ? ': ' + cb.bad.slice(0, 5).join(' ') : ''}; ohne Weg: ${cb.nop})`); }
 await E(() => { __cc.timeScale = 1; });
 const res = await E(s => { const m = __cc.items.map; return { inS: m.has(s.inS), hall: m.has(s.hall), hall2: m.has(s.hall2), inLab: m.has(s.inLab), gun: m.has(s.gun), raid: __cc.eco.S.raid }; }, setup);
 ok(res.inS, 'Versteck: Ware bleibt'); ok(!res.hall && !res.hall2, 'Halle: Ware + Zwischenprodukt beschlagnahmt'); ok(res.inLab, 'geschlossenes Labor: Ware bleibt'); ok(res.gun, 'Waffen bleiben');

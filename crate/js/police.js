@@ -86,7 +86,17 @@ export class Police {
     if (!R.cops[1].route.length) R.cops[1].route = pts.slice(0, 1);
     this.nav = nav;
   }
-  _go(C, p) { const path = this.nav?.path?.(C.w.pos.clone(), p) || null; walk(C.w, path && path.length ? path : [p]); }
+  // Weg übers Laufnetz/Raster; ohne Weg nicht durch Wände laufen: Ziel ans Ende eines freien Stücks verkürzen bzw. stehen bleiben
+  _go(C, p) {
+    const nav = this.nav, a = C.w.pos.clone(); let path = nav?.path?.(a, p) || null;
+    if (!path?.length && nav) {
+      this.noPath = (this.noPath || 0) + 1;
+      const d = a.distanceTo(_v.set(p.x, 0, p.z)); let k = 0;
+      for (let i = 1; i <= 40; i++) { const t = i / 40, q = a.clone().lerp(new THREE.Vector3(p.x, 0, p.z), t); if (!nav.free(q, .25)) break; k = t; }
+      path = k * d > .3 ? [a.clone().lerp(new THREE.Vector3(p.x, 0, p.z), k)] : [a];
+    }
+    walk(C.w, path?.length ? path : [p]);
+  }
   _seizeNear(C, p, r = 7) {
     const app = this.app, list = this.contraband().filter(it => it.pose.p.distanceTo(_v.set(p.x, it.pose.p.y, p.z)) < r);
     for (const it of list) this._seize(C, it);

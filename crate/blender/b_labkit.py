@@ -791,52 +791,93 @@ def g_b_pills(k):
         k(move(p, (math.cos(a) * rr, math.sin(a) * rr, .016 + rnd.uniform(0, .006))), 'lab_pill')
     return (2 * Rr, 2 * Rr, H)
 
-def bag(k, fill, fill_d, title, prime):
-    W, D, H = .03, .04, .014                            # Tütchen 6 × 8 cm, liegend: Siegelrand klar, Inhalt sichtbar
-    k(BX(-W, W, -D, D, 0, .0025), 'lab_bag', bev=(.0008, 1))
+# ---------------------------------------------------------------- Ware: durchsichtige Päckchen (Leons Wunsch 01.12.2026)
+# Je Sorte eigene Form, Inhalt durch die Folie sichtbar; Prime = Gold (Etikett/Band/Kopfkarte). 16 × 10 cm, liegend, gut im Regal zu sehen.
+# Folie (Material lab_film, durchsichtig) als eigenes Objekt <id>.film: AO nur auf dem Inhalt (Folie würde ihn sonst verdunkeln).
+ALPHA['lab_film'] = .17
+PAL['lab_film'] = ('#f4fbfc', .1, 0)
+PAL['lab_bud'] = ('#5aa32e', .8, 0); PAL['lab_bud_d'] = ('#2f6e1f', .85, 0); PAL['lab_pistil'] = ('#e3812e', .7, 0)
+PAL['lab_ice_core'] = ('#1d84d6', .12, .05); PAL['lab_pill_v'] = ('#ff5fae', .4, 0)
+PAL['lab_tape_b'] = ('#1f6fd6', .55, 0)
+FILM = []                                               # Folien-Teile des gerade gebauten Päckchens (build_goods legt sie als <id>.film an)
+def film(bm, bev=None): FILM.append((bm, bev))
+
+def pillow(W, D, H, puff, r=.008, x0=None, x1=None, n=7):
+    """Prall gefüllter Folienbeutel: abgerundetes Rechteck, oben/unten eingezogen (puff), x0..x1 = Ausdehnung in x."""
+    x0 = -W if x0 is None else x0; x1 = W if x1 is None else x1; cx, w = (x0 + x1) / 2, (x1 - x0)
     rings = []
-    for i in range(5):
-        t = i / 4; z = .001 + (H - .001) * (.5 - .5 * math.cos(PI * t)); s = .8 + .2 * math.sin(PI * t)
-        rings.append([Vector((p.x * s, p.y * s - .003, z)) for p in rrect(2 * W - .008, 2 * D - .016, 0, .006, 2)])
-    k(loft(rings, True, True), fill)
-    k(BX(-W, W, D - .009, D - .006, .0025, .0045), 'lab_zip'); k(BX(-W, W, D - .005, D, .0025, .003), 'lab_bag')
-    rnd = random.Random(len(title) + (7 if prime else 0))
-    for i in range(7):
-        c = Vector((rnd.uniform(-.018, .018), rnd.uniform(-.012, .022), H - .002))
-        if fill == 'lab_haze':
-            s_ = rnd.uniform(.005, .008); b = bmesh.new(); bmesh.ops.create_icosphere(b, subdivisions=1, radius=s_); jitter(b, s_ * .25, seed=i)
-            for v in b.verts: v.co.z *= .5
-            k(move(b, c), fill_d if i % 2 else fill)
-        else:
-            s_ = rnd.uniform(.005, .009); bm = cyl(s_ * .45, s_ * 1.3, at=(0, 0, 0), seg=5, r2=s_ * .1)
-            R(bm, rnd.uniform(.9, 1.4), 'X'); R(bm, rnd.uniform(0, 6), 'Z'); k(move(bm, c + Vector((0, 0, .001))), fill_d if i % 3 == 0 else 'lab_ice')
-    lm = 'gold' if prime else 'lab_label'
-    k(plate([(-.022, -.008), (.022, -.008), (.022, .008), (-.022, .008)], (0, -.026, H - .0015), (1, 0, 0), (0, 1, 0), (0, 0, 1), .0012), lm)
-    t = text_bm(title, height=.0062, width=.04, font='impact'); R(t, -PI / 2, 'X'); k(move(t, (0, -.0235, H + .0002)), 'lab_ink')
-    t = text_bm('PRIME' if prime else 'STD', height=.0034, width=.03, font='din'); R(t, -PI / 2, 'X'); k(move(t, (0, -.0305, H + .0002)), 'lab_ink')
-    if prime:
-        poly = [((.0045 if i % 2 == 0 else .0018) * math.cos(PI / 2 + i * PI / 5), (.0045 if i % 2 == 0 else .0018) * math.sin(PI / 2 + i * PI / 5)) for i in range(10)]
-        for sx in (-1, 1): k(plate(poly, (sx * .016, -.0305, H + .0002), (1, 0, 0), (0, 1, 0), (0, 0, 1), 0), 'lab_ink')
+    for i in range(n):
+        t = i / (n - 1); z = .0012 + (H - .0024) * t; ins = puff * (1 - math.sin(PI * t)) ** 1.4
+        rings.append([Vector((p.x + cx, p.y, z)) for p in rrect(w - 2 * ins, 2 * D - 2 * ins, 0, max(.002, r - ins * .3), 3)])
+    return loft(rings, True, True)
+
+def label_top(k, x, y, w, d, z, title, sub, prime, rot=0.0, base=None):
+    k(plate([(-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2)], (x, y, z), (math.cos(rot), math.sin(rot), 0), (-math.sin(rot), math.cos(rot), 0), (0, 0, 1), .0008), base or ('gold' if prime else 'lab_label'))
+    for txt, hh, off, mat in ((title, d * .34, d * .12, 'lab_ink'), (sub, d * .2, -d * .26, 'lab_ink')):
+        t = text_bm(txt, height=hh, width=w * .86, font='impact' if txt == title else 'din'); R(t, -PI / 2, 'X'); R(t, rot, 'Z')
+        k(move(t, (x - math.sin(rot) * off, y + math.cos(rot) * off, z + .0011)), mat)
+
+def pack_haze(k, prime):
+    W, D, H = .08, .05, .05
+    film(pillow(W - .012, D, H, .013, x0=-W + .012, x1=W - .012))
+    for sx in (-1, 1):                                              # Schweißnähte an den Enden (Folie, gerippt)
+        film(BX(sx * (W - .013), sx * W, -D + .006, D - .006, H * .46, H * .54))
+        for j in range(4): k(BX(sx * (W - .011 + j * .0028) - .0006, sx * (W - .011 + j * .0028) + .0006, -D + .008, D - .008, H * .455, H * .545), 'lab_bag')
+    k(BX(W - .03, W - .024, -D + .012, D - .012, H - .006, H - .0035), 'lab_haze_d')   # grüner Zipper oben
+    rnd = random.Random(11 + prime)
+    for i in range(26):                                             # Blüten-Büschel, dicht an dicht
+        c = Vector((rnd.uniform(-W + .03, W - .03), rnd.uniform(-D + .016, D - .016), rnd.uniform(.014, H - .016)))
+        s_ = rnd.uniform(.012, .019); b = bmesh.new(); bmesh.ops.create_icosphere(b, subdivisions=1, radius=s_); jitter(b, s_ * .3, seed=i + 40)
+        for v in b.verts: v.co.x *= 1.35; v.co.z *= .75
+        R(b, rnd.uniform(0, 6.3), 'Z'); k(move(b, c), 'lab_bud_d' if i % 3 == 0 else 'lab_bud')
+        if i % 2 == 0:                                              # helle Härchen
+            for j in range(3): k(move(CY(.0012, .006, (0, 0, 0), seg=4), c + Vector((rnd.uniform(-s_, s_), rnd.uniform(-s_, s_) * .6, s_ * .7))), 'lab_pistil')
+    label_top(k, -.012, 0, .072, .042, H - .0008, 'GREEN HAZE', 'PRIME' if prime else 'STANDARD', prime)
+    for i in range(3):                                              # Blatt-Symbol (drei runde Blättchen)
+        a = PI / 2 + i * 2 * PI / 3; k(move(CY(.0045, .0006, (0, 0, 0), seg=10), (.035 + math.cos(a) * .005, math.sin(a) * .005, H + .0004)), 'lab_fert')
     return (2 * W, 2 * D, H)
 
-def jar(k, prime):
-    Rr, H = .02, .045                                   # Döschen ⌀ 4 cm, 5 cm hoch
-    k(loft([ring_pts(Rr - .002, 0, 16), ring_pts(Rr, .003, 16), ring_pts(Rr, H - .008, 16), ring_pts(Rr - .003, H - .005, 16)], True, True), 'lab_jar')
-    k(CY(Rr + .0015, .011, (0, 0, H - .007), seg=16), 'gold' if prime else 'lab_jar_cap', bev=(.0015, 1))
-    for i in range(16):
-        a = 2 * PI * i / 16; k(B(.002, .002, .009, math.cos(a) * (Rr + .0015), math.sin(a) * (Rr + .0015), H - .006, rz=a), 'gold' if prime else 'lab_jar_cap')
-    k(CY(Rr + .0006, .022, (0, 0, .02), seg=16), 'gold' if prime else 'lab_label')
-    t = text_bm('PINK', height=.0065, width=.022, font='impact'); k(move(t, (0, -Rr - .0012, .0225)), 'lab_flamingo')
-    t = text_bm('PANTHER', height=.0045, width=.024, font='impact'); k(move(t, (0, -Rr - .0012, .015)), 'lab_ink')
-    t = text_bm('PRIME' if prime else '30 CT', height=.003, width=.016, font='din'); k(move(t, (0, -Rr - .0012, .0105)), 'lab_ink')
-    return (2 * Rr + .003, 2 * Rr + .003, H + .004)
+def pack_ice(k, prime):
+    W, D, H = .08, .05, .038
+    film(BX(-W, W, -D, D, .0005, H), bev=(.005, 2))                 # straff vakuumiert: fast ein Ziegel
+    k(BX(-W + .005, W - .005, -D + .005, D - .005, .003, H - .009), 'lab_ice_core')
+    rnd = random.Random(23 + prime)
+    for i in range(64):                                             # Kristallsplitter an allen Seiten
+        side = rnd.random(); s_ = rnd.uniform(.007, .014)
+        if side < .55: c = Vector((rnd.uniform(-W + .01, W - .01), rnd.uniform(-D + .01, D - .01), H - .009 + rnd.uniform(0, .004)))
+        elif side < .8: c = Vector((rnd.uniform(-W + .01, W - .01), rnd.choice((-1, 1)) * (D - .007), rnd.uniform(.008, H - .01)))
+        else: c = Vector((rnd.choice((-1, 1)) * (W - .007), rnd.uniform(-D + .01, D - .01), rnd.uniform(.008, H - .01)))
+        bm = cyl(s_ * .42, s_ * rnd.uniform(1, 1.7), at=(0, 0, -s_ * .6), seg=rnd.choice((4, 5, 6)), r2=s_ * .08)
+        R(bm, rnd.uniform(.5, 1.5), 'X'); R(bm, rnd.uniform(0, 6.3), 'Z'); k(move(bm, c), 'lab_ice' if i % 4 else 'lab_ice_d')
+    tape = 'gold' if prime else 'lab_tape_b'
+    for x in (-.048, .048):                                         # zwei Klebebänder quer herum
+        k(BX(x - .008, x + .008, -D - .0012, D + .0012, H, H + .0012), tape)
+        for sy in (-1, 1): k(BX(x - .008, x + .008, sy * D - .0006, sy * D + sy * .0006 + (.0006 if sy < 0 else 0), .0005, H + .0012), tape)
+    label_top(k, 0, 0, .06, .062, H + .0004, 'BLUE ICE', 'PRIME' if prime else 'STANDARD', prime, rot=PI / 2)
+    return (2 * W, 2 * D, H + .002)
 
-for _gid, _t, _p in (('lab_d_haze', 'GREEN HAZE', False), ('lab_d_haze_p', 'GREEN HAZE', True)):
-    GOODS[_gid] = ('d:' + _gid[6:], 'Green Haze' + (' Prime' if _p else ''), (lambda t, p: (lambda k: bag(k, 'lab_haze', 'lab_haze_d', t, p)))(_t, _p))
-for _gid, _t, _p in (('lab_d_ice', 'BLUE ICE', False), ('lab_d_ice_p', 'BLUE ICE', True)):
-    GOODS[_gid] = ('d:' + _gid[6:], 'Blue Ice' + (' Prime' if _p else ''), (lambda t, p: (lambda k: bag(k, 'lab_ice', 'lab_ice_d', t, p)))(_t, _p))
-for _gid, _p in (('lab_d_pills', False), ('lab_d_pills_p', True)):
-    GOODS[_gid] = ('d:' + _gid[6:], 'Pink Panther' + (' Prime' if _p else ''), (lambda p: (lambda k: jar(k, p)))(_p))
+def pack_pills(k, prime):
+    W, D, H = .08, .05, .03
+    xc = W - .032                                                   # Kopfkarte x ∈ [xc, W]
+    film(pillow(W, D, H, .007, r=.006, x0=-W, x1=xc + .004))
+    card = 'gold' if prime else 'lab_flamingo'
+    k(BX(xc, W, -D, D, H * .42, H * .42 + .0024), card, bev=(.0008, 1))
+    for z in (H * .42 - .0002, H * .42 + .0026):                    # Aufhänge-Loch (Euro-Schlitz) als dunkle Ovale oben/unten
+        k(plate([(math.cos(a) * .0045, math.sin(a) * .013) for a in [i * 2 * PI / 14 for i in range(14)]], (W - .009, 0, z), (1, 0, 0), (0, 1, 0), (0, 0, 1 if z > H * .42 else -1), 0), 'lab_ink')
+    k(BX(xc - .008, xc - .003, -D + .006, D - .006, H - .0075, H - .005), 'lab_pill_d')   # Zipper
+    t = text_bm('PINK PANTHER', height=.0075, width=.085, font='impact'); R(t, -PI / 2, 'X'); R(t, PI / 2, 'Z'); k(move(t, (xc + .011, 0, H * .42 + .0026)), 'lab_ink')
+    t = text_bm('PRIME' if prime else '50 CT', height=.0045, width=.04, font='din'); R(t, -PI / 2, 'X'); R(t, PI / 2, 'Z'); k(move(t, (xc + .019, 0, H * .42 + .0026)), 'lab_ink')
+    rnd = random.Random(31 + prime)
+    for i in range(58):                                             # Pillen in zwei lockeren Lagen
+        c = Vector((rnd.uniform(-W + .012, xc - .012), rnd.uniform(-D + .012, D - .012), .007 + (i % 2) * .009 + rnd.uniform(0, .003)))
+        p = CY(.0072, .0045, (0, 0, 0), seg=10); R(p, rnd.uniform(-.5, .5), 'X'); R(p, rnd.uniform(-.5, .5), 'Y')
+        k(move(p, c), 'lab_pill_v' if i % 4 else 'lab_pill_d')
+    return (2 * W, 2 * D, H)
+
+for _gid, _fn in (('lab_d_haze', pack_haze), ('lab_d_ice', pack_ice), ('lab_d_pills', pack_pills)):
+    _n = {'lab_d_haze': 'Green Haze', 'lab_d_ice': 'Blue Ice', 'lab_d_pills': 'Pink Panther'}[_gid]
+    for _p in (False, True):
+        GOODS[_gid + ('_p' if _p else '')] = ('d:' + _gid[6:] + ('_p' if _p else ''), _n + (' Prime' if _p else ''), (lambda f, p: (lambda k: f(k, p)))(_fn, _p))
 
 def build_goods():
     roots = []
@@ -845,9 +886,13 @@ def build_goods():
     for gid in order:
         key, name, fn = GOODS[gid]
         r = root(gid, kind='labgood', id=key, title=name, prime=1 if gid.endswith('_p') else 0); k = Kit(gid)
-        size = fn(k)
-        o = k.done(gid + '.body', r)
-        bb = [Vector(c) for c in o.bound_box]; lo = [min(p[i] for p in bb) for i in range(3)]; hi = [max(p[i] for p in bb) for i in range(3)]
+        FILM.clear(); size = fn(k)
+        o = k.done(gid + '.body', r); objs = [o]
+        if FILM:                                                    # Klarsichtfolie als eigenes Objekt (AO ohne Folie)
+            kf = Kit(gid + 'f')
+            for bm, bev in FILM: kf(bm, 'lab_film', bev=bev)
+            objs.append(kf.done(gid + '.film', r)); FILM.clear()
+        bb = [o_.matrix_world @ Vector(c) for o_ in objs for c in o_.bound_box]; lo = [min(p[i] for p in bb) for i in range(3)]; hi = [max(p[i] for p in bb) for i in range(3)]
         colx(r, lo[0], hi[0], lo[1], hi[1], max(0, lo[2]), hi[2])
         roots.append(r)
     return roots
@@ -871,7 +916,8 @@ def finish(roots, dist):
     for r in roots:
         ms = [o for o in _desc(r) if o.type == 'MESH' and not o.get('col')]
         for i, o in enumerate(ms):
-            ao(o, keep=ms, dist=dist(r), strength=.55, samples=16)
+            if o.name.endswith('.film'): white_ao(o); continue       # Folie: keine AO/Abnutzung, verdunkelt sonst den Inhalt
+            ao(o, keep=[m for m in ms if not m.name.endswith('.film')], dist=dist(r), strength=.55, samples=16)
             wear(o, bottom=.3 if dist(r) > .1 else .03, seed=i + 3, amount=.15)
 
 def hide_all(roots, keep=None):

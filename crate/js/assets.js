@@ -26,6 +26,7 @@ export function material(src) {
     if (src.transparent || src.opacity < 1 || name === 'glass') { m.transparent = true; m.opacity = Math.min(src.opacity ?? .35, .45); m.depthWrite = false; }
   }
   if (name === 'glass') { m.transparent = true; m.opacity = .3; m.depthWrite = false; m.roughness = .05; m.metalness = 0; m.envMapIntensity = 1.5; }
+  if (name === 'lab_film') { m.transparent = true; m.opacity = .26; m.depthWrite = false; m.roughness = .12; m.metalness = 0; m.envMapIntensity = 1.8; }   // Klarsichtfolie der Drogenpäckchen
   mats.set(name, m); return m;
 }
 export const allMaterials = () => [...mats.values()];
@@ -224,9 +225,8 @@ const LAB_COL = { seeds: 0x6a8f3a, fert: 0x3f7d4a, reag_a: 0x2f6fd0, reag_b: 0x7
 function labFallback(k, groups) {
   const base = k.from || k.ware || k.id.replace(/_p$/, ''), col = LAB_COL[k.id] ?? LAB_COL[base] ?? 0x888888;
   const add = (geo, hex, y) => { const g = toFloat(geo); g.translate(0, y, 0); const m = flatMat('fb_lab_' + hex.toString(16), hex, .6); if (!groups.has(m)) groups.set(m, []); groups.get(m).push(g); };
-  if (k.t === 'd') {   // Tütchen bzw. Döschen, Prime mit Goldband
-    if (base === 'pills') { add(new THREE.CylinderGeometry(k.L / 2, k.L / 2, k.H * .8, 12), 0xf4f1ea, k.H * .4); add(new THREE.CylinderGeometry(k.L / 2 + .003, k.L / 2 + .003, k.H * .2, 12), col, k.H * .9); }
-    else { add(new THREE.BoxGeometry(k.L, k.H, k.D), 0xe8efe8, k.H / 2); add(new THREE.BoxGeometry(k.L * .6, k.H * 1.05, k.D * .6), col, k.H / 2); }
+  if (k.t === 'd') {   // Päckchen (Inhalt in Sortenfarbe), Prime mit Goldband
+    add(new THREE.BoxGeometry(k.L, k.H, k.D), 0xe8efe8, k.H / 2); add(new THREE.BoxGeometry(k.L * .8, k.H * 1.05, k.D * .75), col, k.H / 2);
     if (k.prime) add(new THREE.BoxGeometry(k.L * 1.02, k.H * .3, k.D * .25), 0xe0b040, k.H * .55);
   } else if (k.t === 'b') { add(new THREE.BoxGeometry(k.L, k.H * .4, k.D), 0x9aa0a6, k.H * .2); add(new THREE.BoxGeometry(k.L * .88, k.H * .6, k.D * .85), col, k.H * .7); }
   else if (/reag|fert/.test(k.id)) { add(new THREE.BoxGeometry(k.L, k.H * .85, k.D), col, k.H * .425); add(new THREE.CylinderGeometry(.025, .025, k.H * .15, 10), 0x222222, k.H * .925); }

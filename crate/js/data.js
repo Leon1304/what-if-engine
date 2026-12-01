@@ -94,14 +94,15 @@ export const BATCHES = {
   pills: { name: 'Pink Panther Tray', L: .32, H: .06, D: .24, hand: 1, lvl: 5, ware: 'pills' }, // Pillenschale
 };
 export const BATCH_IDS = Object.keys(BATCHES);
-// Ware (Prime-Varianten = <id>_p): Tütchen / Döschen
+// Ware (Prime-Varianten = <id>_p)
+// Ware = durchsichtige Päckchen 16 × 10 cm (labgoods.glb lab_d_*), je Sorte eigene Form: Haze praller Beutel, Ice Vakuum-Ziegel mit Klebeband, Pills Zipbeutel mit Kopfkarte
 export const WARES = {
-  haze:    { name: 'Green Haze',        L: .1,  H: .02, D: .07, hand: 1, sell: 250, lvl: 4, from: 'haze' },
-  haze_p:  { name: 'Green Haze Prime',  L: .1,  H: .02, D: .07, hand: 1, sell: 375, lvl: 4, from: 'haze', prime: true },
-  ice:     { name: 'Blue Ice',          L: .1,  H: .02, D: .07, hand: 1, sell: 640, lvl: 5, from: 'ice' },
-  ice_p:   { name: 'Blue Ice Prime',    L: .1,  H: .02, D: .07, hand: 1, sell: 960, lvl: 5, from: 'ice', prime: true },
-  pills:   { name: 'Pink Panther',      L: .06, H: .08, D: .06, hand: 1, sell: 320, lvl: 5, from: 'pills' },
-  pills_p: { name: 'Pink Panther Prime', L: .06, H: .08, D: .06, hand: 1, sell: 480, lvl: 5, from: 'pills', prime: true },
+  haze:    { name: 'Green Haze',        L: .16, H: .05, D: .1,  hand: 1, sell: 250, lvl: 4, from: 'haze' },
+  haze_p:  { name: 'Green Haze Prime',  L: .16, H: .05, D: .1,  hand: 1, sell: 375, lvl: 4, from: 'haze', prime: true },
+  ice:     { name: 'Blue Ice',          L: .16, H: .04, D: .1,  hand: 1, sell: 640, lvl: 5, from: 'ice' },
+  ice_p:   { name: 'Blue Ice Prime',    L: .16, H: .04, D: .1,  hand: 1, sell: 960, lvl: 5, from: 'ice', prime: true },
+  pills:   { name: 'Pink Panther',      L: .16, H: .03, D: .1,  hand: 1, sell: 320, lvl: 5, from: 'pills' },
+  pills_p: { name: 'Pink Panther Prime', L: .16, H: .03, D: .1,  hand: 1, sell: 480, lvl: 5, from: 'pills', prime: true },
 };
 export const WARE_IDS = Object.keys(WARES);
 export const LAB_YIELD = 5;          // 1 Zwischenprodukt + 1 Verpackung → 5 Einheiten Ware
