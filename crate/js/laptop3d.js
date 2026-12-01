@@ -1,6 +1,8 @@
 // Laptop im Bild + Klemmbrett.
 // Laptop3D: Beim Öffnen fährt die Kamera weich vor den Büro-Bildschirm (p_desk, Marke m_screen, Props w/h), die Oberfläche
-//   „Caliber OS“ (DOM #laptop aus ui.js) liegt per CSS3DRenderer perspektivisch auf der Bildschirmfläche – Klicks, Regler, Suche wie bisher.
+//   „Caliber OS“ (DOM #laptop aus ui.js) liegt perspektivisch auf der Bildschirmfläche – Klicks, Regler, Suche wie bisher.
+//   Technik: die 4 Bildschirmecken werden projiziert und die Oberfläche per CSS matrix3d (Homographie) genau darauf gelegt –
+//   ein einzelnes 2D-Element ohne preserve-3d/CSS3DRenderer (der wurde nicht in jedem Browser gezeichnet: leerer blauer Bildschirm).
 //   Leichter Bildschirmschein (Punktlicht vor dem Monitor, nur in der Nähe aktiv), dezente Spiegelung/Ränder (CSS), Schließen fährt zurück.
 //   Weit weg vom Schreibtisch: kurze Abblende statt Fahrt durch Wände. Flach (wie bisher) bei: Einstellung laptop3d aus (Standard „niedrig“),
 //   kleinem Fenster, Gabelstapler, automatischen Tests (navigator.webdriver), außer settings.laptop3d === true.
@@ -8,7 +10,6 @@
 // Clipboard: die Auftragskarte (HUD oben rechts) zusätzlich als Klemmbrett an der Lochwand der ersten Werkbank – Canvas-Textur mit
 //   Kunde, Zeilen, Haken, Fortschritt; nach Bezahlung Stempel „BEZAHLT“. Zeichnet nur neu, wenn sich etwas ändert.
 import * as THREE from 'three';
-import { CSS3DRenderer, CSS3DObject } from 'three/addons/renderers/CSS3DRenderer.js';
 import { getLang } from './i18n.js';
 import { kindId } from './assets.js';
 import { lineName } from './interact.js';
@@ -38,11 +39,11 @@ export class Laptop3D {
   init(app) {
     this.app = app; app.laptop3d = this;
     const css = document.createElement('style'); css.id = 'lt3d-css'; css.textContent = CSS; document.head.appendChild(css);
-    this.css = new CSS3DRenderer(); this.el = this.css.domElement; this.el.id = 'lt3d'; this.el.style.display = 'none';
+    this.el = document.createElement('div'); this.el.id = 'lt3d'; this.el.style.display = 'none';
     this.ui = document.getElementById('ui'); this.ui.insertBefore(this.el, this.ui.querySelector('#modal'));
     this.wrap = document.createElement('div'); this.wrap.className = 'lt3d-wrap';
     this.glare = document.createElement('div'); this.glare.className = 'lt3d-glare';
-    this.obj = new CSS3DObject(this.wrap); this.cssScene = new THREE.Scene(); this.cssScene.add(this.obj);
+    Object.assign(this.wrap.style, { position: 'absolute', left: '0', top: '0', transformOrigin: '0 0' }); this.el.appendChild(this.wrap);
     this.fadeEl = Object.assign(document.createElement('div'), { id: 'lt3d-fade' }); document.body.appendChild(this.fadeEl);
     // Bildschirmschein: immer sichtbar (Lichtzahl bleibt gleich → kein Neuübersetzen der Shader, kein Ruckler), Stärke 0 außer beim Arbeiten
     this.glow = new THREE.PointLight('#bcd9ff', 0, 2.4, 2); this.glow.visible = false; app.scene.add(this.glow);   // aus = unsichtbar (sonst kostet es in jedem Shader; three.js cached beide Varianten)
@@ -76,9 +77,7 @@ export class Laptop3D {
     const S = this._screen(), T = this._target(S), t = Math.tan(FOV / 2 * D2R);
     const px = S.h / (2 * T.d * t) * innerHeight, H = Math.round(Math.max(MIN_H, px)), W = Math.round(H * S.w / S.h);
     this.wrap.style.width = W + 'px'; this.wrap.style.height = H + 'px';
-    const s = S.w * .992 / W; this.obj.scale.set(s, s, s);
-    this.obj.position.copy(S.c).addScaledVector(S.n, .0025); this.obj.quaternion.copy(S.q); this.obj.updateMatrixWorld(true);
-    this.css.setSize(innerWidth, innerHeight);
+    this.W = W; this.H = H;
     this.glow.position.copy(S.c).addScaledVector(S.n, .32).addScaledVector(S.u, -.14);
   }
   open() {
@@ -89,8 +88,8 @@ export class Laptop3D {
     const L = document.getElementById('laptop'); if (!L) return false;
     this.active = true; this.ui.classList.add('l3d-on');
     this.wrap.appendChild(L); this.wrap.appendChild(this.glare); L.classList.add('l3d'); L.classList.remove('in');
-    this.el.style.display = ''; this.wrap.classList.remove('closing'); this.obj.visible = true;
-    this._size(); this.wrap.style.opacity = '0'; this.css.render(this.cssScene, cam);   // hängt die Hülle ins DOM (ui.js sucht #laptop unter #ui)
+    this.el.style.display = ''; this.wrap.classList.remove('closing');
+    this._size(); this.wrap.style.opacity = '0'; this._place();
     if (a.interact?.view) a.interact.view.visible = false;
     const S = this._screen(); this.far = cam.position.distanceTo(S.c) > FAR;
     if (this.far) { this.st = 'cut'; this.k = 0; this.home = { p: cam.position.clone(), q: cam.quaternion.clone(), fov: cam.fov }; }
@@ -139,7 +138,7 @@ export class Laptop3D {
     if (this.st === 'cut') {          // abblenden, dann Anflug vom Stuhl aus
       this.k += dt / CUT; this.fadeEl.style.opacity = clamp(this.k, 0, 1).toFixed(3); op = 0;
       if (this.k >= 1) { this.from = this._approach(); this._pose(this.from.p, this.from.q, this.from.fov); this.st = 'in'; this.k = 0; }
-      else { this.css.render(this.cssScene, a.camera); return; }
+      else { this._place(); return; }
     }
     if (this.st === 'in') {
       this.k = Math.min(1, this.k + dt / FLY_IN); const e = ease(this.k);
@@ -160,8 +159,34 @@ export class Laptop3D {
     }
     const ov = op.toFixed(3); if (this.wrap.style.opacity !== ov) this.wrap.style.opacity = ov;
     this.glow.intensity = .85 * this.docked; this.glow.visible = this.glow.intensity > .01;
-    this.css.render(this.cssScene, a.camera);
+    this._place();
   }
+  // Oberfläche (W × H px) auf die projizierten Bildschirmecken legen (Homographie → CSS matrix3d, transform-origin 0 0)
+  _place() {
+    const cam = this.app.camera, S = this._screen(), r = _v2.crossVectors(S.u, S.n).normalize(), hw = S.w * .496, hh = S.h * .496;
+    cam.updateMatrixWorld(); const P = [];
+    for (const [sx, sy] of [[-1, 1], [1, 1], [1, -1], [-1, -1]]) {   // oben links, oben rechts, unten rechts, unten links
+      _v.copy(S.c).addScaledVector(S.n, .0025).addScaledVector(r, sx * hw).addScaledVector(S.u, sy * hh);
+      const d = _v.clone().applyMatrix4(cam.matrixWorldInverse); if (d.z > -.02) { this.wrap.style.visibility = 'hidden'; return; }   // Ecke hinter der Kamera (Anflug)
+      _v.project(cam); P.push([(_v.x + 1) / 2 * innerWidth, (1 - _v.y) / 2 * innerHeight]);
+    }
+    const m = homography(this.W || 1, this.H || 1, P); if (!m) { this.wrap.style.visibility = 'hidden'; return; }
+    this.wrap.style.visibility = ''; if (this.wrap.style.transform !== m) this.wrap.style.transform = m;
+  }
+}
+
+// Rechteck (0,0)–(w,h) → Viereck P (4 Punkte, im Uhrzeigersinn ab oben links) als CSS matrix3d; null bei entarteten Punkten
+function homography(w, h, P) {
+  const src = [[0, 0], [w, 0], [w, h], [0, h]], A = [], b = [];
+  for (let i = 0; i < 4; i++) { const [x, y] = src[i], [u, v] = P[i]; A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u); A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v); }
+  for (let c = 0; c < 8; c++) {   // Gauß mit Pivotsuche
+    let p = c; for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    if (Math.abs(A[p][c]) < 1e-12) return null;
+    [A[c], A[p]] = [A[p], A[c]]; [b[c], b[p]] = [b[p], b[c]];
+    for (let r = 0; r < 8; r++) if (r !== c) { const f = A[r][c] / A[c][c]; for (let k = c; k < 8; k++) A[r][k] -= f * A[c][k]; b[r] -= f * b[c]; }
+  }
+  const H = b.map((v, i) => v / A[i][i]), f = n => +n.toFixed(9);
+  return `matrix3d(${f(H[0])},${f(H[3])},0,${f(H[6])},${f(H[1])},${f(H[4])},0,${f(H[7])},0,0,1,0,${f(H[2])},${f(H[5])},0,1)`;
 }
 
 // =====================================================================

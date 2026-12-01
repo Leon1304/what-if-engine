@@ -277,7 +277,7 @@ export class Hands {
   // ---------- pro Bild ----------
   frame(dt) {
     const app = this.app, ia = app.interact, cam = app.camera, p = app.player; if (!ia || !p || this.frozen) return;
-    const ui = app.ui?.mode, show = !!app.gfx('hands') && !p.ride && !app.cine?.run && (ui === 'laptop' || (ia.view.visible && (ui === 'play' || (ui === 'pause' && app.started))));
+    const ui = app.ui?.mode, show = !!app.gfx('hands') && !p.ride && !app.cine?.run && ui !== 'laptop' && ia.view.visible && (ui === 'play' || (ui === 'pause' && app.started));   // am Laptop keine Hände (eigene Projektion passt nicht zur Andock-Kamera → schwebten über dem Bildschirm)
     if (this.inspecting && (ui !== 'play' || !ia.hand.length || ia.carry)) this.exit();
     // eigene Projektion (Seitenverhältnis/Nahebene der Kamera)
     { const top = cam.near * Math.tan(THREE.MathUtils.DEG2RAD * .5 * Math.min(cam.fov, this.hfov)), w = top * cam.aspect; U.uHandProj.value.makePerspective(-w, w, top, -top, cam.near, cam.far);
