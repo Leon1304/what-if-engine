@@ -1,7 +1,7 @@
 // Klänge rein synthetisch (WebAudio, keine Dateien): Effekte, Hallen-Ambiente, prozedurale Lo-Fi-Musik.
 // Schnittstelle: new Audio() · play(name, opt) · setVolume(sfx, music) · mood('menu'|'play') · unlock()
 // AudioContext entsteht erst nach dem ersten Klick/Tastendruck (Browser-Regel). Mehrfach-Abspielen je Klang begrenzt (LIMIT).
-const LIMIT = { steam: 2, buzz: 2, flap: 3, coo: 2, passby: 2, rattle: 6, step: 2, shot: 4, click: 6, clack: 4, pick: 5, put: 5, truck: 1, bell: 2, cash: 2, level: 1, upgrade: 1, beep: 1, hydraulic: 2, cart: 2, forklift_engine: 1 };
+const LIMIT = { steam: 2, buzz: 2, flap: 3, coo: 2, passby: 2, rattle: 6, step: 2, shot: 4, click: 6, clack: 4, pick: 5, put: 5, truck: 1, bell: 2, cash: 2, level: 1, upgrade: 1, beep: 1, hydraulic: 2, cart: 2, forklift_engine: 1, siren: 2, bubble: 2, hiss: 2, till: 2, shopbell: 1, water: 2, secret_door: 1 };
 const mtof = m => 440 * 2 ** ((m - 69) / 12);
 
 export class Audio {
@@ -294,6 +294,53 @@ export class Audio {
     const f0 = 360 + Math.random() * 60;
     [[0, .32, 1], [.38, .22, .96], [.66, .5, .9]].forEach(([d, l, k]) => { this._osc(lp, 'sine', f0 * k * 1.05, t + d, l, { gain: .5, f2: f0 * k * .9, a: .05 }); this._osc(lp, 'triangle', f0 * k * 2.02, t + d, l * .8, { gain: .06, a: .05 }); });
     return 1.3;
+  }
+  // ---------- Labor, Laden, Polizei (lab.js, shop.js, police.js) ----------
+  s_bubble(t, o) {   // Reaktor blubbert: einzelne aufsteigende Blasen
+    const b = this._bus(.3 * (o.vol ?? .6), .25);
+    for (let i = 0; i < 4; i++) { const d = t + i * .07 + Math.random() * .05, f = 220 + Math.random() * 260; this._osc(b, 'sine', f, d, .08, { gain: .25, f2: f * 2.2 }); }
+    return .45;
+  }
+  s_hiss(t, o) {   // Überdruckventil zischt
+    const b = this._bus(.4 * (o.vol ?? 1), .3); this._nz(b, t, 1.1, { type: 'highpass', f: 2600, f2: 5200, gain: .55, a: .03 }); this._nz(b, t, .6, { f: 900, q: .7, gain: .15 }); return 1.2;
+  }
+  s_valve(t, o) {   // Handrad/Ventil quietscht kurz
+    const b = this._bus(.35 * (o.vol ?? .8), .15); this._metal(b, t, 520 + Math.random() * 120, .2, .1); this._nz(b, t, .16, { f: 3000, q: 3, gain: .2 }); return .25;
+  }
+  s_pill_press(t) {   // Pillenpresse: Hebel, harter Schlag, Ausstoß
+    const b = this._bus(.55, .25);
+    this._nz(b, t, .05, { f: 2500, q: 2, gain: .3 }); this._osc(b, 'sine', 160, t + .04, .16, { gain: .7, f2: 60 }); this._metal(b, t + .05, 880, .2, .12);
+    this._nz(b, t + .2, .12, { type: 'highpass', f: 3000, gain: .2 }); return .4;
+  }
+  s_water(t) {   // Gießen: Plätschern
+    const b = this._bus(.35, .2);
+    for (let i = 0; i < 10; i++) { const d = t + i * .05 + Math.random() * .04; this._osc(b, 'sine', 600 + Math.random() * 900, d, .05, { gain: .12, f2: 1500 + Math.random() * 600 }); }
+    this._nz(b, t, .6, { f: 1400, q: .8, gain: .12, a: .05 }); return .7;
+  }
+  s_till(t) {   // Ladenkasse: Tasten, Glocke, Schublade
+    const b = this._bus(.5, .25);
+    for (let i = 0; i < 3; i++) this._nz(b, t + i * .06, .03, { f: 3000, q: 2, gain: .3 });
+    this._metal(b, t + .22, 2350, .9, .22, [1, 2.4, 3.9]); this._nz(b, t + .3, .25, { type: 'lowpass', f: 900, gain: .4, a: .02 }); this._osc(b, 'sine', 120, t + .48, .12, { gain: .4, f2: 70 });
+    return 1.2;
+  }
+  s_shopbell(t) {   // Türklingel/Kamera-Hinweis: Ding-Dong
+    const b = this._bus(.45, .4);
+    for (const [d, f] of [[0, 1319], [.32, 1047]]) { this._osc(b, 'sine', f, t + d, .9, { gain: .3 }); this._osc(b, 'sine', f * 2, t + d, .4, { gain: .06 }); }
+    return 1.4;
+  }
+  s_siren(t, o) {   // Polizeisirene (auf- und abschwellend)
+    const c = this.ctx, b = this._bus(.28 * (o.vol ?? 1), .35), osc = c.createOscillator(), g = c.createGain();
+    osc.type = 'sawtooth'; osc.frequency.setValueAtTime(650, t);
+    for (let i = 0; i < 2; i++) { osc.frequency.linearRampToValueAtTime(1150, t + i * .9 + .45); osc.frequency.linearRampToValueAtTime(650, t + i * .9 + .9); }
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = o.vol != null && o.vol < .4 ? 1400 : 3000;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.18, t + .1); g.gain.setValueAtTime(.18, t + 1.7); g.gain.linearRampToValueAtTime(0, t + 1.85);
+    osc.connect(lp); lp.connect(g); g.connect(b); osc.start(t); osc.stop(t + 1.9); return 1.9;
+  }
+  s_secret_door(t, o) {   // schwere Regal-Geheimtür: Riegel, Knarren, Rollen
+    const b = this._bus(.5 * (o.vol ?? 1), .35);
+    this._metal(b, t, 300, .25, .15); this._osc(b, 'sawtooth', 95, t + .08, .7, { gain: .06, f2: 70, curve: 'lin' });
+    this._nz(b, t + .1, .8, { type: 'lowpass', f: 500, f2: 250, gain: .35, a: .1, brown: true }); this._nz(b, t + .15, .5, { f: 1800, q: 6, gain: .05 });
+    return 1;
   }
   s_passby(t, o) {   // Lkw fährt auf der Straße vorbei: Anschwellen und Abklingen
     const b = this._bus(.4 * (o.vol ?? 1), .2, o.pan || 0), c = this.ctx, g = c.createGain(); g.connect(b);

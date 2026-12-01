@@ -3,6 +3,8 @@ import { Economy, linesFit, kitCost, fitsCrateOne } from '../js/economy.js';
 import {
   WEAPONS, MODS, AMMO, CLIENTS, REGIONS, LEVELS, UPGRADES, UPGRADE_IDS, UPGRADE_CATS, ZONES, STAFF, STAFF_IDS, needsOf, ALL_KEYS, kindOf, fitsMod, valueOf,
   TRUCK_EVENTS, TURBO_FACTOR, FAIL_XP, START_MONEY, OFFER_COUNT, OFFER_REFRESH, OFFER_LIFE, DELIVERY_DELAY, TRUCK_FUEL, SAVE_VERSION, HAND_CAP,
+  INGREDIENTS, INGREDIENT_IDS, BATCHES, BATCH_IDS, WARES, WARE_IDS, LAB_RECIPES, LAB_STATIONS, LAB_YIELD, PRIME_Q, SHOP, HEAT, RENT, POWER, COST_EVERY,
+  footprint, todAt, hourAt, DAY, CRATE_IN,
 } from '../js/data.js';
 
 let fail = 0;
@@ -28,7 +30,7 @@ const xpFor = lvl => LEVELS[lvl - 1];
   ok(linesFit(t.lines), 'Tutorial passt in die Kiste');
   ok(JSON.stringify(Economy.fresh(1).offers[0].lines) === JSON.stringify(Economy.fresh(999).offers[0].lines), 'Tutorial unabhängig vom Seed');
   const sl = e.shopList();
-  ok(sl.length === ALL_KEYS.length && sl.find(x => x.key === 'w:falcon').locked && !sl.find(x => x.key === 'k:kestrel').locked && sl.find(x => x.key === 'k:kestrel').price === WEAPONS.kestrel.kit, 'shopList: Preise, gesperrt nach Stufe');
+  ok(sl.length === ALL_KEYS.filter(k => kindOf(k).buyable).length && sl.every(x => x.cat === x.key[0]) && !sl.some(x => /^[bd]:/.test(x.key)) && sl.find(x => x.key === 'i:seeds').locked && sl.find(x => x.key === 'w:falcon').locked && !sl.find(x => x.key === 'k:kestrel').locked && sl.find(x => x.key === 'k:kestrel').price === WEAPONS.kestrel.kit, 'shopList: Preise, gesperrt nach Stufe');
   ok(e.unlocked('k:kestrel') && !e.unlocked('k:falcon') && !e.unlocked('m:holo') && e.unlocked('a:a9') && !e.unlocked('a:a50') && !e.unlocked('x:nix'), 'unlocked nach Stufe (Bausatz = Stufe der Waffe)');
 }
 
@@ -177,13 +179,18 @@ const xpFor = lvl => LEVELS[lvl - 1];
 {
   const SPEC = ['z_racks', 'rack3', 'rack4', 'rack5', 'rack6', 'z_workshop', 'bench2', 'z_dock2', 'pack2', 'truck2', 'z_dock3', 'pack3', 'truck3', 'z_showroom', 'wall2', 'neon',
     'z_range', 'range', 'hall2', ...[1, 2, 3, 4, 5, 6, 7, 8].map(i => 'hrack' + i), 'gallery', 'carry1', 'carry2', 'carry3', 'cart', 'jack', 'forklift', 'express', 'driver', 'air', 'modjig',
-    'belt', 'sorter', 'assembler', 'modbot', 'packbot', 'loader', 'sw_dispatch', 'sw_reorder', 'sw_accept', 'bigtruck', 'heavytruck', 'turbo', 'armor', 'insurance'];
-  ok(SPEC.every(id => UPGRADES[id]) && UPGRADE_IDS.length === SPEC.length, 'Alle Ausbauten aus AUSBAU.md vorhanden (' + UPGRADE_IDS.length + ')');
+    'belt', 'sorter', 'assembler', 'modbot', 'packbot', 'loader', 'sw_dispatch', 'sw_reorder', 'sw_accept', 'bigtruck', 'heavytruck', 'turbo', 'armor', 'insurance',
+    'z_lab', 'growbox1', 'growbox2', 'dryrack', 'packtable', 'stash', 'reactor', 'press', 'lawyer', 'shop', 'shop_neon', 'shop_case', 'shop_cam'];
+  ok(SPEC.every(id => UPGRADES[id]) && UPGRADE_IDS.length === SPEC.length, 'Alle Ausbauten aus AUSBAU.md + LABOR.md vorhanden (' + UPGRADE_IDS.length + ')');
+  const LAB_SPEC = { z_lab: [20000, 5], growbox1: [3000, 5], growbox2: [3000, 5], dryrack: [1500, 5], reactor: [12000, 5], press: [8000, 5], packtable: [2000, 5], stash: [6000, 5], lawyer: [8000, 5],
+    shop: [15000, 3], shop_neon: [1200, 3], shop_case: [3500, 4], shop_cam: [2500, 4] };
+  ok(Object.entries(LAB_SPEC).every(([id, [c, l]]) => UPGRADES[id].cost === c && UPGRADES[id].lvl === l), 'Labor/Laden: Kosten + Stufen wie LABOR.md');
+  ok(['growbox1', 'dryrack', 'reactor', 'press', 'packtable', 'stash'].every(id => UPGRADES[id].cat === 'lab' && needsOf(id).includes('z_lab')) && ['shop_neon', 'shop_case', 'shop_cam'].every(id => UPGRADES[id].cat === 'shop' && needsOf(id).includes('shop')), 'Labor braucht z_lab, Laden-Teile brauchen shop');
   ok(UPGRADE_IDS.every(id => UPGRADE_CATS.includes(UPGRADES[id].cat) && UPGRADES[id].cost > 0 && UPGRADES[id].lvl >= 1), 'Ausbauten: cat/cost/lvl gültig');
   ok(UPGRADE_IDS.every(id => needsOf(id).every(n => UPGRADES[n] && UPGRADES[n].lvl <= UPGRADES[id].lvl)), 'Voraussetzungen existieren, nie höhere Stufe');
   const depth = (id, seen = new Set()) => { if (seen.has(id)) return Infinity; seen.add(id); return 1 + Math.max(0, ...needsOf(id).map(n => depth(n, new Set(seen)))); };
   ok(UPGRADE_IDS.every(id => Number.isFinite(depth(id))), 'Voraussetzungen ohne Kreis');
-  ok(ZONES.every(z => UPGRADES[z]?.cat === 'hall') && STAFF_IDS.join() === 'stocker,fitter,packer,trucker', 'Zonen + Personal-ids');
+  ok(ZONES.every(z => UPGRADES[z]?.cat === 'hall') && STAFF_IDS.join() === 'stocker,fitter,packer,trucker,clerk' && STAFF.clerk.hire === 3500 && STAFF.clerk.wage === 40 && STAFF.clerk.need === 'shop', 'Zonen + Personal-ids (clerk braucht shop)');
   const e = new Economy(Economy.fresh(9));
   ok(e.buyUpgrade('rack4').err === 'level' && e.buyUpgrade('nope').err === 'unknown', 'Upgrade: Stufe/unbekannt');
   ok(e.buyUpgrade('rack3').err === 'need' && !e.zone('racks'), 'rack3 braucht z_racks');
@@ -231,7 +238,7 @@ const xpFor = lvl => LEVELS[lvl - 1];
   ok(e.hire('stocker').ok && e.S.money === m0 - STAFF.stocker.hire && e.staffCount('stocker') === 1 && e.hire('stocker').err === 'owned', 'Lagerist eingestellt, nur einer');
   ok(e.hire('fitter').err === 'level', 'Monteur ab Stufe 4');
   const st = e.staff().find(x => x.role === 'stocker');
-  ok(e.staff().length === 4 && st.n === 1 && st.wage === STAFF.stocker.wage && st.active && e.wagePerMin() === 30 && e.staffActive() && e.staffActive('stocker') && !e.staffActive('packer'), 'staff(): Liste mit Lohn');
+  ok(e.staff().length === STAFF_IDS.length && st.n === 1 && st.wage === STAFF.stocker.wage && st.active && e.wagePerMin() === 30 && e.staffActive() && e.staffActive('stocker') && !e.staffActive('packer'), 'staff(): Liste mit Lohn');
   let ev = e.update(59.5);
   ok(!ev.some(x => x.type === 'wage'), 'Kein Lohn vor voller Minute');
   ev = e.update(.5);
@@ -422,7 +429,7 @@ function rollUntil(e, id, kind) {
   old.v = 1; old.xp = xpFor(4);
   old.upgrades = { rack3: true, rack4: true, carry1: true, carry2: true, pack2: true, truck2: true, neon: true, express: true };
   const m = new Economy(clone(old));
-  ok(m.S.v === SAVE_VERSION && SAVE_VERSION === 2, 'v1 → v2');
+  ok(m.S.v === SAVE_VERSION && SAVE_VERSION === 3, 'v1 → v3');
   ok(m.has('z_racks') && m.has('z_dock2') && m.has('z_showroom') && !m.has('z_workshop') && !m.has('z_dock3') && m.rackCount() === 4 && m.handCap() === 16, 'v1: Zonen ergänzt, Tragen nicht schlechter');
   ok(m.S.trucks.length === 2 && m.S.trucks[0].delay === 0 && m.S.trucks[0].ev === null && JSON.stringify(m.rules()) === JSON.stringify({ autoDispatch: { on: false, wait: 60 }, reorder: {}, accept: { on: false, minPay: 0, maxDist: 999, clients: [] }, insure: false }), 'v1: Lkw/Regeln aufgefüllt');
   ok(JSON.stringify(m.labels()) === '{}' && m.staff().every(s => s.n === 0) && m.S.stats.wages === 0 && m.perMinute() === 0, 'v1: Etiketten/Personal/Statistik');
@@ -430,6 +437,221 @@ function rollUntil(e, id, kind) {
   ok(ev.some(x => x.type === 'truckArrived' && x.pay === t.pay) && ev.some(x => x.type === 'truckBack') && Number.isFinite(m.S.money), 'v1: Lkw unterwegs kommt an');
   const v2 = new Economy(clone(m.S)); v2.S.upgrades.bench2 = true; const v2b = new Economy(clone(v2.S));
   ok(!v2b.has('z_workshop') && v2b.benchCount() === 2, 'v2-Stand wird nicht erneut aufgefüllt');
+}
+
+// ---------- Labor-Waren (LABOR.md Abschnitt 1) ----------
+{
+  const SPEC_I = ['seeds', 'fert', 'reag_a', 'reag_b', 'cat', 'base', 'dye', 'bags'], SPEC_B = ['haze', 'ice', 'pills'], SPEC_D = ['haze', 'haze_p', 'ice', 'ice_p', 'pills', 'pills_p'];
+  ok(INGREDIENT_IDS.join() === SPEC_I.join() && BATCH_IDS.join() === SPEC_B.join() && WARE_IDS.join() === SPEC_D.join(), 'Labor-Waren: ids wie LABOR.md');
+  const LK = ALL_KEYS.filter(k => /^[ibd]:/.test(k));
+  ok(LK.length === 17 && LK.every(k => ALL_KEYS.includes(k)), 'ALL_KEYS enthält i:/b:/d: (' + LK.length + ')');
+  ok(LK.every(k => { const x = kindOf(k); return x.t === k[0] && x.lab && x.L > 0 && x.H > 0 && x.D > 0 && x.rest === 'flat' && Number.isInteger(x.hand) && x.hand >= 1 && x.buy > 0 && x.lvl >= 4; }), 'kindOf: Maße, hand, Preis, Stufe');
+  ok(LK.every(k => fitsCrateOne(k)) && LK.every(k => { const f = footprint(k), x = kindOf(k); return f.fx === x.L && f.fz === x.D && f.fh === x.H; }), 'footprint liegend + passt in die Kiste');
+  ok(LK.every(k => kindOf(k).buyable === (k[0] === 'i')), 'nur Zutaten bestellbar');
+  ok(['d:haze', 'd:ice', 'd:pills'].every(k => footprint(k).fx * footprint(k).fz * footprint(k).fh < .001) && ['i:fert', 'i:reag_a', 'i:base'].every(k => kindOf(k).hand >= 2), 'Tütchen/Döschen klein, Kanister/Säcke schwerer');
+  ok(WARE_IDS.every(w => valueOf('d:' + w) === WARES[w].sell && kindOf('d:' + w).buy < WARES[w].sell), 'valueOf(d:) = Grundpreis > Herstellkosten');
+  ok(['haze', 'ice', 'pills'].every(w => WARES[w + '_p'].sell > WARES[w].sell && kindOf('d:' + w + '_p').prime && !kindOf('d:' + w).prime), 'Prime teurer als Standard');
+  ok(kindOf('b:ice').buy === INGREDIENTS.reag_a.buy + INGREDIENTS.reag_b.buy + INGREDIENTS.cat.buy && kindOf('d:ice').buy === Math.round((kindOf('b:ice').buy + INGREDIENTS.bags.buy) / LAB_YIELD), 'Herstellkosten aus Rezept');
+  const e = new Economy(Economy.fresh(501));
+  e.S.xp = xpFor(5);
+  ok(!e.unlocked('i:seeds') && !e.unlocked('d:ice') && !e.unlocked('b:haze'), 'ohne z_lab gesperrt');
+  e.S.upgrades.z_lab = true;
+  ok(e.unlocked('i:seeds') && e.unlocked('d:ice_p') && e.unlocked('b:pills'), 'mit z_lab + Stufe 5 frei');
+  e.S.xp = xpFor(4);
+  ok(e.unlocked('i:seeds') && e.unlocked('d:haze') && !e.unlocked('i:reag_a') && !e.unlocked('d:ice'), 'Stufe 4: nur Haze-Kette');
+  ok(e.order({ 'b:ice': 1 }).err === 'notforsale' && e.order({ 'd:haze': 1 }).err === 'notforsale' && Number.isNaN(e.price('d:haze')) && e.order({ 'i:reag_a': 1 }).err === 'locked', 'b:/d: nicht bestellbar, Zutaten nach Stufe');
+  const m0 = e.S.money, r = e.order({ 'i:seeds': 2, 'i:bags': 20 });
+  ok(r.ok && r.order.total === 2 * INGREDIENTS.seeds.buy + Math.round(20 * INGREDIENTS.bags.buy * .92) && e.S.money === m0 - r.order.total, 'Zutaten: Bestellung mit Mengenrabatt');
+  ok(e.update(DELIVERY_DELAY[0] + .1).some(x => x.type === 'delivery' && x.order.id === r.order.id), 'Zutaten: gleicher Lieferweg');
+  ok(e.setLabel('lab_rack_1:slot_0_0', 'd:ice_p').ok && e.setLabel('lab_rack_1:slot_0_1', 'b:haze').ok, 'Etiketten für Labor-Ware');
+  e.S.upgrades.sw_reorder = true;
+  ok(e.setRule('reorder', { 'd:haze': 5 }).err === 'unknown' && e.setRule('reorder', { 'i:bags': 10 }).ok, 'Nachbestellen nur für bestellbare Ware');
+}
+
+// ---------- Laborrezepte ----------
+{
+  const e = new Economy(Economy.fresh(502));
+  ok(LAB_STATIONS.join() === 'growbox,dryrack,reactor,press,packtable', 'Stationen');
+  ok(LAB_STATIONS.every(st => { const r = e.labRecipe(st); return r && r.dur > 0 && Object.keys(r.in).every(k => k === 'b:*' || (ALL_KEYS.includes(k) && k[0] === 'i')); }), 'Rezepte: Eingaben gültig, Dauer > 0');
+  const rc = e.labRecipe('reactor'); rc.in['i:cat'] = 99;
+  ok(LAB_RECIPES.reactor.in['i:cat'] === 1 && e.labRecipe('nix') === null, 'labRecipe liefert Kopie / null');
+  ok(e.labResult('growbox', .5) === 'b:haze' && e.labResult('dryrack', .9) === 'b:haze' && e.labResult('reactor', .2) === 'b:ice' && e.labResult('press', 1) === 'b:pills', 'labResult: Zwischenprodukte');
+  ok(e.labResult('packtable', .79, 'b:ice') === 'd:ice' && e.labResult('packtable', PRIME_Q, 'b:ice') === 'd:ice_p' && e.labResult('packtable', .95, 'b:pills') === 'd:pills_p' && e.labResult('packtable', .1, 'b:haze') === 'd:haze', 'Prime ab Qualität 0,8');
+  ok(e.labResult('packtable', .9) === null && e.labResult('packtable', .9, 'd:ice') === null && e.labResult('nix', 1) === null, 'labResult: Fehlerfälle');
+  ok(e.packYield() === 5 && LAB_YIELD === 5 && LAB_RECIPES.packtable.yield === 5, 'packYield 5');
+  const h0 = e.heat(), n = e.noteLab('reactor');
+  ok(n.ok && near(e.heat(), h0 + HEAT.lab.reactor) && e.S.stats.labBatches === 1 && e.noteLab('nix').err === 'unknown', 'noteLab: Hitze + Statistik');
+}
+
+// ---------- Hinterhofladen ----------
+{
+  const e = new Economy(Economy.fresh(503));
+  e.S.xp = xpFor(5); e.S.money = 50000;
+  ok(e.customerRate({ stockKinds: ['a:a9'] }) === 0 && e.sell('a:a9', 1).err === 'shop' && !e.shopOpen(), 'ohne Laden: keine Kundschaft, kein Verkauf');
+  ok(e.buyUpgrade('shop').ok && e.shopOpen(), 'Laden gekauft');
+  ok(e.shopSellable('w:vexp9') && e.shopSellable('w:hornet') && !e.shopSellable('w:kestrel') && !e.shopSellable('k:vexp9') && e.shopSellable('a:a9') && e.shopSellable('d:ice') && !e.shopSellable('i:bags') && !e.shopSellable('b:ice'), 'shopSellable: Pistolen, MP, Munition, Labor-Ware');
+  ok(!e.shopKinds().some(k => k[0] === 'd') && e.shopKinds().includes('w:vexp9'), 'shopKinds ohne Labor: keine Drogen');
+  e.S.upgrades.z_lab = true;
+  ok(e.shopKinds().includes('d:ice_p'), 'shopKinds mit Labor');
+  ok(e.shopPrice('d:ice') === WARES.ice.sell && e.shopPrice('w:vexp9') === valueOf('w:vexp9') && Number.isNaN(e.shopPrice('k:vexp9')), 'shopPrice = Grundpreis');
+  ok(e.setShopPrice('d:ice', 1.23).f === 1.25 && e.shopPrice('d:ice') === Math.round(WARES.ice.sell * 1.25) && e.setShopPrice('d:ice', 9).f === 1.5 && e.setShopPrice('d:ice', .1).f === .7 && e.setShopPrice('d:ice', 'x').err === 'value' && e.setShopPrice('k:x', 1).err === 'unknown', 'setShopPrice: Raster 0,05, Grenzen 0,7–1,5');
+  ok(e.setShopPrice('d:ice', 1).ok && !('d:ice' in e.S.shop.prices) && e.shopFactor('d:ice') === 1, 'Faktor 1 = Standard');
+  const stock = ['d:ice', 'd:haze', 'a:a9', 'w:vexp9'], base = e.customerRate({ hour: 14, neon: false, stockKinds: stock });
+  ok(base > 0 && e.customerRate({ hour: 14, neon: false, stockKinds: [] }) < base * .5, 'Kundschaft: Sortiment zählt');
+  ok(e.customerRate({ hour: 19, neon: false, stockKinds: stock }) > base * 1.3 && e.customerRate({ hour: 8, neon: false, stockKinds: stock }) < base, 'abends mehr, morgens weniger');
+  ok(near(e.customerRate({ hour: 14, neon: true, stockKinds: stock }), base * SHOP.neon), 'Leuchtschild ×1,35');
+  ok(e.customerRate({ hour: 14, neon: false, stockKinds: stock.slice(0, 2), quality: 1 }) > e.customerRate({ hour: 14, neon: false, stockKinds: stock.slice(0, 2), quality: 0 }), 'Qualität zählt');
+  for (const k of stock) e.setShopPrice(k, 1.4);
+  ok(e.customerRate({ hour: 14, neon: false, stockKinds: stock }) < base * .6, 'hohe Preise → weniger Kundschaft');
+  for (const k of stock) e.setShopPrice(k, 1);
+  const a = new Economy(clone(e.S)), b = new Economy(clone(e.S));
+  const ca = Array.from({ length: 40 }, () => a.rollCustomer({ stockKinds: stock })), cb = Array.from({ length: 40 }, () => b.rollCustomer({ stockKinds: stock }));
+  ok(JSON.stringify(ca) === JSON.stringify(cb), 'rollCustomer deterministisch (Seed)');
+  ok(ca.every(c => e.shopKinds().includes(c.want) && c.qty >= 1 && c.qty <= 3 && (c.want[0] !== 'w' || c.qty === 1) && c.patience >= 35 && c.patience <= 90 && c.sens >= .5 && c.sens <= 1.5 && c.maxF >= .95 && c.maxF <= 1.55), 'Kunde: Wunsch, Menge 1–3, Geduld, Empfindlichkeit');
+  ok(ca.filter(c => stock.includes(c.want)).length >= 28 && ca.some(c => c.want[0] === 'd') && new Set(ca.map(c => c.id)).size === 40, 'Wunsch meist aus dem Sortiment');
+  const m0 = e.S.money, r0 = e.streetRep(), h0 = e.heat(), s = e.sell('d:ice', 2);
+  ok(s.ok && s.revenue === 2 * WARES.ice.sell && e.S.money === m0 + 2 * WARES.ice.sell && e.S.log.at(-1).why === 'shop' && e.streetRep() > r0 && near(e.heat(), h0 + 2 * HEAT.sell.d) && e.S.shop.sales === 2 && e.S.stats.drugsSold === 2, 'Verkauf: Geld, Straßenruf, Hitze');
+  const h1 = e.heat(); e.sell('a:a9', 3);
+  ok(e.heat() - h1 < 2 * HEAT.sell.d && e.S.stats.drugsSold === 2, 'Munition: kaum Hitze');
+  e.setShopPrice('d:ice', 1.5);
+  const picky = { want: 'd:ice', qty: 1, maxF: 1.2 }, m1 = e.S.money, r1 = e.streetRep(), ref = e.sell('d:ice', 1, null, picky);
+  ok(!ref.ok && ref.refused && ref.err === 'price' && e.S.money === m1 && e.streetRep() < r1 && e.S.stats.shopRefused === 1, 'zu teuer → Ablehnung');
+  ok(e.sell('d:ice', 1, null, { maxF: 1.5 }).ok && e.sell('d:ice', 0).err === 'value' && e.sell('k:vexp9', 1).err === 'unknown', 'Preisgrenze genau / Fehlerfälle');
+  const r2 = e.streetRep(); e.shopMissed();
+  ok(e.streetRep() === r2 - SHOP.repMiss && e.S.stats.shopMissed === 1, 'verpasster Kunde: Straßenruf sinkt');
+  e.S.shop.streetRep = 99.9; e.sell('d:ice', 3, 1);
+  ok(e.streetRep() === 100, 'Straßenruf ≤ 100');
+  ok(e.hire('clerk').ok && e.staffCount('clerk') === 1, 'Verkäufer einstellbar (braucht shop)');
+  const f = new Economy(Economy.fresh(504)); f.S.xp = xpFor(4);
+  ok(f.hire('clerk').err === 'need', 'Verkäufer ohne Laden: need');
+}
+
+// ---------- Hitze / Razzia / Bestechung ----------
+{
+  const e = new Economy(Economy.fresh(505));
+  e.S.heat = 50; e.update(60);
+  ok(near(e.heat(), 50 - HEAT.decay), 'Hitze sinkt mit der Zeit (' + HEAT.decay + '/min)');
+  e.update(3600);
+  ok(e.heat() === 0, 'Hitze ≥ 0');
+  e.S.heat = 69; let ev = e.update(.1);
+  ok(!ev.some(x => x.type === 'heatWarn'), 'unter 70 keine Warnung');
+  e.S.heat = 75; ev = e.update(.1);
+  ok(ev.filter(x => x.type === 'heatWarn').length === 1 && e.update(1).every(x => x.type !== 'heatWarn'), 'Warnung ab 70 einmal');
+  e.S.heat = 80; ev = e.update(600);
+  ok(!ev.some(x => x.type === 'raid') && e.S.patrolAt === null, 'unter 90 keine Razzia');
+  // Razzia: Bußgeld 10 %, Hitze danach 35
+  const rr = new Economy(Economy.fresh(506)); rr.S.money = 100000; rr.S.heat = 100;
+  ev = rr.update(600);
+  const raid = ev.find(x => x.type === 'raid');
+  ok(raid && raid.fine === 10000 && rr.S.money === 90000 && rr.S.stats.raids === 1 && rr.S.log.some(l => l.why === 'fine' && l.n === -10000), 'Razzia ab 90: Bußgeld 10 % (' + (raid?.at ?? '-') + ' s)');
+  ok(raid && raid.at % HEAT.tick === 0 && rr.heat() < HEAT.raid && rr.S.raid.at === raid.at && !rr.S.raid.done, 'Razzia an Streifen-Takt, Hitze danach gesenkt');
+  ok(rr.raidDone(4200).ok && rr.S.stats.seized === 4200 && rr.raidDone(1).err === 'none', 'raidDone meldet Beschlagnahme einmal');
+  const L = new Economy(Economy.fresh(506)); L.S.money = 100000; L.S.heat = 100; L.S.upgrades.lawyer = true;
+  ok(L.update(600).find(x => x.type === 'raid').fine === 5000, 'Anwalt halbiert das Bußgeld');
+  // Häufigkeit über viele Seeds, Schrittweite egal
+  let n = 0, first = [];
+  for (let sd = 0; sd < 200; sd++) { const x = new Economy(Economy.fresh(sd)); x.S.heat = 95; const r = x.update(HEAT.tick + .01).find(y => y.type === 'raid'); if (r) n++; }
+  const p = HEAT.raidP + HEAT.raidPPer * (95 - HEAT.decay * HEAT.tick / 60 - 90);
+  ok(Math.abs(n / 200 - p) < .1, `Razzia-Chance je Streife ≈ ${(p * 100).toFixed(0)} % (${(n / 2).toFixed(0)} %)`);
+  const g1 = new Economy(Economy.fresh(77)), g2 = new Economy(Economy.fresh(77));
+  for (const g of [g1, g2]) { g.S.heat = 100; g.S.money = 5e4; }
+  const e1 = g1.update(200).filter(x => x.type === 'raid'), e2 = []; for (let i = 0; i < 800; i++) e2.push(...g2.update(.25).filter(x => x.type === 'raid'));
+  ok(JSON.stringify(e1) === JSON.stringify(e2) && near(g1.heat(), g2.heat(), 1e-6) && g1.S.money === g2.S.money, 'Razzia: Schrittweite egal');
+  // Bestechung
+  const bb = new Economy(Economy.fresh(507)); bb.S.money = 20000; bb.S.heat = 80;
+  const cost = bb.bribeCost();
+  ok(cost === Math.round((HEAT.bribe.base + HEAT.bribe.pct * 20000) / 100) * 100, 'bribeCost: Sockel + 1 % des Geldes');
+  const br = bb.bribe();
+  ok(br.ok && br.cost === cost && near(bb.heat(), 50) && bb.S.money === 20000 - cost && bb.S.stats.bribes === cost && bb.S.log.at(-1).why === 'bribe', 'Bestechung: −30 Hitze');
+  const c2 = bb.bribeCost(), half = bb.bribe(c2 / 2);
+  ok(half.ok && near(half.drop, 15) && bb.bribe(-5).err === 'value', 'halbe Summe → halbe Wirkung');
+  bb.S.heat = 10; const big = bb.bribe(1e9);
+  ok(big.ok && big.cost <= bb.bribeCost() + 1000 && bb.heat() === 0 && bb.bribe().err === 'none', 'nie mehr als nötig, Hitze ≥ 0');
+  bb.S.heat = 50; bb.S.money = 10;
+  ok(bb.bribe().err === 'money' && bb.heat() === 50, 'Bestechung ohne Geld');
+  // Aufträge mit Labor-Ware erhöhen die Hitze bei Auslieferung
+  const ct = new Economy(Economy.fresh(508));
+  ct.S.active.push({ id: 990, client: 'velvet', region: 'ironhall', lines: [{ key: 'd:haze', mods: [], qty: 10 }], pay: 1200, xp: 30, exp: 0, station: 0, status: 'loaded' });
+  ct.dispatch(0, [990]); Object.assign(ct.S.trucks[0], { ev: null, delay: 0 });
+  const hb = ct.heat(); ct.update(REGIONS.ironhall.dist);
+  ok(near(ct.heat(), hb + 10 * HEAT.contract) && ct.S.stats.drugsSold === 10, 'Auslieferung Labor-Ware: Hitze');
+}
+
+// ---------- Laufende Kosten ----------
+{
+  const e = new Economy(Economy.fresh(509));
+  ok(e.costsPerHour() === 0 && e.update(COST_EVERY * 2).every(x => x.type !== 'costs'), 'ohne Ausbauten keine Miete');
+  e.S.money = 1e6; e.S.xp = xpFor(5);
+  for (const id of ['z_racks', 'z_workshop', 'z_dock2', 'hall2', 'z_lab', 'reactor', 'shop', 'shop_neon']) e.buyUpgrade(id);
+  e.hire('stocker');
+  const rent = RENT.z_racks + RENT.z_workshop + RENT.z_dock2 + RENT.hall2 + RENT.z_lab + RENT.shop, power = POWER.reactor + POWER.shop_neon;
+  const cb = e.costBreakdown();
+  ok(cb.rent === rent && cb.power === power && cb.wages === STAFF.stocker.wage * 60 && e.costsPerHour() === rent + power + cb.wages, `costBreakdown: Miete ${rent} + Strom ${power} + Lohn ${cb.wages} $/h`);
+  const t0 = e.S.time, m0 = e.S.money, w0 = e.S.stats.wages;
+  const ev = e.update(COST_EVERY - (t0 % COST_EVERY)), c = ev.filter(x => x.type === 'costs');
+  const dtc = COST_EVERY - (t0 % COST_EVERY);
+  ok(c.length === 1 && c[0].rent === Math.round(rent * dtc / 3600) && c[0].power === Math.round(power * dtc / 3600) && c[0].n === c[0].rent + c[0].power, 'Kosten je 5 Spielminuten anteilig gebucht');
+  ok(e.S.log.some(l => l.why === 'rent') && e.S.log.some(l => l.why === 'power') && e.S.stats.rent === c[0].rent && e.S.money === m0 - c[0].n - (e.S.stats.wages - w0), 'Buchung rent/power + Statistik');
+  const f = new Economy(clone(e.S)), g = new Economy(clone(e.S));
+  f.update(3600); for (let i = 0; i < 3600 * 2; i++) g.update(.5);
+  ok(f.S.money === g.S.money && f.S.stats.rent === g.S.stats.rent && f.S.stats.power === g.S.stats.power && Math.abs(f.S.stats.rent - e.S.stats.rent - rent) <= 1, 'Kosten: eine Stunde = Miete/h, Schrittweite egal');
+  // Geld < 0: nichts läuft auf, nichts geht kaputt
+  const n = new Economy(clone(e.S)); n.fire('stocker'); n.S.money = -100; n.S.costs = { rent: 0, power: 0, at: n.S.costs.at };
+  n.update(3600);
+  ok(n.S.money === -100 && n.S.stats.rent === e.S.stats.rent, 'im Minus keine Kosten (kein Bankrott-Zwang)');
+  n.earn(5000, 'x'); n.update(COST_EVERY);
+  ok(n.S.stats.rent > e.S.stats.rent, 'danach laufen Kosten wieder');
+  ok(e.perMinute(true) < 0, 'Kosten im Netto-Durchsatz');
+}
+
+// ---------- Aufträge mit Labor-Ware ----------
+{
+  const e = new Economy(Economy.fresh(510)); e.S.xp = xpFor(5);
+  QUIET = true;
+  let drugOffers = 0, plain = 0;
+  for (let i = 0; i < 300; i++) { const o = e.genOffer(); if (CLIENTS[o.client].drugs || o.lines.some(l => l.key[0] === 'd')) drugOffers++; else plain++; }
+  ok(drugOffers === 0, 'ohne z_lab keine Labor-Kunden/-Zeilen');
+  e.S.upgrades.z_lab = true;
+  let bad = 0, mixed = 0, nd = 0, prime = 0;
+  for (let i = 0; i < 600; i++) {
+    const o = e.genOffer(), C = CLIENTS[o.client], d = o.lines.filter(l => l.key[0] === 'd');
+    if (d.length && !C.drugs) bad++;
+    if (C.drugs) { nd++; if (!d.length && !o.lines.some(l => l.key[0] === 'w')) bad++; if (d.length && o.lines.some(l => l.key[0] === 'w')) mixed++; }
+    if (d.some(l => kindOf(l.key).prime)) prime++;
+    if (!linesFit(o.lines) || !d.every(l => e.unlocked(l.key) && l.mods.length === 0 && l.qty >= 1) || o.pay <= o.lines.reduce((s, l) => s + kitCost(l), 0)) bad++;
+  }
+  QUIET = false;
+  ok(bad === 0 && nd > 60 && mixed > 10 && prime > 10, `Labor-Kunden ab z_lab: ${nd}/600 Aufträge, ${mixed} gemischt mit Waffen, ${prime} mit Prime, alle passen in die Kiste`);
+  ok(['velvet', 'ironsaints'].every(c => CLIENTS[c].need === 'z_lab' && CLIENTS[c].drugs), 'Kunden Velvet / Iron Saints');
+}
+
+// ---------- Uhrzeit (wie light.js) ----------
+{
+  const e = new Economy(Economy.fresh(511));
+  ok(near(e.tod(), DAY.start) && near(e.hour(), 6 + .62 * 14) && near(todAt(DAY.period), DAY.start, 1e-9), 'Tageszeit: Start wie light.js (tod .62), Periode 960 s');
+  const hs = Array.from({ length: 97 }, (_, i) => hourAt(i * 10));
+  ok(Math.min(...hs) >= 6 && Math.max(...hs) <= 20 && Math.max(...hs) > 18.5 && Math.min(...hs) < 7.5, 'Stunde pendelt Morgen ↔ Abend (6–20 Uhr)');
+}
+
+// ---------- Spielstand v2 → v3 ----------
+{
+  const e = new Economy(Economy.fresh(512));
+  e.S.xp = xpFor(5); e.S.money = 30000; e.buyUpgrade('z_racks'); e.buyUpgrade('z_dock2'); e.update(130);
+  const old = clone(e.S);
+  for (const k of ['shop', 'heat', 'heatWarn', 'patrolAt', 'raid', 'costs']) delete old[k];
+  for (const k of ['rent', 'power', 'shopSales', 'shopRevenue', 'shopMissed', 'shopRefused', 'drugsSold', 'labBatches', 'bribes', 'fines', 'raids', 'seized']) delete old.stats[k];
+  old.v = 2;
+  const m = new Economy(clone(old));
+  ok(m.S.v === 3 && m.heat() === 0 && m.streetRep() === SHOP.rep0 && JSON.stringify(m.S.shop.prices) === '{}' && m.S.stats.rent === 0 && m.S.raid === null, 'v2 lädt: Laden/Hitze/Statistik aufgefüllt');
+  ok(m.S.costs.at > m.S.time && m.S.costs.at % COST_EVERY === 0 && m.has('z_racks') && m.S.money === old.money, 'v2: Kosten ab jetzt, nichts verloren');
+  const ev = m.update(COST_EVERY);
+  ok(ev.some(x => x.type === 'costs') && Number.isFinite(m.S.money), 'v2: Kosten laufen');
+  const r = new Economy(clone(m.S)); r.S.upgrades.shop = true; r.S.upgrades.z_lab = true; r.setShopPrice('d:ice', 1.2); r.S.heat = 44;
+  const r2 = new Economy(clone(r.S));
+  ok(JSON.stringify(r2.S) === JSON.stringify(r.S) && r2.shopFactor('d:ice') === 1.2 && r2.heat() === 44, 'JSON-Rundreise mit Laden/Hitze');
+  const a = new Economy(clone(r.S)), b = new Economy(clone(r.S));
+  for (const x of [a, b]) { x.rollCustomer({ stockKinds: ['d:ice'] }); x.sell('d:ice', 2); x.noteLab('reactor'); x.update(900); }
+  ok(JSON.stringify(a.S) === JSON.stringify(b.S), 'Rundreise: gleicher Ablauf → gleicher Zustand');
 }
 
 // ---------- Determinismus / JSON-Rundreise / Zeitschritte ----------
@@ -474,12 +696,14 @@ function script(e) {
   for (let lvl = 1; lvl <= LEVELS.length; lvl++) {
     const e = new Economy(Economy.fresh(1000 + lvl));
     e.S.xp = xpFor(lvl);
+    if (lvl >= 4) e.S.upgrades.z_lab = true;          // ab Stufe 4 mit Labor-Kunden
     for (let i = 0; i < 200; i++, n++) {
       const o = e.genOffer();
       const C = CLIENTS[o.client];
       const f0 = fail;
       ok(C && C.lvl <= lvl && C.regions.includes(o.region), 'Fuzz: Kunde/Region');
-      ok(o.lines.length >= 1 && o.lines.length <= 4 && o.lines.some(l => l.key[0] === 'w'), 'Fuzz: 1–4 Zeilen, mind. eine Waffe');
+      ok(o.lines.length >= 1 && o.lines.length <= 4 && (o.lines.some(l => l.key[0] === 'w') || (C.drugs && o.lines.some(l => l.key[0] === 'd'))), 'Fuzz: 1–4 Zeilen, mind. eine Waffe (Labor-Kunden: oder Ware)');
+      ok(o.lines.every(l => l.key[0] !== 'd' || (C.drugs && l.mods.length === 0)), 'Fuzz: Labor-Ware nur bei Labor-Kunden');
       ok(linesFit(o.lines), 'Fuzz: passt in eine Kiste');
       ok(o.lines.every(l => Number.isInteger(l.qty) && l.qty >= 1 && e.unlocked(l.key) && fitsCrateOne(l.key)), 'Fuzz: nur freigeschaltete Ware, Mengen ≥ 1');
       ok(o.lines.every(l => l.key[0] !== 'w' || l.mods.every(m => fitsMod(l.key.slice(2), m) && e.unlocked('m:' + m))), 'Fuzz: Mods passen zur Waffe');
@@ -504,60 +728,120 @@ function script(e) {
 //   Bausätze holen 8 je Waffe × Tragefaktor, montieren 22 (driver 14, air ½, assembler 3, bench2 ×0,75), Mods 8 (modjig ×0,6, modbot 1) → Monteur
 //   In die Kiste 4 je Teil × Tragefaktor (packbot 1) → Packer;  Kiste schließen + zum Lkw 10 + 20 × Wagen (loader 6) → Fahrer
 //   Tragefaktor = (6 / handCap)^0,6 × cart 0,85 × jack 0,85 × forklift 0,8. Personal arbeitet 15 % langsamer; im Streik macht der Spieler alles.
-const PLAN = ['carry1', 'z_racks', 'rack3', 'express', 'driver', 'carry2', 'z_workshop', 'bench2', 'cart', 'z_dock2', 'pack2', 'bigtruck', 'truck2', 'insurance', 'air',
+// Labor (ab Stufe 4, vor Aufträgen nur wenn keiner wartet, sonst alle 90 s ein Schritt): Growbox pflanzen 15 s / ernten 20 s (wächst 240 s, trocknet 60 s → 4 Bündel),
+//   Reaktor 45 s, Presse 30 s, Packtisch 10 s; Qualität zufällig .55–1 (Prime ab .8). Laden: Kundschaft nach customerRate (Poisson),
+//   Spieler bedient 8 s (Verkäufer sofort), wer länger als seine Geduld warten müsste, geht. Verkaufsbestand: Labor-Ware + Pistolen/Munition.
+//   Hitze ≥ 85 → Bestechung, Razzia → Ware außerhalb des Verstecks weg (Versteck fasst 40 Einheiten).
+const PLAN_BASE = ['carry1', 'z_racks', 'rack3', 'express', 'driver', 'carry2', 'z_workshop', 'bench2', 'cart', 'z_dock2', 'pack2', 'bigtruck', 'truck2', 'insurance', 'air',
   'carry3', 'modjig', 'jack', 'rack4', 'turbo', 'z_dock3', 'pack3', 'truck3', 'hall2',
   'staff:stocker', 'staff:fitter', 'belt', 'sw_dispatch', 'assembler', 'staff:trucker', 'staff:packer', 'sorter', 'armor', 'forklift', 'loader', 'modbot', 'packbot', 'heavytruck',
   'hrack1', 'hrack2', 'hrack3', 'hrack4', 'rack5', 'rack6', 'sw_reorder', 'sw_accept', 'gallery', 'z_showroom', 'wall2', 'neon', 'z_range', 'range'];
+const LAB_PLAN = { after: 'staff:fitter', first: ['z_lab', 'packtable', 'dryrack', 'growbox1', 'growbox2', 'shop', 'staff:clerk'], lateAfter: 'sorter', late: ['reactor', 'stash', 'press', 'lawyer', 'shop_neon', 'shop_case'] };
+const PLAN = (() => { const p = [...PLAN_BASE]; p.splice(p.indexOf(LAB_PLAN.after) + 1, 0, ...LAB_PLAN.first); p.splice(p.indexOf(LAB_PLAN.lateAfter) + 1, 0, ...LAB_PLAN.late); return p; })();
+const LABSHOP = new Set([...LAB_PLAN.first, ...LAB_PLAN.late]);
 const MARKS = [30, 60, 120, 240];
-function bot(seed, minutes = 240, auto = true) {
+const STASH_CAP = 40;
+const SHOP_STOCK = { 'a:a9': 10, 'a:a45': 10, 'a:a12': 8, 'w:vexp9': 2, 'w:duke45': 2 };
+const ING_TARGET = { 'i:seeds': 4, 'i:fert': 4, 'i:bags': 8, 'i:reag_a': 3, 'i:reag_b': 3, 'i:cat': 3, 'i:base': 3, 'i:dye': 3 };
+function bot(seed, minutes = 240, auto = true, lab = true) {
   const e = new Economy(Economy.fresh(seed));
-  const plan = PLAN.filter(p => auto || (!p.startsWith('staff:') && UPGRADES[p].cat !== 'auto'));
+  const plan = PLAN.filter(p => (auto || (!p.startsWith('staff:') && UPGRADES[p].cat !== 'auto')) && (lab || !LABSHOP.has(p)));
+  let rs = (seed * 2654435761) >>> 0;
+  const rnd = () => { rs = (rs + 0x6D2B79F5) >>> 0; let t = rs; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const jobs = new Map();               // contractId → {order, arrived, ready}
-  let busy = 0, invested = 0, hall2At = null, minMoney = Infinity, strikeS = 0, worked = 0, nJobs = 0;
+  const buys = new Map();               // Bestellung (Zutaten/Ladenware) → Zeilen
+  const inv = {}, batches = [];         // Lagerbestand (Zutaten, Ware, Ladenware); Zwischenprodukte [{key, q}]
+  const boxes = [];                     // Growboxen: {phase: 'idle'|'grow'|'dry', until, q}
+  const add = (k, n) => { inv[k] = (inv[k] || 0) + n; if (!inv[k]) delete inv[k]; };
+  let busy = 0, lastLab = -1e9, invested = 0, hall2At = null, labAt = null, minMoney = Infinity, strikeS = 0, worked = 0, nJobs = 0, drugRev = 0, raids = 0, warns = 0;
   const sb = { stocker: 0, fitter: 0, packer: 0, trucker: 0 }, marks = {};
   let sane = true;
   const check = () => {
     const S = e.S;
-    const nums = [S.money, S.xp, S.time, S.pay.acc, ...Object.values(S.stats), ...S.offers.flatMap(o => [o.pay, o.xp, ...o.lines.map(l => l.qty)])];
-    if (nums.some(x => !Number.isFinite(x)) || S.xp < 0 || Object.values(S.stats).some(x => x < 0)) sane = false;
+    const nums = [S.money, S.xp, S.time, S.pay.acc, S.heat, S.costs.rent, S.costs.power, S.shop.streetRep, ...Object.values(S.stats), ...S.offers.flatMap(o => [o.pay, o.xp, ...o.lines.map(l => l.qty)])];
+    if (nums.some(x => !Number.isFinite(x)) || S.xp < 0 || S.heat < 0 || S.heat > 100 || Object.values(S.stats).some(x => x < 0) || Object.values(inv).some(x => x < 0)) sane = false;
   };
   const opNet = () => e.S.stats.earned - (e.S.stats.spent - invested);      // Betriebsergebnis ohne Investitionen
+  const coming = k => [...buys.values()].reduce((s, ls) => s + ls.reduce((a, l) => a + (l.key === k ? l.qty : 0), 0), 0);
+  const drugUnits = () => Object.keys(inv).filter(k => k[0] === 'd').reduce((s, k) => s + inv[k], 0);
   for (let s = 0; s < minutes * 60; s++) {
     const now = e.S.time, L = e.level();
-    // Ausbauten der Reihe nach (gesperrte überspringen, auf das nächste sparen), Reserve für Einkauf
+    const reserve0 = 2000 + 700 * L + e.costsPerHour() / 6;
+    // Ausbauten der Reihe nach (gesperrte überspringen, auf das nächste sparen), Reserve für Einkauf + 10 min laufende Kosten
     for (const p of plan) {
       const isStaff = p.startsWith('staff:'), id = isStaff ? p.slice(6) : p;
       const u = isStaff ? e.staff().find(x => x.role === id) : e.upgradeList().find(x => x.id === id);
       if (isStaff ? u.n > 0 : u.owned) continue;
       if (u.locked || !u.needOk) continue;
-      const cost = isStaff ? u.hire : u.cost, reserve = 2000 + 700 * L + (isStaff ? 0 : 6 * e.wagePerMin());
+      const cost = isStaff ? u.hire : u.cost, reserve = reserve0 + (isStaff ? 0 : 6 * e.wagePerMin());
       if (e.S.money >= cost + reserve) {
         const r = isStaff ? e.hire(id) : e.buyUpgrade(id);
-        if (r.ok) { invested += cost; if (id === 'insurance') e.setRule('insure', true); if (id === 'hall2') hall2At = now / 60; }
+        if (r.ok) {
+          invested += cost;
+          if (id === 'insurance') e.setRule('insure', true);
+          if (id === 'hall2') hall2At = now / 60;
+          if (id === 'z_lab') labAt = now / 60;
+          if (id === 'shop') for (const k of ['d:haze', 'd:ice', 'd:pills']) e.setShopPrice(k, 1.1);
+          if (/^growbox/.test(id)) boxes.push({ phase: 'idle', until: 0, q: 0 });
+        }
       }
       break;
     }
-    // Annehmen: freier Packplatz, bestes Verhältnis, bezahlbar
+    // Hitze: ab 85 bestechen (wenn bezahlbar)
+    if (e.heat() >= 85 && e.S.money >= e.bribeCost() + reserve0) e.bribe();
+    // Annehmen: freier Packplatz, bestes Verhältnis, bezahlbar; Labor-Ware nur aus dem Bestand (wird reserviert)
     const used = new Set(e.contracts().filter(c => c.status === 'open').map(c => c.station));
     const free = [...Array(e.packCount()).keys()].find(i => !used.has(i));
     if (free !== undefined) {
-      const best = e.offers().map(o => ({ o, cost: o.lines.reduce((a, l) => a + kitCost(l), 0) }))
+      const best = e.offers().filter(o => o.lines.every(l => l.key[0] !== 'd' || (inv[l.key] || 0) >= l.qty))
+        .map(o => ({ o, cost: o.lines.reduce((a, l) => a + kitCost(l), 0) }))
         .filter(x => x.cost <= e.S.money - 100).sort((a, b) => (b.o.pay - b.cost) - (a.o.pay - a.cost))[0];
-      if (best) e.accept(best.o.id, free);
+      if (best && e.accept(best.o.id, free).ok) for (const l of best.o.lines) if (l.key[0] === 'd') { add(l.key, -l.qty); drugRev += Math.round(valueOf(l.key) * l.qty * best.o.pay / best.o.lines.reduce((a, x) => a + valueOf(x.key, x.mods) * x.qty, 0)); }
     }
-    // Bestellen: Bausätze + Mods + Munition
+    // Bestellen: Bausätze + Mods + Munition (Labor-Ware kommt aus dem Bestand)
     for (const c of e.contracts()) {
       if (jobs.has(c.id)) continue;
       const cart = {};
       for (const l of c.lines) {
+        if (l.key[0] === 'd') continue;
         const k = l.key[0] === 'w' ? 'k:' + l.key.slice(2) : l.key;
         cart[k] = (cart[k] || 0) + l.qty;
         for (const m of l.mods) cart['m:' + m] = (cart['m:' + m] || 0) + l.qty;
       }
-      const r = e.order(cart);
-      if (r.ok) jobs.set(c.id, { order: r.order.id, arrived: false, ready: Infinity });
+      const r = Object.keys(cart).length ? e.order(cart) : { ok: true, order: null };
+      if (r.ok) jobs.set(c.id, { order: r.order?.id ?? null, arrived: !r.order, ready: Infinity });
     }
-    // Arbeiten
+    // Zutaten + Ladenware nachbestellen (Mindestbestand halb unterschritten → auffüllen)
+    if (s % 10 === 0) {
+      const cart = {};
+      const want = { ...(e.has('shop') ? SHOP_STOCK : {}), ...(e.has('z_lab') ? ING_TARGET : {}) };
+      for (const [k, n] of Object.entries(want)) {
+        if (!e.unlocked(k)) continue;
+        if (k[0] === 'i' && ((/seeds|fert/.test(k) && !boxes.length) || (/reag|cat/.test(k) && !e.has('reactor')) || (/base|dye/.test(k) && !e.has('press')))) continue;
+        if ((inv[k] || 0) + coming(k) < n / 2) cart[k] = n;
+      }
+      if (Object.keys(cart).length && e.price !== undefined) {
+        const total = Object.entries(cart).reduce((a, [k, n]) => a + e.price(k, n), 0);
+        if (e.S.money - total > reserve0) { const r = e.order(cart); if (r.ok) buys.set(r.order.id, r.order.lines); }
+      }
+    }
+    // Labor-Zug vor der Auftragsarbeit: wenn kein Auftrag wartet oder seit 60 s nichts im Labor passiert ist
+    const waiting = [...jobs.values()].some(j => j.arrived && j.ready === Infinity);
+    // Labor: Trocknen läuft von selbst; Spieler-Schritte nur, wenn er frei ist und kein Auftrag auf ihn wartet
+    for (const b of boxes) if (b.phase === 'dry' && b.until <= now) { e.noteLab('dryrack'); for (let i = 0; i < LAB_RECIPES.dryrack.yield; i++) batches.push({ key: e.labResult('dryrack', b.q), q: Math.min(1, b.q + .1 * (rnd() - .5)) }); b.phase = 'idle'; }
+    if (e.has('z_lab') && busy <= now && (!waiting || now - lastLab > 90) && drugUnits() < 80) {
+      const b0 = busy;
+      const q = () => .55 + .45 * rnd(), has = r => Object.entries(LAB_RECIPES[r].in).every(([k, n]) => (inv[k] || 0) >= n), use = r => { for (const [k, n] of Object.entries(LAB_RECIPES[r].in)) add(k, -n); };
+      const ripe = boxes.find(b => b.phase === 'grow' && b.until <= now && e.has('dryrack')), empty = boxes.find(b => b.phase === 'idle');
+      if (ripe) { busy = now + 20; e.noteLab('growbox'); Object.assign(ripe, { phase: 'dry', until: now + 10 + LAB_RECIPES.dryrack.dur }); }
+      else if (e.has('packtable') && batches.length && (inv['i:bags'] || 0) >= 1) {
+        const b = batches.shift(); add('i:bags', -1); busy = now + 10; e.noteLab('packtable'); add(e.labResult('packtable', b.q, b.key), e.packYield());
+      }
+      else if (empty && has('growbox')) { use('growbox'); busy = now + 15; Object.assign(empty, { phase: 'grow', until: now + 15 + LAB_RECIPES.growbox.dur, q: q() }); } else if (e.has('reactor') && has('reactor')) { use('reactor'); busy = now + 45; e.noteLab('reactor'); batches.push({ key: e.labResult('reactor', 0), q: q() }); }
+      else if (e.has('press') && has('press')) { use('press'); busy = now + 30; e.noteLab('press'); batches.push({ key: e.labResult('press', 0), q: q() }); }
+      if (busy !== b0) { lastLab = now; worked += busy - now; }
+    }
+    // Auftragsarbeit
     for (const [id, j] of jobs) {
       const c = e.contract(id);
       if (!c) { jobs.delete(id); continue; }
@@ -566,7 +850,7 @@ function bot(seed, minutes = 240, auto = true) {
         const items = [];
         let nW = 0, nM = 0, nI = 0;
         for (const l of c.lines) for (let q = 0; q < l.qty; q++) {
-          nI++;
+          nI += l.key[0] === 'd' ? .2 : 1;               // Tütchen: 5 je Griff
           if (l.key[0] === 'w') { nW++; e.noteBuilt(); for (const m of l.mods) { nM++; e.noteModded(); } }
           items.push({ key: l.key, mods: [...l.mods].reverse() });
         }
@@ -588,43 +872,82 @@ function bot(seed, minutes = 240, auto = true) {
       }
       if (j.ready <= now && c.status === 'open') { e.setStatus(id, 'sealed'); e.setStatus(id, 'loaded'); }
     }
+    // Laden: Kundschaft (Poisson), bedienen oder verpassen
+    if (e.has('shop')) {
+      const stock = Object.keys(inv).filter(k => inv[k] > 0 && e.shopSellable(k));
+      if (rnd() < e.customerRate({ stockKinds: stock }) / 60) {
+        const cu = e.rollCustomer({ stockKinds: stock }), have = inv[cu.want] || 0;
+        const clerk = e.staffActive('clerk'), wait = clerk ? 0 : Math.max(0, busy - now);
+        if (!have || wait > cu.patience) e.shopMissed();
+        else {
+          const r = e.sell(cu.want, Math.min(have, cu.qty), null, cu);
+          if (r.ok) { add(cu.want, -r.qty); if (cu.want[0] === 'd') drugRev += r.revenue; }
+          if (!clerk) busy = Math.max(busy, now) + 8;
+        }
+      }
+    }
     // Verschicken: Lkw am Tor, verladene Aufträge (bündeln bis truckCap oder 20 s gewartet)
     const loaded = e.contracts().filter(c => c.status === 'loaded' && !e.S.trucks.some(t => t.load.includes(c.id)));
     const tr = e.S.trucks.find(t => t.status === 'dock');
     if (tr && loaded.length && (loaded.length >= e.truckCap() || loaded.some(c => now - jobs.get(c.id).ready > 20))) {
       e.dispatch(tr.id, loaded.slice(0, e.truckCap()).map(c => c.id));
     }
-    for (const x of e.update(1)) if (x.type === 'delivery') for (const j of jobs.values()) if (j.order === x.order.id) j.arrived = true;
+    for (const x of e.update(1)) {
+      if (x.type === 'delivery') {
+        for (const j of jobs.values()) if (j.order === x.order.id) j.arrived = true;
+        if (buys.has(x.order.id)) { for (const l of buys.get(x.order.id)) add(l.key, l.qty); buys.delete(x.order.id); }
+      }
+      if (x.type === 'heatWarn') warns++;
+      if (x.type === 'raid') {
+        // Beschlagnahme: Zwischenprodukte + Ware außerhalb des Verstecks (Versteck: die wertvollste Ware zuerst)
+        raids++;
+        let safe = e.has('stash') ? STASH_CAP : 0, value = 0;
+        for (const k of Object.keys(inv).filter(k => k[0] === 'd').sort((a, b) => e.shopBase(b) - e.shopBase(a))) {
+          const keep = Math.min(inv[k], safe); safe -= keep; value += (inv[k] - keep) * e.shopBase(k); inv[k] = keep; if (!keep) delete inv[k];
+        }
+        value += batches.reduce((a, b) => a + kindOf(b.key).buy, 0); batches.length = 0;
+        e.raidDone(value);
+      }
+    }
     check();
     minMoney = Math.min(minMoney, e.S.money);
     if (e.S.strike) strikeS++;
     const min = (s + 1) / 60;
     if (MARKS.includes(min)) {
-      const prev = marks[MARKS[MARKS.indexOf(min) - 1]] || { min: 0, op: 0 };
-      marks[min] = { min, money: Math.round(e.S.money), lvl: e.level(), up: Object.keys(e.S.upgrades).length, staff: e.staffCount(), op: opNet(),
-        rate: Math.round((opNet() - prev.op) / (min - prev.min)), pm: Math.round(e.perMinute(true)), work: nJobs ? worked / nJobs : 0 };
+      const prev = marks[MARKS[MARKS.indexOf(min) - 1]] || { min: 0, op: 0, drug: 0 };
+      marks[min] = { min, money: Math.round(e.S.money), lvl: e.level(), up: Object.keys(e.S.upgrades).length, staff: e.staffCount(), op: opNet(), drug: drugRev,
+        rate: Math.round((opNet() - prev.op) / (min - prev.min)), drate: Math.round((drugRev - prev.drug) / (min - prev.min)), pm: Math.round(e.perMinute(true)), work: nJobs ? worked / nJobs : 0,
+        heat: Math.round(e.heat()), cost: e.costsPerHour(), raids };
     }
   }
-  return { e, marks, sane, hall2At, minMoney, strikeS };
+  return { e, marks, sane, hall2At, labAt, minMoney, strikeS, raids, warns, drugRev };
 }
 {
   const seeds = [101, 202, 303];
-  const runs = seeds.map(sd => bot(sd)), plain = seeds.map(sd => bot(sd, 240, false));
+  const runs = seeds.map(sd => bot(sd)), plain = seeds.map(sd => bot(sd, 240, false)), nolab = seeds.map(sd => bot(sd, 240, true, false));
   for (const r of runs) {
     ok(r.sane, 'Bot: keine NaN/negativen Zähler, jede Kiste complete');
     ok(r.marks[60].money > 0 && r.marks[240].money > START_MONEY && r.marks[30].rate > 0 && r.marks[120].rate > r.marks[60].rate && r.marks[240].rate > r.marks[120].rate, 'Bot: Geld und Betriebsergebnis wachsen');
     ok(r.marks[120].lvl >= 4, 'Bot: Stufe ≥ 4 nach 2 h (' + r.marks[120].lvl + ')');
     ok(r.hall2At !== null && r.hall2At >= 80 && r.hall2At <= 160, 'Bot: hall2 nach ' + (r.hall2At ?? -1).toFixed(0) + ' min (Ziel 90–150)');
+    ok(r.labAt !== null && r.labAt <= 120, 'Bot: Labor nach ' + (r.labAt ?? -1).toFixed(0) + ' min');
     ok(r.minMoney > -500 && r.strikeS < 120, `Bot: kein Bankrott (min. ${Math.round(r.minMoney)} $, Streik ${r.strikeS} s)`);
-    ok(r.marks[240].staff === 4 && ['belt', 'assembler', 'sorter'].every(x => r.e.has(x)), 'Bot: Automaten + Personal nach 4 h');
+    ok(r.marks[240].staff === STAFF_IDS.length && ['belt', 'assembler', 'sorter', 'reactor', 'press', 'shop'].every(x => r.e.has(x)), 'Bot: Automaten, Labor, Laden + Personal nach 4 h');
+    ok(r.e.S.stats.shopSales > 100 && r.e.S.stats.drugsSold > 200 && r.e.S.stats.labBatches > 100, `Bot: Laden/Labor laufen (${r.e.S.stats.shopSales} verkauft, ${r.e.S.stats.drugsSold} Einheiten Ware, ${r.e.S.stats.labBatches} Durchgänge)`);
+    ok(r.e.S.stats.rent + r.e.S.stats.power > 50000, `Bot: laufende Kosten spürbar (${r.e.S.stats.rent + r.e.S.stats.power} $)`);
   }
   const avg = (rs, m, k) => rs.reduce((s, r) => s + r.marks[m][k], 0) / rs.length;
   ok(avg(runs, 240, 'rate') > avg(plain, 240, 'rate') * 1.1, `Automaten/Personal lohnen sich: ${Math.round(avg(runs, 240, 'rate'))} $/min gegen ${Math.round(avg(plain, 240, 'rate'))} $/min ohne (Std. 3–4)`);
   ok(avg(runs, 240, 'work') < avg(plain, 240, 'work'), `Arbeitszeit je Auftrag kürzer: ${avg(runs, 240, 'work').toFixed(0)} s gegen ${avg(plain, 240, 'work').toFixed(0)} s`);
-  console.log('\nBalance (Bot, 3 Seeds: Geld / Stufe / Ausbauten + Personal / Betriebsergebnis $/min im Abschnitt; Spalte 4: ohne Automaten/Personal):');
-  const cell = m => `${String(m.money).padStart(8)} $ St.${m.lvl} ${String(m.up).padStart(2)}+${m.staff} ${String(m.rate).padStart(5)} $/min`;
-  for (const m of MARKS) console.log(`  ${String(m).padStart(3)} min: ` + runs.map(r => cell(r.marks[m])).join(' | ') + '  ‖ ' + cell(plain[0].marks[m]));
-  console.log('  hall2 gekauft nach: ' + runs.map(r => (r.hall2At ?? NaN).toFixed(0) + ' min').join(', ') + '  · Arbeit je Auftrag (Spieler, Mittel): ' + runs.map(r => r.marks[240].work.toFixed(0) + ' s').join(', ') + ' ‖ ohne: ' + plain.map(r => r.marks[240].work.toFixed(0) + ' s').join(', '));
+  ok(avg(runs, 240, 'money') > avg(nolab, 240, 'money') && avg(runs, 120, 'rate') > avg(nolab, 120, 'rate'), `Drogen lohnen sich: ${Math.round(avg(runs, 240, 'money'))} $ gegen ${Math.round(avg(nolab, 240, 'money'))} $ ohne Labor/Laden nach 4 h`);
+  ok(avg(runs, 240, 'money') < 650000, `Kein Reichtum-Explosion: Ø ${Math.round(avg(runs, 240, 'money'))} $ nach 4 h (vorher ~800 k)`);
+  ok(runs.reduce((s, r) => s + r.raids + r.warns, 0) > 0 && runs.every(r => r.e.S.stats.bribes + r.e.S.stats.fines > 0), `Hitze bremst: ${runs.map(r => r.warns + ' Warn./' + r.raids + ' Razz./' + r.e.S.stats.bribes + ' $ Bestechung').join(', ')}`);
+  console.log('\nBalance (Bot, 3 Seeds: Geld / Stufe / Betriebsergebnis $/min im Abschnitt (davon Labor-Ware) / Hitze / Kosten je Spielstunde inkl. Lohn / Razzien bis dahin):');
+  const cell = m => `${String(m.money).padStart(7)} $ St.${String(m.lvl).padEnd(2)} ${String(m.rate).padStart(5)} $/min (${String(m.drate).padStart(4)}) H${String(m.heat).padStart(3)} ${String(m.cost).padStart(6)} $/h R${m.raids}`;
+  for (const m of MARKS) console.log(`  ${String(m).padStart(3)} min: ` + runs.map(r => cell(r.marks[m])).join(' | '));
+  console.log('  Vergleich nach 240 min: ohne Automaten/Personal ' + plain.map(r => r.marks[240].money + ' $').join(', ') + ' · ohne Labor/Laden ' + nolab.map(r => r.marks[240].money + ' $ (' + r.marks[240].rate + ' $/min)').join(', '));
+  console.log('  hall2 nach: ' + runs.map(r => (r.hall2At ?? NaN).toFixed(0) + ' min').join(', ') + ' · Labor nach: ' + runs.map(r => (r.labAt ?? NaN).toFixed(0) + ' min').join(', ')
+    + ' · Arbeit je Auftrag: ' + runs.map(r => r.marks[240].work.toFixed(0) + ' s').join(', ') + ' · Bußgelder: ' + runs.map(r => r.e.S.stats.fines + ' $').join(', ') + ' · beschlagnahmt: ' + runs.map(r => r.e.S.stats.seized + ' $').join(', '));
 }
 
 console.log(fail ? `\n${fail} FEHLER` : '\nRULES OK');

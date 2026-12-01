@@ -268,7 +268,7 @@ export class Interact {
 const p = app => app.player.pos;
 export function itemName(t, it) {
   const k = kindOf(it.key);
-  const base = k.t === 'w' ? WEAPONS[k.id].name : k.t === 'k' ? t('kit', { name: WEAPONS[k.id].name }) : k.t === 'm' ? t('mod.' + k.id) : t('ammo', { name: k.name });
+  const base = k.t === 'w' ? WEAPONS[k.id].name : k.t === 'k' ? t('kit', { name: WEAPONS[k.id].name }) : k.t === 'm' ? t('mod.' + k.id) : k.lab ? t('good.' + k.t + '_' + k.id) : t('ammo', { name: k.name });
   return base + (it.mods?.length ? ' + ' + it.mods.map(m => t('mod.' + m)).join(' + ') : '');
 }
 // Hinweis an der Lochwand: freie, passende Mod-Plätze der Waffe

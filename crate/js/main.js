@@ -28,6 +28,9 @@ import { Post, GFX_DEF } from './post.js';
 import { Light } from './light.js';
 import { Life } from './life.js';
 import { Cine } from './cine.js';
+import { Lab } from './lab.js';
+import { Shop } from './shop.js';
+import { Police } from './police.js';
 
 const app = window.__cc = { t, setLang, getLang, paused: true, time: 0, listeners: [], modules: [], hooks: [] };
 // Erweiterungs-Module (zones, vehicles, automation, staff …): app.use(mod) mit optional
@@ -161,6 +164,7 @@ async function boot() {
   app.zones = app.use(new Zones()); app.vehicles = app.use(new Vehicles()); app.automation = app.use(new Automation()); app.staff = app.use(new Staff()); app.tote = app.use(new Tote());
   app.icons = new Icons(app);   // Warenbilder (Etiketten, HUD, Laptop)
   app.light = app.use(new Light()); app.life = app.use(new Life()); app.cine = app.use(new Cine());   // Licht/Atmosphäre, Lebendigkeit, Kamerafahrten
+  app.lab = app.use(new Lab()); app.shop = app.use(new Shop()); app.police = app.use(new Police());   // Drogenlabor, Hinterhofladen, Polizei (LABOR.md)
   app.eco = new Economy(); app.refresh();   // auch Module (Bauzäune, Anbauwand …) schon im Menü-Hintergrund
   const sp = app.world.spawnPose(); app.player.spawn(sp.p, sp.yaw);
   app.applySettings(); bar(1);

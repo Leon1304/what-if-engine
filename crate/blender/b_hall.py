@@ -1541,7 +1541,20 @@ yfence((42.0, 20.0), (42.0, YG + 2.6), 'tarp', 'ne', (1, 0), razor=True, torn=((
 yfence((42.0, YG + 2.6), (42.0, YG + .12), 'mesh', 'ne_g', (1, 0), razor=True)
 yfence((42.0, -YG - .12), (42.0, -YG - 2.6), 'mesh', 'se_g', (1, 0), razor=True)
 yfence((42.0, -YG - 2.6), (42.0, -20.0), 'tarp', 'se', (1, 0), razor=True)
+# Zaun s2 mit Lücke für den Hinterhofladen (shop.glb, x 32,4…37,4): Zaunfeld dort als Teil `fence_shop` (Spiel blendet es beim Kauf aus).
+# Zufallsfolge wie beim früheren Einzelaufruf (Probelauf in eine Wegwerf-Gruppe), damit die übrige Hof-Deko unverändert bleibt.
+_rs0 = rh.getstate(); _G0 = G; G = '_s2probe'; _nc = len(COLS)
 yfence((42.0, -20.0), (28.1, -20.0), 'tin', 's2', (0, -1))
+_rs1 = rh.getstate(); del COLS[_nc:]
+for _k in [k for k in ACC if k[0] == '_s2probe']: ACC.pop(_k).free()
+G = _G0; rh.setstate(_rs0)
+SHOP_GAP = (32.4, 37.4)
+yfence((42.0, -20.0), (SHOP_GAP[1], -20.0), 'tin', 's2', (0, -1))
+yfence((SHOP_GAP[0], -20.0), (28.1, -20.0), 'tin', 's2b', (0, -1))
+G = 'fence_shop'; _nc = len(COLS)
+yfence((SHOP_GAP[1], -20.0), (SHOP_GAP[0], -20.0), 'tin', 'shop', (0, -1))
+FENCE_SHOP_COL = COLS[_nc:]; del COLS[_nc:]
+G = _G0; rh.setstate(_rs1)
 yfence((28.1, -20.0), (16.4, -20.0), 'tarp', 's1', (0, -1), torn=((3.0, 3.9),))
 yfence((16.4, -20.0), (16.4, -11.4), 'tin', 'sw', (-1, 0))
 # Hofeinfahrt: Torpfosten, Schiebetor (beide Flügel offen hinter dem Zaun geparkt), Kette mit Schloss, Schilder
@@ -2122,9 +2135,11 @@ log('Fahrwege frei' if not LANE_BAD else f'{len(LANE_BAD)} Fahrweg-Konflikte')
 # ---------------------------------------------------------------- Objekte bauen
 log('Objekte')
 hall = root('hall', kind='hall', size=json.dumps([32, 22]), floor=0.0)
-OBJ = {}; ANXP = []
+OBJ = {}; ANXP = []; FSHP = []
 for (grp, mat), bm in ACC.items():
     me = bpy.data.meshes.new(f'hall_{grp}_{mat}'); bm.to_mesh(me); bm.free()
+    if grp == 'fence_shop':
+        me.materials.append(M(mat)); o = bpy.data.objects.new(me.name, me); bpy.context.scene.collection.objects.link(o); FSHP.append(o); continue
     if grp == 'annex':
         me.materials.append(M(mat)); o = bpy.data.objects.new(me.name, me); bpy.context.scene.collection.objects.link(o); ANXP.append(o); continue
     me.materials.append(M(mat))
@@ -2133,6 +2148,10 @@ for (grp, mat), bm in ACC.items():
     OBJ[(grp, mat)] = o
 ACC.clear()
 # annex_wall: ein Mesh, Ursprung oben Mitte der Öffnung (Spiel fährt es hoch / blendet es aus), Kind von hall
+# fence_shop: Zaunfeld in der Lücke für den Laden, Ursprung unten Mitte, Kind von hall (Spiel blendet es beim Kauf von shop aus)
+FSH = join(FSHP, 'hall.fence_shop'); FSH_O = Vector(((SHOP_GAP[0] + SHOP_GAP[1]) / 2, -20.0, 0.0))
+FSH.data.transform(Matrix.Translation(-FSH_O)); FSH.location = FSH_O; FSH.parent = hall
+FSH['part'] = 'fence_shop'; FSH['hide_if'] = 'shop'
 ANX = join(ANXP, 'annex_wall'); ANX_O = Vector((-16.0, ANX_C, ANX_H))
 ANX.data.transform(Matrix.Translation(-ANX_O)); ANX.location = ANX_O; ANX.parent = hall
 ANX['part'] = 'annex_wall'; ANX['w'] = ANX_Y1 - ANX_Y0; ANX['h'] = ANX_H; ANX['upgrade'] = 'hall2'
@@ -2149,12 +2168,14 @@ glassy = {'glass', 'light_warm', 'hall_red_lamp', 'hall_exit', 'hall_window_l', 
 if NOAO:
     for o in OBJ.values(): white_ao(o)
     white_ao(ANX)
+    white_ao(FSH)
 else:
     log('AO-Bake …')
     ANX.hide_render = True
     bake_all([o for (g, m), o in OBJ.items() if m not in glassy and g != 'far'], dist=1.5)
     ANX.hide_render = False
     bake_all([ANX], dist=.4)
+    bake_all([FSH], dist=.4)
     bake_all([o for (g, m), o in OBJ.items() if m not in glassy and g == 'far'], dist=3.0, samples=8)
     for (g, m), o in OBJ.items():
         if m in glassy: white_ao(o)
@@ -2228,6 +2249,10 @@ _me = bpy.data.meshes.new('col_annex_wall'); _cb.to_mesh(_me); _cb.free()
 _co = bpy.data.objects.new('col_annex_wall', _me); bpy.context.scene.collection.objects.link(_co); _co.parent = ANX
 _co['col'] = 1; _co['of'] = 'annex_wall'; _co.hide_render = True; _co.display_type = 'WIRE'
 ANX_COL = _co
+for _nm, _bm in FENCE_SHOP_COL:                                  # col des Zaunfelds als Kind des Teils (Spiel entfernt ihn beim Kauf)
+    _bm.transform(Matrix.Translation(-FSH_O)); _me = bpy.data.meshes.new('hall.fence_shop.col_0'); _bm.to_mesh(_me); _bm.free()
+    _co = bpy.data.objects.new('hall.fence_shop.col_0', _me); bpy.context.scene.collection.objects.link(_co); _co.parent = FSH
+    _co['col'] = 1; _co['of'] = 'fence_shop'; _co.hide_render = True; _co.display_type = 'WIRE'
 
 # Bauzäune: Marke = Mitte eines 2,4-m-Feldes (Feld läuft entlang lokaler x-Achse, Plane/Vorderseite −y zeigt aus der Zone heraus)
 def rz_out(nx, ny): return math.atan2(nx, -ny)

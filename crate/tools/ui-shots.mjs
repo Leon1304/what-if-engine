@@ -1,5 +1,6 @@
 // Bilder der Oberfläche im headless Chromium (wie smoke.mjs): Menü, Einstellungen, Laden, Bestätigung, HUD mit Hinweis, Laptop (7 Reiter), Pausemenü – in DE und EN.
 // Dazu Ausbau-Unterreiter, Personal einstellen (Klick + Bestätigung), Software-Regeln per Klick, Halt unterwegs, Mengenrabatt, HUD mit Lohn/Streik.
+// lab-ui: Labor-Bedarf (gesperrt/frei), Reiter Labor + Laden (gesperrt/frei), Preisregler per Klick, Bestechen per Klick, HUD Uhr/Hitze/Razzia.
 // Prüft nebenbei: keine Seitenfehler, alle Klänge spielbar, Sprache schaltet um.
 //   node crate/tools/ui-shots.mjs [ausgabeordner]   → Bilder nach work/crate-ui/, endet mit UI-SHOTS OK
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { chromium } from 'playwright';
@@ -136,9 +137,62 @@ for (const L of ['de', 'en']) {
     && R.reorder['k:kestrel'] === 6 && R.reorder['a:a762'] === 10, `${L}: Regeln per Klick gesetzt ${JSON.stringify(R)}`);
   ok(await E(() => ['autoDispatch', 'reorder', 'accept', 'insure'].every(r => __cc.eco.ruleActive(r))), `${L}: alle Regeln aktiv`);
   await shot(`${L}-16-laptop-software`);
+  // ---------- lab-ui: Labor, Laden, Hitze ----------
+  await E(() => { const u = __cc.ui; u.tab = 'shop'; u.shopCat = 'i'; u.cart = {}; u.shopSel = 'i:reag_a'; u.renderLaptop(); }); await W(400); await shot(`${L}-17a-laptop-supplies-locked`);
+  ok(await E(() => !!document.querySelector('.shop-bar .warnbar, .shop-l .warnbar') && document.querySelectorAll('.shop-grid .it.locked').length === 8), `${L}: Labor-Bedarf ohne Laborraum gesperrt`);
+  await E(() => { __cc.ui.tab = 'lab'; __cc.ui.renderLaptop(); }); await W(300); await shot(`${L}-17b-laptop-lab-locked`);
+  ok(await E(() => !!document.querySelector('.lk-panel [data-act=gotoTab][data-c=lab]')), `${L}: Reiter Labor ohne Ausbau → Hinweis`);
+  await E(() => { const a = __cc, e = a.eco; e.S.money = 400000; for (const id of ['hall2', 'z_lab', 'growbox1', 'dryrack', 'packtable', 'stash', 'reactor', 'press', 'shop', 'shop_neon']) a.buyUpgrade(id); });
+  await E(() => { const u = __cc.ui; u.tab = 'upgrades'; u.upCat = 'lab'; u.renderLaptop(); }); await W(300);
+  await page.click('[data-act=upCat][data-c=shop]'); await W(200); await page.click('[data-act=upCat][data-c=lab]'); await W(300); await shot(`${L}-17c-laptop-upgrades-lab`);
+  ok(await E(() => __cc.ui.upCat === 'lab' && !!document.querySelector('.up.owned[data-up=z_lab]') && !!document.querySelector('.up[data-up=lawyer]')), `${L}: Ausbau-Unterreiter Labor`);
+  await E(() => { const u = __cc.ui; u.tab = 'shop'; u.shopCat = 'i'; u.renderLaptop(); }); await W(600); await shot(`${L}-17d-laptop-supplies`);
+  ok(await E(() => !!document.querySelector('.supbar') && !document.querySelector('.shop-grid .it.locked') && !!document.querySelector('.info table')), `${L}: Labor-Bedarf freigeschaltet (Schattenlieferant)`);
+  // Labor mit Zutaten, laufender Growbox, halb beladenem Reaktor, Bestand
+  await E(() => {
+    const a = __cc, L0 = a.lab, V = a.camera.position.constructor, Q = a.camera.quaternion.constructor, p0 = a.world.spots.spot_pad.p;
+    const mk = (key, i) => { const it = a.items.create(key); a.items.free(it, new V(p0.x + (i % 5) * .35 - .7, 1 + Math.floor(i / 5) * .3, p0.z), new Q()); return it; };
+    const g = L0.byType('growbox')[0]; if (g) { L0.insert(g, a.items.create('i:seeds')); L0.insert(g, a.items.create('i:fert')); L0.use(g); }
+    const r = L0.byType('reactor')[0]; if (r) L0.insert(r, a.items.create('i:reag_a'));
+    ['i:seeds', 'i:fert', 'i:reag_b', 'i:cat', 'i:bags', 'i:bags', 'b:ice', 'd:haze', 'd:haze_p', 'd:ice', 'd:ice', 'd:pills'].forEach(mk);
+    for (const ev of a.eco.update(70)) a.events(ev.type, ev);
+    a.ui.tab = 'lab'; a.ui.renderLaptop();
+  }); await W(900); await shot(`${L}-17-laptop-lab`);
+  const lab = await E(() => ({ st: [...document.querySelectorAll('.lst')].map(x => x.dataset.k || 'none'), rc: document.querySelectorAll('.rc').length, stock: document.querySelectorAll('.ls-g li').length,
+    grow: __cc.lab?.state?.().stations.find(s => s.type === 'growbox')?.phase }));
+  ok(lab.rc === 4 && lab.stock >= 6 && lab.st.length === 7 && lab.st.includes('grow') && lab.st.includes('loaded'), `${L}: Reiter Labor (Stationen ${lab.st.join(',')}, ${lab.rc} Rezepte, ${lab.stock} Bestandszeilen)`);
+  // Laden: Kundschaft, Preisregler per Klick
+  await E(() => { const a = __cc; a.shop?.spawn?.('d:ice'); a.shop?.spawn?.('a:a9'); a.ui.tab = 'store'; a.ui.renderLaptop(); }); await W(1500);
+  const p0 = await E(() => __cc.eco.shopPrice('d:ice'));
+  await page.locator('input[data-sp="d:ice"]').click({ position: { x: 4, y: 3 } }); await W(300);   // ganz links: billiger
+  const pr = await E(() => ({ f: __cc.eco.shopFactor('d:ice'), p: __cc.eco.shopPrice('d:ice'), out: document.querySelector('.sp-row[data-key="d:ice"] .sp-unit b')?.textContent }));
+  ok(pr.f < .8 && pr.p < p0 && /\d/.test(pr.out || ''), `${L}: Preisregler per Klick ${p0} → ${pr.p} (Faktor ${pr.f})`);
+  const box = await page.locator('input[data-sp="d:ice"]').boundingBox();
+  await page.locator('input[data-sp="d:ice"]').click({ position: { x: box.width - 4, y: 3 } }); await W(300);
+  const pr2 = await E(() => ({ f: __cc.eco.shopFactor('d:ice'), p: __cc.eco.shopPrice('d:ice') }));
+  ok(pr2.f > 1.4 && pr2.p > p0, `${L}: Preisregler teurer ${p0} → ${pr2.p} (Faktor ${pr2.f})`);
+  await page.locator('input[data-sp="a:a9"]').click({ position: { x: Math.round((await page.locator('input[data-sp="a:a9"]').boundingBox()).width * .3), y: 3 } }); await W(300);
+  await E(() => { document.activeElement?.blur?.(); __cc.ui.renderLaptop(); document.querySelector('.lt-body').scrollTop = 0; }); await W(300); await shot(`${L}-18-laptop-store`);
+  ok(await E(() => document.querySelectorAll('.st-tiles .tile').length === 6 && document.querySelectorAll('.sp-row').length >= 10 && !!document.querySelector('.clerk')), `${L}: Reiter Laden (Kacheln, Preise, Verkäufer)`);
+  // Hitze: Bestechen per Klick (eigene Bestätigung)
+  await E(() => { const a = __cc, e = a.eco; e.S.heat = 82; e.S.heatWarn = true; a.ui.heatHist = [40, 55, 63, 71, 76, 82].map((v, i) => ({ t: e.S.time - 300 + i * 60, v })); a.ui.tab = 'books'; a.ui.renderLaptop(); }); await W(400);
+  ok(await E(() => (document.querySelector('.hchart polyline')?.getAttribute('points') || '').split(' ').length >= 6), `${L}: Hitze-Verlauf gezeichnet`);
+  await shot(`${L}-19a-laptop-books-heat`);
+  const h0 = await E(() => __cc.eco.heat());
+  await page.click('[data-act=bribe]'); await W(300);
+  ok(await E(() => !document.getElementById('modal').hidden), `${L}: Bestätigung vor dem Bestechen`);
+  await page.click('#modal [data-m="1"]'); await W(400);
+  const h1 = await E(() => __cc.eco.heat());
+  ok(h1 <= h0 - 29, `${L}: Bestechen per Klick: Hitze ${Math.round(h0)} → ${Math.round(h1)}`);
+  ok(await E(() => [...document.querySelectorAll('.ledger td')].some(td => /Bestechung|Bribe/.test(td.textContent))), `${L}: Bestechung im Logbuch`);
+  // HUD: Uhr, Hitze (rot ab 90), Razzia-Banner
+  await E(() => { const a = __cc; a.ui.closeLaptop(); a.eco.S.heat = 93; a.ui.onEvent('raid', { fine: 4200 }); });
+  await W(900); await shot(`${L}-19-hud-heat-raid`);
+  ok(await E(() => { const h = document.querySelector('.h-heat'); return !h.hidden && h.classList.contains('crit') && /^\d\d:\d0$/.test(document.querySelector('.h-clock b')?.textContent || '') && !document.querySelector('.h-raid').hidden; }), `${L}: HUD Uhr + Hitze + Razzia`);
+  await E(() => { const a = __cc; a.ui.raidT = 0; document.querySelector('.h-raid').hidden = true; a.eco.S.heat = 20; a.ui.openLaptop(); });
   await E(() => { __cc.ui.tab = 'books'; __cc.ui.renderLaptop(); }); await W(400); await shot(`${L}-11-laptop-books`);
   ok(await E(() => !!document.querySelector('.ledger tr.ev.robbery')), `${L}: Überfall im Logbuch`);
-  ok(await E(() => document.querySelectorAll('.lt-tabs button').length === 7), `${L}: Laptop mit 7 Reitern`);
+  ok(await E(() => document.querySelectorAll('.lt-tabs button').length === 9), `${L}: Laptop mit 9 Reitern`);
   await E(() => __cc.ui.closeLaptop());
   // HUD: Lohn-Puls, Streik, Personal-Zeile
   await E(() => { const a = __cc, e = a.eco; e.S.money = -400; for (const ev of e.update(.1)) a.events(ev.type, ev); a.ui.onEvent('wage', { n: 75 }); });

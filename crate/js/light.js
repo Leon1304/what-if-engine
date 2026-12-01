@@ -263,7 +263,7 @@ export class Light {
   // ---------- pro Bild ----------
   frame(dt) {
     const app = this.app, U = this.U, sun = this.sun;
-    if (this.fixed == null) { if (app.gfx('dayCycle')) { this.cycleT += dt; this.tod = .5 + .42 * Math.sin(this.cycleT * 2 * Math.PI / 960 + Math.asin((.62 - .5) / .42)); } else this.tod = .62; }
+    if (this.fixed == null) { if (app.gfx('dayCycle')) { this.cycleT += dt; this.tod = app.started && app.eco?.tod ? app.eco.tod() : .5 + .42 * Math.sin(this.cycleT * 2 * Math.PI / 960 + Math.asin((.62 - .5) / .42)); } else this.tod = .62; }   // im Spiel: Uhr der Wirtschaft (eco.tod, wie Laden/HUD)
     const th = (this.tod * 2 - 1) * 75 * D2R, el = (8 + 34 * Math.pow(Math.cos(th), 1.4)) * D2R;
     const T = U.uSunDir.value.set(-Math.sin(th) * Math.cos(el), Math.sin(el), Math.cos(th) * Math.cos(el)).normalize();
     const k = sstep(8 * D2R, 36 * D2R, el);

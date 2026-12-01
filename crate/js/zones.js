@@ -72,16 +72,20 @@ export class Zones {
     const out = [], labels = app.eco.labels?.() || app.eco.S.labels || {};
     for (const st of app.stations.racks) this._slotsOf(st, 'rack', labels, out);
     for (const st of app.world.byType?.hrack || []) this._slotsOf(st, 'hrack', labels, out);
-    for (const sl of out) { sl.qi = sl.q.clone().invert(); sl.r = Math.hypot(sl.area.w, sl.area.d, sl.area.h) / 2 + .6; }
-    this._sc = out; this._sck = key; this._byId = new Map(out.map(sl => [sl.id, sl]));
+    // Zusatzfächer (Laden, Laborregale: Stationen 'xshelf'): eigene Liste, Personal/Automaten nutzen sie nicht
+    const xs = []; for (const st of app.world.byType?.xshelf || []) this._slotsOf(st, 'xshelf', labels, xs);
+    for (const sl of out.concat(xs)) { sl.qi = sl.q.clone().invert(); sl.r = Math.hypot(sl.area.w, sl.area.d, sl.area.h) / 2 + .6; }
+    this._sc = out; this._xs = xs; this._sck = key; this._byId = new Map(out.concat(xs).map(sl => [sl.id, sl]));
     return out;
   }
+  // Zusatzfächer (Laden, Laborregale) – gleiche Form wie slots()
+  xslots() { this.slots(); return this._xs || []; }
   dirty() { this._sc = null; }
   _slotsOf(st, kind, labels, out = []) {
-    const pre = kind === 'rack' ? 'slot_' : 'pal_';
+    const pre = kind === 'hrack' ? 'pal_' : 'slot_';
     for (const [n, m] of Object.entries(st.marks)) {
       if (!n.startsWith(pre)) continue;
-      const ud = kind === 'rack' ? m.ud : { w: 1.2, d: 1.0, h: 1.0, ...m.ud };
+      const ud = kind === 'rack' ? m.ud : kind === 'xshelf' ? { w: .6, d: .4, h: .35, ...m.ud } : { w: 1.2, d: 1.0, h: 1.0, ...m.ud };
       const w = this.app.world.markWorld(st, n), id = st.spot.replace('spot_', '') + ':' + n;
       if (kind === 'hrack') {   // steht dort eine Palette, liegt die Ware auf ihrer Oberkante
         const pal = this.app.vehicles?.pallets?.find(P => P.obj && P.obj.getWorldPosition(_pv).distanceTo(w.p) < .4);
@@ -128,9 +132,9 @@ export class Zones {
   // Fach an einem Weltpunkt (nur Regale/Hochregale in der Nähe), sonst null
   slotAt(point, sts = null) {
     const app = this.app, labels = app.eco.labels?.() || app.eco.S.labels || {};
-    const list = sts || [...app.stations.racks, ...(app.world.byType?.hrack || [])].filter(st => st.obj.position.distanceTo(point) < 4.5);
+    const list = sts || [...app.stations.racks, ...(app.world.byType?.hrack || []), ...(app.world.byType?.xshelf || [])].filter(st => st.obj.position.distanceTo(point) < 4.5);
     let best = null, bd = 1e9;
-    for (const st of list) for (const s of this._slotsOf(st, st.type === 'hrack' ? 'hrack' : 'rack', labels)) {
+    for (const st of list) for (const s of this._slotsOf(st, st.type === 'hrack' ? 'hrack' : st.type === 'xshelf' ? 'xshelf' : 'rack', labels)) {
       const c = point.clone().sub(s.p).applyQuaternion(s.q.clone().invert());
       if (Math.abs(c.x) > s.area.w / 2 + .1 || Math.abs(c.z) > s.area.d / 2 + .3 || c.y < -.22 || c.y > s.area.h + .12) continue;
       const d = Math.abs(c.x) / s.area.w + Math.abs(c.y - s.area.h * .35) / s.area.h;
@@ -141,7 +145,7 @@ export class Zones {
   _slotAtTarget(ia) {
     const tg = ia.target; if (!tg) return null;
     const o = tg.owner;
-    if (o?.obj && (o.type === 'rack' || o.type === 'hrack')) return this.slotAt(tg.point, [o]);
+    if (o?.obj && (o.type === 'rack' || o.type === 'hrack' || o.type === 'xshelf')) return this.slotAt(tg.point, [o]);
     if (o?.K && o.state === 'free') return this.slotAt(tg.point);
     return null;
   }
@@ -278,7 +282,7 @@ export class Zones {
     const hallL = ls.filter(([, s]) => s.ud?.upgrade !== 'gallery'), galL = ls.filter(([, s]) => s.ud?.upgrade === 'gallery');
     const pick = [...hallL.filter((x, i) => hallL.length <= 4 || i % Math.ceil(hallL.length / 4) === 0).slice(0, 4), ...galL.slice(0, 1)];
     for (const [, s] of pick) {
-      const L = new THREE.PointLight(s.ud?.color || '#ffe2b0', 0, 18, 1.6); L.position.copy(s.p); L.userData.on = 9 * Math.min(3, +(s.ud?.power || 1)); L.userData.up = s.ud?.upgrade === 'gallery' ? 'gallery' : 'hall2';
+      const L = new THREE.PointLight(s.ud?.color || '#ffe2b0', 0, 18, 1.6); L.position.copy(s.p); L.visible = false; L.userData.on = 9 * Math.min(3, +(s.ud?.power || 1)); L.userData.up = s.ud?.upgrade === 'gallery' ? 'gallery' : 'hall2';
       app.scene.add(L); H.lights.push(L);
     }
   }
@@ -291,7 +295,7 @@ export class Zones {
       H.grp.visible = show;
       if (show && !H.cols) { H.grp.updateMatrixWorld(true); H.cols = this.app.phys.addStatic(H.boxes, H.grp, { type: 'wall' }); }
       if (!show && H.cols) { this.app.phys.removeColliders(H.cols); H.cols = null; }
-      for (const L of H.lights) if (L.userData.up === 'hall2') L.intensity = on ? L.userData.on : 0;
+      for (const L of H.lights) if (L.userData.up === 'hall2') { L.intensity = on ? L.userData.on : 0; L.visible = on; }
     }
     if (!an) return;
     for (const c of an.cols || []) c.setEnabled(!on);
@@ -305,7 +309,7 @@ export class Zones {
   _setGallery(on) {
     const G = this.h2?.gal; if (!G || on === this.galOn) return; this.galOn = on;
     G.obj.visible = on;
-    for (const L of this.h2.lights) if (L.userData.up === 'gallery') L.intensity = on ? L.userData.on : 0;
+    for (const L of this.h2.lights) if (L.userData.up === 'gallery') { L.intensity = on ? L.userData.on : 0; L.visible = on; }
     if (on && !G.cols) { G.obj.updateMatrixWorld(true); G.cols = this.app.phys.addStatic(G.boxes, this.h2.grp || G.obj, { type: 'wall' }); }
     if (!on && G.cols) { this.app.phys.removeColliders(G.cols); G.cols = null; }
   }
@@ -325,11 +329,11 @@ export class Zones {
   // ---------- Etiketten ----------
   _syncLabels(force = false) {
     const app = this.app, labels = app.eco?.labels?.() || app.eco?.S.labels || {};
-    const n = app.stations.racks.length + (app.world.byType?.hrack?.length || 0), key = JSON.stringify(labels) + '#' + n + getLang();
+    const n = app.stations.racks.length + (app.world.byType?.hrack?.length || 0) + '/' + (app.world.byType?.xshelf?.length || 0), key = JSON.stringify(labels) + '#' + n + getLang();
     if (!force && key === this.labKey) return; this.labKey = key;
     for (const m of this.plaques.values()) app.scene.remove(m);
     this.plaques.clear();
-    for (const s of this.slots()) {
+    for (const s of this.slots().concat(this._xs || [])) {
       if (!s.label) continue;
       const hr = s.kind === 'hrack', mat = this._plaqueMat(s.label), img = mat.userData.img, w = hr ? (img ? .6 : .56) : img ? .3 : .3, h = img ? w * 160 / 512 : hr ? .13 : .07;
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);

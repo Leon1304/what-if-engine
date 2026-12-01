@@ -45,6 +45,7 @@ def top_out(w): return (lambda s: EAVE + .10) if w in 'NS' else (lambda s: zr(s)
 GX0, GX1, GY0, GY1, ZD = -36.24, -28.3, 5.94, 10.88, 3.2                  # Galerie
 ANX_Y0, ANX_Y1, ANX_H = 5.7, 10.7, 3.2                                     # Durchbruch (wie b_hall.py)
 ANX_C = (ANX_Y0 + ANX_Y1) / 2
+LAB_Y0, LAB_Y1, LAB_H = .45, 1.55, 2.2                                     # Öffnung zur Geheimtür des Labors (lab.glb, Westanbau)
 COLS = []; LIGHTS = []
 GAL = set()                                                                  # Namen der Galerie-Kollisionsquader
 
@@ -56,6 +57,7 @@ def build():
         for w in 'NS':
             s = sx(w, xc); OPEN[w].append((s - 1.4, s + 1.4, 3.5, 5.3, 'hwin'))
     for yc in (-8.25, -2.75, 2.75, 8.25): OPEN['W'].append((yc - 1.3, yc + 1.3, 3.5, 5.3, 'hwin'))
+    OPEN['W'].append((LAB_Y0, LAB_Y1, 0.0, LAB_H, 'lab'))
     d0, d1 = srng('S', -18.1, -17.1); OPEN['S'].append((d0, d1, 0.0, 2.15, 'exit'))
     for w in OPEN: OPEN[w].sort()
     COLPOS = {'N': [-5.0, 0.0, 5.0], 'S': [-5.0, 0.0, 5.0], 'W': [-5.5, 0.0, 5.5]}
@@ -87,7 +89,20 @@ def build():
             for ds in (-.14, .14): wadd('shell', 'steel_grey', w, cyl(.018, .04, at=(s + ds, -.145, .025), seg=6))
         top = EAVE + .3 if w in 'NS' else RIDGE + .3
         rr = (-(HY + .36), HY + .36) if w == 'W' else srng(w, X_W - .36, X_E)
-        colw(f'col_h2_wall_{w}', w, rr[0], rr[1], -.10, .36, 0, top)          # Notausgang ist Deko (bleibt zu)
+        if w == 'W':                                                            # Westwand: Öffnung zum Labor (links/rechts + Sturz)
+            colw('col_h2_wall_W0', w, rr[0], LAB_Y0, -.10, .36, 0, top); colw('col_h2_wall_W1', w, LAB_Y1, rr[1], -.10, .36, 0, top)
+            colw('col_h2_lintel_W', w, LAB_Y0, LAB_Y1, -.10, .36, LAB_H, top)
+        else: colw(f'col_h2_wall_{w}', w, rr[0], rr[1], -.10, .36, 0, top)      # Notausgang ist Deko (bleibt zu)
+    # Laibung der Laböffnung: Ziegel-Leibungen, Betonsturz innen/außen, Schwelle
+    w = 'W'
+    for (a, b) in ((LAB_Y0 - .005, LAB_Y0), (LAB_Y1, LAB_Y1 + .005)):
+        wadd('shell', 'brick', w, bx(a, b, BRI, BRO, 0, LAB_H))
+        for k in range(1, 9):
+            z = k * LAB_H / 9; wadd('shell', 'brick_d', w, bx(a - .002 if a < LAB_Y0 else b - .003, a + .003 if a < LAB_Y0 else b + .002, BRI + .01, BRO - .01, z - .006, z + .006))
+    wadd('shell', 'hall_coping', w, bx(LAB_Y0, LAB_Y1, BRI, BRO, LAB_H, LAB_H + .006))
+    for (d0, d1) in ((BRI - .012, BRI + .02), (BRO - .02, BRO + .012)):
+        wadd('shell', 'hall_coping', w, bx(LAB_Y0 - .18, LAB_Y1 + .18, d0, d1, LAB_H, LAB_H + .2), (.012, 1))
+    wadd('shell', 'concrete_d', w, bx(LAB_Y0, LAB_Y1, BRI, BRO, -.02, .012), (.006, 1))
     log('Ziegel, Fenster')
     globals()['rnd'] = random.Random(17)
     for w in 'NSW': bricks(w, BRI, -1, int(HALF[w] * 2 * 3.0))

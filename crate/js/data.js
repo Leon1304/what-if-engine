@@ -72,17 +72,72 @@ export const AMMO_IDS = Object.keys(AMMO);
 export const HAND_W = { pistol: 1, smg: 2, rifle: 3, shotgun: 3, precision: 4, heavy: 5 };
 export const KIT = { L: .6, H: .16, D: .32 };          // Bausatz-Karton (eine Waffe in Teilen)
 
-// ---------- Ware: einheitliche Beschreibung jeder Art (Waffe, Bausatz, Mod, Munition) ----------
-// key: 'w:falcon' (Waffe), 'k:falcon' (Bausatz), 'm:reddot' (Mod), 'a:a556' (Munition)
+// ---------- Labor-Waren (LABOR.md; alles erfunden, Herstellung rein abstrakt) ----------
+// i: Zutat (beim „Schattenlieferanten“ bestellbar), b: Zwischenprodukt, d: Ware (Standard / Prime = Goldetikett).
+// L/H/D in m wie bei Munition (liegend: fx = L, fz = D, fh = H), hand = Platz in der Hand, buy = Einkaufspreis (i:) bzw.
+// Herstellkosten je Stück (b:/d:, nur für Wertrechnung), sell = Grundverkaufspreis je Stück (d:), lvl = ab Stufe.
+export const INGREDIENTS = {
+  seeds:  { name: 'Haze Seedlings',     L: .3,  H: .12, D: .2,  hand: 1, buy: 90,  lvl: 4 },   // Schachtel
+  fert:   { name: 'Nutrient Mix',       L: .2,  H: .3,  D: .14, hand: 2, buy: 60,  lvl: 4 },   // Kanister
+  reag_a: { name: 'Reagent Azure',      L: .26, H: .34, D: .18, hand: 2, buy: 220, lvl: 5 },   // Kanister blau
+  reag_b: { name: 'Reagent Cobalt',     L: .26, H: .34, D: .18, hand: 2, buy: 190, lvl: 5 },   // Kanister grau
+  cat:    { name: 'Catalyst Capsules',  L: .12, H: .14, D: .12, hand: 1, buy: 150, lvl: 5 },   // Dose
+  base:   { name: 'Press Base',         L: .45, H: .14, D: .3,  hand: 3, buy: 120, lvl: 5 },   // Sack weiß
+  dye:    { name: 'Dye "Flamingo"',     L: .08, H: .22, D: .08, hand: 1, buy: 70,  lvl: 5 },   // Flasche
+  bags:   { name: 'Packaging',          L: .3,  H: .15, D: .2,  hand: 1, buy: 40,  lvl: 4 },   // Karton mit Tütchen/Döschen
+};
+export const INGREDIENT_IDS = Object.keys(INGREDIENTS);
+// Zwischenprodukte: Station, die sie liefert (LAB_RECIPES), Ware, die daraus wird
+export const BATCHES = {
+  haze:  { name: 'Haze Harvest',   L: .45, H: .12, D: .2,  hand: 2, lvl: 4, ware: 'haze' },   // Bündel getrocknet
+  ice:   { name: 'Blue Ice Tray',  L: .4,  H: .05, D: .3,  hand: 2, lvl: 5, ware: 'ice' },    // Kristallblech
+  pills: { name: 'Pink Panther Tray', L: .32, H: .06, D: .24, hand: 1, lvl: 5, ware: 'pills' }, // Pillenschale
+};
+export const BATCH_IDS = Object.keys(BATCHES);
+// Ware (Prime-Varianten = <id>_p): Tütchen / Döschen
+export const WARES = {
+  haze:    { name: 'Green Haze',        L: .1,  H: .02, D: .07, hand: 1, sell: 250, lvl: 4, from: 'haze' },
+  haze_p:  { name: 'Green Haze Prime',  L: .1,  H: .02, D: .07, hand: 1, sell: 375, lvl: 4, from: 'haze', prime: true },
+  ice:     { name: 'Blue Ice',          L: .1,  H: .02, D: .07, hand: 1, sell: 640, lvl: 5, from: 'ice' },
+  ice_p:   { name: 'Blue Ice Prime',    L: .1,  H: .02, D: .07, hand: 1, sell: 960, lvl: 5, from: 'ice', prime: true },
+  pills:   { name: 'Pink Panther',      L: .06, H: .08, D: .06, hand: 1, sell: 320, lvl: 5, from: 'pills' },
+  pills_p: { name: 'Pink Panther Prime', L: .06, H: .08, D: .06, hand: 1, sell: 480, lvl: 5, from: 'pills', prime: true },
+};
+export const WARE_IDS = Object.keys(WARES);
+export const LAB_YIELD = 5;          // 1 Zwischenprodukt + 1 Verpackung → 5 Einheiten Ware
+export const PRIME_Q = .8;           // Prime ab Minispiel-Qualität 80 %
+// Rezepte je Station: in = verbrauchte Teile {Schlüssel: Anzahl}, out = Ergebnis, dur = s (Wachsen/Trocknen/Minispiel)
+//   growbox: Setzlinge + Nährlösung → wächst dur s (4 Stufen, 4 Pflanzen) → Ernte (1 Bündel je Pflanze = yield) ans Trockengestell (via), dort dur s → yield × b:haze
+//   packtable: beliebiges Zwischenprodukt (in 'b:*') + Verpackung → LAB_YIELD × Ware (Prime nach Qualität des Zwischenprodukts)
+export const LAB_RECIPES = {
+  growbox:   { in: { 'i:seeds': 1, 'i:fert': 1 }, out: 'b:haze', via: 'dryrack', dur: 240, stages: 4, plants: 4, yield: 4 },
+  dryrack:   { in: {}, from: 'growbox', out: 'b:haze', dur: 60, yield: 4 },
+  reactor:   { in: { 'i:reag_a': 1, 'i:reag_b': 1, 'i:cat': 1 }, out: 'b:ice', dur: 30 },
+  press:     { in: { 'i:base': 1, 'i:dye': 1 }, out: 'b:pills', dur: 20 },
+  packtable: { in: { 'b:*': 1, 'i:bags': 1 }, out: 'd:*', yield: LAB_YIELD, dur: 8 },
+};
+export const LAB_STATIONS = Object.keys(LAB_RECIPES);
+// Herstellkosten eines Zwischenprodukts (Zutaten) bzw. einer Einheit Ware (+ Verpackung, geteilt durch Ausbeute)
+const batchCost = id => { const st = LAB_STATIONS.find(s => LAB_RECIPES[s].out === 'b:' + id && Object.keys(LAB_RECIPES[s].in).length), r = LAB_RECIPES[st]; return Math.round(Object.entries(r.in).reduce((s, [k, n]) => s + INGREDIENTS[k.slice(2)].buy * n, 0) / (r.yield || 1)); };
+const wareCost = id => Math.round((batchCost(WARES[id].from) + INGREDIENTS.bags.buy) / LAB_YIELD);
+export const isDrug = key => typeof key === 'string' && (key.startsWith('d:') || key.startsWith('b:'));
+
+// ---------- Ware: einheitliche Beschreibung jeder Art (Waffe, Bausatz, Mod, Munition, Zutat, Zwischenprodukt, Labor-Ware) ----------
+// key: 'w:falcon' (Waffe), 'k:falcon' (Bausatz), 'm:reddot' (Mod), 'a:a556' (Munition), 'i:seeds' (Zutat), 'b:ice' (Zwischenprodukt), 'd:ice_p' (Ware)
+// buyable = im Großhandel bestellbar (alles außer b:/d:)
 export function kindOf(key) {
   const [t, id] = key.split(':');
-  if (t === 'w') { const w = WEAPONS[id]; return { t, id, name: w.name, L: w.L, H: w.H, D: w.D, rest: 'side', hand: HAND_W[w.cls], buy: w.buy, lvl: w.lvl, cls: w.cls }; }
-  if (t === 'k') { const w = WEAPONS[id]; return { t, id, name: w.name, L: KIT.L * (w.L > .7 ? 1.75 : 1), H: KIT.H, D: KIT.D, rest: 'flat', hand: HAND_W[w.cls] + 1, buy: w.kit, lvl: w.lvl, cls: w.cls }; }
-  if (t === 'm') { const m = MODS[id]; return { t, id, name: m.name, L: .16, H: .08, D: .06, rest: 'flat', hand: 1, buy: m.buy, lvl: m.lvl, slot: m.slot }; }
-  if (t === 'a') { const a = AMMO[id]; return { t, id, name: a.name, L: a.L, H: a.H, D: a.D, rest: 'flat', hand: a.hand, buy: a.buy, lvl: a.lvl }; }
+  if (t === 'w') { const w = WEAPONS[id]; return { t, id, name: w.name, L: w.L, H: w.H, D: w.D, rest: 'side', hand: HAND_W[w.cls], buy: w.buy, lvl: w.lvl, cls: w.cls, buyable: true }; }
+  if (t === 'k') { const w = WEAPONS[id]; return { t, id, name: w.name, L: KIT.L * (w.L > .7 ? 1.75 : 1), H: KIT.H, D: KIT.D, rest: 'flat', hand: HAND_W[w.cls] + 1, buy: w.kit, lvl: w.lvl, cls: w.cls, buyable: true }; }
+  if (t === 'm') { const m = MODS[id]; return { t, id, name: m.name, L: .16, H: .08, D: .06, rest: 'flat', hand: 1, buy: m.buy, lvl: m.lvl, slot: m.slot, buyable: true }; }
+  if (t === 'a') { const a = AMMO[id]; return { t, id, name: a.name, L: a.L, H: a.H, D: a.D, rest: 'flat', hand: a.hand, buy: a.buy, lvl: a.lvl, buyable: true }; }
+  if (t === 'i') { const x = INGREDIENTS[id]; return { t, id, name: x.name, L: x.L, H: x.H, D: x.D, rest: 'flat', hand: x.hand, buy: x.buy, lvl: x.lvl, buyable: true, lab: true }; }
+  if (t === 'b') { const x = BATCHES[id]; return { t, id, name: x.name, L: x.L, H: x.H, D: x.D, rest: 'flat', hand: x.hand, buy: batchCost(id), lvl: x.lvl, buyable: false, lab: true, ware: x.ware }; }
+  if (t === 'd') { const x = WARES[id]; return { t, id, name: x.name, L: x.L, H: x.H, D: x.D, rest: 'flat', hand: x.hand, buy: wareCost(id), sell: x.sell, lvl: x.lvl, buyable: false, lab: true, prime: !!x.prime, from: x.from }; }
   throw new Error('unknown kind ' + key);
 }
-export const ALL_KEYS = [...WEAPON_IDS.map(i => 'w:' + i), ...WEAPON_IDS.map(i => 'k:' + i), ...MOD_IDS.map(i => 'm:' + i), ...AMMO_IDS.map(i => 'a:' + i)];
+export const ALL_KEYS = [...WEAPON_IDS.map(i => 'w:' + i), ...WEAPON_IDS.map(i => 'k:' + i), ...MOD_IDS.map(i => 'm:' + i), ...AMMO_IDS.map(i => 'a:' + i),
+  ...INGREDIENT_IDS.map(i => 'i:' + i), ...BATCH_IDS.map(i => 'b:' + i), ...WARE_IDS.map(i => 'd:' + i)];
 export const fitsMod = (wid, mid) => { const w = WEAPONS[wid], m = MODS[mid]; return !!w && !!m && m.fits.includes(w.cls) && w.mounts.includes(m.slot); };
 
 // Abgelegte Maße: fx (längs), fz (Tiefe), fh (Höhe) nach dem Hinlegen
@@ -90,9 +145,9 @@ export function footprint(key) {
   const k = kindOf(key);
   return k.rest === 'side' ? { fx: k.L, fz: k.H, fh: k.D } : { fx: k.L, fz: k.D, fh: k.H };
 }
-// Wert für Auftragspreise: Waffe = Kaufpreis × 1,3 + Mods × 1,4; Munition × 1,35
+// Wert für Auftragspreise: Waffe = Kaufpreis × 1,3 + Mods × 1,4; Munition × 1,35; Labor-Ware = Grundverkaufspreis
 export function valueOf(key, mods = []) {
-  const k = kindOf(key), base = Math.round(k.buy * (k.t === 'w' ? 1.3 : 1.35));
+  const k = kindOf(key), base = k.t === 'd' ? k.sell : Math.round(k.buy * (k.t === 'w' ? 1.3 : 1.35));
   return base + mods.reduce((s, m) => s + Math.round(MODS[m].buy * 1.4), 0);
 }
 
@@ -119,6 +174,9 @@ export const CLIENTS = {
   vance:      { classes: ['precision', 'pistol', 'rifle'],    modChance: .8, regions: ['islands', 'portesk'],   pay: 1.3,  lvl: 3 },
   museum:     { classes: ['pistol', 'shotgun', 'rifle', 'precision'], modChance: .1, regions: ['ironhall', 'pass'], pay: 1.25, lvl: 3 },
   border:     { classes: ['rifle', 'smg', 'heavy', 'precision'], modChance: .6, regions: ['nordmark', 'pass', 'sandmeer'], pay: 1.05, lvl: 4 },
+  // Labor-Kunden (erst mit z_lab): drugs = Anteil Aufträge mit Labor-Ware, guns = Chance auf zusätzliche Waffen-Zeilen
+  velvet:     { classes: ['pistol'],                          modChance: .3, regions: ['ironhall', 'portesk'],  pay: 1.05, lvl: 5, need: 'z_lab', drugs: 1, guns: .25 },   // Nachtclub Velvet
+  ironsaints: { classes: ['pistol', 'smg', 'shotgun'],        modChance: .4, regions: ['pass', 'sandmeer', 'nordmark'], pay: 1.1, lvl: 5, need: 'z_lab', drugs: 1, guns: .6 },   // Biker-Club Iron Saints
 };
 export const CLIENT_IDS = Object.keys(CLIENTS);
 
@@ -178,9 +236,24 @@ export const UPGRADES = {
   turbo:      { cat: 'fleet', cost: 7000,  lvl: 4 },
   armor:      { cat: 'fleet', cost: 9000,  lvl: 5 },
   insurance:  { cat: 'fleet', cost: 2000,  lvl: 3 },
+  // ---------- Labor (LABOR.md Abschnitt 2; Spots spot_<id> in lab.glb) ----------
+  z_lab:      { cat: 'lab',   cost: 20000, lvl: 5, need: 'hall2' },   // Anbau an der Westseite von Halle 2 (Geheimtür in deren Westwand)
+  growbox1:   { cat: 'lab',   cost: 3000,  lvl: 5, need: 'z_lab' },
+  growbox2:   { cat: 'lab',   cost: 3000,  lvl: 5, need: ['z_lab', 'growbox1'] },
+  dryrack:    { cat: 'lab',   cost: 1500,  lvl: 5, need: 'z_lab' },
+  packtable:  { cat: 'lab',   cost: 2000,  lvl: 5, need: 'z_lab' },
+  stash:      { cat: 'lab',   cost: 6000,  lvl: 5, need: 'z_lab' },
+  reactor:    { cat: 'lab',   cost: 12000, lvl: 5, need: 'z_lab' },
+  press:      { cat: 'lab',   cost: 8000,  lvl: 5, need: 'z_lab' },
+  lawyer:     { cat: 'lab',   cost: 8000,  lvl: 5 },
+  // ---------- Hinterhofladen (LABOR.md Abschnitt 3; shop.glb) ----------
+  shop:       { cat: 'shop',  cost: 15000, lvl: 3 },
+  shop_neon:  { cat: 'shop',  cost: 1200,  lvl: 3, need: 'shop' },
+  shop_case:  { cat: 'shop',  cost: 3500,  lvl: 4, need: 'shop' },
+  shop_cam:   { cat: 'shop',  cost: 2500,  lvl: 4, need: 'shop' },
 };
 export const UPGRADE_IDS = Object.keys(UPGRADES);
-export const UPGRADE_CATS = ['hall', 'carry', 'tools', 'auto', 'fleet'];
+export const UPGRADE_CATS = ['hall', 'carry', 'tools', 'auto', 'fleet', 'lab', 'shop'];
 export const ZONES = ['z_racks', 'z_workshop', 'z_dock2', 'z_dock3', 'z_showroom', 'z_range', 'hall2'];
 export const needsOf = id => { const n = UPGRADES[id]?.need; return n ? (Array.isArray(n) ? n : [n]) : []; };
 
@@ -190,6 +263,7 @@ export const STAFF = {
   fitter:  { hire: 3000, wage: 45, lvl: 4, need: null, max: 1 },
   packer:  { hire: 4000, wage: 50, lvl: 5, need: null, max: 1 },
   trucker: { hire: 3000, wage: 35, lvl: 5, need: null, max: 1 },
+  clerk:   { hire: 3500, wage: 40, lvl: 4, need: 'shop', max: 1 },   // Verkäufer im Hinterhofladen
 };
 export const STAFF_IDS = Object.keys(STAFF);
 
@@ -215,4 +289,41 @@ export const OFFER_COUNT = 4;
 export const OFFER_REFRESH = 25;
 export const OFFER_LIFE = 300;
 export const CRATE_IN = { w: 1.12, d: .62, h: .44 };
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
+
+// ---------- Tageszeit (gleiche Kurve wie light.js: 0 = Morgen … 1 = Abend, Pendel mit 960 s Periode, Start .62) ----------
+// hour = 6 + tod × 14 (Wanduhr in life.js). Reine Funktion der Spielzeit S.time.
+export const DAY = { period: 960, start: .62, amp: .42, h0: 6, h1: 20 };
+export const todAt = t => .5 + DAY.amp * Math.sin((t || 0) * 2 * Math.PI / DAY.period + Math.asin((DAY.start - .5) / DAY.amp));
+export const hourAt = t => DAY.h0 + todAt(t) * (DAY.h1 - DAY.h0);
+
+// ---------- Hinterhofladen ----------
+// Kundschaft je Minute = base × Straßenruf × Uhrzeit × Leuchtschild × Sortiment × Preis × Qualität (siehe Economy.customerRate)
+export const SHOP = {
+  base: 1.8, rep0: 10, priceMin: .7, priceMax: 1.5, priceStep: .05,
+  neon: 1.35, caseKinds: 2,                 // shop_case: zählt wie 2 Arten mehr im Sortiment (Vitrine)
+  evening: [.6, 1.6], eveningH: [11, 18.5],  // Faktor morgens → abends, Übergang 11–18,5 Uhr
+  repSale: .35, repMiss: 1, repRefuse: .5,  // Straßenruf je verkaufter Einheit / verpasstem / abgewiesenem Kunden
+  patience: [35, 90], qty: [1, 3], drugWeight: 3,   // Labor-Ware wird 3× so oft verlangt wie eine Waffen-/Munitionsart
+};
+// ---------- Hitze / Razzia ----------
+export const HEAT = {
+  max: 100, warn: 70, warnReset: 60, raid: 90,
+  decay: 1.1,                                // je Spielminute
+  sell: { d: 1.2, w: .3, a: .04 },            // je verkaufter Einheit im Laden
+  contract: .25,                             // je Einheit Labor-Ware in einem ausgelieferten Auftrag
+  lab: { growbox: 1.2, dryrack: .2, reactor: 3.5, press: 2, packtable: .4 },   // je Durchgang (noteLab)
+  tick: 30, raidP: .25, raidPPer: .08,       // Streife alle 30 s ab 90: Chance .25 + .08 je Punkt über 90
+  fine: .1, lawyer: .5, after: 35,           // Bußgeld 10 % des Geldes (Anwalt: halbiert), Hitze danach
+  bribe: { base: 1500, pct: .01, drop: 30 }, // Bestechung: 1 500 $ + 1 % des Geldes → −30 Hitze
+};
+// ---------- Laufende Kosten ($ je Spielstunde = 3 600 s Spielzeit; gebucht alle COST_EVERY s) ----------
+export const COST_EVERY = 300;
+export const RENT = {
+  z_racks: 1200, z_workshop: 1800, z_dock2: 3000, z_dock3: 4800, z_showroom: 2400, z_range: 2100, hall2: 30000, gallery: 6000,
+  z_lab: 6000, shop: 4000,
+};
+export const POWER = {
+  belt: 3000, sorter: 4800, assembler: 6000, modbot: 6000, packbot: 7200, loader: 4800, neon: 600, range: 600,
+  growbox1: 1800, growbox2: 1800, dryrack: 600, reactor: 6000, press: 3600, packtable: 300, shop_neon: 600, shop_cam: 300, shop_case: 300,
+};

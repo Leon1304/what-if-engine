@@ -9,7 +9,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';   
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { kindOf, MODS, WEAPONS, KIT } from './data.js';
 
-const FILES = ['hall', 'props', 'weapons', 'mods', 'auto', 'hall2', 'vehicles', 'staff', 'bench', 'decor'];   // bench/decor dürfen (noch) fehlen
+const FILES = ['hall', 'props', 'weapons', 'mods', 'auto', 'hall2', 'vehicles', 'staff', 'bench', 'decor', 'lab', 'labkit', 'labgoods', 'shop', 'people'];   // bench/decor/lab*/shop/people dürfen (noch) fehlen
 const roots = new Map();          // Name → Object3D (Wurzel aus dem GLB)
 const mats = new Map();           // Palettenname → gemeinsames Material
 const kinds = new Map();          // 'w:falcon|reddot,supp_r' → Darstellung
@@ -172,7 +172,7 @@ export function kind(key, mods = []) {
   const id = kindId(key, mods); if (kinds.has(id)) return kinds.get(id);
   const k = kindOf(key), groups = new Map(); let boxes = [], mk = {}, rootName;
   if (k.t === 'w') rootName = 'w_' + k.id; else if (k.t === 'k') rootName = KIT && WEAPONS[k.id].L > .7 ? 'kit_box_long' : 'kit_box';
-  else if (k.t === 'm') rootName = 'mod_' + k.id; else rootName = 'ammo_' + k.id;
+  else if (k.t === 'm') rootName = 'mod_' + k.id; else if (k.lab) rootName = labRoot(k); else rootName = 'ammo_' + k.id;
   const r = roots.get(rootName);
   if (r) {
     mk = marks(r);
@@ -205,14 +205,33 @@ export function kind(key, mods = []) {
     }
   } else {
     missing.add(rootName);
-    const box = new THREE.BoxGeometry(k.L, k.H, k.D); const g = toFloat(box);
-    groups.set(flatMat('fallback_' + k.t, FALLBACK[k.t]), [g]);
+    if (k.lab) labFallback(k, groups);
+    else { const box = new THREE.BoxGeometry(k.L, k.H, k.D); const g = toFloat(box); groups.set(flatMat('fallback_' + k.t, FALLBACK[k.t]), [g]); }
   }
   const parts = merged(groups);
   const bb = new THREE.Box3(); for (const p of parts) { p.geometry.computeBoundingBox(); bb.union(p.geometry.boundingBox); }
   if (!boxes.length) boxFrom(bb, boxes);
   const K = { id, key, mods: [...mods].sort(), parts, boxes, bbox: bb, size: bb.getSize(new THREE.Vector3()), center: bb.getCenter(new THREE.Vector3()), marks: mk, t: k.t, info: k };
   kinds.set(id, K); return K;
+}
+// Labor-Waren (i:/b:/d:, labgoods.glb): Wurzel lab_<t>_<id> bzw. lab_<id> (Zutaten/Zwischenprodukte), Ware auch lab_d_<id>
+function labRoot(k) {
+  const c = [`lab_${k.t}_${k.id}`, k.t === 'd' ? `lab_${k.id}` : null, k.t !== 'd' ? `lab_${k.id}` : null, k.t === 'b' ? `lab_batch_${k.id}` : null].filter(Boolean);
+  return c.find(n => roots.has(n)) || c[0];
+}
+// Ersatzform (labgoods.glb fehlt): kleine farbige Form je Art, Ursprung Mitte Unterseite
+const LAB_COL = { seeds: 0x6a8f3a, fert: 0x3f7d4a, reag_a: 0x2f6fd0, reag_b: 0x7b8590, cat: 0xd9d2c2, base: 0xf2f0ea, dye: 0xf06aa8, bags: 0xb98a55, haze: 0x5f9b3c, ice: 0x6fc6f0, pills: 0xf27bb6 };
+function labFallback(k, groups) {
+  const base = k.from || k.ware || k.id.replace(/_p$/, ''), col = LAB_COL[k.id] ?? LAB_COL[base] ?? 0x888888;
+  const add = (geo, hex, y) => { const g = toFloat(geo); g.translate(0, y, 0); const m = flatMat('fb_lab_' + hex.toString(16), hex, .6); if (!groups.has(m)) groups.set(m, []); groups.get(m).push(g); };
+  if (k.t === 'd') {   // Tütchen bzw. Döschen, Prime mit Goldband
+    if (base === 'pills') { add(new THREE.CylinderGeometry(k.L / 2, k.L / 2, k.H * .8, 12), 0xf4f1ea, k.H * .4); add(new THREE.CylinderGeometry(k.L / 2 + .003, k.L / 2 + .003, k.H * .2, 12), col, k.H * .9); }
+    else { add(new THREE.BoxGeometry(k.L, k.H, k.D), 0xe8efe8, k.H / 2); add(new THREE.BoxGeometry(k.L * .6, k.H * 1.05, k.D * .6), col, k.H / 2); }
+    if (k.prime) add(new THREE.BoxGeometry(k.L * 1.02, k.H * .3, k.D * .25), 0xe0b040, k.H * .55);
+  } else if (k.t === 'b') { add(new THREE.BoxGeometry(k.L, k.H * .4, k.D), 0x9aa0a6, k.H * .2); add(new THREE.BoxGeometry(k.L * .88, k.H * .6, k.D * .85), col, k.H * .7); }
+  else if (/reag|fert/.test(k.id)) { add(new THREE.BoxGeometry(k.L, k.H * .85, k.D), col, k.H * .425); add(new THREE.CylinderGeometry(.025, .025, k.H * .15, 10), 0x222222, k.H * .925); }
+  else if (k.id === 'dye' || k.id === 'cat') { add(new THREE.CylinderGeometry(k.L / 2, k.L / 2, k.H * .8, 12), col, k.H * .4); add(new THREE.CylinderGeometry(k.L * .3, k.L * .3, k.H * .2, 10), 0x222222, k.H * .9); }
+  else add(new THREE.BoxGeometry(k.L, k.H, k.D), col, k.H / 2);
 }
 function boxFrom(bb, out) {
   const s = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3());

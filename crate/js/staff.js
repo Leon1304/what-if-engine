@@ -61,6 +61,7 @@ export class Staff {
   _sync() {
     const eco = this.app.eco; if (!eco) return;
     for (const role of STAFF_IDS) {
+      if (!ROLES[role]) continue;   // andere Rollen (Verkäufer im Laden) steuert ihr eigenes Modul (shop.js)
       const n = eco.staffCount(role), have = this.workers.filter(w => w.role === role);
       for (let i = have.length; i < n; i++) this._spawn(role, i);
       for (const w of have.slice(n)) this._remove(w, true);

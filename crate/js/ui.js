@@ -2,7 +2,7 @@
 // Schnittstelle (main.js): new UI(app) · bootProgress(p) · ready() · update(dt) · toast(text, kind) · openLaptop() · fatal(err) · play() · mode
 // mode: 'boot' | 'menu' | 'play' | 'laptop' | 'pause'. Kein Pointer Lock (headless) → bleibt im Spiel; nur ein verlorener Lock (Esc) öffnet die Pause.
 import { WEAPONS, MODS, AMMO, MOD_IDS, CLASSES, REGIONS, REGION_IDS, HOME, UPGRADES, LEVELS, kindOf, fitsMod,
-  UPGRADE_CATS, STAFF, STAFF_IDS, CLIENTS, CLIENT_IDS, BULK, INSURE_PREMIUM, INSURE_REFUND } from './data.js';
+  UPGRADE_CATS, STAFF, STAFF_IDS, CLIENTS, CLIENT_IDS, BULK, INSURE_PREMIUM, INSURE_REFUND, LAB_RECIPES, PRIME_Q, HEAT, SHOP, DAY } from './data.js';
 import * as SAVE from './save.js';
 import { itemName, lineName } from './interact.js';
 import { Tutorial } from './tutorial.js';
@@ -20,8 +20,12 @@ const lvlOf = xp => { let l = 0; while (l < LEVELS.length && xp >= LEVELS[l]) l+
 const cid3 = n => '#' + String(n).padStart(3, '0');
 const $ = (root, sel) => root.querySelector(sel);
 const DIST_MAX = Math.max(...Object.values(REGIONS).map(r => r.dist));      // Regler „max. Entfernung“ am Anschlag = alle
-const CAT_IC = { hall: 'hall', carry: 'dolly', tools: 'drill', auto: 'robot', fleet: 'truck' };
-const ROLE_COL = { stocker: '#f2701c', fitter: '#2f5fa8', packer: '#8a8f96', trucker: '#b8322a' };
+const CAT_IC = { hall: 'hall', carry: 'dolly', tools: 'drill', auto: 'robot', fleet: 'truck', lab: 'flask', shop: 'store' };
+const ROLE_COL = { stocker: '#f2701c', fitter: '#2f5fa8', packer: '#8a8f96', trucker: '#b8322a', clerk: '#c0398a' };
+// lab-ui: Labor-Stationen je Ausbau [Ausbau, Stationsart, Spot] und Symbole
+const LAB_UPS = [['growbox1', 'growbox', 'spot_growbox_1'], ['growbox2', 'growbox', 'spot_growbox_2'], ['dryrack', 'dryrack'], ['reactor', 'reactor'], ['press', 'press'], ['packtable', 'packtable'], ['stash', 'stash']];
+const ST_IC = { growbox: 'leaf', dryrack: 'dry', reactor: 'flask', press: 'press', packtable: 'bag', stash: 'hatch' };
+const isLabKey = k => /^[ibd]:/.test(k);
 const HOLD_IC = { customs: 'idcard', breakdown: 'wrench', robbery: 'warn', hold: 'clock' };
 
 // Strich-Symbole (24er Raster)
@@ -65,6 +69,17 @@ const IC = {
   cycle: '<path d="M20 11a8 8 0 0 0-14.3-4.6L4 8.5M4 3.5v5h5M4 13a8 8 0 0 0 14.3 4.6l1.7-2.1M20 20.5v-5h-5"/>',
   filter: '<path d="M3 4h18l-7 8.5V19l-4 2v-8.5z"/>',
   bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+  // lab-ui: Labor, Laden, Hitze
+  flask: '<path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/><path d="M7 15h10"/>',
+  store: '<path d="M3 9l1.5-5h15L21 9z"/><path d="M3 9v1.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0V9"/><path d="M5 13.5V21h14v-7.5M10 21v-5h4v5"/>',
+  flame: '<path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .3 1.8 1.2 2.8 2.5 3-.5-3 0-5.5 0-8z"/>',
+  leaf: '<path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14z"/><path d="M5 19l8-8"/>',
+  bag: '<path d="M6 8h12l-1 13H7z"/><path d="M9 8a3 3 0 0 1 6 0"/>',
+  hatch: '<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M4 12h16M10 16h4"/>',
+  dry: '<path d="M4 3v18M20 3v18M4 7h16M4 14h16"/><path d="M8 7v4M12 7v5M16 7v4M8 14v4M12 14v5M16 14v4"/>',
+  press: '<path d="M6 3h12v4H6zM12 7v5M8 12h8v3H8zM4 21h16M7 18h10"/>',
+  siren: '<path d="M6 18v-6a6 6 0 0 1 12 0v6"/><path d="M4 18h16v3H4zM12 2v2M4.2 5.2l1.4 1.4M19.8 5.2l-1.4 1.4"/>',
+  coin: '<circle cx="12" cy="12" r="9"/><path d="M14.8 8.6c-.6-.9-1.6-1.4-2.8-1.4-1.7 0-2.9.9-2.9 2.2 0 3 6 1.6 6 4.6 0 1.3-1.3 2.3-3.1 2.3-1.3 0-2.4-.6-3-1.6M12 5.5v1.7M12 16.8v1.7"/>',
 };
 const ic = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[n] || ''}</svg>`;
 // Maus-Symbol mit hervorgehobener Taste
@@ -77,6 +92,7 @@ export class UI {
     this.cart = {}; this.shopCat = 'k'; this.shopQ = ''; this.shopSel = null; this.lockedOnce = false; this.locked = false;
     this.moneyShown = null; this.moneyTarget = null; this.hudT = 0; this.ltT = 0; this.orbitA = 0; this.pauseAt = 0; this.cache = {};
     this.upCat = 'hall'; this.tripLog = []; this.reoSel = '';
+    this.heatHist = []; this.rev = null; this.raidT = 0;      // lab-ui: Hitze-Verlauf (Spielzeit), Umsatz heute, Razzia-Banner
     this.el = document.getElementById('ui');
     this.el.innerHTML = `
       <div id="boot"><div class="boot-in"><div class="logo big"><span>CRATE</span><em>&amp;</em><span>CALIBER</span></div>
@@ -85,7 +101,9 @@ export class UI {
       <div id="hud" hidden>
         <div class="hud-tl"><div class="h-money"><small></small><b>$0</b><em></em></div>
           <div class="h-rep"><span class="h-lvl">1</span><div class="h-rep-r"><small></small><div class="h-bar"><i></i></div></div></div>
+          <div class="h-row"><span class="h-clock"></span><div class="h-heat" hidden><span class="hh-ic"></span><small></small><div class="hh-bar"><i></i><u></u><u></u></div><b></b></div></div>
           <div class="h-wage" hidden><span></span><em></em></div><div class="h-strike" hidden></div></div>
+        <div class="h-raid" hidden></div>
         <div class="h-obj" hidden></div>
         <div class="h-side"></div>
         <div class="cross"><i></i><i></i><i></i><i></i><b></b></div>
@@ -301,6 +319,17 @@ export class UI {
         app.eco.setRule('reorder', { [k]: Math.max(1, Math.min(999, cur + +ds.n)) }); this.renderLaptop(); break;
       }
       case 'reoDel': app.eco.setRule('reorder', { [ds.key]: 0 }); this.renderLaptop(); break;
+      // lab-ui: Zutaten bestellen (Großhandel › Labor-Bedarf), Bestechung mit eigener Bestätigung
+      case 'labOrder': this.tab = 'shop'; this.shopCat = 'i'; this.renderLaptop(); break;
+      case 'bribe': {
+        const eco = app.eco, cost = eco.bribeCost(), drop = Math.round(Math.min(eco.heat(), HEAT.bribe.drop));
+        if (!(eco.heat() > 0)) { this.toast(t('lu.noHeat'), 'info'); break; }
+        if (!await this.confirm({ title: t('lu.bribeT'), text: t('lu.bribeQ', { cost: money(cost), n: drop }), ok: t('lu.bribe') })) return;
+        const r = app.bribe ? app.bribe() : eco.bribe();
+        if (r?.ok) { this.toast(t('lu.bribed', { n: Math.round(r.drop) }), 'money'); this.sampleHeat(true); }
+        else { this.toast(this.err(r?.err), 'bad'); app.audio?.play('deny'); }
+        this.renderLaptop(); break;
+      }
     }
     void btn;
   }
@@ -318,6 +347,13 @@ export class UI {
     }
     if (el.id === 'shopQ') { this.shopQ = el.value; this.renderShopGrid(); }
     if (el.id === 'reoSel') this.reoSel = el.value;
+    // lab-ui: Preisregler im Laden – beim Ziehen Anzeige, beim Loslassen Preis setzen
+    if (el.dataset.sp) {
+      const k = el.dataset.sp, f = +el.value, row = el.closest('.sp-row'), base = a.eco.shopBase(k);
+      el.style.setProperty('--p', ((f - +el.min) / (+el.max - +el.min) * 100).toFixed(1) + '%');
+      if (row) { const o = $(row, 'output'); if (o) o.textContent = Math.round(f * 100) + ' %'; const u = $(row, '.sp-unit b'); if (u) u.textContent = money(Math.round(base * f)); }
+      if (done) { const r = a.eco.setShopPrice(k, f); if (r.ok) { a.audio?.play('ui_click'); a.events('shopPrice', { key: k, f: r.f }); } else this.toast(this.err(r.err), 'bad'); this.renderLaptop(); }
+    }
     // Software-Regler: beim Ziehen nur Anzeige, beim Loslassen Regel setzen
     if (el.dataset.rule) {
       const v = +el.value, k = el.dataset.k, out = el.closest('.sw-row')?.querySelector('output');
@@ -366,8 +402,24 @@ export class UI {
   onEvent(name, d) {
     if (name === 'newGame' || name === 'loaded') { this.moneyTarget = null; this.moneyShown = null; this.cart = {}; this.hudT = 99; }
     if (name === 'levelUp') { const b = this.$('.h-lvl'); if (b) { b.classList.remove('up'); void b.offsetWidth; b.classList.add('up'); } }
-    if (name === 'newGame' || name === 'loaded') this.tripLog = [];
+    if (name === 'newGame' || name === 'loaded') { this.tripLog = []; this.heatHist = []; this.rev = null; this.raidT = 0; const r = this.$('.h-raid'); if (r) r.hidden = true; }
     const t = this.app.t;
+    // lab-ui: Hitze-Warnung (Polizei-Modul meldet selbst), Razzia-Banner, Miete/Strom gebucht
+    if (name === 'heatWarn') {
+      const h = this.$('.h-heat'); if (h) { h.classList.remove('flash'); void h.offsetWidth; h.classList.add('flash'); }
+      if (!this.app.police) this.toast(t('police.warn'), 'bad');
+      this.hudT = 99;
+    }
+    if (name === 'raid') {
+      const b = this.$('.h-raid');
+      if (b) { b.innerHTML = `${ic('siren')}<div><b>${esc(t('lu.raid.t'))}</b><span>${esc(t('lu.raid.s', { n: money(d?.fine || 0) }))}</span></div>`; b.hidden = false; b.classList.remove('in'); void b.offsetWidth; b.classList.add('in'); }
+      this.raidT = 7; if (!this.app.police) { this.toast(t('police.raid', { n: Math.round(d?.fine || 0) }), 'bad'); this.app.audio?.play('deny'); }
+      this.sampleHeat(true);
+    }
+    if (name === 'costs' && d?.n) {
+      const w = this.$('.h-wage'), em = w && $(w, 'em');
+      if (em && !w.hidden) { em.textContent = t('lu.hud.costPaid', { n: '−' + money(d.n) }); em.classList.remove('show'); void em.offsetWidth; em.classList.add('show'); w.classList.remove('pulse'); void w.offsetWidth; w.classList.add('pulse'); }
+    }
     // Lohn gebucht → kleiner Puls unter dem Konto
     if (name === 'wage' && d?.n) {
       const w = this.$('.h-wage'), em = w && $(w, 'em');
@@ -510,9 +562,10 @@ export class UI {
     this.setText('.h-rep small', L.need ? `${t('hud.rep')} · ${Math.floor(L.cur)} / ${L.need}` : `${t('hud.rep')} · ${t('hud.max')}`);
     this.$('.h-bar i').style.width = (L.frac * 100).toFixed(1) + '%';
     // Lohn je Minute + Streik-Warnung (unter dem Ruf)
-    const wpm = eco.wagePerMin(), wg = this.$('.h-wage');
-    wg.hidden = !(wpm > 0);
-    if (wpm > 0) this.setHtml('.h-wage span', `${ic('user')}${esc(t('ui2.hud.wage', { n: money(wpm) }))}`);
+    const wpm = eco.wagePerMin(), wg = this.$('.h-wage'), fix = (eco.rentPerHour?.() || 0) + (eco.powerPerHour?.() || 0);
+    wg.hidden = !(wpm > 0 || fix > 0);
+    if (wpm > 0 || fix > 0) this.setHtml('.h-wage span', (wpm > 0 ? `${ic('user')}${esc(t('ui2.hud.wage', { n: money(wpm) }))}` : '') + (fix > 0 ? `${ic('bolt')}${esc(t('lu.hud.costs', { n: money(fix) }))}` : ''));
+    this.hudHeat(dt);
     const strike = !!eco.S.strike && eco.staffCount() > 0, sk = this.$('.h-strike');
     sk.hidden = !strike;
     if (strike) this.setHtml('.h-strike', `${ic('warn')}<div><b>${esc(t('ui2.hud.strike'))}</b><span>${esc(t('ui2.hud.strikeWhy'))}</span></div>`);
@@ -547,6 +600,33 @@ export class UI {
     this.renderObjective();
     // Seitenliste (seltener)
     this.hudT += dt; if (this.hudT > .3) { this.hudT = 0; this.renderSide(); }
+  }
+  // lab-ui: Uhrzeit (eco.hour) + Hitze-Leiste (Farbe, Puls ab 70, rot ab 90) + Razzia-Banner
+  hudHeat(dt) {
+    const a = this.app, t = a.t, eco = a.eco;
+    const h = eco.hour ? eco.hour() : 12, hh = Math.floor(h), mm = Math.floor((h - hh) * 6) * 10;
+    this.setHtml('.h-clock', `${ic('clock')}<b>${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}</b>`);
+    const heat = eco.heat ? eco.heat() : 0, box = this.$('.h-heat');
+    const show = heat > .5 || eco.has('z_lab') || eco.has('shop');
+    box.hidden = !show;
+    if (show) {
+      const v = Math.round(heat), cls = heat >= HEAT.raid ? 'crit' : heat >= HEAT.warn ? 'hot' : heat >= 40 ? 'warm' : '';
+      if (this.cache.heatCls !== cls) { this.cache.heatCls = cls; box.classList.remove('warm', 'hot', 'crit'); if (cls) box.classList.add(cls); }
+      this.setText('.h-heat small', t('lu.hud.heat')); this.setText('.h-heat b', String(v));
+      if (!this.cache.heatIc) { this.cache.heatIc = 1; this.$('.hh-ic').innerHTML = ic('flame'); }
+      const i = this.$('.hh-bar i'); i.style.width = Math.min(100, heat / HEAT.max * 100).toFixed(1) + '%';
+      const us = this.el.querySelectorAll('.hh-bar u'); if (us.length === 2 && !us[0].style.left) { us[0].style.left = HEAT.warn + '%'; us[1].style.left = HEAT.raid + '%'; }
+    }
+    this.sampleHeat();
+    if (this.raidT > 0) { this.raidT -= dt; if (this.raidT <= 0) { const r = this.$('.h-raid'); r.classList.add('out'); setTimeout(() => { if (this.raidT <= 0) { r.hidden = true; r.classList.remove('out'); } }, 500); } }
+  }
+  // Hitze-Verlauf: alle 5 s Spielzeit ein Wert (max. 10 Spielminuten)
+  sampleHeat(force = false) {
+    const eco = this.app.eco; if (!eco?.heat) return;
+    const H = this.heatHist, now = eco.S.time, last = H[H.length - 1];
+    if (last && now < last.t - 1) H.length = 0;               // Zeit zurück (anderer Stand) → neu beginnen
+    if (!force && last && now - last.t < 5) return;
+    H.push({ t: now, v: eco.heat() }); while (H.length && H[0].t < now - 600) H.shift();
   }
   setText(sel, s) { if (this.cache[sel] !== s) { this.cache[sel] = s; this.$(sel).textContent = s; } }
   setHtml(sel, s) { if (this.cache[sel] !== s) { this.cache[sel] = s; this.$(sel).innerHTML = s; } }
@@ -626,7 +706,7 @@ export class UI {
   // Laptop
   // =====================================================================
   renderLaptop() {
-    const t = this.app.t, eco = this.app.eco, tabs = [['contracts', 'doc'], ['shop', 'cart'], ['fleet', 'map'], ['upgrades', 'wrench'], ['staff', 'user'], ['software', 'chip'], ['books', 'book']];
+    const t = this.app.t, eco = this.app.eco, tabs = [['contracts', 'doc'], ['shop', 'cart'], ['fleet', 'map'], ['upgrades', 'wrench'], ['staff', 'user'], ['software', 'chip'], ['lab', 'flask'], ['store', 'store'], ['books', 'book']];
     const tt = this.tut.tab();
     this.$('.lt-tabs').innerHTML = tabs.map(([id, icn]) => {
       let badge = '';
@@ -635,7 +715,11 @@ export class UI {
       if (id === 'upgrades') { const n = eco.upgradeList().filter(u => this.buyable(u)).length; if (n) badge = `<sup class="hot">${n}</sup>`; }
       if (id === 'staff' && eco.staffCount()) badge = `<sup class="${eco.S.strike ? 'bad' : ''}">${eco.staffCount()}</sup>`;
       if (id === 'software') { const n = ['autoDispatch', 'reorder', 'accept', 'insure'].filter(r => eco.ruleActive(r)).length; if (n) badge = `<sup>${n}</sup>`; }
-      return `<button class="${this.tab === id ? 'on' : ''}${tt === id && this.tab !== id ? ' hint' : ''}" data-act="tab" data-tab="${id}">${ic(icn)}<span>${esc(t('lt.tab.' + id))}</span>${badge}</button>`;
+      if (id === 'lab' && eco.has('z_lab')) { const n = (this.app.lab?.state?.().stations || []).filter(x => x.phase === 'ready' || x.careOpen).length; if (n) badge = `<sup class="hot">${n}</sup>`; }
+      if (id === 'store' && eco.has('shop')) { const n = (this.app.shop?.state?.().customers || []).filter(c => c.st === 'window' || c.st === 'queue').length; if (n) badge = `<sup>${n}</sup>`; }
+      if (id === 'books' && eco.heat?.() >= HEAT.warn) badge = `<sup class="bad">${ic('flame')}</sup>`;
+      const dim = (id === 'lab' && !eco.has('z_lab')) || (id === 'store' && !eco.has('shop'));
+      return `<button class="${this.tab === id ? 'on' : ''}${tt === id && this.tab !== id ? ' hint' : ''}${dim ? ' dim' : ''}" data-act="tab" data-tab="${id}" title="${esc(t('lt.tab.' + id))}">${ic(icn)}<span>${esc(t('lt.tab.' + id))}</span>${badge}</button>`;
     }).join('');
     this.renderLtStat();
     const body = this.$('.lt-body'), y = this.tab === this.ltTab ? body.scrollTop : 0;
@@ -646,25 +730,28 @@ export class UI {
     else if (this.tab === 'upgrades') body.innerHTML = this.tabUpgrades();
     else if (this.tab === 'staff') body.innerHTML = this.tabStaff();
     else if (this.tab === 'software') body.innerHTML = this.tabSoftware();
+    else if (this.tab === 'lab') body.innerHTML = this.tabLab();
+    else if (this.tab === 'store') body.innerHTML = this.tabStore();
     else body.innerHTML = this.tabBooks();
     body.scrollTop = y; this.ltTab = this.tab;              // Scrollstand bleibt beim Neuzeichnen
     this.ltSig = this.sig();
   }
   renderLtStat() {
     const e = this.app.eco, t = this.app.t;
-    this.$('.lt-stat').innerHTML = `<span class="m${e.S.money < 0 ? ' neg' : ''}">${money(e.S.money)}</span><span>${esc(t('hud.lvlShort', { n: e.level() }))}</span><span>${ic('clock')}${clock(e.S.time)}</span>`;
+    this.$('.lt-stat').innerHTML = `<span class="m${e.S.money < 0 ? ' neg' : ''}">${money(e.S.money)}</span><span>${esc(t('hud.lvlShort', { n: e.level() }))}</span><span>${ic('clock')}${clock(e.S.time)}</span>`
+      + (e.heat && (e.heat() > .5 || e.has('z_lab') || e.has('shop')) ? `<span class="hs${e.heat() >= HEAT.warn ? ' hot' : ''}">${ic('flame')}${Math.round(e.heat())}</span>` : '');
   }
   sig() {
     const e = this.app.eco, S = e.S;
     return [this.tab, S.money, e.level(), S.offers.map(o => o.id).join(), S.active.map(c => c.id + c.status).join(), S.orders.length, S.trucks.map(x => x.status).join(), this.tut.step(),
-      Object.keys(S.upgrades).length, e.staffCount(), S.strike, JSON.stringify(S.rules), this.tripLog.length].join('|');
+      Object.keys(S.upgrades).length, e.staffCount(), S.strike, JSON.stringify(S.rules), this.tripLog.length, Math.round(e.heat?.() || 0), JSON.stringify(S.shop?.prices || {})].join('|');
   }
   tickLaptop(dt) {
     this.ltT += dt; if (this.ltT < .5) return; this.ltT = 0;
     const s = this.sig(), body = this.$('.lt-body'), act = document.activeElement;
     // Regler/Auswahl in Bedienung → nicht neu zeichnen
     const busy = act && body.contains(act) && (act.tagName === 'SELECT' || (act.tagName === 'INPUT' && act.type === 'range'));
-    if (!busy && (this.tab === 'fleet' || (s !== this.ltSig && this.tab !== 'shop'))) { this.renderLaptop(); return; }
+    if (!busy && (this.tab === 'fleet' || this.tab === 'lab' || this.tab === 'store' || (s !== this.ltSig && this.tab !== 'shop'))) { this.renderLaptop(); return; }
     this.renderLtStat();
     const S = this.app.eco.S;
     for (const el of this.el.querySelectorAll('[data-exp]')) el.textContent = clock(+el.dataset.exp - S.time);
@@ -711,10 +798,13 @@ export class UI {
 
   // ---------- b) Großhandel ----------
   tabShop() {
-    const t = this.app.t, cats = [['w', 'lt.cat.w'], ['k', 'lt.cat.k'], ['m', 'lt.cat.m'], ['a', 'lt.cat.a']];
-    return `<div class="shop"><div class="shop-l"><div class="shop-bar"><div class="seg">${cats.map(([c, k]) => `<button class="${this.shopCat === c ? 'on' : ''}" data-act="cat" data-c="${c}">${esc(t(k))}</button>`).join('')}</div>
+    const t = this.app.t, eco = this.app.eco, cats = [['w', 'lt.cat.w'], ['k', 'lt.cat.k'], ['m', 'lt.cat.m'], ['a', 'lt.cat.a'], ['i', 'lt.cat.i']];
+    // lab-ui: Labor-Bedarf vom Schattenlieferanten (gesperrt ohne Laborraum)
+    const sup = this.shopCat !== 'i' ? '' : eco.has('z_lab') ? `<div class="supbar">${ic('flask')}<b>${esc(t('lu.supplier'))}</b><span>${esc(t('lu.supplierD'))}</span></div>`
+      : `<div class="warnbar">${ic('lock')}<span><b>${esc(t('lu.supplier'))}</b> · ${esc(t('lu.supplierLock'))}</span><button class="btn ghost sm" data-act="gotoTab" data-tab="upgrades" data-c="lab">${ic('wrench')}${esc(t('lu.toUp'))}</button></div>`;
+    return `<div class="shop"><div class="shop-l"><div class="shop-bar"><div class="seg">${cats.map(([c, k]) => `<button class="${this.shopCat === c ? 'on' : ''}${c === 'i' ? ' lab' : ''}" data-act="cat" data-c="${c}">${c === 'i' ? ic(eco.has('z_lab') ? 'flask' : 'lock') : ''}${esc(t(k))}</button>`).join('')}</div>
       <input type="search" id="shopQ" placeholder="${esc(t('lt.search'))}" value="${esc(this.shopQ)}" autocomplete="off"></div>
-      ${this.shopCat === 'k' ? `<div class="tipbar">${ic('star')}${esc(t('lt.kitTip'))}</div>` : ''}
+      ${this.shopCat === 'k' ? `<div class="tipbar">${ic('star')}${esc(t('lt.kitTip'))}</div>` : ''}${sup}
       <div class="bulkbar">${ic('down')}<b>${esc(t('ui2.shop.bulk'))}</b>${[...BULK].sort((x, y) => x.min - y.min).map(b => `<span>${esc(t('ui2.shop.from', { n: b.min, p: Math.round(b.off * 100) }))}</span>`).join('')}</div><div class="shop-grid"></div></div>
       <div class="shop-r"><div class="cart"></div><div class="info"></div></div></div>`;
   }
@@ -723,7 +813,14 @@ export class UI {
     const t = this.app.t, k = kindOf(key);
     if (k.t === 'w' || k.t === 'k') return `${t('cls.' + k.cls)} · ${AMMO[WEAPONS[k.id].ammo].name}`;
     if (k.t === 'm') return `${t('mslot.' + MODS[k.id].slot)} · ${MODS[k.id].fits.map(c => t('cls.' + c)).join(', ')}`;
+    if (k.lab) { const st = this.labUse(key); return t('lu.sub.' + k.t) + (st.length ? ' · ' + st.map(x => t('lab.st.' + x)).join(', ') : ''); }
     return t('lt.ammoBox');
+  }
+  // Stationen, die eine Labor-Ware verbrauchen (Zutat/Zwischenprodukt) bzw. herstellen (Ware: Packtisch)
+  labUse(key) {
+    const k = kindOf(key);
+    if (k.t === 'd') return ['packtable'];
+    return Object.keys(LAB_RECIPES).filter(s => { const r = LAB_RECIPES[s]; return r.in[key] || (k.t === 'b' && r.in['b:*']); });
   }
   shopItems() {
     const q = this.shopQ.trim().toLowerCase();
@@ -737,7 +834,7 @@ export class UI {
       const n = this.cart[s.key] || 0;
       return `<div class="it${s.locked ? ' locked' : ''}${n ? ' incart' : ''}${this.shopSel === s.key ? ' sel' : ''}" data-sel="${s.key}" data-act="sel">
         <div class="it-ic">${this.glyph(s.key)}</div><div class="it-m"><b>${esc(this.itemTitle(s.key))}</b><small>${esc(this.itemSub(s.key))}</small></div>
-        <div class="it-r"><span class="price">${money(s.price)}</span>${s.locked ? `<span class="lk">${ic('lock')}${esc(t('hud.lvlShort', { n: s.lvl }))}</span>`
+        <div class="it-r"><span class="price">${money(s.price)}</span>${s.locked ? `<span class="lk">${ic('lock')}${esc(isLabKey(s.key) && !this.app.eco.has('z_lab') ? t('lu.i.lab') : t('hud.lvlShort', { n: s.lvl }))}</span>`
           : `<span class="qty">${n ? `<button class="q" data-act="sub" data-key="${s.key}">${ic('minus')}</button><i>${n}</i>` : ''}<button class="q add" data-act="add" data-key="${s.key}">${ic('plus')}</button></span>`}</div></div>`;
     }).join('') || `<div class="empty">${esc(t('lt.noHits'))}</div>`;
     this.app.icons?.warm(list.map(s => s.key), () => { if (this.mode === 'laptop' && this.tab === 'shop') this.renderShopGrid(); });   // Bilder nach und nach rendern
@@ -746,6 +843,7 @@ export class UI {
   glyph(key) {
     const I = this.app.icons; if (I?.cv.has(key)) return `<img class="it-img" src="${I.get(key)}" alt="">`;   // gerendertes Warenbild, sobald vorhanden
     const k = kindOf(key);
+    if (k.lab) return this.labGlyph(k);
     if (k.t === 'a') return `<svg viewBox="0 0 40 24"><rect x="6" y="6" width="28" height="14" rx="2" fill="#56603d"/><rect x="6" y="6" width="28" height="4" fill="#6b7750"/><rect x="16" y="3" width="8" height="4" rx="1" fill="#2b2e26"/><text x="20" y="17" font-size="5" text-anchor="middle" fill="#e7b21e" font-family="Barlow Condensed">${esc(AMMO[k.id].name)}</text></svg>`;
     if (k.t === 'k') return `<svg viewBox="0 0 40 24"><path d="M4 8l16-5 16 5v11l-16 4-16-4z" fill="#b89a68"/><path d="M4 8l16 4 16-4M20 12v11" stroke="#7d6845" stroke-width="1" fill="none"/><rect x="9" y="12" width="7" height="4" fill="#ece4cf"/></svg>`;
     if (k.t === 'm') { const s = MODS[k.id].slot; return `<svg viewBox="0 0 40 24">${s === 'optic' ? '<rect x="8" y="8" width="24" height="8" rx="4" fill="#2c3035"/><rect x="14" y="16" width="10" height="3" fill="#2c3035"/><circle cx="31" cy="12" r="3" fill="#7fb6d8"/>'
@@ -753,6 +851,18 @@ export class UI {
       : s === 'mag' ? '<path d="M15 4h10l-2 17h-6z" fill="#2c3035"/>' : '<rect x="9" y="8" width="20" height="8" rx="2" fill="#2c3035"/><circle cx="29" cy="12" r="2.5" fill="#e7b21e"/>'}</svg>`; }
     const cls = k.cls, L = { pistol: 14, smg: 22, rifle: 30, shotgun: 30, precision: 34, heavy: 32 }[cls] || 26, x0 = 20 - L / 2;
     return `<svg viewBox="0 0 40 24"><rect x="${x0}" y="8" width="${L}" height="4" rx="1" fill="#2c3035"/><path d="M${x0 + L * .35} 12h4l-1.5 8h-3z" fill="#2c3035"/>${cls !== 'pistol' ? `<path d="M${x0} 9h-3v6l3-1z" fill="#3a3f45"/>` : ''}${cls === 'smg' || cls === 'rifle' ? `<rect x="${x0 + L * .5}" y="12" width="3" height="6" fill="#3a3f45"/>` : ''}${cls === 'precision' ? `<rect x="${x0 + L * .3}" y="5" width="10" height="3" rx="1.5" fill="#3a3f45"/>` : ''}${cls === 'heavy' ? `<rect x="${x0 + L * .45}" y="12" width="6" height="6" fill="#56603d"/>` : ''}</svg>`;
+  }
+  // Ersatzbild für Labor-Waren (bis das gerenderte Warenbild da ist): Kanister / Schachtel / Tütchen / Döschen / Blech
+  labGlyph(k) {
+    const col = { reag_a: '#3f7fd0', reag_b: '#7d8790', fert: '#5c9b3a', dye: '#e2589a', cat: '#c9a227', base: '#e9e4d6', seeds: '#7a9b4a', bags: '#b89a68', haze: '#6aa84f', ice: '#7fc6e8', pills: '#ef7fb4' }[k.t === 'd' ? k.from : k.id] || '#9aa1a8';
+    const gold = k.prime ? '<rect x="14" y="15" width="12" height="3" fill="#e7b21e"/>' : '';
+    if (k.t === 'd') return k.from === 'pills' ? `<svg viewBox="0 0 40 24"><rect x="14" y="4" width="12" height="17" rx="2" fill="${col}"/><rect x="13" y="3" width="14" height="4" rx="1" fill="#eee"/>${gold}</svg>`
+      : `<svg viewBox="0 0 40 24"><path d="M12 5h16l-1 15H13z" fill="#dfe6ea" opacity=".85"/><rect x="14" y="9" width="12" height="9" fill="${col}"/><path d="M12 5h16v2H12z" fill="#c03"/>${gold}</svg>`;
+    if (k.t === 'b') return `<svg viewBox="0 0 40 24"><rect x="5" y="12" width="30" height="7" rx="1" fill="#8a9096"/><path d="M8 13h24v4H8z" fill="${col}"/></svg>`;
+    if (['reag_a', 'reag_b', 'fert'].includes(k.id)) return `<svg viewBox="0 0 40 24"><path d="M13 5h11l3 3v14H13z" fill="${col}"/><rect x="15" y="2" width="5" height="3" fill="#333"/><rect x="15" y="11" width="9" height="6" fill="#ece4cf"/><path d="M17 12l2.5 4h-5z" fill="#d9533b"/></svg>`;
+    if (k.id === 'dye') return `<svg viewBox="0 0 40 24"><path d="M17 4h6v4l2 3v11H15V11l2-3z" fill="${col}"/><rect x="17" y="2" width="6" height="3" fill="#333"/></svg>`;
+    if (k.id === 'base') return `<svg viewBox="0 0 40 24"><path d="M9 6c4-2 18-2 22 0l1 15H8z" fill="${col}"/><path d="M14 10h12v5H14z" fill="#c8c0aa"/></svg>`;
+    return `<svg viewBox="0 0 40 24"><rect x="9" y="7" width="22" height="14" rx="1" fill="${col}"/><path d="M9 7l3-3h16l3 3" fill="none" stroke="#2c3035" stroke-width="1"/><rect x="14" y="11" width="12" height="5" fill="#ece4cf"/></svg>`;
   }
   renderInfo() {
     const box = this.$('.info'); if (!box) return;
@@ -768,6 +878,12 @@ export class UI {
     } else if (k.t === 'm') {
       const M = MODS[k.id], ws = Object.keys(WEAPONS).filter(w => fitsMod(w, k.id));
       rows.push([t('lt.i.slot'), t('mslot.' + M.slot)], [t('lt.i.fits'), ws.map(w => `<em class="chip">${esc(WEAPONS[w].name)}</em>`).join('')], [t('lt.i.price'), money(M.buy)]);
+    } else if (k.lab) {
+      const use = this.labUse(key);
+      if (k.t === 'd') rows.push([t('lu.i.sell'), money(k.sell)], [t('lu.i.from'), t('lab.st.packtable')]);
+      else if (use.length) rows.push([t('lu.i.used'), use.map(s => `<em class="chip">${esc(t('lab.st.' + s))}</em>`).join('')]);
+      if (k.buyable) rows.push([t('lt.i.price'), money(k.buy)]);
+      if (!this.app.eco.has('z_lab')) rows.push([t('lu.i.lab'), `<span class="neg">${esc(t('lu.i.needLab'))}</span>`]);
     } else {
       const ws = Object.keys(WEAPONS).filter(w => WEAPONS[w].ammo === k.id);
       rows.push([t('lt.i.cal'), AMMO[k.id].name], [t('lt.i.for'), ws.map(w => `<em class="chip">${esc(WEAPONS[w].name)}</em>`).join('')], [t('lt.i.price'), money(AMMO[k.id].buy)]);
@@ -805,7 +921,7 @@ export class UI {
       for (const l of rem) {
         const k = kindOf(l.key);
         if (k.t === 'w') { add(kits ? 'k:' + k.id : l.key, l.qty); for (const m of l.mods || []) add('m:' + m, l.qty); }
-        else add(l.key, l.qty);
+        else if (k.buyable) add(l.key, l.qty);              // Labor-Ware (d:/b:) entsteht im Labor, nicht bestellbar
       }
     }
     return out;
@@ -931,7 +1047,9 @@ export class UI {
     const cards = list.map(u => {
       const afford = eco.S.money >= u.cost, sw = /^sw_/.test(u.id) || u.id === 'insurance';
       let btn = '';
-      if (u.owned) btn = sw ? `<button class="btn ghost sm" data-act="gotoTab" data-tab="software">${ic('gear')}${esc(t('ui2.up.setup'))}</button>` : '';
+      if (u.owned) btn = sw ? `<button class="btn ghost sm" data-act="gotoTab" data-tab="software">${ic('gear')}${esc(t('ui2.up.setup'))}</button>`
+        : u.cat === 'lab' && u.id !== 'lawyer' ? `<button class="btn ghost sm" data-act="gotoTab" data-tab="lab">${ic('flask')}${esc(t('lu.toLab'))}</button>`
+        : u.cat === 'shop' ? `<button class="btn ghost sm" data-act="gotoTab" data-tab="store">${ic('store')}${esc(t('lu.toStore'))}</button>` : '';
       else if (u.locked) btn = `<button class="btn ghost" disabled>${ic('lock')}${esc(t('lt.needLvl', { n: u.lvl }))}</button>`;
       else if (!u.needOk) btn = `<button class="btn ghost" disabled>${ic('lock')}${esc(t('lt.needUp', { name: u.missing.map(n => t('up.' + n)).join(', ') }))}</button>`;
       else btn = `<button class="btn hz${tutUp && afford ? ' pulse' : ''}" data-act="upgrade" data-id="${u.id}"${afford ? '' : ' disabled'}>${ic('wrench')}${esc(afford ? t('lt.buy') : t('lt.noMoney'))}</button>`;
@@ -939,7 +1057,7 @@ export class UI {
       const st = u.owned ? 'owned' : u.locked ? 'locked lvl' : !u.needOk ? 'locked' : afford ? 'ready' : 'poor';
       return `<article class="up c-${u.cat} ${st}" data-up="${u.id}"><header><span class="up-ic">${ic(sw ? 'chip' : CAT_IC[u.cat])}${u.owned ? `<i>${ic('check')}</i>` : ''}</span><b>${esc(t('up.' + u.id))}</b><span class="lv${u.locked ? ' bad' : ''}">${esc(t('hud.lvlShort', { n: u.lvl }))}</span></header>
         <p>${esc(t('upd.' + u.id))}</p>${req}
-        <footer><span class="cost${!u.owned && !u.locked && u.needOk && !afford ? ' neg' : ''}">${money(u.cost)}</span>${btn}</footer>${u.owned && !sw ? `<div class="stamp">${esc(t('lt.owned'))}</div>` : ''}</article>`;
+        <footer><span class="cost${!u.owned && !u.locked && u.needOk && !afford ? ' neg' : ''}">${money(u.cost)}</span>${btn}</footer>${u.owned && !sw && !btn ? `<div class="stamp">${esc(t('lt.owned'))}</div>` : ''}</article>`;
     });
     const own = all.filter(u => u.owned).length, now = all.filter(u => this.buyable(u)).length;
     return `<h3>${esc(t('lt.tab.upgrades'))}<small>${esc(t('lt.upSub', { n: L }))} · ${esc(t('ui2.up.sum', { a: own, b: all.length, n: now }))}</small></h3>
@@ -962,12 +1080,13 @@ export class UI {
   }
   // Portrait im Figuren-Stil: Weste orange / Overall blau / Schürze grau / Jacke rot + Kappe
   portrait(role, cls = '') {
-    const sk = '#d9a67c', skD = '#c08d63', hair = { stocker: '#3b2a1e', fitter: '#7a4a24', packer: '#1f1d1b', trucker: '#4a3526' }[role] || '#333';
-    const shirt = { stocker: '#5a6168', fitter: '#2f5fa8', packer: '#4f5d4b', trucker: '#b8322a' }[role] || '#555';
+    const sk = role === 'clerk' ? '#b98463' : '#d9a67c', skD = role === 'clerk' ? '#9c6c4e' : '#c08d63', hair = { stocker: '#3b2a1e', fitter: '#7a4a24', packer: '#1f1d1b', trucker: '#4a3526', clerk: '#141210' }[role] || '#333';
+    const shirt = { stocker: '#5a6168', fitter: '#2f5fa8', packer: '#4f5d4b', trucker: '#b8322a', clerk: '#2a2a30' }[role] || '#555';
     let over = '';
     if (role === 'stocker') over = '<path d="M13.6 60l1.2-14.6c.8-4.2 3.6-6.6 8.4-8L27 46v14z" fill="#f2701c"/><path d="M46.4 60l-1.2-14.6c-.8-4.2-3.6-6.6-8.4-8L33 46v14z" fill="#e0611a"/><path d="M14.2 50h12.8v2.6H14zM33 50h12.8l.2 2.6H33z" fill="#ece8da"/><path d="M14.6 55h12.4v1.6H14.5zM33 55h12.4l.1 1.6H33z" fill="#ece8da" opacity=".7"/>';
     if (role === 'fitter') over = '<path d="M20 44h20v16H20z" fill="#3a6cb8"/><path d="M22 37l1.5 7M38 37l-1.5 7" stroke="#22477e" stroke-width="2.4"/><circle cx="23.4" cy="45.4" r="1.2" fill="#d8d2c0"/><circle cx="36.6" cy="45.4" r="1.2" fill="#d8d2c0"/><path d="M26 48h8v6h-8z" fill="#2c5698"/><path d="M33 47l3-5" stroke="#9aa1a8" stroke-width="1.6"/><path d="M26.5 36.6l3.5 4 3.5-4" fill="#d8d2c0"/>';
     if (role === 'packer') over = '<path d="M19 45h22l3 15H16z" fill="#8a8f96"/><path d="M19 45h22v2.2H19z" fill="#6f747a"/><path d="M21.5 45l3.5-8M38.5 45l-3.5-8" stroke="#6f747a" stroke-width="1.8"/><path d="M24 50h12v5H24z" fill="#7a7f86"/><path d="M30 50v5" stroke="#6f747a"/>';
+    if (role === 'clerk') over = '<path d="M24 37l6 9 6-9 3 2-9 21-9-21z" fill="#c0398a"/><path d="M30 46v14" stroke="#1a1a1e" stroke-width="1.2"/><path d="M12 60l2-12c1-4 4-7 9-9l3 21zM48 60l-2-12c-1-4-4-7-9-9l-3 21z" fill="#3a3a42"/><circle cx="36.5" cy="52" r="1.3" fill="#e7b21e"/>';
     if (role === 'trucker') over = '<path d="M30 39v21" stroke="#2a2a2a" stroke-width="1.3"/><path d="M22 37.4l8 6 8-6 2.6 2.6L30 47 19.4 40z" fill="#8f2620"/><path d="M15 52h7v3h-7zM38 52h7v3h-7z" fill="#8f2620"/>';
     const cap = role === 'trucker' ? '<path d="M20.6 16.4C21.4 9.6 25 7 30 7s8.6 2.6 9.4 9.4z" fill="#b8322a"/><path d="M20 16h20.5l4 2.4H20z" fill="#7d211b"/><circle cx="30" cy="11" r="1.6" fill="#ece4cf"/>'
       : `<path d="M21 19.5l.8-7.4L30 8l8.2 4.1.8 7.4-2.6-5L30 12.2l-6.4 2.3z" fill="${hair}"/>`;
@@ -1034,7 +1153,7 @@ export class UI {
       <div class="sw-row"><span>${esc(t('ui2.sw.dispatch'))}</span>${toggle('autoDispatch', 'on', R.autoDispatch.on)}</div>${range('autoDispatch', 'wait', 0, 300, 5, R.autoDispatch.wait, t('ui2.sw.wait'))}`);
     // Nachbestellen
     const pReorder = panel('reorder', 'sw_reorder', 'cycle', 'reorder', () => {
-      const stock = a.automation?._stockAll?.() || a.zones?.stock?.() || {}, keys = Object.keys(R.reorder), groups = ['k', 'w', 'm', 'a'];
+      const stock = a.automation?._stockAll?.() || a.zones?.stock?.() || {}, keys = Object.keys(R.reorder), groups = ['k', 'w', 'm', 'a', 'i'];
       const coming = k => eco.S.orders.reduce((s, o) => s + o.lines.reduce((x, l) => x + (l.key === k ? l.qty : 0), 0), 0);
       const free = eco.shopList().filter(x => !x.locked && !keys.includes(x.key));
       const opts = groups.map(g => { const L = free.filter(x => x.key[0] === g); return L.length ? `<optgroup label="${esc(t('lt.cat.' + g))}">${L.map(x => `<option value="${x.key}"${this.reoSel === x.key ? ' selected' : ''}>${esc(this.itemTitle(x.key))} · ${money(x.price)}</option>`).join('')}</optgroup>` : ''; }).join('');
@@ -1076,14 +1195,164 @@ export class UI {
     const mx = Math.max(...pts, 1), mn = Math.min(...pts, 0), W = 300, Hh = 70;
     const P = pts.map((v, i) => [(i / Math.max(1, pts.length - 1)) * W, Hh - ((v - mn) / (mx - mn || 1)) * (Hh - 8) - 4]);
     const chart = `<svg class="chart" viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none"><path class="area" d="M0 ${Hh}L${P.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L')}L${W} ${Hh}Z"/><polyline points="${P.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')}"/></svg>`;
-    const why = w => { const [k, id] = String(w || '').split(':'); const s = t('why.' + k); return (s === 'why.' + k ? (w || '—') : s) + (id ? ' · ' + (k === 'hire' ? t('staff.role.' + id) : t('up.' + id)) : ''); };
+    const why = w => { const [k, id] = String(w || '').split(':'); if (k === 'event' && id) { const e = t('why.ev.' + id); return e === 'why.ev.' + id ? t('why.event') : e; }
+      const s = t('why.' + k); return (s === 'why.' + k ? (w || '—') : s) + (id ? ' · ' + (k === 'hire' ? t('staff.role.' + id) : t('up.' + id)) : ''); };
     // Buchungen + Vorfälle unterwegs (Zoll, Panne, Überfall) nach Zeit gemischt
     const ent = [...S.log.map(e => ({ t: e.t, html: `<tr><td>${clock(e.t)}</td><td>${esc(why(e.why))}</td><td class="${e.n >= 0 ? 'pos' : 'neg'}">${signed(e.n)}</td></tr>` })),
       ...this.tripLog.map(e => ({ t: e.t, html: `<tr class="ev ${e.kind}"><td>${clock(e.t)}</td><td>${ic(HOLD_IC[e.kind] || 'warn')}${esc(this.evText(e))}</td><td class="${e.kind === 'robbery' ? 'neg lost' : ''}">${e.kind === 'robbery' ? `<s>${money(e.value)}</s>` : `+${e.delay} s`}</td></tr>` }))];
     const rows = ent.reverse().sort((x, y) => y.t - x.t).map(e => e.html).join('');
-    return `<div class="books"><section><h3>${esc(t('lt.stats'))}</h3><div class="tiles">${tiles.map(([k, v, c]) => `<div class="tile ${c || ''}"><small>${esc(t('stat.' + k))}</small><b>${esc(v)}</b></div>`).join('')}</div>
+    return `${this.situHtml()}<div class="books"><section><h3>${esc(t('lt.stats'))}</h3><div class="tiles">${tiles.map(([k, v, c]) => `<div class="tile ${c || ''}"><small>${esc(t('stat.' + k))}</small><b>${esc(v)}</b></div>`).join('')}</div>
       <h3>${esc(t('lt.balance'))}<small>${money(S.money)}</small></h3>${chart}</section>
       <section><h3>${esc(t('lt.log'))}<small>${esc(t('lt.logSub'))}</small></h3>${rows ? `<table class="ledger"><thead><tr><th>${esc(t('lt.time'))}</th><th>${esc(t('lt.what'))}</th><th>${esc(t('lt.amount'))}</th></tr></thead><tbody>${rows}</tbody></table>` : `<div class="empty">${esc(t('lt.noLog'))}</div>`}</section></div>`;
+  }
+
+  // ---------- lab-ui: Labor ----------
+  lockPanel(icn, title, text, cat) {
+    const t = this.app.t, id = cat === 'lab' ? 'z_lab' : 'shop', U = UPGRADES[id];
+    return `<div class="lk-panel">${ic(icn)}<div><h4>${esc(title)}</h4><p>${esc(text)}</p><div class="ac-meta"><span>${esc(t('up.' + id))}</span><span>${money(U.cost)}</span><span>${esc(t('hud.lvlShort', { n: U.lvl }))}</span></div>
+      <button class="btn hz" data-act="gotoTab" data-tab="upgrades" data-c="${cat}">${ic('wrench')}${esc(t('lu.toUp'))}</button></div></div>`;
+  }
+  // Status einer Station aus app.lab.state(): {k (lu.st.*), p (0..1|null), q, sub, hot}
+  labStatus(type, s) {
+    const t = this.app.t;
+    if (!s) return { k: 'idle', p: null };
+    const R = LAB_RECIPES[type], needs = s.needs || (R?.in ? Object.fromEntries(Object.entries(R.in).map(([k, n]) => [k, n - (s.load?.[k] || 0)]).filter(x => x[1] > 0)) : {});
+    const needTxt = () => Object.entries(needs).map(([k, n]) => `${n}× ${k === 'b:*' ? t('lu.anyBatch') : this.itemTitle(k)}`).join(', ');
+    const loaded = Object.keys(s.load || {}).length > 0;
+    if (type === 'stash') return { k: s.open ? 'open' : 'closed', p: null, sub: t('lu.stashN', { n: s.items || 0 }) };
+    if (type === 'dryrack') {
+      const B = s.batches || [];
+      if (!B.length) return { k: 'idle', p: null, sub: t('lu.dryN', { n: 0, cap: s.cap || 4 }) };
+      const q = B.reduce((x, b) => x + (b.q || 0), 0) / B.length;
+      return { k: 'dry', p: Math.min(...B.map(b => b.progress)), q, sub: t('lu.dryN', { n: B.length, cap: s.cap || 4 }), bars: B.map(b => b.progress) };
+    }
+    if (type === 'growbox') {
+      if (s.phase === 'grow') return { k: 'grow', p: s.progress, q: s.q, sub: t('lu.care', { a: s.care || 0, b: 4 }) + (s.careOpen ? ' · ' + t('lu.careNow') : ''), hot: !!s.careOpen };
+      if (s.phase === 'ready') return { k: 'harvest', p: 1, q: s.q, hot: true };
+    } else {
+      if (s.phase === 'run') return { k: 'run', p: s.progress || 0 };
+      if (type === 'packtable' && s.progress > 0) return { k: 'pack', p: s.progress };
+    }
+    if (loaded && !Object.keys(needs).length) return { k: 'ready', p: null, hot: true };
+    if (loaded) return { k: 'loaded', p: null, sub: t('lu.needs', { list: needTxt() }) };
+    return { k: 'idle', p: null, sub: Object.keys(needs).length ? t('lu.needs', { list: needTxt() }) : '' };
+  }
+  // Bestand an Labor-Waren (alles, was existiert: Halle, Labor, Versteck; nicht in versiegelten Kisten/weg)
+  labStock() {
+    const a = this.app, out = {}, safe = {};
+    for (const it of a.items?.map?.values?.() || []) {
+      if (!isLabKey(it.key) || it.state === 'gone') continue;
+      out[it.key] = (out[it.key] || 0) + 1;
+      if (it.state === 'free' && a.lab?.inStash?.(it.pose.p)) safe[it.key] = (safe[it.key] || 0) + 1;
+    }
+    return { out, safe };
+  }
+  tabLab() {
+    const a = this.app, t = a.t, eco = a.eco;
+    if (!eco.has('z_lab')) return `<h3>${esc(t('lt.tab.lab'))}<small>${esc(t('lu.lab.sub'))}</small></h3>${this.lockPanel('flask', t('lu.lab.lock'), t('lu.lab.lockD'), 'lab')}`;
+    const LS = a.lab?.state?.() || { stations: [] }, used = new Set();
+    let built = 0;
+    const cards = LAB_UPS.map(([id, type, spot]) => {
+      const own = eco.has(id); if (own) built++;
+      let s = null;
+      if (own) { s = LS.stations.find(x => !used.has(x) && x.type === type && (!spot || x.spot === spot)) || LS.stations.find(x => !used.has(x) && x.type === type) || null; if (s) used.add(s); }
+      const U = UPGRADES[id];
+      if (!own) return `<article class="lst none" data-st="${id}"><header><span class="lst-ic">${ic(ST_IC[type])}</span><b>${esc(t('up.' + id))}</b><em class="pill lock">${ic('lock')}${esc(t('lu.st.none'))}</em></header>
+        <div class="ac-meta"><span>${money(U.cost)}</span><span>${esc(t('hud.lvlShort', { n: U.lvl }))}</span></div></article>`;
+      const st = this.labStatus(type, s);
+      const bar = st.bars ? `<div class="lst-bars">${st.bars.map(p => `<i><u style="width:${(p * 100).toFixed(0)}%"></u></i>`).join('')}</div>`
+        : st.p != null ? `<div class="lst-bar"><i style="width:${(st.p * 100).toFixed(0)}%"></i><span>${Math.round(st.p * 100)} %</span></div>` : '';
+      const q = st.q != null ? `<span class="lst-q${st.q >= PRIME_Q ? ' prime' : ''}">${ic('star')}${esc(t('lu.q', { n: Math.round(st.q * 100) }))}</span>` : '';
+      return `<article class="lst s-${st.k}${st.hot ? ' hot' : ''}" data-st="${id}" data-k="${st.k}"><header><span class="lst-ic">${ic(ST_IC[type])}</span><b>${esc(t('up.' + id))}</b><em class="pill">${esc(t('lu.st.' + st.k))}</em></header>
+        ${bar}<div class="lst-sub">${st.sub ? `<span>${esc(st.sub)}</span>` : ''}${q}</div></article>`;
+    }).join('');
+    // Rezeptkarten (nur Spielinfo)
+    const chip = (k, n) => `<span class="rc-it">${k === 'b:*' ? `<span class="it-ic">${this.labGlyph(kindOf('b:ice'))}</span>` : `<span class="it-ic">${this.glyph(k)}</span>`}<b>${n}×</b><small>${esc(k === 'b:*' ? t('lu.anyBatch') : k === 'd:*' ? t('lu.anyWare') : this.itemTitle(k))}</small></span>`;
+    const recipes = ['growbox', 'reactor', 'press', 'packtable'].map(stn => {
+      const r = eco.labRecipe ? eco.labRecipe(stn) : LAB_RECIPES[stn]; if (!r) return '';
+      const outN = stn === 'growbox' ? r.yield || 1 : stn === 'packtable' ? (eco.packYield?.() || r.yield) : 1;
+      const out = stn === 'packtable' ? `<span class="rc-it"><span class="it-ic">${this.glyph('d:ice')}</span><b>${outN}×</b><small>${esc(t('lu.anyWare'))}</small></span>` : chip(r.out, outN);
+      const dur = stn === 'growbox' ? `${t('lu.sec', { n: r.dur })} + ${t('lu.sec', { n: LAB_RECIPES.dryrack?.dur || 60 })}` : t('lu.sec', { n: r.dur });
+      return `<article class="rc"><header>${ic(ST_IC[stn])}<b>${esc(t('lab.st.' + stn))}</b>${r.via ? `<small>${esc(t('lu.via', { name: t('lab.st.' + r.via) }))}</small>` : ''}</header>
+        <div class="rc-flow">${Object.entries(r.in).map(([k, n]) => chip(k, n)).join('<i class="plus">+</i>')}<i class="arr">→</i>${out}</div>
+        <div class="ac-meta"><span>${ic('clock')}${esc(dur)}</span><span>${esc(t('lu.yield', { n: outN }))}</span>${stn !== 'growbox' && stn !== 'packtable' ? `<span>${esc(t('lab.mini.' + stn))}</span>` : ''}${stn === 'packtable' ? `<span>${esc(t('lu.prime', { n: Math.round(PRIME_Q * 100) }))}</span>` : ''}</div></article>`;
+    }).join('');
+    // Bestand
+    const { out, safe } = this.labStock();
+    const grp = g => { const ks = Object.keys(out).filter(k => k[0] === g).sort();
+      return `<div class="ls-g"><h5>${esc(t('lu.g.' + g))}</h5>${ks.length ? `<ul>${ks.map(k => `<li><span class="it-ic">${this.glyph(k)}</span><span class="n">${esc(this.itemTitle(k))}${safe[k] ? `<small>${ic('hatch')}${esc(t('lu.inStash', { n: safe[k] }))}</small>` : ''}</span><b>${out[k]}</b></li>`).join('')}</ul>` : `<div class="empty sm">${esc(t('lu.noStock'))}</div>`}</div>`; };
+    this.app.icons?.warm?.(Object.keys(out), () => {});
+    return `<h3>${esc(t('lt.tab.lab'))}<small>${esc(t('lu.lab.sub'))}</small></h3>
+      <div class="lab"><section><h4 class="sec">${ic('flask')}${esc(t('lu.stations'))}<small>${esc(t('lu.stationsSub', { n: built, of: LAB_UPS.length }))}</small></h4><div class="lsts">${cards}</div>
+        <h4 class="sec">${ic('crate')}${esc(t('lu.stock'))}<small>${esc(t('lu.stockSub'))}</small><button class="btn ghost sm" data-act="labOrder">${ic('cart')}${esc(t('lu.order'))}</button></h4><div class="lstock">${['i', 'b', 'd'].map(grp).join('')}</div></section>
+        <section><h4 class="sec">${ic('doc')}${esc(t('lu.recipes'))}<small>${esc(t('lu.recipesSub'))}</small></h4><div class="rcs">${recipes}</div></section></div>`;
+  }
+
+  // ---------- lab-ui: Hinterhofladen ----------
+  storeToday() {
+    const S = this.app.eco.S, day = Math.floor(S.time / DAY.period);
+    if (!this.rev || this.rev.day !== day) { const t0 = day * DAY.period; this.rev = { day, base: (S.shop?.revenue || 0) - S.log.filter(e => e.why === 'shop' && e.t >= t0).reduce((x, e) => x + e.n, 0) }; }
+    return Math.max(0, (S.shop?.revenue || 0) - this.rev.base);
+  }
+  tabStore() {
+    const a = this.app, t = a.t, eco = a.eco, S = eco.S;
+    if (!eco.has('shop')) return `<h3>${esc(t('lt.tab.store'))}<small>${esc(t('lu.store.sub'))}</small></h3>${this.lockPanel('store', t('lu.store.lock'), t('lu.store.lockD'), 'shop')}`;
+    const SS = a.shop?.state?.() || { customers: [], stock: [], rate: eco.customerRate?.() || 0 };
+    const stock = Object.fromEntries((SS.stock || []).map(x => [x.key, x.n])), st = eco.stats();
+    const rate = (SS.rate ?? eco.customerRate({ stockKinds: Object.keys(stock) })) * 60, rep = eco.streetRep();
+    const tiles = [[t('lu.store.rep'), `${Math.round(rep)} / 100`, '', `<i class="rep" style="width:${rep}%"></i>`], [t('lu.store.today'), money(this.storeToday()), 'pos'],
+      [t('lu.store.total'), money(S.shop?.revenue || 0), ''], [t('lu.store.rate'), '≈ ' + Math.round(rate), ''], [t('lu.store.sold'), String(S.shop?.sales || 0), ''], [t('lu.store.missed'), String((st.shopMissed || 0) + (st.shopRefused || 0)), st.shopMissed ? 'neg' : '']];
+    // Preisregler je verkaufbarer Ware, gruppiert
+    const kinds = eco.shopKinds(), groups = [['d', kinds.filter(k => k[0] === 'd')], ['w', kinds.filter(k => k[0] === 'w')], ['a', kinds.filter(k => k[0] === 'a')]];
+    const row = k => { const f = eco.shopFactor(k), base = eco.shopBase(k), p = ((f - SHOP.priceMin) / (SHOP.priceMax - SHOP.priceMin) * 100).toFixed(1), n = stock[k] || 0;
+      return `<li class="sp-row${n ? '' : ' nost'}" data-key="${k}"><span class="it-ic">${this.glyph(k)}</span><span class="n"><b>${esc(this.itemTitle(k))}</b><small>${esc(t('lu.store.base', { n: money(base) }))} · ${esc(n ? t('lu.store.inStock', { n }) : t('lu.store.noStock'))}</small></span>
+        <input type="range" data-sp="${k}" min="${SHOP.priceMin}" max="${SHOP.priceMax}" step="${SHOP.priceStep}" value="${f}" style="--p:${p}%"><output class="${f > 1.001 ? 'pu' : f < .999 ? 'pd' : ''}">${Math.round(f * 100)} %</output>
+        <span class="sp-unit"><b>${money(eco.shopPrice(k))}</b><small>${esc(t('lu.store.each'))}</small></span></li>`; };
+    const prices = groups.filter(g => g[1].length).map(([g, ks]) => `<li class="sp-g">${esc(t('lu.store.g.' + g))}</li>${ks.map(row).join('')}`).join('');
+    this.app.icons?.warm?.(kinds, () => {});
+    // Kundschaft
+    const cs = (SS.customers || []).filter(c => c.st !== 'leave').concat((SS.customers || []).filter(c => c.st === 'leave'));
+    const queue = cs.map(c => `<li class="cu ${c.st}${c.mood ? ' ' + c.mood : ''}"><span class="it-ic">${this.glyph(c.want)}</span><span class="n"><b>${c.qty - (c.got || 0)}× ${esc(this.itemTitle(c.want))}</b><small>${esc(t('lu.store.c.' + c.st))} · ${money(eco.shopPrice(c.want))}</small></span>
+      ${c.st !== 'leave' ? `<span class="pat"><i style="width:${Math.max(0, Math.min(1, c.patience)) * 100}%"></i></span>` : `<em>${c.mood === 'angry' ? '✗' : '✓'}</em>`}</li>`).join('');
+    const hasClerk = eco.staffCount('clerk') > 0, strike = hasClerk && !eco.staffActive(), busy = !!a.shop?.clerk?.job;
+    const clerk = `<div class="clerk ${hasClerk ? (strike ? 'strike' : busy ? 'work' : 'pause') : 'none'}">${this.portrait('clerk', 'mini')}<div><b>${esc(t('lu.store.clerk'))}</b><span>${esc(!hasClerk ? t('lu.store.clerkOff') : strike ? t('lu.store.clerkStrike') : busy ? t('lu.store.clerkBusy') : t('lu.store.clerkOn'))}</span></div>
+      ${hasClerk ? '' : `<button class="btn ghost sm" data-act="gotoTab" data-tab="staff">${ic('user')}${esc(t('lu.store.toStaff'))}</button>`}</div>`;
+    const h = eco.hour();
+    return `<h3>${esc(t('lt.tab.store'))}<small>${esc(t('lu.store.sub'))}</small></h3>
+      <div class="tiles st-tiles">${tiles.map(([k, v, c, x]) => `<div class="tile ${c}"><small>${esc(k)}</small><b>${esc(v)}</b>${x || ''}</div>`).join('')}</div>
+      <div class="store"><section><h4 class="sec">${ic('coin')}${esc(t('lu.store.prices'))}<small>${esc(t('lu.store.pricesSub'))}</small></h4>
+        <div class="tipbar">${ic('star')}${esc(t('lu.store.hint'))}</div><div class="sp-h"><span>${esc(t('lu.store.more'))}</span><span>${esc(t('lu.store.profit'))}</span></div><ul class="sps">${prices}</ul></section>
+        <section><h4 class="sec">${ic('user')}${esc(t('lu.store.queue'))}<small>${esc(t('lu.store.queueSub', { n: Math.round(rate) }))}</small></h4>${clerk}
+          ${queue ? `<ul class="cus">${queue}</ul>` : `<div class="empty sm">${esc(t('lu.store.noQueue'))}</div>`}
+          <p class="pg-note">${ic('clock')} ${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 6) * 10).padStart(2, '0')} · ${esc(t('lu.store.evening'))}${eco.has('shop_neon') ? ' · ' + esc(t('up.shop_neon')) + ' ✓' : ''}</p></section></div>`;
+  }
+
+  // ---------- lab-ui: Lage (Hitze, Bestechung, Kosten) – oben im Reiter Bücher ----------
+  situHtml() {
+    const a = this.app, t = a.t, eco = a.eco, S = eco.S, st = eco.stats();
+    if (!eco.heat) return '';
+    const heat = eco.heat(), lv = heat >= HEAT.raid ? 'hot' : heat >= HEAT.warn ? 'warm' : 'calm', cost = eco.bribeCost(), drop = Math.round(Math.min(heat, HEAT.bribe.drop));
+    this.sampleHeat();
+    const H = this.heatHist.length ? this.heatHist : [{ t: S.time, v: heat }], W = 300, Hh = 64, t0 = S.time - 600;
+    const P = H.map(p => [Math.max(0, (p.t - t0) / 600) * W, Hh - p.v / HEAT.max * (Hh - 4) - 2]);
+    if (P.length === 1) P.unshift([0, P[0][1]]);
+    const yl = v => (Hh - v / HEAT.max * (Hh - 4) - 2).toFixed(1);
+    const spark = `<svg class="hchart" viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none"><rect class="z2" x="0" y="0" width="${W}" height="${yl(HEAT.raid)}"/><rect class="z1" x="0" y="${yl(HEAT.raid)}" width="${W}" height="${(yl(HEAT.warn) - yl(HEAT.raid)).toFixed(1)}"/>
+      <path class="area" d="M${P[0][0].toFixed(1)} ${Hh}L${P.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L')}L${P[P.length - 1][0].toFixed(1)} ${Hh}Z"/><polyline points="${P.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')}"/></svg>`;
+    const canBribe = heat > .5 && S.money >= cost;
+    const heatCard = `<section class="situ-c heat ${lv}"><header>${ic('flame')}<b>${esc(t('lu.hud.heat'))}</b><em class="pill">${esc(t('lu.heat.' + lv))}</em></header>
+      <div class="hg"><b>${Math.round(heat)}</b><div class="hg-bar"><i style="width:${(heat / HEAT.max * 100).toFixed(1)}%"></i><u style="left:${HEAT.warn}%"></u><u style="left:${HEAT.raid}%"></u></div></div>
+      <p class="pg-note">${esc(t('lu.heat.why'))}</p><div class="hc-h"><small>${esc(t('lu.heat.hist'))}</small></div>${spark}
+      <div class="bribe"><button class="btn ${canBribe ? 'hz' : 'ghost'}" data-act="bribe"${canBribe ? '' : ' disabled'}>${ic('coin')}${esc(t('lu.bribe'))}</button><span>${esc(heat > .5 ? t('lu.bribeD', { cost: money(cost), n: drop }) : t('lu.noHeat'))}</span></div>
+      <div class="tipbar${eco.has('lawyer') ? '' : ' off'}">${ic(eco.has('lawyer') ? 'check' : 'doc')}${esc(t(eco.has('lawyer') ? 'lu.lawyerOn' : 'lu.lawyerOff'))}</div>
+      <div class="ac-meta"><span>${esc(t('lu.h.bribes'))} <b>${money(st.bribes || 0)}</b></span><span>${esc(t('lu.h.fines'))} <b>${money(st.fines || 0)}</b></span><span>${esc(t('lu.h.raids'))} <b>${st.raids || 0}</b></span><span>${esc(t('lu.h.seized'))} <b>${money(st.seized || 0)}</b></span></div></section>`;
+    const C = eco.costBreakdown(), mx = Math.max(1, C.rent, C.power, C.wages);
+    const crow = (k, v) => `<li><span>${esc(t('lu.cost.' + k))}</span><i><u style="width:${(v / mx * 100).toFixed(0)}%"></u></i><b>${v ? '−' + money(v) : money(0)}</b></li>`;
+    const costCard = `<section class="situ-c costs"><header>${ic('bolt')}<b>${esc(t('lu.cost.title'))}</b><small>${esc(t('lu.cost.sub'))}</small></header>
+      ${C.total ? `<ul class="cl">${crow('rent', C.rent)}${crow('power', C.power)}${crow('wages', C.wages)}</ul><div class="ct"><span>${esc(t('lu.cost.total'))}</span><b>−${money(C.total)} /h</b></div>` : `<div class="empty sm">${esc(t('lu.cost.none'))}</div>`}
+      ${C.rent + C.power ? `<p class="pg-note">${ic('clock')} ${esc(t('lu.cost.next', { t: clock((S.costs?.at || 0) - S.time) }))}</p>` : ''}
+      <p class="pg-note">${esc(t('lu.cost.paid', { a: money(st.rent || 0), b: money(st.power || 0) }))}</p></section>`;
+    return `<h3>${esc(t('lu.heat.title'))}<small>${esc(t('lu.heat.sub'))}</small></h3><div class="situ">${heatCard}${costCard}</div>`;
   }
 
   // =====================================================================

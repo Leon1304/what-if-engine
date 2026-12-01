@@ -51,7 +51,8 @@ export class World {
     const r = A.tpl('hall');
     if (r) {
       // Teil annex_wall (Wand zu Halle 2) getrennt: eigene Gruppe + eigene col, zones.js öffnet sie nach dem Kauf
-      const an = A.partNodes('hall').annex_wall, inA = an ? (p => p === an) : null;
+      // Teile mit Prop hide_if (z. B. fence_shop): eigene Gruppe + col, verschwinden mit dem Ausbau (syncOptional)
+      const pn = A.partNodes('hall'), an = pn.annex_wall, hid = Object.values(pn).filter(n => n.userData?.hide_if), inA = (an || hid.length) ? (p => p === an || hid.includes(p)) : null;
       const grp = A.staticGroup('hall', inA); this.scene.add(grp); this.hall = grp;
       this.phys.addStatic(A.colBoxes(r, r, inA), grp, { type: 'wall' });
       if (an) {
@@ -61,6 +62,11 @@ export class World {
         this.annex = { obj: g, rest: g.position.clone(), height: sz.y, width: Math.max(sz.x, sz.z), center: bb.getCenter(new THREE.Vector3()).sub(g.position) };
         this.annex.cols = this.phys.addStatic(A.colBoxes(an, an), g, { type: 'annex', obj: g });
       }
+      this.optional = hid.map(n => {
+        const g = A.nodeGroup(n), m = new THREE.Matrix4().copy(r.matrixWorld).invert().multiply(n.matrixWorld);
+        m.decompose(g.position, g.quaternion, g.scale); this.scene.add(g); g.updateMatrixWorld(true);
+        return { part: n.userData.part, hideIf: n.userData.hide_if, obj: g, cols: this.phys.addStatic(A.colBoxes(n, n), g, { type: 'wall' }) };
+      });
       const mk = A.marks(r);
       for (const [n, m] of Object.entries(mk)) this.spots[n] = { p: m.p.clone(), q: m.q.clone(), ud: m.ud };
     } else {
@@ -90,6 +96,8 @@ export class World {
     }
     if (!n) for (const [x, z] of [[-8, -4], [0, -4], [8, -4], [-8, 5], [0, 5], [8, 5]]) { const L = new THREE.PointLight('#ffe2b0', 14, 16, 1.6); L.position.set(x, 6, z); this.scene.add(L); this.lights.push(L); }
   }
+  // Teile mit hide_if nach Ausbaustand zeigen/verstecken (samt Kollision)
+  syncOptional(eco) { for (const o of this.optional || []) { const on = !eco?.has(o.hideIf); o.obj.visible = on; for (const c of o.cols) c.setEnabled(on); } }
   // ---------- Möbel aufstellen ----------
   _meshOf(name) {
     if (!this.cache.has(name)) this.cache.set(name, A.bodyGroup(name));
