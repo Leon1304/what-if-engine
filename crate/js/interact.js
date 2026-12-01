@@ -1,6 +1,8 @@
 // Zielen und Handeln: Strahl aus der Bildmitte, Hand (Stapel einer Warenart), Kiste tragen.
 // Linke Maus = aufheben (halten: weiter aufheben) · Rechte Maus = ablegen/einsetzen (halten: weiter) · G = werfen · Q = alles ausschütten
 // E = benutzen (Laptop, Schacht, Deckel, Montage, Lkw) · F = Mod abnehmen · T = ordentlich einräumen · Tab = Laptop · V = ansehen (hands.js)
+// Zwei Hände (Leon 01.12.2026): je Hand eine Warenart (rechts = 0, links = 1), Platz in den Händen gemeinsam; `hand` = aktive Hand
+// (ablegen, werfen, ausschütten, einsetzen), X wechselt die Hand; ist die aktive Hand leer, gilt die andere.
 // Ereignisse für die Hände (hands.js): pick, put, throw, carry, placeCase, lid {open}, asmStep, attach, unmod, lever
 import * as THREE from 'three';
 import * as A from './assets.js';
@@ -8,13 +10,14 @@ import { G } from './physics.js';
 import { kindOf, WEAPONS, MODS, fitsMod } from './data.js';
 import { restQuat } from './stations.js';
 import { sameKind } from './items.js';
+import { fpify } from './hands.js';
 
 const REACH = 3.2, RAY_GROUPS = ((0xffff) << 16) | (G.STATIC | G.ITEM | G.CASE | G.TRUCK);
 const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
 
 export class Interact {
   constructor(app) {
-    this.app = app; this.hand = []; this.carry = null; this.target = null; this.lmb = false; this.rmb = false; this.rep = 0; this.pour = 0;
+    this.app = app; this.hands = [[], []]; this.act = 0; this.carry = null; this.target = null; this.lmb = false; this.rmb = false; this.rep = 0; this.pour = 0;
     this.view = new THREE.Group(); app.camera.add(this.view); this.viewKind = null; this.sway = 0;
     const dom = app.renderer.domElement;
     dom.addEventListener('mousedown', e => {
@@ -32,12 +35,34 @@ export class Interact {
       else if (e.code === 'KeyQ') this.pour = this.hand.length;
       else if (e.code === 'KeyF') this.unmod();
       else if (e.code === 'KeyT') this.tidy();
+      else if (e.code === 'KeyX') this.switchHand();
     });
   }
   // Erweiterungen zuerst fragen (app.hooks); true = erledigt
   _hook(fn, arg) { for (const h of this.app.hooks) if (h[fn] && (arg !== undefined ? h[fn](arg, this) : h[fn](this))) return true; return false; }
-  handWeight() { return this.hand.reduce((s, it) => s + kindOf(it.key).hand, 0); }
+  // ---------- zwei Hände ----------
+  get hand() { return this.hands[this.act]; }
+  // Laden/Koop/Neues Spiel: Liste auf beide Hände verteilen (gemerkte Seite it.side, je Hand eine Art); [] leert beide
+  set hand(v) {
+    this.hands = [[], []]; this.act = 0;
+    for (const it of v || []) {
+      let s = it.side === 1 ? 1 : 0;
+      if (this.hands[s].length && this.hands[s][0].key !== it.key) s = this.hands.findIndex(h => !h.length || h[0].key === it.key);
+      if (s < 0) s = 0;
+      it.side = s; this.hands[s].push(it);
+    }
+    if (!this.hands[0].length && this.hands[1].length) this.act = 1;
+    this.viewKind = null;
+  }
+  handCount() { return this.hands[0].length + this.hands[1].length; }
+  handWeight() { return this.hands.reduce((s, h) => s + h.reduce((x, it) => x + kindOf(it.key).hand, 0), 0); }
   handKind() { return this.hand[0] || null; }
+  otherKind() { return this.hands[1 - this.act][0] || null; }
+  switchHand() {
+    if (this.carry || !this.hands[1 - this.act].length && !this.hand.length) return false;
+    this.act = 1 - this.act; this.viewKind = null; this._view(); this.app.audio?.play('pick', { vol: .4 }); this.app.events?.('switchHand', { act: this.act });
+    return true;
+  }
   // ---------- Zielen ----------
   aim() {
     const cam = this.app.camera, o = cam.getWorldPosition(new THREE.Vector3()), d = cam.getWorldDirection(new THREE.Vector3());
@@ -65,7 +90,7 @@ export class Interact {
     const it = this.tItem();
     if (it) return this.take(it);
     const C = this.tCase();
-    if (C && C.sealed && !this.hand.length && !C.truck) {
+    if (C && C.sealed && !this.handCount() && !C.truck) {
       if (this.app.cases.pick(C)) { this.carry = C; this.app.camera.add(C.obj); C.obj.position.set(0, -.72, -1.05); C.obj.quaternion.identity(); this.app.player.slow = .72; this.app.audio?.play('lift'); this.app.events?.('carry'); }
       return;
     }
@@ -73,12 +98,14 @@ export class Interact {
   }
   take(it) {
     if (this.app.automation?.busyIt?.has(it.id) || this.app.staff?.res?.has('i' + it.id)) { this.app.ui?.toast(this.app.t('toast.reserved'), 'bad'); this.app.audio?.play('deny'); return false; }   // gerade von Automat/Personal unterwegs
-    const h = this.handKind(), cap = this.app.eco.handCap(), w = kindOf(it.key).hand;
-    // gleiche Ware mit verschiedenen Mods darf zusammen in die Hand
-    if (h && h.key !== it.key) { this.app.ui?.toast(this.app.t('toast.oneKind'), 'bad'); this.app.audio?.play('deny'); return false; }
+    const cap = this.app.eco.handCap(), w = kindOf(it.key).hand;
+    // Hand wählen: die mit derselben Ware (Mods dürfen sich unterscheiden), sonst die aktive, wenn leer, sonst die freie
+    let s = this.hands.findIndex(h => h.length && h[0].key === it.key);
+    if (s < 0) s = !this.hand.length ? this.act : this.hands.findIndex(h => !h.length);
+    if (s < 0) { this.app.ui?.toast(this.app.t('toast.oneKind'), 'bad'); this.app.audio?.play('deny'); return false; }
     if (this.handWeight() + w > cap) { this.app.ui?.toast(this.app.t('toast.handFull', { n: cap }), 'bad'); this.app.audio?.play('deny'); return false; }
     if (it.state === 'mount') this.app.stations.unhang(it);
-    this.app.items.stash(it, 'hand'); this.hand.push(it); this.app.audio?.play('pick'); this._view(); this.app.events?.('pick', { key: it.key });
+    this.app.items.stash(it, 'hand'); it.side = s; this.hands[s].push(it); this.act = s; this.app.audio?.play('pick'); this._view(); this.app.events?.('pick', { key: it.key, hand: s });
     return true;
   }
   // ---------- Rechte Maus: ablegen / einsetzen ----------
@@ -97,7 +124,11 @@ export class Interact {
     if (st?.type === 'pegwall' && k.t === 'w') { const wall = S.walls.find(w => w.st === st); if (wall && S.hang(wall, h)) this._fromHand(h); return; }
     this.placeOne(h);
   }
-  _fromHand(it) { const i = this.hand.indexOf(it); if (i >= 0) this.hand.splice(i, 1); this._view(); }
+  _fromHand(it) {
+    for (const h of this.hands) { const i = h.indexOf(it); if (i >= 0) h.splice(i, 1); }
+    if (!this.hand.length && this.hands[1 - this.act].length) this.act = 1 - this.act;   // aktive Hand leer → die andere
+    this._view();
+  }
   // Ablageort vor dem Spieler (Treffer oder 1,2 m vor den Füßen)
   // Offene Auftragskiste, auf die (oder knapp daneben/auf den Deckel) gezielt wird → Ware landet sicher darin
   _caseMagnet() {
@@ -192,9 +223,9 @@ export class Interact {
   }
   // ---------- Ansicht in der Hand ----------
   _view() {
-    const h = this.handKind(), id = h ? h.K.id + '#' + Math.min(this.hand.length, 4) : null;
+    const h = this.handKind(), o = this.otherKind(), id = (h ? h.K.id + '#' + Math.min(this.hand.length, 4) : '-') + '|' + (o ? o.K.id : '-') + '|' + this.act;
     if (id === this.viewKind) return; this.viewKind = id;
-    this.view.clear(); if (!h) { this.app.hands?.layout(null); return; }
+    this.view.clear(); this._offView(o); if (!h) { this.app.hands?.layout(null); return; }
     const k = kindOf(h.key), n = Math.min(this.hand.length, k.t === 'w' ? 2 : 4), ms = [];
     for (let i = 0; i < n; i++) { const m = A.kindMesh(h.K); m.traverse(o => { if (o.isMesh) { o.castShadow = false; o.renderOrder = 2; } }); ms.push(m); this.view.add(m); }
     if (this.app.hands?.layout(ms, h.K, k)) return;   // eigene Hände (hands.js) halten die Ware
@@ -204,6 +235,16 @@ export class Interact {
       if (k.t === 'w') { m.rotation.set(.04, Math.PI / 2 + .1, 0); m.position.set(.2 + i * .05, -.24 - i * .03, -.42); }
       else { m.rotation.set(.25, .4, 0); m.position.set(.3 - i * .02, -.3 + i * (h.K.size.y + .005), -.55); m.position.sub(h.K.center.clone().multiplyScalar(s)); }
     }
+  }
+  // Ware der anderen Hand: ein Stück gesenkt am Bildrand (rechte Hand rechts, linke links), wie die Hände vor der Welt gezeichnet
+  _offView(o) {
+    if (!o) return;
+    const m = A.kindMesh(o.K), sz = o.K.size, big = Math.max(sz.x, sz.y, sz.z), s = Math.min(1, .2 / big), side = this.act === 0 ? -1 : 1;   // andere Hand = andere Seite (Hand-Projektion: ±33° waagerecht, ±20° senkrecht)
+    m.traverse(x => { if (x.isMesh) { x.castShadow = false; x.renderOrder = 2; } });
+    const g = new THREE.Group(); g.name = 'offhand'; m.position.copy(o.K.center).multiplyScalar(-s); m.scale.setScalar(s); g.add(m);
+    g.position.set(side * .3, -.245, -.48); g.rotation.set(.45, side * -.6, side * .18);   // halb am unteren Bildrand: seitlich getragen
+    if (this.app.hands) fpify(g);
+    this.view.add(g); this.offG = g;
   }
   // ---------- pro Bild ----------
   update(dt) {
@@ -238,7 +279,7 @@ export class Interact {
       P.sub = C.sealed ? t('hud.sealed') : s.done ? t('hud.caseReady') : t('hud.caseMissing', { n: s.rem.reduce((a, r) => a + r.qty, 0) });
       P.list = C.sealed ? null : s.rem.map(r => r.qty + '× ' + lineName(t, r)).concat(s.extra.map(e => '✕ ' + lineName(t, e)));
       keys.push(['E', C.sealed ? t('key.open') : t('key.close')]);
-      if (C.sealed && !this.hand.length) keys.push(['LMB', t('key.carry')]);
+      if (C.sealed && !this.handCount()) keys.push(['LMB', t('key.carry')]);
       if (!C.sealed) keys.push(['T', t('key.tidy')]);
     } else if (T) {
       const on = S.casesOnBed(T), tr = this.app.eco.S.trucks[T.i];

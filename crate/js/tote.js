@@ -161,7 +161,7 @@ export class Tote {
   _primary(ia) {
     if (this.carry) return true;
     const T = this._tTote(ia); if (!T || ia.carry) return false;
-    if (ia.hand.length) { this.app.ui?.toast(this.app.t('toast.handsFull'), 'bad'); this.app.audio?.play('deny'); return true; }
+    if (ia.handCount ? ia.handCount() : ia.hand.length) { this.app.ui?.toast(this.app.t('toast.handsFull'), 'bad'); this.app.audio?.play('deny'); return true; }
     this.pick(T); this.actAt = this.app.time; return true;
   }
   _pour(ia) {
@@ -196,7 +196,7 @@ export class Tote {
     const T = this._tTote(ia); if (!T) return false;
     const its = this.itemsIn(T);
     P.title = t('tote.name'); P.sub = its.length ? t('tote.n', { n: its.length }) : t('tote.hint');
-    if (!ia.hand.length && !ia.carry) P.keys.push(['LMB', t('tote.key.carry')]);
+    if (!(ia.handCount ? ia.handCount() : ia.hand.length) && !ia.carry) P.keys.push(['LMB', t('tote.key.carry')]);
     else if (ia.hand.length) P.keys.push(['RMB', t('key.put')], ['G', t('key.throw')], ['Q', t('key.pour')]);
     return true;
   }

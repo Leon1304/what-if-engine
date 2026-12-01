@@ -615,14 +615,18 @@ export class UI {
     let hh;
     if (I.carry) { const c = eco.contract(I.carry.cid); hh = `<div class="hd-n">${ic('crate')}<b>${esc(t('hud.case', { n: String(I.carry.cid).padStart(3, '0') }))}</b></div><div class="hd-s">${esc(c ? t('client.' + c.client) : '')}</div>`; }
     else if (a.tote?.carry) hh = `<div class="hd-n">${ic('crate')}<b>${esc(t('tote.carry'))}</b></div><div class="hd-s">${esc(t('tote.n', { n: a.tote.carry.load.length }))}</div>`;
-    else if (hand.length) {   // gleiche Ware mit verschiedenen Mods: Grundname + „gemischte Mods“
-      const mixed = hand.some(x => kindId(x.key, x.mods) !== kindId(hand[0].key, hand[0].mods));
-      hh = `<div class="hd-n"><span class="hd-c">${hand.length}×</span><b>${esc(mixed ? itemName(t, { key: hand[0].key, mods: [] }) + ' ' + t('hud.mixedMods') : itemName(t, hand[0]))}</b></div>`;
+    else if (I.handCount ? I.handCount() : hand.length) {   // je Hand eine Zeile (aktive Hand hell, Seite R/L); gleiche Ware mit verschiedenen Mods: Grundname + „gemischte Mods“
+      const hs = I.hands || [hand], act = I.act || 0, row = (h, s) => {
+        const mixed = h.some(x => kindId(x.key, x.mods) !== kindId(h[0].key, h[0].mods));
+        return `<div class="hd-n${s === act ? ' on' : ' off'}">${hs.length > 1 ? `<span class="hd-side">${esc(t(s ? 'hud.handL' : 'hud.handR'))}</span>` : ''}<span class="hd-c">${h.length}×</span><b>${esc(mixed ? itemName(t, { key: h[0].key, mods: [] }) + ' ' + t('hud.mixedMods') : itemName(t, h[0]))}</b></div>`;
+      };
+      hh = [act, 1 - act].filter(s => hs[s]?.length).map(s => row(hs[s], s)).join('');
+      if (hs.length > 1 && hs[0].length && hs[1].length) hh += `<div class="hd-sw">${cap('X')}<em>${esc(t('hud.switchHand'))}</em></div>`;
     }
     else hh = `<div class="hd-n dim"><b>${esc(t('hud.handEmpty'))}</b></div>`;
     hh += `<div class="hd-cap" title="${esc(t('hud.handCap'))}">${Array.from({ length: cap0 }, (_, i) => `<i class="${i < w ? 'f' : ''}"></i>`).join('')}<span>${w}/${cap0}</span></div>`;
     this.setHtml('.h-hand', hh);
-    this.$('.h-hand').classList.toggle('idle', !hand.length && !I.carry);
+    this.$('.h-hand').classList.toggle('idle', !(I.handCount ? I.handCount() : hand.length) && !I.carry);
     // Hinweis „klicken“ ohne Maussperre
     this.$('.h-lock').hidden = this.locked || this.hideLockHint || !this.lockedOnce;
     // Ziel des Tutorials

@@ -116,7 +116,7 @@ function restore(d) {
     const it = app.items.create(s.key, s.mods || [], s.id), p = new THREE.Vector3().fromArray(s.p), q = new THREE.Quaternion().fromArray(s.q);
     if (s.s === 'free') app.items.free(it, p, q, { sleep: true });
     else if (s.s === 'mount' || s.s === 'display') app.items.fixed(it, p, q, s.s, s.ref);
-    else if (s.s === 'hand') { app.items.stash(it, 'hand'); handIds.push(it); }
+    else if (s.s === 'hand') { app.items.stash(it, 'hand'); it.side = s.h || 0; handIds.push(it); }
     else app.items.remove(it);
   }
   for (const c of d.cases || []) {

@@ -106,7 +106,7 @@ export class Items {
   // ---------- Speichern ----------
   save() {
     return [...this.map.values()].filter(it => it.state !== 'gone').map(it => ({
-      id: it.id, key: it.key, mods: it.mods, s: it.state, ref: it.ref,
+      id: it.id, key: it.key, mods: it.mods, s: it.state, ref: it.ref, ...(it.state === 'hand' && it.side ? { h: it.side } : {}),   // h: linke Hand (interact.hands)
       p: it.pose.p.toArray().map(v => +v.toFixed(4)), q: it.pose.q.toArray().map(v => +v.toFixed(5)),
     }));
   }

@@ -1,0 +1,46 @@
+// Zwei Hände: je Hand eine Warenart, X wechselt, Ablegen aus der aktiven Hand, leere aktive Hand → andere, dritte Art abgelehnt,
+// Kiste tragen nur mit freien Händen, Speichern/Laden behält die Seiten, alte Stände ohne Seite laden. Bild der Ansicht.
+//   node crate/tools/twohands-test.mjs [ausgabeordner]   → endet mit TWOHANDS OK
+import http from 'http'; import fs from 'fs'; import path from 'path'; import { chromium } from 'playwright';
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const out = path.resolve(process.argv[2] || 'work/crate-twohands'); fs.mkdirSync(out, { recursive: true });
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.jpg': 'image/jpeg' };
+const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); const p = fs.existsSync(f) && fs.statSync(f).isDirectory() ? path.join(f, 'index.html') : f;
+  if (!fs.existsSync(p)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': types[path.extname(p)] || 'application/octet-stream' }); fs.createReadStream(p).pipe(r); }).listen(0);
+const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+let fails = 0; const ok = (c, m) => { console.log((c ? '✓ ' : '✗ ') + m); if (!c) fails++; };
+page.on('pageerror', e => { fails++; console.log('  PAGE ERROR: ' + e.message); });
+page.on('console', m => { if (m.type() === 'error' && !/fonts\.g|favicon|status of 404/.test(m.text())) { fails++; console.log('  console: ' + m.text()); } });
+const E = (f, a) => page.evaluate(f, a), W = ms => page.waitForTimeout(ms);
+const snap = async n => { const p = path.join(out, n + '.png'); await page.screenshot({ path: p }); console.log('📷 ' + p); };
+await page.goto(`http://localhost:${srv.address().port}/index.html`);
+await page.waitForFunction(() => window.__cc?.ui?.mode === 'menu', null, { timeout: 120000 });
+await E(() => { const A = __cc; A.settings.intro = false; A.newGame(); A.ui.play(); A.pause(false); A.eco.S.tut = 99; A.eco.S.xp = 1e6;
+  const V = A.camera.position.constructor, Q = new (A.camera.quaternion.constructor)();
+  window.__give = k => { const it = A.items.create(k); A.items.free(it, A.player.pos.clone().setY(.4), Q); return A.interact.take(it); };
+  window.__st = () => { const I = A.interact; return { R: I.hands[0].map(i => i.key), L: I.hands[1].map(i => i.key), act: I.act, w: I.handWeight() }; }; });
+await W(600);
+const s1 = await E(() => { __give('w:vexp9'); __give('w:vexp9'); __give('a:a9'); __give('a:a9'); __give('a:a9'); return __st(); });
+ok(s1.R.length === 2 && s1.R[0] === 'w:vexp9' && s1.L.length === 3 && s1.L[0] === 'a:a9' && s1.act === 1, 'Pistolen rechts, Munition links, aktive Hand = links ' + JSON.stringify(s1));
+const hud = await E(() => { __cc.ui.update(.016); const el = document.querySelector('.h-hand'); return { rows: el.querySelectorAll('.hd-n').length, sw: !!el.querySelector('.hd-sw') }; });
+ok(hud.rows === 2 && hud.sw, 'HUD zeigt beide Hände und „X Hand wechseln“ ' + JSON.stringify(hud));
+await E(() => __cc.player.pitch = -.15); await W(900); await snap('01-zwei-haende');
+const s2 = await E(() => __give('m:reddot') ? 'genommen' : __st());
+ok(s2 !== 'genommen', 'dritte Warenart wird abgelehnt');
+const s3 = await E(() => { const I = __cc.interact; I.switchHand(); const a = I.act; const k = I.handKind().key; return { a, k }; });
+ok(s3.a === 0 && s3.k === 'w:vexp9', 'X wechselt auf die rechte Hand (Pistole) ' + JSON.stringify(s3));
+await W(700); await snap('02-gewechselt');
+const s4 = await E(() => { const I = __cc.interact, V = __cc.camera.position.constructor; __cc.player.pitch = -1.1; I.aim(); I.placeOne(I.hand[I.hand.length - 1]); I.aim(); I.placeOne(I.hand[I.hand.length - 1]); return __st(); });
+ok(s4.R.length === 0 && s4.L.length === 3 && s4.act === 1, 'beide Pistolen abgelegt → aktive Hand springt auf die Munition ' + JSON.stringify(s4));
+const s5 = await E(() => { const A = __cc; A.save('3'); A.load('3'); A.ui.play(); A.pause(false); return __st(); });
+ok(s5.L.length === 3 && s5.R.length === 0, 'Speichern/Laden: Munition bleibt in der linken Hand ' + JSON.stringify(s5));
+const s6 = await E(() => { __give('w:kestrel'); const A = __cc; A.save('3'); A.load('3'); A.ui.play(); A.pause(false); return __st(); });
+ok(s6.L.length === 3 && s6.R[0] === 'w:kestrel', 'zwei Arten gespeichert und geladen ' + JSON.stringify(s6));
+const s7 = await E(() => { const A = __cc; A.save('3'); const d = JSON.parse(localStorage.getItem('crate.save.3')); for (const it of d.items) delete it.h; localStorage.setItem('crate.save.3', JSON.stringify(d)); A.load('3'); A.ui.play(); A.pause(false); return __st(); });
+ok(s7.L.length + s7.R.length === 4 && new Set([s7.R[0], s7.L[0]]).size === 2, 'alter Stand ohne Seiten: Ware auf beide Hände verteilt ' + JSON.stringify(s7));
+const s8 = await E(() => { const A = __cc; const off = A.eco.offers()[0]; const r = A.acceptOffer(off.id); const C = A.cases.ofContract(r.contract.id); C.sealed = true; A.cases._rebody(C);
+  const p = C.obj.position, V = A.camera.position.constructor; A.player.spawn(new V(p.x, 0, p.z + 1.6), 0); A.player.update(0); A.player.pitch = -.6; A.interact.aim(); A.interact.primary(); return { carry: !!A.interact.carry, target: !!A.interact.tCase() }; });
+ok(!s8.carry, 'Kiste tragen mit Ware in den Händen → nicht möglich ' + JSON.stringify(s8));
+ok(fails === 0, 'keine Fehler'); console.log(fails ? 'TWOHANDS FAIL' : 'TWOHANDS OK');
+await browser.close(); srv.close(); process.exit(fails ? 1 : 0);

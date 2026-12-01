@@ -29,7 +29,7 @@ export const S = {
   // ---------- Meldungen ----------
   'toast.built': [v => `${v.name} montiert`, v => `${v.name} assembled`], 'toast.modNoFit': [v => `${v.mod} passt nicht an die ${v.gun}`, v => `${v.mod} doesn't fit the ${v.gun}`],
   'toast.wallFull': ['Wand ist voll', 'Wall is full'], 'toast.hit': [v => `Treffer: ${v.n}`, v => `Hit: ${v.n}`],
-  'toast.handsFull': ['Erst die Hände frei machen', 'Free your hands first'], 'toast.oneKind': ['Nur eine Warenart gleichzeitig', 'One kind of item at a time'],
+  'toast.handsFull': ['Erst die Hände frei machen', 'Free your hands first'], 'toast.oneKind': ['Beide Hände voll – je Hand eine Warenart (X wechselt die Hand)', 'Both hands full – one kind per hand (X switches hands)'],
   'toast.dispatch.clutter': ['Erst die Pritsche aufräumen (lose Ware/offene Kisten)', 'Clear the truck bed first (loose items/open cases)'],
   'key.putCase': ['In die Kiste legen', 'Put into the case'],
   'toast.reserved': ['Wird gerade bearbeitet', 'Being handled right now'],
@@ -378,6 +378,7 @@ Object.assign(S, {
   'ui2.shop.next': [v => `noch ${v.n} bis −${v.p} %`, v => `${v.n} more for −${v.p} %`], 'ui2.shop.saved': ['Rabatt', 'Discount'],
   // Bücher
   'toast.noRoom': ['Kein Platz für die Kiste – nicht unter den Lkw oder in Regale', 'No room for the case – not under the truck or into racks'],
+  'hud.handR': ['R', 'R'], 'hud.handL': ['L', 'L'], 'hud.switchHand': ['Hand wechseln', 'Switch hand'],
   'why.secret': ['Fundsache', 'Lucky find'],
   'secret.title': ['Kleiner roter Knopf', 'Small red button'], 'secret.sub': ['Wer hat den denn hier versteckt?', 'Who hid this here?'], 'secret.press': ['Drücken', 'Press'],
   'secret.toast': [v => `Psst … +$${v.n}`, v => `Psst … +$${v.n}`],
