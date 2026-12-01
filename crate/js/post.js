@@ -74,7 +74,7 @@ class DepthTap extends Pass { constructor(fx, post) { super(); this.fx = fx; thi
 // bewegte Ware/Figuren: Verlauf wird auf die Farbspanne der 3×3-Nachbarschaft (YCoCg, Varianz) geklemmt → kein Geisterbild.
 // Verlauf mit Catmull-Rom gelesen (bleibt scharf). Schnitt/Teleport → Verlauf verworfen.
 const TAA_FS = /* glsl */`
-  uniform sampler2D tCur, tHist, tDepth; uniform mat4 uInvVP, uPrevVP; uniform vec2 uRes; uniform float uK;
+  uniform sampler2D tCur, tHist, tDepth; uniform mat4 uInvVP, uPrevVP; uniform vec2 uRes; uniform float uK; uniform vec3 uCam;
   varying vec2 vUv;
   vec3 tmw(vec3 c) { return c / (1. + max(c.r, max(c.g, c.b))); }
   vec3 itm(vec3 c) { return c / max(1e-4, 1. - max(c.r, max(c.g, c.b))); }
@@ -96,13 +96,16 @@ const TAA_FS = /* glsl */`
       vec2 o = i == 0 ? vec2(-1., -1.) : i == 1 ? vec2(0., -1.) : i == 2 ? vec2(1., -1.) : i == 3 ? vec2(-1., 0.) : i == 4 ? vec2(1., 0.) : i == 5 ? vec2(-1., 1.) : i == 6 ? vec2(0., 1.) : vec2(1., 1.);
       vec3 s = cur(o); m1 += s; m2 += s * s; lo = min(lo, s); hi = max(hi, s);
     }
+    // Varianz-Box (γ 1,25) ohne zusätzliche Min/Max-Verengung: die enge Box ließ feine dunkle Details (Schrift, Griffe) mit jedem Subpixel-Versatz springen
     vec3 mu = m1 / 9., sg = sqrt(max(m2 / 9. - mu * mu, 0.));
-    vec3 mn = max(lo, mu - sg * 1.1), mx = min(hi, mu + sg * 1.1);
+    vec3 mn = mu - sg * 1.25, mx = mu + sg * 1.25;
     // nächste Tiefe im Kreuz (Kanten bewegter Dinge mitnehmen)
     vec2 px = 1. / uRes; float d = texture2D(tDepth, vUv).r;
     d = min(d, min(min(texture2D(tDepth, vUv + vec2(px.x, 0.)).r, texture2D(tDepth, vUv - vec2(px.x, 0.)).r), min(texture2D(tDepth, vUv + vec2(0., px.y)).r, texture2D(tDepth, vUv - vec2(0., px.y)).r)));
     vec4 wp = uInvVP * vec4(vUv * 2. - 1., d * 2. - 1., 1.); wp /= wp.w;
     vec4 pp = uPrevVP * wp; vec2 puv = pp.xy / pp.w * .5 + .5;
+    // Hände/Ware in der Hand (< 0,8 m) hängen an der Kamera: nicht wie die Welt zurückrechnen (sonst flimmern sie beim Laufen/Umschauen)
+    if (distance(wp.xyz, uCam) < .8) puv = vUv;
     float k = uK * step(0., puv.x) * step(puv.x, 1.) * step(0., puv.y) * step(puv.y, 1.);
     vec3 h = toY(tmw(hist(puv)));
     // in die Nachbarschafts-Box klemmen (Richtung Mitte)
@@ -110,6 +113,9 @@ const TAA_FS = /* glsl */`
     float ma = max(a.x, max(a.y, a.z)); if (ma > 1.) h = pc + v / ma;
     float vel = length((puv - vUv) * uRes);
     k *= 1. - .3 * clamp(vel / 24., 0., 1.);
+    // Anti-Flimmern: ähneln sich Verlauf und aktuelles Bild, mehr Verlauf (ruhig); große Unterschiede (Bewegung) → schneller nachziehen
+    float dl = abs(c.x - h.x) / max(max(c.x, h.x), .2), wk = 1. - dl;
+    k *= mix(.94, 1.05, wk * wk); k = min(k, .96);
     gl_FragColor = vec4(itm(fromY(mix(c, h, k))), 1.);
   }`;
 const HALTON = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
@@ -118,7 +124,7 @@ class TAAPass extends Pass {
     super(); this.post = post; this.needsSwap = false; this.n = 0; this.reset = true;   // Ergebnis zurück in den Lesepuffer: Pufferfolge (und deren Tiefe) bleibt wie ohne TAA
     const opt = { type: THREE.HalfFloatType, depthBuffer: false };
     this.h = [new THREE.WebGLRenderTarget(w, h, opt), new THREE.WebGLRenderTarget(w, h, opt)];
-    this.mat = new THREE.ShaderMaterial({ uniforms: { tCur: { value: null }, tHist: { value: null }, tDepth: { value: null }, uInvVP: { value: new THREE.Matrix4() }, uPrevVP: { value: new THREE.Matrix4() }, uRes: { value: new THREE.Vector2(w, h) }, uK: { value: 0 } },
+    this.mat = new THREE.ShaderMaterial({ uniforms: { tCur: { value: null }, tHist: { value: null }, tDepth: { value: null }, uInvVP: { value: new THREE.Matrix4() }, uPrevVP: { value: new THREE.Matrix4() }, uCam: { value: new THREE.Vector3() }, uRes: { value: new THREE.Vector2(w, h) }, uK: { value: 0 } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: TAA_FS, depthTest: false, depthWrite: false });
     this.q = new FullScreenQuad(this.mat);
     this.copy = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.clone(CopyShader.uniforms), vertexShader: CopyShader.vertexShader, fragmentShader: CopyShader.fragmentShader, depthTest: false, depthWrite: false }));
@@ -138,7 +144,7 @@ class TAAPass extends Pass {
     const pos = new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld), dir = new THREE.Vector3(0, 0, -1).transformDirection(cam.matrixWorld);
     const cut = this.reset || pos.distanceTo(this.prevPos) > 1.5 || dir.dot(this.prevDir) < .9;
     U.tCur.value = read.texture; U.tHist.value = hr.texture; U.tDepth.value = this.post.depthTex || read.depthTexture;
-    U.uInvVP.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse); U.uPrevVP.value.copy(this.prevVP); U.uK.value = cut ? 0 : .9;
+    U.uInvVP.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse); U.uPrevVP.value.copy(this.prevVP); U.uCam.value.copy(pos); U.uK.value = cut ? 0 : .9;
     const ac = r.autoClear; r.autoClear = false;   // sonst löscht das Zurückkopieren die Szenen-Tiefe (tDepth) im Lesepuffer
     r.setRenderTarget(hw); this.q.render(r);
     this.copy.material.uniforms.tDiffuse.value = hw.texture; r.setRenderTarget(this.renderToScreen ? null : read); this.copy.render(r);
