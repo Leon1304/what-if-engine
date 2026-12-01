@@ -281,12 +281,12 @@ export class FX {
   }
   // Staubwolke am Boden (Aufprall): ringförmig nach außen, flach, k = Stärke 0..1
   dustCloud(p, k = 1) {
-    const R = Math.random, n = this.smokeP.n > 360 ? 2 : Math.round(3 + 7 * k), P = this._v;
+    const R = Math.random, n = this.smokeP.n > 360 ? 3 : Math.round(5 + 10 * k), P = this._v;   // deutlicher (Leons Wunsch: Staubwolke am Schacht sichtbar)
     for (let i = 0; i < n; i++) {
       const a = R() * 6.28, sp = (.5 + R() * 1.2) * (.5 + k); P.set(p.x + Math.cos(a) * .12, Math.max(.06, p.y - .05) + R() * .06, p.z + Math.sin(a) * .12);
-      this.puff(P, { v: [Math.cos(a) * sp, .15 + R() * .35 * k, Math.sin(a) * sp], s0: .08 + R() * .08, s1: (.45 + R() * .5) * (.6 + k * .6), life: 1.3 + R() * 1.4, a: (.1 + R() * .07) * (.6 + k * .5), drag: 2.8, buoy: .1, turb: .6, col: [.72, .66, .58] });
+      this.puff(P, { v: [Math.cos(a) * sp, .15 + R() * .35 * k, Math.sin(a) * sp], s0: .08 + R() * .08, s1: (.6 + R() * .7) * (.7 + k * .7), life: 1.6 + R() * 1.6, a: (.17 + R() * .1) * (.6 + k * .5), drag: 2.8, buoy: .1, turb: .6, col: [.72, .66, .58] });
     }
-    for (let i = 0; i < Math.round(4 * k); i++) this.glow(p, { v: [(R() - .5) * 1.6, .4 + R() * 1.2, (R() - .5) * 1.6], s0: .01 + R() * .01, s1: .008, life: 1.4 + R() * 1.5, a: .7, col: [.14, .12, .1], drag: 1.2, turb: .8, g: 1.2 });
+    for (let i = 0; i < Math.round(8 * k); i++) this.glow(p, { v: [(R() - .5) * 1.6, .4 + R() * 1.2, (R() - .5) * 1.6], s0: .01 + R() * .01, s1: .008, life: 1.4 + R() * 1.5, a: .7, col: [.14, .12, .1], drag: 1.2, turb: .8, g: 1.2 });
   }
   // Gegenstand beobachten: beim ersten harten Aufprall (Fallgeschwindigkeit bricht ab) eine Staubwolke
   watchImpact(it, k = 1) { if (it && this.falls.length < 40) this.falls.push({ it, vy: 0, t: 0, k }); }

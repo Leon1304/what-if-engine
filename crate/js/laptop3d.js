@@ -200,7 +200,7 @@ export class Clipboard {
   refresh() {
     const b = this.app.stations?.benches?.[0]?.st; if (!b || this.grp.parent === b.obj) return;
     const hz = b.marks.m_hang_0?.p?.z ?? -.385;
-    this.grp.position.set(0, 1.47, hz + .03); this.grp.rotation.set(-.045, 0, .025);
+    this.grp.position.set(0, 1.535, hz + .03); this.grp.rotation.set(-.045, 0, .025); this.grp.scale.setScalar(.88);   // freie Mittelspalte zwischen den Waffenhaken, über dem Notizblock der Deko
     b.obj.add(this.grp); this.sig = '';
   }
   // Daten wie die HUD-Karte (ui.focusContract / cases.status)

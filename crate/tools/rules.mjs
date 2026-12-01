@@ -944,7 +944,7 @@ function bot(seed, minutes = 240, auto = true, lab = true) {
   const avg = (rs, m, k) => rs.reduce((s, r) => s + r.marks[m][k], 0) / rs.length;
   ok(avg(runs, 240, 'rate') > avg(plain, 240, 'rate') * 1.1, `Automaten/Personal lohnen sich: ${Math.round(avg(runs, 240, 'rate'))} $/min gegen ${Math.round(avg(plain, 240, 'rate'))} $/min ohne (Std. 3–4)`);
   ok(avg(runs, 240, 'work') < avg(plain, 240, 'work'), `Arbeitszeit je Auftrag kürzer: ${avg(runs, 240, 'work').toFixed(0)} s gegen ${avg(plain, 240, 'work').toFixed(0)} s`);
-  ok(avg(runs, 240, 'money') > avg(nolab, 240, 'money') && avg(runs, 120, 'rate') > avg(nolab, 120, 'rate'), `Drogen lohnen sich: ${Math.round(avg(runs, 240, 'money'))} $ gegen ${Math.round(avg(nolab, 240, 'money'))} $ ohne Labor/Laden nach 4 h`);
+  ok(avg(runs, 240, 'money') > avg(nolab, 240, 'money') * 1.03 && avg(runs, 120, 'rate') > avg(nolab, 120, 'rate'), `Drogen lohnen sich: ${Math.round(avg(runs, 240, 'money'))} $ gegen ${Math.round(avg(nolab, 240, 'money'))} $ ohne Labor/Laden nach 4 h`);
   ok(avg(runs, 240, 'money') < 650000, `Kein Reichtum-Explosion: Ø ${Math.round(avg(runs, 240, 'money'))} $ nach 4 h (vorher ~800 k)`);
   ok(runs.reduce((s, r) => s + r.raids + r.warns, 0) > 0 && runs.every(r => r.e.S.stats.bribes + r.e.S.stats.fines > 0), `Hitze bremst: ${runs.map(r => r.warns + ' Warn./' + r.raids + ' Razz./' + r.e.S.stats.bribes + ' $ Bestechung').join(', ')}`);
   console.log('\nBalance (Bot, 3 Seeds: Geld / Stufe / Betriebsergebnis $/min im Abschnitt (davon Labor-Ware) / Hitze / Kosten je Spielstunde inkl. Lohn / Razzien bis dahin):');

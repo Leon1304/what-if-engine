@@ -332,7 +332,7 @@ export class Hands {
     }
     if (!C || !this.cbb) return;
     // Oberkante vorn auf Brusthöhe unten im Bild, Hände an der Vorderkante
-    const bb = this.cbb, top = v3(0, -.215, -.47), q = _q.setFromAxisAngle(X, .06);
+    const bb = this.cbb, top = v3(0, -.315, -.5), q = _q.setFromAxisAngle(X, -.12);   // tiefer getragen: Kiste verdeckt weniger vom Bild
     const loc = v3((bb.min.x + bb.max.x) / 2, bb.max.y, bb.max.z).applyQuaternion(q);
     C.obj.quaternion.copy(rot).multiply(q); C.obj.position.copy(top).sub(loc).applyQuaternion(rot).add(off);
     this.caseTop = top;
@@ -495,4 +495,4 @@ export class Hands {
     return out;
   }
 }
-const GUN_R = v3(.14, -.19, -.5), GUN_L = v3(-.14, -.19, -.5), RIFLE = v3(.16, -.215, -.3);
+const GUN_R = v3(.14, -.19, -.5), GUN_L = v3(-.14, -.19, -.5), RIFLE = v3(.15, -.235, -.42);   // weiter vorn: beide Hände (Griff + Handschutz) im Bild
