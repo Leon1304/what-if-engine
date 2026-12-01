@@ -2,7 +2,7 @@
 // app = { scene, phys, world, items, cases, eco, audio, ui, t, fx }
 import * as THREE from 'three';
 import * as A from './assets.js';
-import { WEAPONS, MODS, fitsMod, kindOf } from './data.js';
+import { WEAPONS, MODS, fitsMod, kindOf, partsOf, partKey, partOf } from './data.js';
 import { GROUPS } from './physics.js';
 import { pack } from './layout.js';
 
@@ -48,7 +48,7 @@ export class Stations {
   reset() {
     const W = this.app.world;
     for (const st of this.racks) W.unplace(st);
-    for (const b of this.benches) { if (b.asm?.grp) this.app.scene.remove(b.asm.grp); W.unplace(b.st); }
+    for (const b of this.benches) { if (b.asm?.grp) this.app.scene.remove(b.asm.grp); this._clearPartsVis(b); W.unplace(b.st); }
     for (const st of this.packs) W.unplace(st);
     for (const w of this.walls) W.unplace(w.st);
     if (this.range) { for (const h of this.range.holes) this.app.scene.remove(h); W.unplace(this.range.st); }
@@ -74,6 +74,46 @@ export class Stations {
     return out;
   }
   // Bausatz auf die Werkbank: Teile liegen ausgebreitet, Montage per E
+  // ---------- Einzelteile an der Werkbank (lose Teile statt Bausatz-Karton) ----------
+  // b.parts = { wid, have:[teil…], grp } – Teile liegen auf der Ablage; vollständig → Montage (startKit) wie beim Bausatz
+  addPart(b, it, quiet = false) {
+    const p = partOf(it.key); if (!p) return { ok: false, err: 'x' };
+    if (b.asm) return { ok: false, err: 'busy' };
+    if (b.parts && b.parts.wid !== p.wid) return { ok: false, err: 'other', wid: b.parts.wid };
+    if (b.parts?.have.includes(p.part)) return { ok: false, err: 'dup' };
+    if (!b.parts && this.freeHook(b) < 0) return { ok: false, err: 'full' };
+    b.parts ||= { wid: p.wid, have: [] }; b.parts.have.push(p.part);
+    this.app.items.remove(it); if (!quiet) this.app.audio?.play('clack');
+    const need = partsOf(p.wid), missing = need.filter(x => !b.parts.have.includes(x));
+    if (!missing.length) { this._clearPartsVis(b); b.parts = null; this.startKit(b, p.wid); return { ok: true, done: true, wid: p.wid }; }
+    this._partsVis(b); return { ok: true, missing, wid: p.wid };
+  }
+  // zuletzt eingelegtes Teil zurücknehmen (→ neues Item, der Aufrufer nimmt es in die Hand)
+  takePart(b) {
+    if (!b.parts?.have.length) return null;
+    const part = b.parts.have.pop(), it = this.app.items.create(partKey(b.parts.wid, part));
+    if (!b.parts.have.length) { this._clearPartsVis(b); b.parts = null; } else this._partsVis(b);
+    return it;
+  }
+  missingParts(b) { return b.parts ? partsOf(b.parts.wid).filter(x => !b.parts.have.includes(x)) : []; }
+  _clearPartsVis(b) { if (b.parts?.grp) { b.parts.grp.parent?.remove(b.parts.grp); b.parts.grp = null; } }
+  _partsVis(b) {
+    this._clearPartsVis(b); if (!b.parts) return;
+    const grp = new THREE.Group(); this.app.scene.add(grp); b.parts.grp = grp;
+    const all = A.weaponParts(b.parts.wid), K = A.kind('w:' + b.parts.wid), mp = this.mountPose(b, K);
+    all.forEach((p, i) => { if (!b.parts.have.includes(p.part)) return; const g = new THREE.Group(); for (const pp of p.parts) { const m = new THREE.Mesh(pp.geometry, pp.material); m.castShadow = true; g.add(m); }
+      const s = this._trayPose(b, i, mp, p); g.position.copy(s.p); g.quaternion.copy(s.q); grp.add(g); });
+  }
+  // Lage eines Teils auf der Ablage (gleich wie die Startlage der Montage)
+  _trayPose(b, i, mp, part = null) {
+    const tray = this.app.world.markWorld(b.st, 'm_tray');
+    const p = tray.p.clone().add(new THREE.Vector3((i % 3 - 1) * .32, .06 + Math.floor(i / 3) * .02, (Math.floor(i / 3) - .5) * .2).applyQuaternion(b.st.obj.quaternion));
+    if (part) {   // Teil mittig auf seinen Platz (die Geometrie liegt sonst so versetzt wie in der fertigen Waffe)
+      const bb = part.bb ||= part.parts.reduce((a, pp) => { pp.geometry.computeBoundingBox(); return a.union(pp.geometry.boundingBox); }, new THREE.Box3());
+      const c = bb.getCenter(new THREE.Vector3()); p.sub(c.applyQuaternion(mp.q)); p.y += bb.getSize(new THREE.Vector3()).y / 2 - .04;
+    }
+    return { p, q: mp.q.clone() };
+  }
   startKit(b, wid) {
     const parts = A.weaponParts(wid), K = A.kind('w:' + wid), mp = this.mountPose(b, K);
     const tray = this.app.world.markWorld(b.st, 'm_tray');
@@ -82,7 +122,7 @@ export class Stations {
       const g = new THREE.Group(); for (const pp of p.parts) { const m = new THREE.Mesh(pp.geometry, pp.material); m.castShadow = true; g.add(m); }
       // Endlage = Waffe im Schraubstock; Startlage = nebeneinander auf der Ablage
       const end = { p: mp.p.clone(), q: mp.q.clone() };
-      const start = { p: tray.p.clone().add(new THREE.Vector3((i % 3 - 1) * .32, .06 + Math.floor(i / 3) * .02, (Math.floor(i / 3) - .5) * .2).applyQuaternion(b.st.obj.quaternion)), q: mp.q.clone() };
+      const start = this._trayPose(b, i, mp, p);   // wie die eingelegten Einzelteile auf der Ablage
       if (i === 0) { start.p.copy(end.p).add(new THREE.Vector3(0, .25, .15).applyQuaternion(mp.q)); }
       g.position.copy(start.p); g.quaternion.copy(start.q); grp.add(g);
       return { g, start, end, part: p.part, t: -1 };
@@ -250,7 +290,7 @@ export class Stations {
   }
   // ---------- Lieferschacht ----------
   queueDelivery(order) {
-    for (const l of order.lines) for (let i = 0; i < l.qty; i++) this.chuteQueue.push({ key: l.key, mods: l.mods || [] });
+    for (const l of order.lines) for (let i = 0; i < l.qty; i++) this.chuteQueue.push(...expandKit({ key: l.key, mods: l.mods || [] }));
   }
   releaseChute() {
     if (!this.chuteQueue.length || this.dropping) return false;
@@ -473,16 +513,19 @@ export class Stations {
   save() {
     return {
       chute: this.chuteQueue.slice(),
-      benches: this.benches.map(b => ({ asm: b.asm ? { wid: b.asm.wid } : null, hang: this.hung(b).map(it => it.id) })),
+      benches: this.benches.map(b => ({ asm: b.asm ? { wid: b.asm.wid } : null, parts: b.parts ? { wid: b.parts.wid, have: b.parts.have.slice() } : null, hang: this.hung(b).map(it => it.id) })),
       range: this.range ? this.range.score : 0,
       chuteAuto: this.chuteAuto,
     };
   }
   load(d) {
     if (!d) return;
-    this.chuteQueue = d.chute || []; this.chuteAuto = d.chuteAuto !== false;
-    (d.benches || []).forEach((bd, i) => { const b = this.benches[i]; if (!b) return; if (bd.asm) this.startKit(b, bd.asm.wid); });
+    this.chuteQueue = (d.chute || []).flatMap(expandKit);   // alte Stände: Bausätze im Schacht → Teile
+    this.chuteAuto = d.chuteAuto !== false;
+    (d.benches || []).forEach((bd, i) => { const b = this.benches[i]; if (!b) return; if (bd.asm) this.startKit(b, bd.asm.wid); else if (bd.parts?.have?.length) { b.parts = { wid: bd.parts.wid, have: bd.parts.have.slice() }; this._partsVis(b); } });
     this.rehang();   // Waffen an der Lochwand (auch alte Stände mit nur einer Waffe im Schraubstock)
     if (this.range) this.range.score = d.range || 0;
   }
 }
+// Bausatz 'k:<wid>' → lose Einzelteile 'p:<wid>.<teil>' (eine Lieferzeile je Teil)
+export const expandKit = d => d.key.startsWith('k:') ? partsOf(d.key.slice(2)).map(pt => ({ key: partKey(d.key.slice(2), pt), mods: [] })) : [d];

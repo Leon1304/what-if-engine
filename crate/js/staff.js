@@ -4,8 +4,8 @@
 // Aufgaben sind Generatoren (ein Schritt je Bild); Ware/Kiste/Werkbank/Fach werden reserviert und bei Abbruch freigegeben.
 import * as THREE from 'three';
 import * as A from './assets.js';
-import { kindId } from './assets.js';
-import { kindOf, footprint, STAFF_IDS, MODS, fitsMod } from './data.js';
+import { kindId, slotKind } from './assets.js';
+import { kindOf, footprint, STAFF_IDS, MODS, fitsMod, partsOf, partKey, partSets } from './data.js';
 import { pack } from './layout.js';
 import { restQuat } from './stations.js';
 import { itemName } from './interact.js';
@@ -394,10 +394,10 @@ export class Staff {
   _incoming(id, w) { const m = this.slotIn.get(id); if (!m) return []; const out = []; for (const [o, keys] of m) if (o !== w) out.push(...keys); return out; }
   _chooseSlot(key, mods, its, w, nearP = null) {
     const Z = this.app.zones; if (!Z?.slots) return null;
-    const k = kindId(key, mods), out = [], benches = this.app.stations.benches, isKit = key.startsWith('k:');
+    const k = slotKind(key, mods), out = [], benches = this.app.stations.benches, isKit = key.startsWith('k:') || key.startsWith('p:');
     for (const s of Z.slots()) {
       if (s.label && s.label !== k) continue;
-      const inS = Z.itemsIn(s), same = inS.filter(x => kindId(x.key, x.mods) === k).length;
+      const inS = Z.itemsIn(s), same = inS.filter(x => slotKind(x.key, x.mods) === k).length;
       if (!s.label && inS.length > same) continue;              // nicht in fremde Fächer mischen
       if (this.slotIn.get(s.id) && [...this.slotIn.get(s.id).keys()].some(o => o !== w && o.slotKind?.[s.id] !== k)) continue;
       const keys = inS.map(x => x.key).concat(this._incoming(s.id, w));
@@ -456,8 +456,8 @@ export class Staff {
   }
   _planStocker(w) {
     const pile = this._padItems(w); if (!pile.length) { w.note = null; return null; }
-    const groups = new Map(); for (const it of pile) { const k = kindId(it.key, it.mods); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(it); }
-    const order = [...groups.entries()].sort((a, b) => (b[0].startsWith('k:') - a[0].startsWith('k:')) || (b[1].length - a[1].length));
+    const groups = new Map(); for (const it of pile) { const k = slotKind(it.key, it.mods); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(it); }   // Teile einer Waffe zusammen
+    const isK = k => k.startsWith('k:') || k.startsWith('p:'), order = [...groups.entries()].sort((a, b) => (isK(b[0]) - isK(a[0])) || (b[1].length - a[1].length));
     for (const [, its] of order) {
       its.sort((a, b) => a.pose.p.distanceTo(w.pos) - b.pose.p.distanceTo(w.pos));
       const take = []; let wt = 0; for (const it of its) { const h = kindOf(it.key).hand; if (wt + h > CAP) break; wt += h; take.push(it); }
@@ -496,7 +496,7 @@ export class Staff {
       const it0 = w.carry[0], ch = tries === 0 && prefId ? { id: prefId } : this._chooseSlot(it0.key, it0.mods, w.carry, w);
       if (!ch) break;
       const keys = w.carry.map(x => x.key); (this.slotIn.get(ch.id) || this.slotIn.set(ch.id, new Map()).get(ch.id)).set(w, keys);
-      (w.slotKind ||= {})[ch.id] = kindId(it0.key, it0.mods);
+      (w.slotKind ||= {})[ch.id] = slotKind(it0.key, it0.mods);
       const s = this.app.zones.slot(ch.id), st = s && this._slotStand(s);
       if (!st || !(yield* this._go(w, st, { face: s.p }))) { this.slotIn.get(ch.id)?.delete(w); continue; }
       while (w.carry.length) {
@@ -550,29 +550,40 @@ export class Staff {
       }
     }
     // Bausatz: aus einem Fach (gebraucht zuerst), notfalls vom Abladeplatz
+    // … oder ein vollständiger Satz Einzelteile (Bausätze kommen lose aus dem Schacht); Teile, die schon auf der Ablage liegen, ergänzen
     let best = null;
-    const consider = (it, s) => { const sc = (need.get('w:' + it.key.slice(2)) > 0 ? 0 : 50) + it.pose.p.distanceTo(b.st.obj.position); if (!best || sc < best.sc) best = { it, s, sc }; };
-    for (const s of this.app.zones.slots()) for (const it of this.app.zones.itemsIn(s)) if (it.key.startsWith('k:') && !this._isRes('i' + it.id, w)) consider(it, s);
-    if (!best) for (const it of this._padItems(w)) if (it.key.startsWith('k:')) consider(it, null);
+    const consider = (its, s, wid) => { const sc = (need.get('w:' + wid) > 0 ? 0 : 50) + its[0].pose.p.distanceTo(b.st.obj.position); if (!best || sc < best.sc) best = { its, s, sc, wid }; };
+    const free = it => !this._isRes('i' + it.id, w);
+    const sets = (its, s) => {
+      if (b.parts) { const want = partsOf(b.parts.wid).filter(x => !b.parts.have.includes(x)), got = want.map(x => its.find(it => it.key === partKey(b.parts.wid, x) && free(it))); if (got.every(Boolean)) consider(got, s, b.parts.wid); return; }
+      for (const set of partSets(its.filter(free))) consider(set.items, s, set.wid);
+    };
+    for (const s of this.app.zones.slots()) { const its = this.app.zones.itemsIn(s); if (!b.parts) for (const it of its) if (it.key.startsWith('k:') && free(it)) consider([it], s, it.key.slice(2)); sets(its, s); }
+    if (!best) { const pad = this._padItems(w); if (!b.parts) for (const it of pad) if (it.key.startsWith('k:')) consider([it], null, it.key.slice(2)); sets(pad, null); }
     if (!best) return null;
-    this._res('b' + b.idx, w); this._res('i' + best.it.id, w);
-    return { kind: 'build', gen: this._jobBench(w, b, { it: best.it, slot: best.s, kit: true }) };
+    this._res('b' + b.idx, w); for (const it of best.its) this._res('i' + it.id, w);
+    return { kind: 'build', gen: this._jobBench(w, b, { its: best.its, it: best.its[0], slot: best.s, kit: true }) };
   }
   _benchStand(b) { return this.nav.approach(b.st.obj.position, _v.set(0, 0, 1).applyQuaternion(b.st.obj.quaternion).clone(), .62, 2.2); }
   *_jobBench(w, b, src) {
     const S = this.app.stations, vise = () => this.app.world.markWorld(b.st, 'm_vise').p.clone();
     const stand = this._benchStand(b); if (!stand) return;
     if (src) {                                   // Bausatz/Waffe holen
-      w.task = src.kit ? 'fetch' : 'mod'; w.taskArg = itemName(this.app.t, src.it);
-      yield* this._collect(w, [src.it], src.slot);
+      w.task = src.kit ? 'fetch' : 'mod'; w.taskArg = itemName(this.app.t, src.it.key.startsWith('p:') ? { key: 'p:' + src.it.key.slice(2).split('.')[0], mods: [] } : src.it);
+      yield* this._collect(w, src.its || [src.it], src.slot);
       if (!w.carry.length) return;
-      if (!(yield* this._go(w, stand, { face: vise(), ok: () => !b.asm && !b.mounted }))) return;
+      if (!(yield* this._go(w, stand, { face: vise(), ok: () => !b.asm && (src.it.key.startsWith('p:') || !b.mounted) }))) return;
       const it = w.carry[0];
       yield* this._act(w, 'reach', .3, { h: .95 });
-      if (b.asm || b.mounted) return;
+      if (b.asm || (!it.key.startsWith('p:') && b.mounted)) return;
+      if (it.key.startsWith('p:')) {   // Teile einzeln auf die Ablage; der letzte startet die Montage
+        for (const p of [...w.carry]) { if (!p.key.startsWith('p:')) continue; const r = S.addPart(b, p, true); if (r.ok) { this._fromCarry(w, p); if (r.done) this.app.events?.('kit', { wid: r.wid, staff: true }); } }
+        if (!b.asm) return;
+      } else {
       this._fromCarry(w, it);
       if (src.kit) { this.app.items.remove(it); S.startKit(b, it.key.slice(2)); this.app.events?.('kit', { wid: it.key.slice(2), staff: true }); }
       else S.mount(b, it);
+      }
     } else if (!(yield* this._go(w, stand, { face: vise() }))) return;
     // montieren
     if (b.asm) {

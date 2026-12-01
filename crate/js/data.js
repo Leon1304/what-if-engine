@@ -126,8 +126,37 @@ export const isDrug = key => typeof key === 'string' && (key.startsWith('d:') ||
 // ---------- Ware: einheitliche Beschreibung jeder Art (Waffe, Bausatz, Mod, Munition, Zutat, Zwischenprodukt, Labor-Ware) ----------
 // key: 'w:falcon' (Waffe), 'k:falcon' (Bausatz), 'm:reddot' (Mod), 'a:a556' (Munition), 'i:seeds' (Zutat), 'b:ice' (Zwischenprodukt), 'd:ice_p' (Ware)
 // buyable = im Großhandel bestellbar (alles außer b:/d:)
+// ---------- Waffen-Einzelteile (Leon 01.12.2026: Bausätze kommen als lose Teile aus dem Schacht, nicht im Karton) ----------
+// Schlüssel 'p:<wid>.<teil>' (z. B. 'p:vexp9.barrel'); die Teile einer Waffe stammen aus deren Modell (assets.js setWeaponParts),
+// ohne Modell (Regeltests) eine Standardliste je Klasse. Alle Teile einer Waffe zählen als eine Art (eine Hand, ein Fach-Etikett 'p:<wid>').
+export const PART_ORDER = ['receiver', 'barrel', 'handguard', 'stock', 'grip', 'sight', 'mag', 'extra'];
+const PART_DIM = { receiver: [.45, .6, 1], barrel: [.42, .2, .5], handguard: [.3, .4, 1], stock: [.32, .65, .9], grip: [.14, .7, .8], sight: [.18, .3, .6], mag: [.1, .75, .6], extra: [.2, .35, .8] };
+const _wparts = {};
+export const setWeaponParts = (wid, list) => { if (list?.length) _wparts[wid] = [...list].sort((a, b) => PART_ORDER.indexOf(a) - PART_ORDER.indexOf(b)); };
+export const partsOf = wid => _wparts[wid] || (WEAPONS[wid]?.cls === 'pistol' ? ['receiver', 'barrel', 'grip', 'mag'] : ['receiver', 'barrel', 'handguard', 'stock', 'grip', 'mag']);
+export const partKey = (wid, part) => `p:${wid}.${part}`;
+export const partOf = key => { if (!key?.startsWith('p:')) return null; const [wid, part] = key.slice(2).split('.'); return { wid, part }; };
+// Gruppe für Hand und Regal-Etikett: alle Teile einer Waffe = 'p:<wid>', sonst der Schlüssel selbst
+export const groupKey = key => key?.startsWith('p:') ? 'p:' + key.slice(2).split('.')[0] : key;
+// aus einer Menge Ware vollständige Teilesätze bilden: [{ wid, items:[je Teil eines] }]
+export function partSets(items) {
+  const by = new Map();
+  for (const it of items) { const p = partOf(it.key); if (!p || it.mods?.length) continue; const m = by.get(p.wid) || by.set(p.wid, new Map()).get(p.wid); (m.get(p.part) || m.set(p.part, []).get(p.part)).push(it); }
+  const out = [];
+  for (const [wid, m] of by) {
+    const need = partsOf(wid), n = Math.min(...need.map(pt => m.get(pt)?.length || 0));
+    for (let i = 0; i < n; i++) out.push({ wid, items: need.map(pt => m.get(pt)[i]) });
+  }
+  return out;
+}
+
 export function kindOf(key) {
   const [t, id] = key.split(':');
+  if (t === 'p') {   // Waffen-Einzelteil
+    const [wid, part] = id.split('.'), w = WEAPONS[wid], f = PART_DIM[part] || PART_DIM.extra, n = partsOf(wid).length;
+    return { t, id, wid, part, name: w.name, L: Math.max(.06, w.L * f[0]), H: Math.max(.03, w.H * f[1]), D: Math.max(.02, w.D * f[2]), rest: 'flat', hand: (HAND_W[w.cls] + 1) / n,   // ein ganzer Satz belegt so viel Platz in der Hand wie früher der Karton
+      buy: Math.round(w.kit / n), lvl: w.lvl, cls: w.cls, buyable: false };
+  }
   if (t === 'w') { const w = WEAPONS[id]; return { t, id, name: w.name, L: w.L, H: w.H, D: w.D, rest: 'side', hand: HAND_W[w.cls], buy: w.buy, lvl: w.lvl, cls: w.cls, buyable: true }; }
   if (t === 'k') { const w = WEAPONS[id]; return { t, id, name: w.name, L: KIT.L * (w.L > .7 ? 1.75 : 1), H: KIT.H, D: KIT.D, rest: 'flat', hand: HAND_W[w.cls] + 1, buy: w.kit, lvl: w.lvl, cls: w.cls, buyable: true }; }
   if (t === 'm') { const m = MODS[id]; return { t, id, name: m.name, L: .16, H: .08, D: .06, rest: 'flat', hand: 1, buy: m.buy, lvl: m.lvl, slot: m.slot, buyable: true }; }

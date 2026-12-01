@@ -14,7 +14,7 @@
 // Zustand liegt komplett in eco (Ausbauten, S.labels) → save() bleibt leer, alte Spielstände laden unverändert.
 import * as THREE from 'three';
 import * as A from './assets.js';
-import { kindId } from './assets.js';
+import { kindId, slotKind } from './assets.js';
 import { pack } from './layout.js';
 import { UPGRADES, ZONES, MODS, fitsMod, needsOf } from './data.js';
 import { itemName } from './interact.js';
@@ -109,8 +109,8 @@ export class Zones {
     return out;
   }
   findFor(key, mods = []) {
-    const k = kindId(key, mods), res = [];
-    for (const s of this.slots()) { const n = this.itemsIn(s).filter(it => kindId(it.key, it.mods) === k).length; if (n) res.push({ id: s.id, n, lab: s.label === k }); }
+    const k = slotKind(key, mods), res = [];
+    for (const s of this.slots()) { const n = this.itemsIn(s).filter(it => slotKind(it.key, it.mods) === k).length; if (n) res.push({ id: s.id, n, lab: s.label === k }); }
     return res.sort((a, b) => (b.lab - a.lab) || (b.n - a.n)).map(r => r.id);
   }
   placeInto(id, it) {
@@ -397,7 +397,7 @@ export class Zones {
   kindName(k) { const [key, mods] = String(k).split('|'); return itemName(this.app.t, { key, mods: mods ? mods.split(',') : [] }); }
   _keyLabel(ia) {
     const s = this._slotAtTarget(ia); if (!s) return false;
-    const t = this.app.t, h = ia.carry ? null : ia.handKind(), k = h ? kindId(h.key, h.mods) : null;
+    const t = this.app.t, h = ia.carry ? null : ia.handKind(), k = h ? slotKind(h.key, h.mods) : null;
     if (!k && !s.label) { this.app.ui?.toast(t('zones.noLabel'), ''); this.app.audio?.play('deny'); return true; }
     this.labelSlot(s.id, k);
     this.app.ui?.toast(k ? t('zones.labelSet', { name: this.kindName(k) }) : t('zones.labelOff'), k ? 'good' : '');

@@ -67,7 +67,8 @@ const sameMods = (a = [], b = []) => {
 const isKey = key => ALL_KEYS.includes(key);
 const isBuyable = key => isKey(key) && kindOf(key).buyable;
 // Etikett: Grundschlüssel oder Waffe mit Mods ('w:falcon|reddot,supp_r'), Mods müssen passen
-const isLabelKey = k => { if (typeof k !== 'string') return false; const [b, m] = k.split('|'); if (!isKey(b)) return false; if (!m) return true; return b.startsWith('w:') && m.split(',').every(x => fitsMod(b.slice(2), x)); };
+const isLabelKey = k => { if (typeof k !== 'string') return false; if (/^p:[a-z0-9_]+$/.test(k)) return !!WEAPONS[k.slice(2)];   // Fach für die Einzelteile einer Waffe
+  const [b, m] = k.split('|'); if (!isKey(b)) return false; if (!m) return true; return b.startsWith('w:') && m.split(',').every(x => fitsMod(b.slice(2), x)); };
 // Einzelteil passt überhaupt in die Kiste (Breite, notfalls gedreht)? Reaper .50 komplett ist z. B. zu lang.
 export function fitsCrateOne(key) {
   const f = footprint(key), w = CRATE_IN.w + 1e-6, d = CRATE_IN.d + 1e-6;

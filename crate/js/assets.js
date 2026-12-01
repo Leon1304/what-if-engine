@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';   // GLBs sind mit EXT_meshopt_compression gepackt (tools/compress.mjs)
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { kindOf, MODS, WEAPONS, KIT } from './data.js';
+import { kindOf, MODS, WEAPONS, KIT, setWeaponParts } from './data.js';
 
 const FILES = ['hall', 'props', 'weapons', 'mods', 'auto', 'hall2', 'vehicles', 'staff', 'bench', 'decor', 'lab', 'labkit', 'labgoods', 'shop', 'people', 'traffic', 'hands'];   // bench/decor/lab*/shop/people/traffic/hands dürfen (noch) fehlen
 const roots = new Map();          // Name → Object3D (Wurzel aus dem GLB)
@@ -57,6 +57,8 @@ export async function loadAll(onProgress) {
     } catch (e) { console.warn('[assets] fehlt:', f, e.message); missing.add(f); }
     onProgress?.(++done / FILES.length);
   }));
+  // Einzelteile je Waffe aus den Modellen (Bausatz → lose Teile; data.partsOf)
+  for (const wid of Object.keys(WEAPONS)) { const r = roots.get('w_' + wid); if (r) setWeaponParts(wid, r.children.filter(c => c.userData?.part && !isCol(c)).map(c => c.userData.part)); }
 }
 export const has = name => roots.has(name);
 export const tpl = name => roots.get(name);
@@ -186,17 +188,20 @@ export function bodyGroup(name) {
 // ---------- Ware ----------
 const FALLBACK = { w: 0x2a2c2f, k: 0xb98a55, m: 0x1d1f21, a: 0x4f5a3a };
 export const kindId = (key, mods = []) => mods.length ? key + '|' + [...mods].sort().join(',') : key;
+// Fach-Etikett/Sortierung: alle Einzelteile einer Waffe gehören in ein Fach ('p:<wid>'), sonst wie kindId
+export const slotKind = (key, mods = []) => key.startsWith('p:') ? 'p:' + key.slice(2).split('.')[0] : kindId(key, mods);
 
 export function kind(key, mods = []) {
   const id = kindId(key, mods); if (kinds.has(id)) return kinds.get(id);
   const k = kindOf(key), groups = new Map(); let boxes = [], mk = {}, rootName;
-  if (k.t === 'w') rootName = 'w_' + k.id; else if (k.t === 'k') rootName = KIT && WEAPONS[k.id].L > .7 ? 'kit_box_long' : 'kit_box';
+  if (k.t === 'w') rootName = 'w_' + k.id; else if (k.t === 'p') rootName = 'w_' + k.wid; else if (k.t === 'k') rootName = KIT && WEAPONS[k.id].L > .7 ? 'kit_box_long' : 'kit_box';
   else if (k.t === 'm') rootName = 'mod_' + k.id; else if (k.lab) rootName = labRoot(k); else rootName = 'ammo_' + k.id;
   const r = roots.get(rootName);
   if (r) {
     mk = marks(r);
     const swapMag = k.t === 'w' && mods.some(m => MODS[m].slot === 'mag');
-    collect(r, r, groups, swapMag ? (p => p.userData?.part === 'mag') : null);
+    if (k.t === 'p') { const node = r.children.find(c => c.userData?.part === k.part && !isCol(c)); if (node) collect(node, r, groups); }   // nur dieses Teil (Lage wie in der Waffe)
+    else collect(r, r, groups, swapMag ? (p => p.userData?.part === 'mag') : null);
     if (k.t === 'w') {
       // Bauteil-Quader als Kollisionsform (Bounding Box je Teil)
       r.updateMatrixWorld(true);
@@ -219,7 +224,7 @@ export function kind(key, mods = []) {
         if (!bb.isEmpty()) boxFrom(bb, boxes);
         void mm;
       }
-    } else {
+    } else if (k.t !== 'p') {
       boxes = colBoxes(r);
     }
   } else {

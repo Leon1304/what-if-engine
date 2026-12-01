@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import * as A from './assets.js';
 import { G } from './physics.js';
-import { kindOf, WEAPONS, MODS, fitsMod } from './data.js';
+import { kindOf, WEAPONS, MODS, fitsMod, groupKey, partOf } from './data.js';
 import { restQuat } from './stations.js';
 import { sameKind } from './items.js';
 import { fpify } from './hands.js';
@@ -47,7 +47,7 @@ export class Interact {
     this.hands = [[], []]; this.act = 0;
     for (const it of v || []) {
       let s = it.side === 1 ? 1 : 0;
-      if (this.hands[s].length && this.hands[s][0].key !== it.key) s = this.hands.findIndex(h => !h.length || h[0].key === it.key);
+      if (this.hands[s].length && groupKey(this.hands[s][0].key) !== groupKey(it.key)) s = this.hands.findIndex(h => !h.length || groupKey(h[0].key) === groupKey(it.key));
       if (s < 0) s = 0;
       it.side = s; this.hands[s].push(it);
     }
@@ -89,6 +89,7 @@ export class Interact {
     if (this.carry) return;
     const it = this.tItem();
     if (it) return this.take(it);
+    { const b = this.benchFor(); if (b?.parts && !b.asm) { const p = S.takePart(b); if (p) { this.app.items.free(p, this.app.player.pos.clone().setY(1), new THREE.Quaternion()); if (!this.take(p)) S.addPart(b, p, true); } return; } }
     const C = this.tCase();
     if (C && C.sealed && !this.handCount() && !C.truck) {
       if (this.app.cases.pick(C)) { this.carry = C; this.app.camera.add(C.obj); C.obj.position.set(0, -.72, -1.05); C.obj.quaternion.identity(); this.app.player.slow = .72; this.app.audio?.play('lift'); this.app.events?.('carry'); }
@@ -100,10 +101,10 @@ export class Interact {
     if (this.app.automation?.busyIt?.has(it.id) || this.app.staff?.res?.has('i' + it.id)) { this.app.ui?.toast(this.app.t('toast.reserved'), 'bad'); this.app.audio?.play('deny'); return false; }   // gerade von Automat/Personal unterwegs
     const cap = this.app.eco.handCap(), w = kindOf(it.key).hand;
     // Hand wählen: die mit derselben Ware (Mods dürfen sich unterscheiden), sonst die aktive, wenn leer, sonst die freie
-    let s = this.hands.findIndex(h => h.length && h[0].key === it.key);
+    let s = this.hands.findIndex(h => h.length && groupKey(h[0].key) === groupKey(it.key));   // Einzelteile einer Waffe = eine Art
     if (s < 0) s = !this.hand.length ? this.act : this.hands.findIndex(h => !h.length);
     if (s < 0) { this.app.ui?.toast(this.app.t('toast.oneKind'), 'bad'); this.app.audio?.play('deny'); return false; }
-    if (this.handWeight() + w > cap) { this.app.ui?.toast(this.app.t('toast.handFull', { n: cap }), 'bad'); this.app.audio?.play('deny'); return false; }
+    if (this.handWeight() + w > cap + 1e-6) { this.app.ui?.toast(this.app.t('toast.handFull', { n: cap }), 'bad'); this.app.audio?.play('deny'); return false; }
     if (it.state === 'mount') this.app.stations.unhang(it);
     this.app.items.stash(it, 'hand'); it.side = s; this.hands[s].push(it); this.act = s; this.app.audio?.play('pick'); this._view(); this.app.events?.('pick', { key: it.key, hand: s });
     return true;
@@ -118,6 +119,14 @@ export class Interact {
       // Lochwand: Bausatz → Schraubstock (fertig hängt sie sich auf), Waffe → nächster freier Haken, Mod → angezielte Waffe
       const tw = this.tItem(), tgt = tw?.state === 'mount' ? tw : null;
       if (k.t === 'k') { if (S.freeHook(b) < 0) { this.app.ui?.toast(this.app.t('bench.full'), 'bad'); this.app.audio?.play('deny'); return; } this._fromHand(h); this.app.items.remove(h); S.startKit(b, k.id); this.app.events?.('kit', { wid: k.id }); return; }
+      if (k.t === 'p') {   // Einzelteil auf die Ablage; vollständiger Satz → Montage startet
+        // aus der Hand das Teil wählen, das noch fehlt (Hand trägt die Teile einer Waffe)
+        const pick = b.parts && b.parts.wid === k.wid ? this.hand.find(x => !b.parts.have.includes(partOf(x.key).part)) || h : h;
+        const r = S.addPart(b, pick);
+        if (!r.ok) { this.app.ui?.toast(this.app.t('bench.part.' + r.err, { name: WEAPONS[r.wid || b.parts?.wid]?.name || '' }), 'bad'); this.app.audio?.play('deny'); return; }
+        this._fromHand(pick); this.app.events?.(r.done ? 'kit' : 'part', { wid: r.wid });
+        return;
+      }
       if (k.t === 'w') { if (S.hangOn(b, h)) this._fromHand(h); return; }
       if (k.t === 'm' && tgt) { if (S.attachMod(b, h, tgt)) { this._fromHand(h); this.app.items.remove(h); this.app.events?.('attach'); } return; }
     }
@@ -294,7 +303,7 @@ export class Interact {
         P.sub = (belt ? t(S.chuteAuto ? 'panel.auto' : 'panel.hand') + ' · ' : '') + (S.dropping ? t('panel.running', { n }) : t('hud.chute', { n }));
         keys.push(['E', belt ? t(S.chuteAuto ? 'panel.key.hand' : 'panel.key.auto') : t('key.lever')]);
       }
-      if (st.type === 'bench') { const bb = S.benchOf(st); if (bb && !bb.asm) P.sub = t('bench.hooks', { n: S.hung(bb).length, cap: S.hookList(bb).length }); if (bb?.asm) { P.sub = t('hud.asm', { a: bb.asm.step, b: bb.asm.list.length }); if (!bb.asm.auto) keys.push(['E', t('key.assemble')]); } }
+      if (st.type === 'bench') { const bb = S.benchOf(st); if (bb && !bb.asm) P.sub = bb.parts ? t('bench.part.missing', { name: WEAPONS[bb.parts.wid].name, list: S.missingParts(bb).map(x => t('part.' + x)).join(', ') }) : t('bench.hooks', { n: S.hung(bb).length, cap: S.hookList(bb).length }); if (bb?.parts && !h) keys.push(['LMB', t('bench.key.takePart')]); if (bb?.asm) { P.sub = t('hud.asm', { a: bb.asm.step, b: bb.asm.list.length }); if (!bb.asm.auto) keys.push(['E', t('key.assemble')]); } }
       if (st.type === 'pegwall' && h && kindOf(h.key).t === 'w') keys.push(['RMB', t('key.hang')]);
       if (st.type === 'rack') keys.push(['T', t('key.tidy')]);
     }
@@ -302,6 +311,7 @@ export class Interact {
       const k = kindOf(h.key);
       const free = S.freeHook(b) >= 0;
       if (k.t === 'k') keys.push(['RMB', free ? t('key.openKit') : t('bench.full')]);
+      else if (k.t === 'p') keys.push(['RMB', b.parts && b.parts.wid !== k.wid ? t('bench.part.other', { name: WEAPONS[b.parts.wid].name }) : !b.parts && !free ? t('bench.full') : t('bench.key.part')]);
       else if (k.t === 'w') keys.push(['RMB', free ? t('bench.key.hang') + (this.hand.length > 1 ? ' ' + t('bench.holdAll') : '') : t('bench.full')]);
     }
     if (h && !keys.find(x => x[0] === 'RMB')) keys.push(['RMB', !this.carry && this._caseMagnet() ? t('key.putCase') : t('key.put')]);
@@ -314,7 +324,7 @@ export class Interact {
 const p = app => app.player.pos;
 export function itemName(t, it) {
   const k = kindOf(it.key);
-  const base = k.t === 'w' ? WEAPONS[k.id].name : k.t === 'k' ? t('kit', { name: WEAPONS[k.id].name }) : k.t === 'm' ? t('mod.' + k.id) : k.lab ? t('good.' + k.t + '_' + k.id) : t('ammo', { name: k.name });
+  const base = k.t === 'w' ? WEAPONS[k.id].name : k.t === 'p' ? (k.part ? t('partName', { name: WEAPONS[k.wid].name, part: t('part.' + k.part) }) : t('partSet', { name: WEAPONS[k.wid].name })) : k.t === 'k' ? t('kit', { name: WEAPONS[k.id].name }) : k.t === 'm' ? t('mod.' + k.id) : k.lab ? t('good.' + k.t + '_' + k.id) : t('ammo', { name: k.name });
   return base + (it.mods?.length ? ' + ' + it.mods.map(m => t('mod.' + m)).join(' + ') : '');
 }
 // Hinweis an der Lochwand: freie, passende Mod-Plätze der Waffe

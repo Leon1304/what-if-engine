@@ -102,7 +102,7 @@ Object.assign(S, {
   'man.s1': ['Am Büro-PC (E) oder mit Tab einen Auftrag annehmen. Auf dem Packplatz erscheint die Auftragskiste.', 'Accept an order at the office PC (E) or with Tab. The order case appears on the packing station.'],
   'man.s2': ['Im Großhandel bestellen. Bausätze sind billiger als fertige Waffen, müssen aber montiert werden.', 'Order from the wholesaler. Kits are cheaper than finished weapons but need assembly.'],
   'man.s3': ['Bei der Glocke liegt die Lieferung im Schacht: Hebel ziehen (E), die Ware fällt auf den Haufen.', 'When the bell rings the delivery waits in the chute: pull the lever (E) and the goods drop onto the pile.'],
-  'man.s4': ['Bausatz mit RMB an die Werkbank, mit E Teil für Teil montieren. Mods mit RMB an die eingespannte Waffe.', 'Put a kit on the workbench with RMB, fit part by part with E. Attach mods to the clamped weapon with RMB.'],
+  'man.s4': ['Bausätze kommen als Einzelteile: alle Teile einer Waffe mit RMB auf die Ablage der Werkbank, dann mit E Teil für Teil montieren. Mods mit RMB an die eingespannte Waffe.', 'Kits arrive as loose parts: put all parts of a weapon on the workbench tray with RMB, then fit part by part with E. Attach mods to the clamped weapon with RMB.'],
   'man.s5': ['Alles laut Checkliste in die Kiste legen und den Deckel schließen (E) – nur vollständige Kisten werden versiegelt.', 'Put everything on the checklist into the case and close the lid (E) – only complete cases get sealed.'],
   'man.s6': ['Versiegelte Kiste tragen (LMB) und auf die Pritsche eines Lkw stellen (RMB).', 'Carry the sealed case (LMB) and put it on a truck bed (RMB).'],
   'man.s7': ['Lkw losschicken (E am Lkw oder im Laptop). Bei Ankunft gibt es Geld und Ruf.', 'Dispatch the truck (E at the truck or in the laptop). On arrival you get money and reputation.'],
@@ -136,7 +136,7 @@ Object.assign(S, {
   'lt.cat.w': ['Waffen komplett', 'Complete weapons'], 'lt.cat.k': ['Bausätze', 'Kits'], 'lt.cat.m': ['Mods', 'Mods'], 'lt.cat.a': ['Munition', 'Ammo'],
   'lt.search': ['Suchen …', 'Search …'], 'lt.noHits': ['Nichts gefunden.', 'Nothing found.'], 'lt.ammoBox': ['Munitionskiste', 'Ammo box'],
   'lt.kitTip': ['Bausätze kosten rund 37 % weniger als fertige Waffen – Montage an der Werkbank.', 'Kits cost about 37 % less than finished weapons – assemble them at the workbench.'],
-  'lt.kitNote': ['Ein Bausatz wird an der Werkbank Teil für Teil zur fertigen Waffe montiert.', 'A kit is assembled part by part into a finished weapon at the workbench.'],
+  'lt.kitNote': ['Ein Bausatz kommt als lose Einzelteile aus dem Schacht und wird an der Werkbank Teil für Teil zur fertigen Waffe montiert.', 'A kit arrives as loose parts from the chute and is assembled part by part into a finished weapon at the workbench.'],
   'lt.infoHint': ['Ware antippen für Details: Klasse, Kaliber, passende Mods.', 'Hover an item for details: class, caliber, fitting mods.'],
   'lt.i.cls': ['Klasse', 'Class'], 'lt.i.cal': ['Kaliber', 'Caliber'], 'lt.i.mounts': ['Schienen', 'Rails'], 'lt.i.full': ['Komplett', 'Complete'], 'lt.i.kit': ['Bausatz', 'Kit'],
   'lt.i.mods': ['Passende Mods', 'Fitting mods'], 'lt.i.slot': ['Halterung', 'Mount'], 'lt.i.fits': ['Passt an', 'Fits'], 'lt.i.for': ['Für', 'For'], 'lt.i.price': ['Preis', 'Price'],
@@ -213,7 +213,7 @@ Object.assign(S, {
   'upd.air': ['Druckluft: Montage an der Werkbank doppelt so schnell.', 'Compressed air: workbench assembly twice as fast.'],
   'upd.modjig': ['Mods in der Hand, RMB aufs Regalfach: Mod an alle passenden Waffen darin.', 'Mods in hand, RMB on a rack shelf: fit the mod to every matching weapon there.'],
   'upd.belt': ['Ware landet auf dem Band statt auf dem Haufen.', 'Deliveries land on the belt instead of a pile.'], 'upd.sorter': ['Ware fährt ins Fach mit passendem Etikett.', 'Goods go to the shelf with the matching label.'],
-  'upd.assembler': ['Bausatz rein, Waffe raus (12 s, mit Druckluft 6 s).', 'Kit in, weapon out (12 s, 6 s with compressed air).'], 'upd.modbot': ['Rüstet Waffen nach offenem Auftrag aus.', 'Fits mods to weapons for open orders.'],
+  'upd.assembler': ['Kompletter Teilesatz rein, Waffe raus (12 s, mit Druckluft 6 s).', 'Full set of parts in, weapon out (12 s, 6 s with compressed air).'], 'upd.modbot': ['Rüstet Waffen nach offenem Auftrag aus.', 'Fits mods to weapons for open orders.'],
   'upd.packbot': ['Holt Ware aus den Regalen in die Auftragskiste und schließt sie.', 'Picks goods from the racks into the order case and seals it.'],
   'upd.loader': ['Versiegelte Kisten fahren von selbst auf den Lkw.', 'Sealed cases ride onto the truck by themselves.'],
   'upd.sw_dispatch': ['Lkw fährt los, sobald er voll ist.', 'Trucks leave as soon as they are full.'], 'upd.sw_reorder': ['Mindestbestand je Ware – nachbestellen geht automatisch.', 'Minimum stock per item – reordering happens automatically.'],
@@ -239,7 +239,7 @@ Object.assign(S, {
   'tut.accept': ['Nimm den ersten Auftrag an', 'Accept the first order'], 'tuth.accept': ['Reiter Aufträge: das markierte Angebot von Blackridge annehmen.', 'Orders tab: accept the highlighted Blackridge offer.'],
   'tut.order': ['Bestelle die Ware', 'Order the goods'], 'tuth.order': ['Großhandel: „Bedarf: Bausätze“ – Bausätze sind billiger. Dann Bestellen.', 'Wholesale: “Needs: kits” – kits are cheaper. Then place the order.'],
   'tut.lever': ['Hebel am Lieferschacht ziehen', 'Pull the lever at the delivery chute'], 'tuth.lever': ['Warte auf die Glocke, dann am Schaltpult vor der Abladefläche den Hebel ziehen (E).', 'Wait for the bell, then pull the lever (E) at the control panel by the drop zone.'],
-  'tut.kit': ['Bausatz an die Werkbank', 'Kit to the workbench'], 'tuth.kit': ['Kestrel-Bausatz mit LMB nehmen, an der Werkbank RMB.', 'Pick up a Kestrel kit with LMB, RMB at the workbench.'],
+  'tut.kit': ['Teile an die Werkbank', 'Parts to the workbench'], 'tuth.kit': ['Die Kestrel kommt in Einzelteilen: alle mit LMB nehmen (passen in eine Hand), an der Werkbank RMB – Teil für Teil auf die Ablage.', 'The Kestrel arrives in parts: pick them all up with LMB (they fit in one hand), RMB at the workbench – part by part onto the tray.'],
   'tut.build': ['Teile montieren', 'Fit the parts'], 'tuth.build': ['An der Werkbank E drücken, bis die Waffe fertig ist.', 'Press E at the workbench until the weapon is done.'],
   'tut.mod': ['Rotpunkt anbauen', 'Attach the red dot'], 'tuth.mod': ['Rotpunkt-Visier nehmen und RMB auf die eingespannte Waffe.', 'Take a red dot sight and RMB on the clamped weapon.'],
   'tut.pack': ['Alles in die Auftragskiste', 'Everything into the order case'], 'tuth.pack': ['Waffen, Pistolen und Munition laut Checkliste mit RMB in die Kiste legen.', 'Put weapons, pistols and ammo from the checklist into the case with RMB.'],
@@ -284,7 +284,7 @@ Object.assign(S, {
   'auto.idle': ['Bereit', 'Ready'], 'auto.scan': ['Scannt …', 'Scanning …'], 'auto.serverSub': ['Software-Automatik läuft', 'Automation software running'],
   'auto.beltN': [v => `${v.n} Teile auf dem Band`, v => `${v.n} items on the belt`],
   'auto.asmQ': [v => `Trichter: ${v.n} Bausätze · ${v.p} %`, v => `Hopper: ${v.n} kits · ${v.p} %`],
-  'auto.asmIn': ['Bausatz einwerfen', 'Insert kit'], 'auto.asmFull': ['Trichter voll', 'Hopper full'], 'auto.onlyKits': ['In den Trichter passen nur Bausätze', 'Only kits fit into the hopper'],
+  'auto.asmIn': ['Bausatz einwerfen', 'Insert kit'], 'auto.asmFull': ['Trichter voll', 'Hopper full'], 'auto.onlyKits': ['In den Trichter passen nur Waffenteile und Bausätze', 'Only weapon parts and kits fit into the hopper'],
   'auto.mbIn': ['Auf die Eingabeablage legen', 'Put on the input tray'], 'auto.mbJob': [v => `Rüstet ${v.name} aus`, v => `Fitting out ${v.name}`],
   'auto.mbNoJob': ['Kein offener Auftrag braucht diese Waffe', 'No open order needs this weapon'],
   'auto.pbJob': [v => `Packt Auftrag #${v.n}`, v => `Packing order #${v.n}`], 'auto.loaderN': [v => `${v.n} Kisten auf dem Band`, v => `${v.n} cases on the belt`],
@@ -314,6 +314,8 @@ export const DYN = {
   'stat.': ['earned', 'spent', 'profit', 'delivered', 'contracts', 'built', 'modded', 'ordered', 'time'],
   'toast.dispatch.': ['empty', 'notSealed', 'busy', 'x', 'away', 'cap', 'notloaded', 'onroad', 'unknown'],
   'why.': ['order', 'delivery', 'fuel', 'upgrade', 'secret'],
+  'part.': ['receiver', 'barrel', 'handguard', 'stock', 'grip', 'sight', 'mag', 'extra'],
+  'bench.part.': ['missing', 'busy', 'other', 'dup', 'full', 'x'],
   'err.': ['noStation', 'busy', 'station', 'money', 'level', 'need', 'owned', 'locked', 'empty', 'unknown', 'sealed', 'onroad', 'cap', 'notloaded', 'away', 'notSealed', 'x'],
 };
 // ---------- ui2 ----------
@@ -379,6 +381,16 @@ Object.assign(S, {
   // Bücher
   'toast.noRoom': ['Kein Platz für die Kiste – nicht unter den Lkw oder in Regale', 'No room for the case – not under the truck or into racks'],
   'hud.handR': ['R', 'R'], 'hud.handL': ['L', 'L'], 'hud.switchHand': ['Hand wechseln', 'Switch hand'],
+  // ---------- Waffen-Einzelteile (Bausatz kommt lose aus dem Schacht) ----------
+  'partName': [v => `${v.name} · ${v.part}`, v => `${v.name} · ${v.part}`], 'partSet': [v => `${v.name} · Teile`, v => `${v.name} · parts`],
+  'part.receiver': ['Gehäuse', 'Receiver'], 'part.barrel': ['Lauf', 'Barrel'], 'part.handguard': ['Handschutz', 'Handguard'], 'part.stock': ['Schaft', 'Stock'],
+  'part.grip': ['Griff', 'Grip'], 'part.sight': ['Visier', 'Sight'], 'part.mag': ['Magazin', 'Magazine'], 'part.extra': ['Anbauteil', 'Fitting'],
+  'bench.key.part': ['Teil einlegen', 'Lay part down'], 'bench.key.takePart': ['Teil zurücknehmen', 'Take part back'],
+  'bench.part.missing': [v => `${v.name}: es fehlen ${v.list}`, v => `${v.name}: missing ${v.list}`],
+  'bench.part.busy': ['Erst die laufende Montage beenden', 'Finish the current assembly first'],
+  'bench.part.other': [v => `Hier liegen schon Teile der ${v.name}`, v => `Parts of the ${v.name} are already here`],
+  'bench.part.dup': ['Dieses Teil liegt schon da', 'That part is already here'], 'bench.part.full': ['Lochwand voll – erst eine Waffe abnehmen', 'Display board full – take a gun off first'],
+  'bench.part.x': ['Das passt hier nicht', "That doesn't go here"],
   'why.secret': ['Fundsache', 'Lucky find'],
   'secret.title': ['Kleiner roter Knopf', 'Small red button'], 'secret.sub': ['Wer hat den denn hier versteckt?', 'Who hid this here?'], 'secret.press': ['Drücken', 'Press'],
   'secret.toast': [v => `Psst … +$${v.n}`, v => `Psst … +$${v.n}`],
@@ -605,13 +617,13 @@ Object.assign(DYN, { 'lt.cat.': ['w', 'k', 'a', 'm', 'i', 'b', 'd'], 'why.ev.': 
 Object.assign(S, {
   'key.inspect': ['Ansehen', 'Inspect'], 'set.hands': ['Hände anzeigen', 'Show hands'], 'set.gi': ['Indirektes Licht', 'Indirect light'], 'set.decals': ['Gebrauchsspuren', 'Wear & decals'], 'set.grain': ['Oberflächen-Korn', 'Surface grain'], 'set.floorRefl': ['Bodenspiegelung', 'Floor reflections'], 'set.aa': ['Kantenglättung', 'Anti-aliasing'],
   'man.k.v': ['Ware in der Hand ansehen (Maus dreht, Mausrad zoomt)', 'Inspect the item in your hand (mouse rotates, wheel zooms)'],
-  'insp.cat.k': ['Bausatz', 'Kit'], 'insp.cat.m': ['Mod', 'Mod'], 'insp.cat.a': ['Munition', 'Ammunition'], 'insp.cat.lab': ['Laborware', 'Lab goods'],
+  'insp.cat.k': ['Bausatz', 'Kit'], 'insp.cat.p': ['Waffenteil', 'Weapon part'], 'insp.cat.m': ['Mod', 'Mod'], 'insp.cat.a': ['Munition', 'Ammunition'], 'insp.cat.lab': ['Laborware', 'Lab goods'],
   'insp.mods': ['Anbauteile', 'Attachments'], 'insp.noMods': ['Keine Mods angebaut', 'No mods attached'],
   'insp.free': [v => `Frei: ${v.name}`, v => `Free: ${v.name}`], 'insp.value': ['Wert', 'Value'],
   'insp.inHand': [v => `${v.n} in der Hand`, v => `${v.n} in hand`],
   'insp.keys': ['Maus: drehen · Mausrad: Zoom · V / Esc: zurück', 'Mouse: rotate · Wheel: zoom · V / Esc: back'],
 });
-DYN['insp.cat.'] = ['k', 'm', 'a', 'lab']; DYN['set.'].push('hands');
+DYN['insp.cat.'] = ['k', 'p', 'm', 'a', 'lab']; DYN['set.'].push('hands');
 // Laptop im Bild, Klemmbrett (laptop3d.js)
 Object.assign(S, {
   'set.laptop3d': ['Laptop im Bild (Büro-Bildschirm)', 'Laptop on the office screen'],

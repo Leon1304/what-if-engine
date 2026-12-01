@@ -611,7 +611,7 @@ export class UI {
     }
     this.setHtml('.h-prompt', html);
     // Hand
-    const hand = I.hand, cap0 = eco.handCap(), w = I.handWeight();
+    const hand = I.hand, cap0 = eco.handCap(), w = Math.round(I.handWeight() * 10) / 10;   // Einzelteile wiegen Bruchteile
     let hh;
     if (I.carry) { const c = eco.contract(I.carry.cid); hh = `<div class="hd-n">${ic('crate')}<b>${esc(t('hud.case', { n: String(I.carry.cid).padStart(3, '0') }))}</b></div><div class="hd-s">${esc(c ? t('client.' + c.client) : '')}</div>`; }
     else if (a.tote?.carry) hh = `<div class="hd-n">${ic('crate')}<b>${esc(t('tote.carry'))}</b></div><div class="hd-s">${esc(t('tote.n', { n: a.tote.carry.load.length }))}</div>`;

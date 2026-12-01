@@ -11,8 +11,8 @@
 // Fehlt etwas, stockt die Maschine sichtbar: Lampe blinkt orange, Hinweis beim Draufschauen, einmal eine Meldung.
 import * as THREE from 'three';
 import * as A from './assets.js';
-import { kindId } from './assets.js';
-import { kindOf, WEAPONS, MODS, CRATE_IN } from './data.js';
+import { kindId, slotKind } from './assets.js';
+import { kindOf, WEAPONS, MODS, CRATE_IN, partSets, partsOf, partKey } from './data.js';
 import { restQuat } from './stations.js';
 import { pack } from './layout.js';
 
@@ -383,7 +383,7 @@ export class Automation {
   // Ziel für sortierte Ware: Fach mit Etikett → Montageautomat (Bausatz) → Mod-Roboter → Haufen
   _routeSorted(it) {
     const s = this._labeledSlot(it); if (s) return { type: 'slot', s };
-    if (it.key[0] === 'k' && this.asm && this._asmRoom()) { this.asm.inflight++; return { type: 'asm' }; }
+    if ((it.key[0] === 'k' || it.key[0] === 'p') && this.asm && this._asmRoom(it)) { this.asm.inflight++; return { type: 'asm' }; }
     if (it.key[0] === 'w' && this.mb && this._wantMods(it) && this._areaRoom(this._mbIn(), it)) return { type: 'mbIn' };
     const any = this._anySlot(it); if (any) return { type: 'slot', s: any };   // kein Etikett: freies/passendes Fach statt Haufen
     return { type: 'pile' };
@@ -391,10 +391,10 @@ export class Automation {
   // irgendein Fach ohne fremdes Etikett mit Platz: zuerst eines mit gleicher Ware, dann ein leeres
   _anySlot(it) {
     const Z = this.app.zones; if (!Z?.slots) return null;
-    const k = kindId(it.key, it.mods), cand = [];
+    const k = slotKind(it.key, it.mods), cand = [];
     for (const s of Z.slots()) {
       if (s.label && s.label !== k && s.label !== it.key) continue;
-      const its = Z.itemsIn(s), same = its.filter(x => kindId(x.key, x.mods) === k).length;
+      const its = Z.itemsIn(s), same = its.filter(x => slotKind(x.key, x.mods) === k).length;
       if (its.length && !same) continue;                       // nicht in fremde Fächer mischen
       if (!this._slotRoom(s, it)) continue;
       cand.push({ s, score: same ? -same : 1 });
@@ -404,7 +404,7 @@ export class Automation {
   }
   _labeledSlot(it) {
     const Z = this.app.zones; if (!Z?.slots) return null;
-    const k = kindId(it.key, it.mods), all = Z.slots().filter(s => s.label === k || s.label === it.key);
+    const k = slotKind(it.key, it.mods), all = Z.slots().filter(s => s.label === k || s.label === it.key);
     all.sort((a, b) => (b.label === k) - (a.label === k));
     for (const s of all) if (this._slotRoom(s, it)) { this._reserve(s.id, it); return s; }
     return null;
@@ -518,7 +518,9 @@ export class Automation {
     const lamp = bmat ? null : this._lamp(st.obj, .7, 2.05, .2, .15);
     this.asm = { st, queue: [], inflight: 0, cur: null, hold: null, bmat, lamp, warn: null, stroke: 0, retry: 0 };
   }
-  _asmRoom() { const M = this.asm; return M.queue.length + M.inflight + (M.cur ? 1 : 0) + (M.hold ? 1 : 0) < HOPPER; }
+  _asmRoom() { const M = this.asm; return this._asmUnits() + (M.cur ? 1 : 0) + (M.hold ? 1 : 0) < HOPPER; }
+  // belegte Plätze im Trichter: Bausatz = 1, Einzelteil = 1/Teile der Waffe (ein voller Satz = 1)
+  _asmUnits() { const M = this.asm; let u = 0; for (const it of M.queue) u += it.key[0] === 'p' ? 1 / partsOf(it.key.slice(2).split('.')[0]).length : 1; return u + M.inflight; }
   _asmOut() {
     const M = this.asm, W = this.app.world;
     const m = W.markWorld(M.st, 'm_out'); return { p: m.p.clone(), q: M.st.obj.quaternion.clone(), w: .95, d: .42, h: .4 };
@@ -533,8 +535,16 @@ export class Automation {
     for (const [wk, n] of Object.entries(want)) {
       const kk = 'k:' + wk.slice(2);
       let have = 0; for (const [k, c] of Object.entries(N.have)) if (k === wk || k.startsWith(wk + '|')) have += c;
-      const pend = [...M.queue, M.cur?.it, M.hold].filter(x => x && (x.key === kk || x.key === wk)).length + this.flights.filter(j => j.it?.key === kk).length;
+      const wid = wk.slice(2);
+      const pend = [...M.queue, M.cur?.it, M.hold].filter(x => x && (x.key === kk || x.key === wk)).length + this.flights.filter(j => j.it?.key === kk).length
+        + partSets(M.queue).filter(x => x.wid === wid).length + (M.cur?.set && M.cur.wid === wid ? 1 : 0) + Math.floor(this.flights.filter(j => j.it?.key?.startsWith('p:' + wid + '.')).length / partsOf(wid).length);
       if (have + pend >= n) continue;
+      // vollständiger Satz Einzelteile in einem Fach → alle Teile per Drohne
+      for (const sid of Z.findFor(partKey(wid, partsOf(wid)[0]), [])) {
+        const sl = Z.slot(sid), set = sl && partSets(Z.itemsIn(sl).filter(x => !this._busy(x))).find(x => x.wid === wid); if (!set) continue;
+        for (const it of set.items) { M.inflight++; const from = { p: centerOf(it, new THREE.Vector3()), front: sl.front, depth: sl.area.d }; this.app.items.show(it, it.pose.p, it.pose.q, 'auto'); this._send(it, from, { type: 'asm' }); }
+        return;
+      }
       for (const sid of Z.findFor(kk, [])) {
         const sl = Z.slot(sid), kit = sl && Z.itemsIn(sl).find(x => x.key === kk && !this._busy(x)); if (!kit) continue;
         M.inflight++; const from = { p: centerOf(kit, new THREE.Vector3()), front: sl.front, depth: sl.area.d };
@@ -545,7 +555,11 @@ export class Automation {
   _updateAsm(dt) {
     const M = this.asm; if (!M) return;
     this._asmPull(dt);
-    if (!M.cur && !M.hold && M.queue.length) M.cur = { it: M.queue.shift(), t: 0 };
+    if (!M.cur && !M.hold && M.queue.length) {
+      const ki = M.queue.findIndex(x => x.key[0] === 'k');
+      if (ki >= 0) M.cur = { it: M.queue.splice(ki, 1)[0], t: 0 };
+      else { const set = partSets(M.queue)[0]; if (set) { M.queue = M.queue.filter(x => !set.items.includes(x)); M.cur = { it: set.items[0], set: set.items, wid: set.wid, t: 0 }; } }
+    }
     const dur = this.has('air') ? 6 : 12;
     if (M.cur) {
       M.cur.t += dt;
@@ -553,8 +567,7 @@ export class Automation {
       if (ph > .18 && st !== M.stroke) { M.stroke = st; this.app.audio?.play('press', { vol: this._vol(M.st.obj.position) }); }
       const press = M.st.parts.press; if (press) press.position.copy(press.userData.restP).addScaledVector(UP, -.2 * Math.max(0, Math.sin(Math.min(1, ph / .4) * Math.PI)));
       if (M.cur.t >= dur) {
-        const kit = M.cur.it, wid = kindOf(kit.key).id; M.cur = null; M.stroke = -1;
-        this.app.items.remove(kit);
+        const kit = M.cur.it, wid = M.cur.wid || kindOf(kit.key).id; for (const x of M.cur.set || [kit]) this.app.items.remove(x); M.cur = null; M.stroke = -1;
         const w = this.app.items.create('w:' + wid); this.app.items.stash(w, 'machine'); M.hold = w;
         this.app.eco.noteBuilt(); this.stats.built++; this.app.audio?.play('done', { vol: this._vol(M.st.obj.position) }); this.app.events?.('built', { wid, auto: true });
       }
@@ -934,6 +947,14 @@ export class Automation {
     for (const C of this.app.cases.all()) if (!C.sealed) for (const it of this.app.cases.itemsIn(C)) inCase.add(it.id);
     for (const it of this.app.items.map.values()) if (!inCase.has(it.id) && it.state !== 'gone' && it.state !== 'display' && it.state !== 'mount' && it.state !== 'hand' && it.state !== 'tote' && !this.app.tote?.holds(it) && !it.mods.length) out[it.key] = (out[it.key] || 0) + 1;
     for (const d of this.app.stations.chuteQueue) if (!(d.mods || []).length) out[d.key] = (out[d.key] || 0) + 1;
+    // Bausätze kommen als Einzelteile: vollständige Teilesätze (Lager, Schacht, Werkbank-Ablage) zählen als Bausatz
+    const wids = new Set(Object.keys(out).filter(k => k.startsWith('p:')).map(k => k.slice(2).split('.')[0]));
+    for (const b of this.app.stations.benches) if (b.parts) wids.add(b.parts.wid);
+    for (const wid of wids) {
+      const onBench = pt => this.app.stations.benches.filter(b => b.parts?.wid === wid && b.parts.have.includes(pt)).length;
+      const n = Math.min(...partsOf(wid).map(pt => (out[partKey(wid, pt)] || 0) + onBench(pt)));
+      if (n > 0) out['k:' + wid] = (out['k:' + wid] || 0) + n;
+    }
     return out;
   }
 
@@ -942,7 +963,7 @@ export class Automation {
   _rmb(ia) {
     const st = this._mine(ia), h = ia.handKind(); if (!st || !h) return false;
     if (st.type === 'assembler' && this.asm?.st === st) {
-      if (h.key[0] !== 'k') { this.app.ui?.toast(this.app.t('auto.onlyKits'), 'bad'); this.app.audio?.play('deny'); return true; }
+      if (h.key[0] !== 'k' && h.key[0] !== 'p') { this.app.ui?.toast(this.app.t('auto.onlyKits'), 'bad'); this.app.audio?.play('deny'); return true; }
       if (!this._asmRoom()) { this.app.ui?.toast(this.app.t('auto.asmFull'), 'bad'); this.app.audio?.play('deny'); return true; }
       ia._fromHand(h); this.app.items.stash(h, 'machine'); this.asm.queue.push(h); this.app.audio?.play('rattle', { vol: .5 }); this.app.events?.('asmIn', { key: h.key });
       return true;
@@ -1002,7 +1023,7 @@ export class Automation {
       if (this.sorter?.cur) { belt.push(e(this.sorter.cur.it, { s: this.belt.end })); known.add(this.sorter.cur.it.id); }
     }
     let asm = null;
-    if (this.asm) { const M = this.asm; asm = { q: M.queue.map(it => e(it)), cur: M.cur ? e(M.cur.it, { t: +M.cur.t.toFixed(2) }) : null, hold: M.hold ? e(M.hold) : null }; for (const it of [...M.queue, M.cur?.it, M.hold]) if (it) known.add(it.id); }
+    if (this.asm) { const M = this.asm, q = [...M.queue, ...(M.cur?.set || [])]; asm = { q: q.map(it => e(it)), cur: M.cur && !M.cur.set ? e(M.cur.it, { t: +M.cur.t.toFixed(2) }) : null, hold: M.hold ? e(M.hold) : null }; for (const it of [...q, M.cur?.it, M.hold]) if (it) known.add(it.id); }
     // alles andere ohne Physik (Drohne, Greifer): frei an der aktuellen Stelle
     const loose = [];
     for (const it of this.app.items.map.values()) if ((it.state === 'auto' || it.state === 'belt' || it.state === 'machine') && !known.has(it.id))
