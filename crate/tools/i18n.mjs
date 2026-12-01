@@ -6,12 +6,13 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), J
 const imp = f => import(pathToFileURL(path.join(JS, f)).href);
 const { S, DYN } = await imp('i18n.js');
 const D = await imp('data.js'), { STATUSES } = await imp('economy.js'), { TUT_STEPS } = await imp('tutorial.js');
+const { TOUR } = await imp('pctour.js');
 
 // Listen für dynamische Präfixe
 const LISTS = {
   'client.': D.CLIENT_IDS, 'region.': D.REGION_IDS, 'mod.': D.MOD_IDS, 'up.': D.UPGRADE_IDS, 'upd.': D.UPGRADE_IDS, 'cls.': D.CLASSES, 'mslot.': D.SLOTS,
   'st.': ['rack', 'bench', 'pack', 'desk', 'safe', 'chute', 'chutepanel', 'pegwall', 'range', 'neon'], 'status.': STATUSES,
-  'tut.': TUT_STEPS.map(s => s.id), 'tuth.': TUT_STEPS.map(s => s.id), 'lt.cat.': ['w', 'k', 'a', 'm'],
+  'tut.': TUT_STEPS.map(s => s.id), 'tuth.': TUT_STEPS.map(s => s.id), 'tour.': TOUR.flatMap(s => [s.id, ...Array.from({ length: s.n }, (_, k) => `${s.id}.${k + 1}`)]), 'lt.cat.': ['w', 'k', 'a', 'm'],
   ...(DYN || {}),
 };
 let fails = 0; const bad = m => { console.log('✗ ' + m); fails++; };

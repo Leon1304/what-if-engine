@@ -7,6 +7,7 @@ import { WEAPONS, MODS, AMMO, MOD_IDS, CLASSES, REGIONS, REGION_IDS, HOME, UPGRA
 import * as SAVE from './save.js';
 import { itemName, lineName } from './interact.js';
 import { Tutorial } from './tutorial.js';
+import { PcTour } from './pctour.js';
 import { getLang } from './i18n.js';
 import { kindId } from './assets.js';
 
@@ -114,13 +115,14 @@ export class UI {
       </div>
       <div id="laptop" hidden><div class="lt-frame"><div class="lt-screen">
         <header class="lt-top"><div class="lt-logo">CALIBER<b>OS</b></div><nav class="lt-tabs"></nav><div class="lt-stat"></div>
+          <button class="lt-x lt-help" data-act="tourStart" title="${esc(app.t('tour.btn'))}"><b>?</b></button>
           <button class="lt-x" data-act="ltClose">${ic('x')}<span>ESC</span></button></header>
         <main class="lt-body"></main><div class="lt-scan"></div></div></div></div>
       <div id="modal" hidden></div>
       <div id="toasts"></div>
       <input type="file" id="fileIn" accept=".json,application/json" hidden>`;
     this.$ = sel => $(this.el, sel);
-    this.tut = new Tutorial(app, this);
+    this.tut = new Tutorial(app, this); this.tour = new PcTour(app, this);
     // Klicks/Eingaben (Ereignis-Delegation)
     this.el.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) { this.act(b.dataset.act, b.dataset, b, e); } });
     this.el.addEventListener('input', e => this.onInput(e.target, false));
@@ -190,7 +192,7 @@ export class UI {
     L.hidden = false;
     if (!d3) { L.classList.remove('in'); void L.offsetWidth; L.classList.add('in'); }
     else if (a.interact?.view) a.interact.view.visible = false;
-    this.renderLaptop(); if (!again) { a.audio?.play('ui_ok'); a.events('laptop', { open: true, d3 }); }
+    this.renderLaptop(); if (!again) { a.audio?.play('ui_ok'); a.events('laptop', { open: true, d3 }); this.tour.onOpen(); }
   }
   closeLaptop() { if (this.mode !== 'laptop') return; this.app.audio?.play('ui_click'); this.play(); }
 
@@ -203,6 +205,7 @@ export class UI {
       if (this.mode === 'play') this.openLaptop(); else if (this.mode === 'laptop') this.closeLaptop();
       return;
     }
+    if (this.mode === 'laptop' && !typing && this.tour.key(e)) return;   // PC-Führung: → / Enter / ←
     if (e.code !== 'Escape') return;
     if (this.mode === 'laptop') { if (typing && e.target.value) return; this.closeLaptop(); }
     else if (this.mode === 'pause') { if (performance.now() - this.pauseAt < 450) return; if (this.page) this.setPage(null); else this.play(); }
@@ -257,6 +260,10 @@ export class UI {
       // Laptop
       case 'ltClose': this.closeLaptop(); break;
       case 'tab': this.tab = ds.tab; app.audio?.play('ui_click'); this.renderLaptop(); break;
+      case 'tourStart': this.tour.start(); break;
+      case 'tourNext': this.tour.next(); break;
+      case 'tourBack': this.tour.back(); break;
+      case 'tourSkip': this.tour.finish(); break;
       case 'accept': {
         const r = app.acceptOffer(+ds.id);
         if (r.ok) this.toast(t('lt.accepted', { n: cid3(r.contract.id) }), 'good');
@@ -454,6 +461,7 @@ export class UI {
     const t = this.app.t; document.documentElement.lang = getLang();
     this.$('.h-money small').textContent = t('hud.account');
     this.$('.h-lock').textContent = t('hud.lockHint');
+    this.$('.lt-help').title = t('tour.btn');
   }
   relabel() {
     this.applyLangDom(); this.cache = {}; this.hudT = 99;
@@ -742,7 +750,7 @@ export class UI {
     else if (this.tab === 'store') body.innerHTML = this.tabStore();
     else body.innerHTML = this.tabBooks();
     body.scrollTop = y; this.ltTab = this.tab;              // Scrollstand bleibt beim Neuzeichnen
-    this.ltSig = this.sig();
+    this.ltSig = this.sig(); this.tour.render();
   }
   renderLtStat() {
     const e = this.app.eco, t = this.app.t;
