@@ -41,7 +41,10 @@ export const giMaterials = () => [...giMats.values()];
 export const allMaterials = () => [...mats.values(), ...giMats.values()];
 export function flatMat(name, hex, rough = .7, metal = 0) {
   if (mats.has(name)) return mats.get(name);
-  const m = new THREE.MeshStandardMaterial({ name, color: hex, roughness: rough, metalness: metal, vertexColors: true }); mats.set(name, m); return m;
+  const m = new THREE.MeshStandardMaterial({ name, color: hex, roughness: rough, metalness: metal, vertexColors: true }); mats.set(name, m);
+  // Geometrie ohne Farb-Attribut (BoxGeometry: Beweiskiste der Polizei, Ersatzteile): ohne Vorgabe wäre die Vertexfarbe (0,0,0) → schwarz
+  m.defaultAttributeValues = { color: [1, 1, 1] };
+  return m;
 }
 
 export async function loadAll(onProgress) {

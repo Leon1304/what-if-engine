@@ -197,6 +197,8 @@ export class FX {
     for (const m of this.mats) { if (on) m.defines.SOFT = ''; else delete m.defines.SOFT; m.depthTest = !on; m.needsUpdate = true; }
   }
   addMaterial(m) { this.mats.push(m); if (this.soft) { m.defines.SOFT = ''; m.depthTest = false; } return m; }
+  // Material wieder abmelden und freigeben (Neuaufbau nach Grafikstufen-Wechsel, sonst häufen sich alte Materialien in mats)
+  removeMaterial(m) { const i = this.mats.indexOf(m); if (i >= 0) this.mats.splice(i, 1); m?.dispose?.(); }
 
   // ---------- Erzeugen ----------
   // p: Ort, opt: {v:[x,y,z], s0, s1, life, a, drag, buoy, turb, col:[r,g,b], e (emissiv), g (Schwerkraft), rot}

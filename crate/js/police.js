@@ -78,7 +78,8 @@ export class Police {
       const p0 = ex ? ex.p.clone().applyMatrix4(this.car.obj.matrixWorld) : park.clone().add(new THREE.Vector3(0, 0, i ? 1.3 : -1.3));
       placePerson(app, w, p0, this.car.obj.rotation.y + (i ? 0 : Math.PI));
       // Beweiskiste in den Händen
-      const box = new THREE.Mesh(new THREE.BoxGeometry(.42, .26, .3), A.flatMat('police_box', 0x9a7a52, .8)); box.position.y = -.05; box.castShadow = true; w.carryGrp.add(box);
+      const box = new THREE.Mesh(this.boxGeo ||= new THREE.BoxGeometry(.42, .26, .3), A.flatMat('police_box', 0x9a7a52, .8));   // Geometrie geteilt (nicht je Razzia neu)
+      box.position.y = -.05; box.castShadow = true; w.carryGrp.add(box);
       const route = pts.filter((x, j) => j % 2 === i);
       R.cops.push({ w, route, wi: -1, phase: 'next', t: 0, flying: [] });
     }
@@ -103,7 +104,10 @@ export class Police {
     // Labor offen: auch eingelegte Zwischenprodukte und das Trockengestell
     if (C.route[C.wi]?.why === 'lab' && app.lab) for (const st of app.lab.st) {
       for (const [k, n] of Object.entries(st.S.load || {})) if (drugKey(k)) { this.R.value += (kindOf(k).buy || 0) * n; this.R.n += n; delete st.S.load[k]; app.lab._loadVis(st); }
-      if (st.type === 'dryrack' && st.S.batches.length) { this.R.n += st.S.batches.length; this.R.value += st.S.batches.length * (kindOf('b:haze').buy || 0); st.S.batches = []; app.lab._dryVis(st); }
+      if (st.type === 'dryrack' && st.S.batches.length) {   // je Ernte n Bündel (= n × b:haze, siehe lab.harvest), nicht 1
+        const n = st.S.batches.reduce((s, b) => s + (b.n || 1), 0);
+        this.R.n += n; this.R.value += n * (kindOf('b:haze').buy || 0); st.S.batches = []; app.lab._dryVis(st);
+      }
     }
   }
   _seize(C, it) {

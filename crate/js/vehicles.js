@@ -156,7 +156,7 @@ export class Vehicles {
     // auf dem Schutzdach: hinten oben (obj +z = hinten)
     g.position.set((bb.min.x + bb.max.x) / 2 + .3, bb.max.y, bb.max.z - .35);
     V.obj.add(g); V.beacon = { g, mat, light: new THREE.PointLight('#ff8a1a', 0, 7, 1.6) };
-    V.beacon.light.position.set(0, .3, 0); g.add(V.beacon.light);
+    V.beacon.light.position.set(0, .3, 0); V.beacon.light.visible = false; g.add(V.beacon.light);   // aus = unsichtbar (Stärke 0 kostet sonst in jedem Shader), an nur beim Fahren
   }
   _rebody(V) {
     if (V.body) this.app.phys.removeBody(V.body);
@@ -526,7 +526,7 @@ export class Vehicles {
       if (P.carriage) P.carriage.position.y = P.carriage.userData.restP.y + V.h;
       if (P.mast2) P.mast2.position.y = P.mast2.userData.restP.y + V.h * V.ratio;
       if (P.steer) P.steer.quaternion.copy(P.steer.userData.rest).multiply(_q.setFromAxisAngle(V.steerAx, V.steer * 3));
-      if (V.beacon) { const on = this.drive === V, ph = (this.app.time * 2.2) % 1, f = on ? Math.max(0, Math.sin(ph * Math.PI * 2)) ** 3 : 0; V.beacon.mat.emissiveIntensity = .2 + f * 6; V.beacon.light.intensity = f * 3; }
+      if (V.beacon) { const on = this.drive === V, ph = (this.app.time * 2.2) % 1, f = on ? Math.max(0, Math.sin(ph * Math.PI * 2)) ** 3 : 0; V.beacon.mat.emissiveIntensity = .2 + f * 6; V.beacon.light.intensity = f * 3; V.beacon.light.visible = on; }
     }
     V.carrier.position.y = this._off(V);
   }

@@ -356,6 +356,8 @@ export class Lab {
     this._mini(dt);
     this._hud();
   }
+  // Pause/Menü/Laptop: update() läuft nicht (bzw. ohne HUD) → Minispiel-Anzeige ausblenden, sonst bliebe sie über dem Menü stehen
+  frame() { if (this.hudEl && this.hudEl.style.display !== 'none' && this.app.ui?.mode !== 'play') this.hudEl.style.display = 'none'; }
   _doorStep(dt) {
     const D = this.door; if (!D.obj) return;
     const want = D.open ? 1 : 0, a0 = D.a; D.a += (want - D.a) * Math.min(1, dt * 3.2); if (Math.abs(want - D.a) < .002) D.a = want;
@@ -394,7 +396,7 @@ export class Lab {
   }
 
   // ---------- Darstellung ----------
-  _clearVis(st) { for (const m of st.vis || []) m.parent?.remove(m); st.vis = []; }
+  _clearVis(st) { for (const m of st.vis || []) { m.parent?.remove(m); m.userData.mat?.dispose(); } st.vis = []; }
   // eingelegte Zutaten sichtbar auf/in der Station (an m_in nebeneinander)
   _loadVis(st) {
     this._clearVis(st); const L = st.S.load || {}; let i = 0;
@@ -419,12 +421,12 @@ export class Lab {
   // Trockengestell: Bündel hängen, werden mit der Zeit braun
   _dryVis(st, now = this.app.eco.S.time) {
     const B = st.S.batches, dur = R.dryrack?.dur || 60; st.vis ||= [];
-    while (st.vis.length < B.length) {   // je Ernte ein Boden mit n Bündeln (1 je Pflanze)
+    while (st.vis.length < B.length) {   // je Ernte ein Boden mit n Bündeln (1 je Pflanze); Kegel-Geometrie geteilt, Farbe je Boden (Material wird beim Abbau freigegeben)
       const g = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ color: 0x5f9b3c, roughness: .85 });
-      for (let j = 0; j < 4; j++) { const c = new THREE.Mesh(new THREE.ConeGeometry(.08, .38, 7), mat); c.rotation.z = Math.PI / 2; c.position.set((j - 1.5) * .3, .08, (j % 2 - .5) * .12); c.castShadow = true; g.add(c); }
+      for (let j = 0; j < 4; j++) { const c = new THREE.Mesh(bundleGeo(), mat); c.rotation.z = Math.PI / 2; c.position.set((j - 1.5) * .3, .08, (j % 2 - .5) * .12); c.castShadow = true; g.add(c); }
       g.userData.mat = mat; this.app.scene.add(g); st.vis.push(g);
     }
-    while (st.vis.length > B.length) { const m = st.vis.pop(); m.parent?.remove(m); }
+    while (st.vis.length > B.length) { const m = st.vis.pop(); m.parent?.remove(m); m.userData.mat?.dispose(); }
     const top = this.app.world.markWorld(st, st.marks.m_in ? 'm_in' : 'm_out');
     if (!st.marks.m_in && !st.marks.m_out) top.p.copy(st.obj.position).setY(1.5);
     B.forEach((b, i) => {
@@ -441,7 +443,7 @@ export class Lab {
   _hud() {
     let el = this.hudEl;
     const M = this.mini, pk = this.st.find(s => s.type === 'packtable' && (s.S.prog || 0) > 0 && this.ready(s));
-    const show = (M && this._near(M.st, 5)) || (pk && this._near(pk, 4));
+    const show = this.app.ui?.mode === 'play' && ((M && this._near(M.st, 5)) || (pk && this._near(pk, 4)));   // nicht über Pause/Menü/Laptop
     if (!show) { if (el) el.style.display = 'none'; return; }
     if (!el) {
       el = this.hudEl = document.createElement('div'); el.id = 'labhud';
@@ -587,6 +589,8 @@ function buildParts(r, obj) {
   }
   return parts;
 }
+let _bundle = null;
+const bundleGeo = () => _bundle ||= new THREE.ConeGeometry(.08, .38, 7);
 let _drop = null;
 function dropTex() {
   if (_drop) return _drop;

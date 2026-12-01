@@ -102,7 +102,7 @@ export class Weather {
     this.u = { uK: { value: 0 }, uS: { value: 34 }, uH: { value: 16 }, uWind: { value: new THREE.Vector3(.9, 0, .4) } };
     const mk = (vs, fs, u) => fx.addMaterial(new THREE.ShaderMaterial({ uniforms: { ...U, ...u }, vertexShader: vs, fragmentShader: fs, transparent: true, depthWrite: false,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }));
-    if (this.rainM) { fx.scene2.remove(this.rainM, this.splM); this.rainM.geometry.dispose(); this.splM.geometry.dispose(); }
+    if (this.rainM) { fx.scene2.remove(this.rainM, this.splM); for (const M of [this.rainM, this.splM]) { M.geometry.dispose(); fx.removeMaterial(M.material); } }
     this.rainM = new THREE.Mesh(g, mk(RAIN_VS, RAIN_FS, this.u)); this.rainM.frustumCulled = false; this.rainM.renderOrder = 2;
     // Spritzer: zwei Vierecke je Spritzer (Ring flach, Krone aufrecht)
     const sg = new THREE.InstancedBufferGeometry(), P = [], UV = [], K = [], I = [];

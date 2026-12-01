@@ -282,18 +282,20 @@ export class Shop {
     if (!K.job && active) {
       const c = this.front();
       if (c && c.got < c.qty) {
-        const its = []; for (const s of this.slots()) for (const it of app.zones.itemsIn(s)) if (it.key === c.want && !it.mods.length && its.length < c.qty - c.got) its.push({ it, s });
+        const its = []; for (const s of this.slots()) for (const it of app.zones.itemsIn(s)) if (it.key === c.want && !it.mods.length && its.length < c.qty - c.got && !this._busy(it)) its.push({ it, s });
         if (its.length) { K.job = { c, its, phase: 'fetch' }; walk(w, [its[0].s.p.clone().addScaledVector(its[0].s.front, .7)]); }
       }
     }
     const J = K.job;
     if (J) {
-      if (J.c.st !== 'window') { K.job = null; walk(w, [K.home]); }
+      // Kunde weg (Geduld, verärgert) während der Verkäufer Ware trägt → Ware zurück ins Fach (sonst bliebe sie unsichtbar im Zustand 'clerk')
+      if (J.c.st !== 'window') { this._putBack(J); K.job = null; walk(w, [K.home]); }
       else if (J.phase === 'fetch' && w.arrived) {
         if (!w.act) w.act = { kind: 'reach', t: 0, dur: .5, h: J.its[0].s.p.y };
-        else if ((w.act.t += dt) > .5) { w.act = null; J.phase = 'serve'; J.took = J.its.map(x => x.it).filter(it => app.items.map.get(it.id) === it && it.state === 'free'); for (const it of J.took) app.items.stash(it, 'clerk'); walk(w, [W.spot_shop_counter.p.clone()]); }
+        else if ((w.act.t += dt) > .5) { w.act = null; J.phase = 'serve'; J.took = J.its.map(x => x.it).filter(it => app.items.map.get(it.id) === it && it.state === 'free' && !this._busy(it)); for (const it of J.took) app.items.stash(it, 'clerk'); walk(w, [W.spot_shop_counter.p.clone()]); }
       } else if (J.phase === 'serve' && w.arrived) {
-        if (face(w, J.c.w.pos, dt)) { const r = this.give(J.c, J.took); if (!r.ok) for (const it of J.took) if (app.items.map.get(it.id) === it) app.items.free(it, W.spot_shop_counter.p.clone().setY(1.05), new THREE.Quaternion()); K.job = null; }
+        // Rest (Kunde brauchte weniger, z. B. weil der Spieler schon verkauft hat, oder Verkauf abgelehnt) → zurück an den alten Platz
+        if (face(w, J.c.w.pos, dt)) { this.give(J.c, J.took); this._putBack(J); K.job = null; }
       }
     } else if (!w.path && w.pos.distanceTo(K.home) > .3) walk(w, [K.home]);
     stepPerson(app, w, dt);
@@ -303,9 +305,13 @@ export class Shop {
   // Verkäufer weg (entlassen, Laden, neues Spiel): getragene Ware zurück an ihren Platz
   _dropClerk() {
     if (!this.clerk) return;
-    for (const it of this.clerk.job?.took || []) if (this.app.items.map.get(it.id) === it && it.state === 'clerk') this.app.items.free(it, it.pose.p.clone(), it.pose.q.clone());
+    if (this.clerk.job) this._putBack(this.clerk.job);
     removePerson(this.clerk.w); this.clerk = null;
   }
+  // Teil gerade von Personal/Automaten reserviert? (nicht wegschnappen)
+  _busy(it) { return !!(this.app.staff?.res?.has('i' + it.id) || this.app.automation?.busyIt?.has(it.id)); }
+  // getragene, nicht verkaufte Ware frei an ihren alten Platz (Fach) legen
+  _putBack(J) { for (const it of J?.took || []) if (this.app.items.map.get(it.id) === it && it.state === 'clerk') this.app.items.free(it, it.pose.p.clone(), it.pose.q.clone()); }
   // ---------- pro Bild ----------
   // Ladenlampen nur in der Nähe sichtbar (kosten sonst in jedem Shader Zeit; siehe lab.js _lightLod)
   _lightLod() {

@@ -521,6 +521,15 @@ function rollUntil(e, id, kind) {
   ok(e.streetRep() === r2 - SHOP.repMiss && e.S.stats.shopMissed === 1, 'verpasster Kunde: Straßenruf sinkt');
   e.S.shop.streetRep = 99.9; e.sell('d:ice', 3, 1);
   ok(e.streetRep() === 100, 'Straßenruf ≤ 100');
+  { // Umsatz heute: eigener Tageszähler (Logbuch hält nur LOG_MAX Einträge), Wechsel um Mitternacht, übersteht Speichern/Laden
+    const g = new Economy(Economy.fresh(77)); g.S.upgrades.shop = true; g.S.xp = xpFor(5);
+    ok(g.shopToday() === null, 'Umsatz heute: ohne Verkauf kein Zähler (Rückfall aufs Logbuch)');
+    let sum = 0; for (let i = 0; i < 80; i++) { const r = g.sell('a:a9', 1); sum += r.revenue; g.update(1); }
+    const h = new Economy(clone(g.S));
+    ok(g.S.log.length <= 50 && g.shopToday() === sum && h.shopToday() === sum, `Umsatz heute nach 80 Verkäufen: ${h.shopToday()} (erwartet ${sum}), auch nach dem Laden`);
+    h.update(dayStartAt(h.S.time) + DAY.period - h.S.time + 1);
+    ok(h.shopToday() === 0 && dayAt(h.S.time) === dayAt(g.S.time) + 1, 'Umsatz heute: nach Mitternacht 0');
+  }
   ok(e.hire('clerk').ok && e.staffCount('clerk') === 1, 'Verkäufer einstellbar (braucht shop)');
   const f = new Economy(Economy.fresh(504)); f.S.xp = xpFor(4);
   ok(f.hire('clerk').err === 'need', 'Verkäufer ohne Laden: need');

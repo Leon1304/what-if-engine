@@ -1298,7 +1298,8 @@ export class UI {
 
   // ---------- lab-ui: Hinterhofladen ----------
   storeToday() {
-    const S = this.app.eco.S, day = dayAt(S.time);
+    const S = this.app.eco.S, day = dayAt(S.time), v = this.app.eco.shopToday?.();
+    if (v != null) return v;   // Tageszähler der Wirtschaft (das Logbuch hält nur 50 Einträge → nach dem Laden/bei vielen Verkäufen zu wenig)
     if (!this.rev || this.rev.day !== day) { const t0 = dayStartAt(S.time); this.rev = { day, base: (S.shop?.revenue || 0) - S.log.filter(e => e.why === 'shop' && e.t >= t0).reduce((x, e) => x + e.n, 0) }; }
     return Math.max(0, (S.shop?.revenue || 0) - this.rev.base);
   }

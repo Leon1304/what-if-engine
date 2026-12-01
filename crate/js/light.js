@@ -425,7 +425,7 @@ export class Light {
     const g = new THREE.BufferGeometry(), sz = { position: 3, aC0: 3, aE1: 3, aE2: 3, aN: 3, aBox: 4, aUV: 2, aEnd: 1 };
     for (const [k, v] of Object.entries(B)) g.setAttribute(k, new THREE.Float32BufferAttribute(v, sz[k]));
     g.setIndex(idx);
-    if (this.rays) { this.app.fx.scene2.remove(this.rays); this.rays.geometry.dispose(); }
+    if (this.rays) { this.app.fx.scene2.remove(this.rays); this.rays.geometry.dispose(); this.app.fx.removeMaterial(this.rays.material); }
     const m = this.app.fx.addMaterial(new THREE.ShaderMaterial({ uniforms: { ...this.U, uRayK: { value: .02 } }, vertexShader: RAY_VS, fragmentShader: RAY_FS, defines: { STEPS: q === 'high' ? 5 : 3 },
       transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }));
     this.rays = new THREE.Mesh(g, m); this.rays.frustumCulled = false; this.rays.renderOrder = 1; this.app.fx.scene2.add(this.rays); this.raysQ = q;
@@ -445,7 +445,7 @@ export class Light {
     this.px = this.px || { value: 600 };
     const m = this.app.fx.addMaterial(new THREE.ShaderMaterial({ uniforms: { ...this.U, uPx: this.px, uMoteK: { value: 1.6 } }, vertexShader: MOTE_VS, fragmentShader: MOTE_FS,
       transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }));
-    if (this.motes) { this.app.fx.scene2.remove(this.motes); this.motes.geometry.dispose(); }
+    if (this.motes) { this.app.fx.scene2.remove(this.motes); this.motes.geometry.dispose(); this.app.fx.removeMaterial(this.motes.material); }
     this.motes = new THREE.Points(g, m); this.motes.frustumCulled = false; this.motes.renderOrder = 2; this.app.fx.scene2.add(this.motes); this.motesQ = q;
   }
   _cone(pos, aim, angle, color, list) {

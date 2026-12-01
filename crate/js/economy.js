@@ -23,7 +23,7 @@ import {
   REGIONS, CLIENTS, CLIENT_IDS, LEVELS, UPGRADES, UPGRADE_IDS, needsOf, STAFF, STAFF_IDS,
   TRUCK_EVENTS, INSURE_PREMIUM, INSURE_REFUND, TURBO_FACTOR, FAIL_XP, BULK,
   START_MONEY, HAND_CAP, DELIVERY_DELAY, TRUCK_FUEL, OFFER_COUNT, OFFER_REFRESH, OFFER_LIFE, CRATE_IN, SAVE_VERSION,
-  WARES, WARE_IDS, BATCHES, LAB_RECIPES, LAB_YIELD, PRIME_Q, SHOP, HEAT, RENT, POWER, COST_EVERY, todAt, hourAt,
+  WARES, WARE_IDS, BATCHES, LAB_RECIPES, LAB_YIELD, PRIME_Q, SHOP, HEAT, RENT, POWER, COST_EVERY, todAt, hourAt, dayAt,
 } from './data.js';
 import { fits, expand } from './layout.js';
 
@@ -573,10 +573,13 @@ export class Economy {
     this._rep(SHOP.repSale * n * (.6 + .8 * q) * (f > 1.2 ? .5 : f < .9 ? 1.3 : 1));
     this._addHeat((HEAT.sell[k.t] || 0) * n);
     S.shop.sales += n; S.shop.revenue += revenue;
+    const d = dayAt(S.time); if (S.shop.day !== d) { S.shop.day = d; S.shop.dayRev = 0; } S.shop.dayRev += revenue;   // Umsatz des laufenden Tages (Laptop „heute“)
     S.stats.shopSales += n; S.stats.shopRevenue += revenue;
     if (k.t === 'd') S.stats.drugsSold += n;
     return { ok: true, revenue, unit, qty: n, rep: S.shop.streetRep, heat: S.heat };
   }
+  // Umsatz heute (Tageswechsel um Mitternacht); null = alter Stand ohne Tageszähler
+  shopToday() { const sh = this.S.shop; return Number.isFinite(sh.dayRev) ? (sh.day === dayAt(this.S.time) ? sh.dayRev : 0) : null; }
   shopMissed() { this._rep(-SHOP.repMiss); this.S.stats.shopMissed++; return { ok: true, rep: this.S.shop.streetRep }; }
 
   // ---------- Hitze / Razzia ----------
