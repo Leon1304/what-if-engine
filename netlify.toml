@@ -24,4 +24,5 @@
   for = "/*.glb"
   [headers.values]
     Content-Type = "model/gltf-binary"
-    Cache-Control = "public, max-age=86400"
+    # jedes Mal kurz nachfragen (ETag → 304 ohne Daten): neue Modelle sind nach einem Update sofort da (vorher 24 h alter Stand im Browser)
+    Cache-Control = "public, max-age=0, must-revalidate"
