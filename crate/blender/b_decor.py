@@ -911,7 +911,7 @@ def check():
 bad = check()
 tri = {g: mesh_tris([o]) for g, (o, _, _) in GROUPS.items()}
 total = sum(tri.values())
-if total > 125000: bad.append(f'decor: {total} Dreiecke > 125000')     # 90k → 125k mit Hallenmitte + Neon (Leons Wunsch 01.12.2026)
+if total > 170000: bad.append(f'decor: {total} Dreiecke > 170000')     # 90k → 170k: Hallenmitte detailliert + Neon (Leons Wunsch 01.12.2026)
 print('CHECK', 'OK' if not bad else 'FEHLER'); [print('  ', b) for b in bad]
 for g in sorted(tri, key=lambda g: -tri[g]): print(f'STAT {g:14s} {tri[g]:6d} tris')
 print(f'STAT gesamt {total} tris, {len([o for o in ROOT.children if o.get("col")])} col, {len([o for o in _desc(ROOT) if o.get("mark")])} Marken')
