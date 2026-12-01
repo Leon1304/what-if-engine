@@ -90,6 +90,14 @@ def front(w, s, z, hw, hh, n=6):
             if hit[0] is not None: best = max(best, .8 - hit[3])
     return best
 
+def spread(bm, base=0.0, f=3.0, depth=.012):
+    """Flache Lagen (Schrift, Foto, Zettel) dicht vor einer Fläche bei lokal y = base auseinanderziehen (Faktor f): sonst Z-Fighting
+    auf Entfernung/schräg (schwarzes Flackern der Wandschriften, Leon 01.12.2026)."""
+    for v in bm.verts:
+        dy = v.co.y - base
+        if -depth < dy <= 0: v.co.y = base + dy * f
+    return bm
+
 def onwall(bm, w, s, d=0.0):
     """Lokal gebautes Wandteil (Wand bei y = 0, Mitte bei x = 0, z = Welthöhe) an die Wand w setzen."""
     R(bm, WT[w]); return move(bm, wpos(w, s, 0, d))
@@ -532,7 +540,7 @@ def build_monitors():
 # ================================================================ 6) Wandschmuck: Pinnwand, Fahndungsplakate, Graffiti
 def pinboard(k, w, s, zc, W=1.4, H=.9, seed=0):
     d = front(w, s, zc, W / 2 + .03, H / 2 + .03); rnd = random.Random(seed)
-    def P(bm): return onwall(bm, w, s, d)
+    def P(bm): return onwall(spread(bm, -.02), w, s, d)
     k(P(BX(-W / 2, W / 2, -.02, 0, zc - H / 2, zc + H / 2)), 'decor_cork', bev=(.004, 1))
     for (x0, x1, z0, z1) in ((-W / 2 - .03, W / 2 + .03, zc + H / 2, zc + H / 2 + .03), (-W / 2 - .03, W / 2 + .03, zc - H / 2 - .03, zc - H / 2),
                              (-W / 2 - .03, -W / 2, zc - H / 2, zc + H / 2), (W / 2, W / 2 + .03, zc - H / 2, zc + H / 2)):
@@ -572,10 +580,10 @@ def pinboard(k, w, s, zc, W=1.4, H=.9, seed=0):
 
 def poster(k, w, s, zc, name='WANTED', reward='$ 50,000', seed=0, tilt=0.0):
     """Fahndungsplakat 0,42 × 0,6 m (vergilbtes Papier, Foto mit Silhouette, Text), mit Klebeband-Ecken."""
-    W, H = .42, .6; d = front(w, s, zc, W / 2 + .02, H / 2 + .02) + .002; rnd = random.Random(seed)
+    W, H = .42, .6; d = front(w, s, zc, W / 2 + .02, H / 2 + .02) + .004; rnd = random.Random(seed)
     ca, sa = math.cos(tilt), math.sin(tilt)
     def P(bm, lift=0.0):
-        R(bm, tilt, 'Y', (0, 0, zc)); return onwall(bm, w, s, d + lift)
+        spread(bm); R(bm, tilt, 'Y', (0, 0, zc)); return onwall(bm, w, s, d + lift)
     k(P(BX(-W / 2, W / 2, -.001, 0, zc - H / 2, zc + H / 2)), 'decor_poster')
     k(P(move(text_bm(name, height=.08, width=.36, font='impact'), (0, -.0015, zc + .23))), 'decor_ink')
     k(P(BX(-.13, .13, -.0015, -.001, zc - .1, zc + .17)), 'decor_ink')
@@ -595,8 +603,8 @@ def poster(k, w, s, zc, name='WANTED', reward='$ 50,000', seed=0, tilt=0.0):
 
 def graffiti(k, w, s, zc, text, height, width, fill, line='decor_spray_k', hi='decor_spray_w', shear=.2, font='impact', drips=6, seed=0, crown=False):
     sz = bm_size(text_bm(text, height=height, width=width, font=font, shear=shear))
-    d = front(w, s, zc, sz[0] / 2 + .08, sz[1] / 2 + .12) + .002; rnd = random.Random(seed)
-    def P(bm, lift): return onwall(bm, w, s, d + lift)
+    d = front(w, s, zc, sz[0] / 2 + .08, sz[1] / 2 + .12) + .004; rnd = random.Random(seed)
+    def P(bm, lift): return onwall(spread(bm), w, s, d + lift)
     k(P(move(text_bm(text, height=height, width=width, font=font, shear=shear, grow=.09), (0, 0, zc)), 0), line)
     k(P(move(text_bm(text, height=height, width=width, font=font, shear=shear), (0, -.001, zc)), 0), fill)
     hb = text_bm(text, height=height, width=width, font=font, shear=shear)

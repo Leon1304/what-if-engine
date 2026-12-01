@@ -56,7 +56,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = .92; renderer.outputColorSpace = THREE.SRGBColorSpace;
-const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(app.settings.fov, innerWidth / innerHeight, .03, 600);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(app.settings.fov, innerWidth / innerHeight, .1, 600);   // near 0,1 (vorher 0,03): 3,3× Tiefengenauigkeit gegen flackernde Wandschriften; nächstes Teil (MG in der Hand) 0,18 m
 scene.add(camera);
 Object.assign(app, { renderer, scene, camera });
 app.post = new Post(app);

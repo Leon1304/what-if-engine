@@ -118,7 +118,7 @@ def euro_pallet(k, x, y, rz=0.0, z=0.0, seed=0):
         k(xf(B(1.2, .145 if py else .145, .022, 0, py, .1), rz, (x, y, z)), 'decor_pallet_d', bev=(.003, 1))
         for px in (-.525, 0, .525): k(xf(B(.145, .1 if py == 0 else .145, .078, px, py, .022), rz, (x, y, z)), 'decor_pallet', bev=(.004, 1))
         k(xf(B(1.2, .1, .022, 0, py, 0), rz, (x, y, z)), 'decor_pallet_d', bev=(.003, 1))
-    tb = text_bm('EUR', height=.035, font='din'); R(tb, -PI / 2); move(tb, (-.6 - .001, -.35, .061)); k(xf(tb, rz, (x, y, z)), 'decor_ink')
+    tb = text_bm('EUR', height=.035, font='din'); R(tb, -PI / 2); move(tb, (-.6 - .004, -.35, .061)); k(xf(tb, rz, (x, y, z)), 'decor_ink')
     return z + .144
 
 def card_box(k, cx, cy, z, w, d, h, rz=0.0, seed=0, label=True):
@@ -129,10 +129,10 @@ def card_box(k, cx, cy, z, w, d, h, rz=0.0, seed=0, label=True):
     k(xf(B(.07, .002, .08, 0, d / 2 + .001, h - .08), rz, (cx, cy, z)), 'decor_tape')
     if label and rnd.random() < .8:
         lx = rnd.uniform(-w * .25, w * .25)
-        k(xf(B(.1, .002, .07, lx, -d / 2 - .0015, h * .45), rz, (cx, cy, z)), 'decor_label')
-        k(xf(dots_y([(lx - .03 + i * .012, h * .45 + .045) for i in range(5)], -d / 2 - .003, .006, .03), rz, (cx, cy, z)), 'decor_ink')   # Strichcode
+        k(xf(B(.1, .002, .07, lx, -d / 2 - .002, h * .45), rz, (cx, cy, z)), 'decor_label')
+        k(xf(dots_y([(lx - .03 + i * .012, h * .45 + .045) for i in range(5)], -d / 2 - .0055, .006, .03), rz, (cx, cy, z)), 'decor_ink')   # Strichcode
     if rnd.random() < .25:
-        k(xf(move(text_bm('↑↑' if False else 'THIS SIDE UP', height=.022, width=w * .7, font='din'), (0, -d / 2 - .0015, h * .78)), rz, (cx, cy, z)), 'sign_red')
+        k(xf(move(text_bm('↑↑' if False else 'THIS SIDE UP', height=.022, width=w * .7, font='din'), (0, -d / 2 - .004, h * .78)), rz, (cx, cy, z)), 'sign_red')
 
 def ammo_can(k, cx, cy, z, rz=0.0, seed=0, big=False):
     """Munitionskasten (Stahl, oliv): Deckel mit Bügelverschluss, Klappgriff, Sicken, Schablonenschrift."""
@@ -143,7 +143,7 @@ def ammo_can(k, cx, cy, z, rz=0.0, seed=0, big=False):
     k(xf(bar((-.07, 0, H + .004), (.07, 0, H + .004), .022, .01, nh=(0, 0, 1)), rz, (cx, cy, z)), 'gun_steel')          # Griff
     k(xf(B(.05, .02, .05, L / 2 - .025, 0, H - .06), rz, (cx, cy, z)), 'gun_steel', bev=(.004, 1))                     # Verschluss
     if seed % 3 == 0:
-        tb = text_bm('7.62' if seed % 2 else '5.56', height=H * .22, width=L * .5, font='din'); move(tb, (-L * .12, -W / 2 - .0015, H * .5))
+        tb = text_bm('7.62' if seed % 2 else '5.56', height=H * .22, width=L * .5, font='din'); move(tb, (-L * .12, -W / 2 - .004, H * .5))
         k(xf(tb, rz, (cx, cy, z)), 'decor_stencil')
     return H
 
@@ -160,8 +160,8 @@ def weapon_crate(k, cx, cy, z, rz=0.0, seed=0, open_=False):
         k(xf(tube([(sx * (L / 2 + .005), -.09, H * .55), (sx * (L / 2 + .05), -.06, H * .45), (sx * (L / 2 + .05), .06, H * .45), (sx * (L / 2 + .005), .09, H * .55)], .012, 6),
              rz, (cx, cy, z)), 'decor_rope')
     for x in (-L * .3, L * .3): k(xf(B(.06, .012, .07, x, -W / 2 - .006, H - .08), rz, (cx, cy, z)), 'gun_steel', bev=(.003, 1))
-    tb = text_bm('RIFLE 2 EA · 7.62×39', height=.05, width=L * .6, font='din'); move(tb, (0, -W / 2 - .0015, H * .55)); k(xf(tb, rz, (cx, cy, z)), 'decor_stencil')
-    tb = text_bm('LOT 07-C&C  NET WT 18 KG', height=.025, width=L * .5, font='din'); move(tb, (0, -W / 2 - .0015, H * .3)); k(xf(tb, rz, (cx, cy, z)), 'decor_stencil')
+    tb = text_bm('RIFLE 2 EA · 7.62×39', height=.05, width=L * .6, font='din'); move(tb, (0, -W / 2 - .004, H * .55)); k(xf(tb, rz, (cx, cy, z)), 'decor_stencil')
+    tb = text_bm('LOT 07-C&C  NET WT 18 KG', height=.025, width=L * .5, font='din'); move(tb, (0, -W / 2 - .004, H * .3)); k(xf(tb, rz, (cx, cy, z)), 'decor_stencil')
     if not open_:
         k(xf(B(L + .01, W + .01, .03, 0, 0, H), rz, (cx, cy, z)), 'decor_olive_d', bev=(.005, 1))
         return H + .03
