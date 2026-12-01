@@ -3,13 +3,13 @@
 // Versiegelte Kisten kann man tragen, auf die Pritsche stellen; beim Losschicken hängen sie am Lkw.
 import * as THREE from 'three';
 import * as A from './assets.js';
-import { GROUPS } from './physics.js';
+import { GROUPS, G } from './physics.js';
 import { CRATE_IN, CLIENTS } from './data.js';
 import { pack } from './layout.js';
 import { AutoTidy } from './tidy.js';
 
 const UP = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
-const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
+const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _v2 = new THREE.Vector3(), _up = new THREE.Vector3();
 
 export class Cases {
   constructor(app) { this.app = app; this.list = new Map(); this.nextId = 1; this.tpl = null; this.auto = new AutoTidy(); this.autoT = 0; }
@@ -151,8 +151,47 @@ export class Cases {
       });
     }
   }
+  // ---------- Platz für eine Kiste? (Abstellen, Rettung) ----------
+  // frei = schneidet keine Wand/Ware/Kiste/Lkw und hat Kopffreiheit (nicht unter Lkw-Pritsche, Regalboden, Tisch)
+  fits(pos, quat, ignore = null) {
+    const T = this._template(), ph = this.app.phys, top = (T.top || .6) + .02;
+    const groups = ((0xffff) << 16) | (G.STATIC | G.ITEM | G.CASE | G.TRUCK);
+    const lifted = pos.clone().add(_up.set(0, .03, 0));
+    if (ph.overlaps(T.boxes, lifted, quat, groups)) {
+      // eigene Kiste (beim Retten) nicht mitzählen
+      if (!ignore) return false;
+      const hit = ph.inBox(lifted.clone().add(_up.set(0, top / 2, 0)), new THREE.Vector3((T.size?.x || 1.2) / 2 * .96, top / 2 * .96, (T.size?.z || .7) / 2 * .96), quat, groups);
+      if (hit.some(o => !(o?.type === 'case' && o.C === ignore))) return false;
+    }
+    for (const [dx, dz] of [[0, 0], [.4, .2], [-.4, -.2], [.4, -.2], [-.4, .2]]) {   // Kopffreiheit: über der Kiste 1,2 m nichts (Lkw, Regal)
+      const o = _v2.set(dx, 0, dz).applyQuaternion(quat).add(pos); o.y = pos.y + top + .02;
+      if (ph.ray(o, _up.set(0, 1, 0), 1.2, ((0xffff) << 16) | (G.STATIC | G.TRUCK))) return false;
+    }
+    return true;
+  }
+  // Kiste unter/in einem Lkw (abgestellt, vom ankommenden Lkw überfahren, durchgerutscht) → daneben auf freien Boden setzen
+  _unstuck() {
+    const ph = this.app.phys;
+    for (const C of this.list.values()) {
+      if (C.carried || C.state !== 'world' || !C.body || C.loader) continue;
+      const p = C.obj.position, T = this._template(), top = (T.top || .6) + .02;
+      const o = _v2.copy(p); o.y += top + .02;
+      const roof = ph.ray(o, _up.set(0, 1, 0), 1.5, ((0xffff) << 16) | G.TRUCK);
+      if (!roof) continue;
+      const q = new THREE.Quaternion().setFromAxisAngle(_up.set(0, 1, 0), new THREE.Euler().setFromQuaternion(C.obj.quaternion, 'YXZ').y);
+      let best = null;
+      for (let r = 1.2; r <= 7 && !best; r += .6) for (let k = 0; k < 16 && !best; k++) {
+        const a = k / 16 * Math.PI * 2, c = new THREE.Vector3(p.x + Math.cos(a) * r, 0, p.z + Math.sin(a) * r);
+        if (this.fits(c, q, C)) best = c;
+      }
+      if (!best) continue;
+      ph.removeBody(C.body); C.body = null; this.drop(C, best.setY(.02), q);
+      this.app.events?.('caseRescued', { C });
+    }
+  }
   update(dt) {
     if ((this.autoT += dt) >= .2) { this._autoTidy(this.autoT); this.autoT = 0; }
+    if ((this.stuckT = (this.stuckT || 0) + dt) >= .5) { this.stuckT = 0; this._unstuck(); }
     for (const C of this.list.values()) {
       if (C.body && !C.carried) { const t = C.body.translation(), r = C.body.rotation(); C.obj.position.set(t.x, t.y, t.z); C.obj.quaternion.set(r.x, r.y, r.z, r.w);
         if (t.y < -5) { C.body.setTranslation({ x: t.x, y: 1, z: t.z }, true); C.body.setLinvel({ x: 0, y: 0, z: 0 }, true); } }

@@ -156,6 +156,8 @@ export class Interact {
     else { p = this.app.player.pos.clone().add(new THREE.Vector3(-Math.sin(this.app.player.yaw), 0, -Math.cos(this.app.player.yaw)).multiplyScalar(1.3)); p.y += .05; }
     if (p.distanceTo(this.app.player.pos) < .75) { this.app.ui?.toast(this.app.t('toast.tooClose'), 'bad'); return; }
     const q = new THREE.Quaternion().setFromAxisAngle(UP, this.app.player.yaw);
+    // nicht unter/in den Lkw, unter Regalböden oder in Wände (sonst klemmt die Kiste unter der Pritsche)
+    if (this.app.cases.fits && !this.app.cases.fits(p, q)) { this.app.ui?.toast(this.app.t('toast.noRoom'), 'bad'); this.app.audio?.play('deny'); return; }
     this.app.camera.remove(C.obj); this.app.scene.add(C.obj); this.app.cases.drop(C, p, q);
     this.carry = null; this.app.player.slow = 1; this.app.audio?.play('thud'); this.app.events?.('placeCase', { C });
   }

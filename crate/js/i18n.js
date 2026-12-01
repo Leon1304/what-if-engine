@@ -377,6 +377,7 @@ Object.assign(S, {
   'ui2.shop.bulk': ['Mengenrabatt je Ware', 'Bulk discount per item'], 'ui2.shop.from': [v => `ab ${v.n} −${v.p} %`, v => `${v.n}+ −${v.p} %`],
   'ui2.shop.next': [v => `noch ${v.n} bis −${v.p} %`, v => `${v.n} more for −${v.p} %`], 'ui2.shop.saved': ['Rabatt', 'Discount'],
   // Bücher
+  'toast.noRoom': ['Kein Platz für die Kiste – nicht unter den Lkw oder in Regale', 'No room for the case – not under the truck or into racks'],
   'why.secret': ['Fundsache', 'Lucky find'],
   'secret.title': ['Kleiner roter Knopf', 'Small red button'], 'secret.sub': ['Wer hat den denn hier versteckt?', 'Who hid this here?'], 'secret.press': ['Drücken', 'Press'],
   'secret.toast': [v => `Psst … +$${v.n}`, v => `Psst … +$${v.n}`],
@@ -637,7 +638,7 @@ Object.assign(S, {
   'coop.leave': ['Raum verlassen', 'Leave room'], 'coop.leaveQ': ['Du gehst zurück ins Hauptmenü. Gespeichert wird beim Host.', 'You return to the main menu. The host keeps the save.'],
   'coop.menuQ': ['Der Raum wird geschlossen und alle Mitspieler getrennt. Der aktuelle Stand wird gespeichert.', 'The room closes and all players are disconnected. The current state is saved.'],
   'coop.inNote': [v => `Verbunden mit Raum ${v.code}.`, v => `Connected to room ${v.code}.`],
-  'coop.guestNote': ['Erste Koop-Stufe: ihr lauft zusammen durch die Halle und seht euch. Anfassen, Laptop und Fahrzeuge kommen in den nächsten Stufen; bis dahin zeigt deine Halle den Stand vom Beitreten.', 'First co-op stage: walk the warehouse together and see each other. Picking things up, the laptop and vehicles come in the next stages; until then your view shows the state from when you joined.'],
+  'coop.guestNote': ['Ihr spielt in derselben Halle: Ware, Kisten, Werkbank, Lkw und Laptop gehören allen. Gespeichert wird beim Host. Fahrzeuge und Labor-Stationen bedient vorerst der Host.', 'You share the same warehouse: items, cases, workbench, trucks and laptop belong to everyone. The host keeps the save. For now the host runs vehicles and lab stations.'],
   'coop.notePeer': ['Verbindung direkt von Browser zu Browser (WebRTC). Für den Verbindungsaufbau wird der öffentliche PeerJS-Dienst genutzt; er sieht nur den Raum-Code.', 'Direct browser-to-browser connection (WebRTC). The public PeerJS service is used to set it up; it only sees the room code.'],
   'coop.noteLocal': ['Testmodus: verbindet nur Tabs in diesem Browser.', 'Test mode: connects tabs in this browser only.'],
   'coop.st.opening': ['Raum wird geöffnet …', 'Opening room …'], 'coop.st.joining': ['Verbinde …', 'Connecting …'],
@@ -651,8 +652,7 @@ Object.assign(S, {
   'coop.t.welcome': [v => `Koop: Raum ${v.code}`, v => `Co-op: room ${v.code}`],
   'coop.t.hostLeft': ['Der Host hat den Raum geschlossen', 'The host closed the room'], 'coop.t.lost': ['Verbindung zum Host verloren', 'Lost connection to the host'],
   'coop.t.kicked': ['Du wurdest aus dem Raum genommen', 'You were removed from the room'], 'coop.t.world': ['Der Host hat einen anderen Spielstand geladen', 'The host loaded a different save'],
-  'coop.noTouch': ['Koop-Gast: Anfassen kommt in der nächsten Stufe', 'Co-op guest: interacting comes in the next stage'],
-  'coop.noLaptop': ['Den PC bedient im Koop vorerst der Host', 'For now the host runs the PC in co-op'],
+  'coop.hostOnly': ['Fahrzeuge und Labor bedient im Koop vorerst der Host', 'For now the host runs vehicles and the lab in co-op'],
   'coop.badge': ['Koop', 'Co-op'],
 });
 Object.assign(DYN, { 'coop.err.': ['code', 'notfound', 'timeout', 'net', 'version', 'full'], 'coop.st.': ['opening', 'joining'] });
