@@ -21,6 +21,7 @@ const shot = async n => { await page.screenshot({ path: path.join(out, n + '.png
 
 await page.goto(`http://localhost:${srv.address().port}/index.html`);
 await page.waitForFunction(() => window.__cc?.ui?.mode === 'menu', null, { timeout: 120000 });
+await E(async () => { const D = await import('./js/data.js'); window.__NPW = Object.fromEntries(Object.keys(D.WEAPONS).map(w => [w, D.partsOf(w).length])); });
 await E(() => {
   const A = __cc; A.newGame(); A.ui.play(); A.pause(false);
   A.eco.S.money = 3e6; A.eco.S.xp = 99999;
@@ -36,11 +37,15 @@ await E(() => {
   A.eco.setRule('accept', { on: true, minPay: 0, maxDist: 999, clients: [] });
   A.eco.setRule('insure', true);
   // Warenbilanz: Atome zählen, Zu-/Abgänge mitschreiben
+  // Einzelteile zählen anteilig (ein Satz = ein Atom wie früher der Bausatz; __NPW aus data.partsOf, vorher gesetzt)
+  const U = k => k.startsWith('p:') ? 1 / window.__NPW[k.slice(2).split('.')[0]] : 1;
   window.__atoms = (onlyWorld = false) => { let n = 0;   // onlyWorld: Kisten auf fahrenden Lkw nicht zählen (werden nicht gespeichert)
-    for (const it of A.items.map.values()) if (it.state !== 'gone') n += 1 + (it.mods?.length || 0);
+    for (const it of A.items.map.values()) if (it.state !== 'gone') n += U(it.key) + (it.mods?.length || 0);
+    for (const b of A.stations.benches) if (b.parts) n += b.parts.have.length / window.__NPW[b.parts.wid];
     for (const C of A.cases.all()) if (!(onlyWorld && C.truck != null)) for (const c of C.contents || []) n += 1 + (c.mods?.length || 0);
-    for (const d of A.stations.chuteQueue) n += 1 + (d.mods?.length || 0);
-    return n; };
+    for (const d of A.stations.chuteQueue) n += U(d.key) + (d.mods?.length || 0);
+    for (const r of A.bulk?.runs || []) if (!r.dropped) for (const d of r.keys) n += U(d.key) + (d.mods?.length || 0);   // Großlieferung unterwegs (Lieferwagen)
+    return Math.round(n * 1000) / 1000; };
   window.__bal = { in: 0, out: 0, start: __atoms(), paid: 0, robbed: 0 };
   const sq = A.stations.queueDelivery.bind(A.stations);
   A.stations.queueDelivery = o => { for (const l of o.lines) __bal.in += l.qty * (1 + (l.mods?.length || 0)); return sq(o); };

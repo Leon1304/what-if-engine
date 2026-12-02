@@ -25,13 +25,14 @@ ok(acc.ok, 'Tutorial-Auftrag angenommen');
 const ord = await E(() => __cc.order({ 'k:kestrel': 2, 'w:vexp9': 2, 'a:a9': 3, 'a:a762': 2, 'm:reddot': 2 }));
 ok(ord.ok, 'bestellt ' + (ord.err || ''));
 await E(() => { for (let i = 0; i < 240; i++) __cc.eco.update(.05).forEach(ev => ev.type === 'delivery' && __cc.stations.queueDelivery(ev.order)); });
-ok(await E(() => __cc.stations.chuteQueue.length === 11), 'Lieferung im Schacht');
+const NQ = await E(async () => 2 * (await import('./js/data.js')).partsOf('kestrel').length + 9);   // Bausätze kommen als Einzelteile
+ok(await E(n => __cc.stations.chuteQueue.length === n, NQ), 'Lieferung im Schacht (' + NQ + ' Stück, Bausätze als Einzelteile)');
 await E(() => __cc.stations.releaseChute()); await W(4000);
-const free = await E(() => __cc.items.byState('free').length); ok(free === 11, 'Ware gefallen: ' + free);
+const free = await E(() => __cc.items.byState('free').length); ok(free === NQ, 'Ware gefallen: ' + free);
 await E(() => { const p = __cc.world.spots.spot_pad.p, c = __cc.camera; c.position.set(p.x + 4, 2.6, p.z + 3); c.lookAt(p); __cc.pause(true); }); await W(300); await shot('03-pile'); await E(() => __cc.pause(false));
 const b = await E(async () => {
-  const S = __cc.stations, b = S.benches[0], kit = __cc.items.byState('free').find(i => i.key === 'k:kestrel');
-  __cc.items.stash(kit, 'gone'); __cc.items.map.delete(kit.id); S.startKit(b, 'kestrel');
+  const S = __cc.stations, b = S.benches[0], D = await import('./js/data.js');
+  for (const pt of D.partsOf('kestrel')) S.addPart(b, __cc.items.byState('free').find(i => i.key === D.partKey('kestrel', pt)), true);   // ein Satz Einzelteile → Montage
   for (let i = 0; i < 8; i++) { S.stepKit(b); await new Promise(r => setTimeout(r, 450)); }
   return { mounted: !!b.mounted, key: b.mounted?.key };
 });

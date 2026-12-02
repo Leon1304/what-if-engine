@@ -35,11 +35,14 @@ const bought = await E(() => {
 ok(!bought.length, 'Ausbauten gekauft ' + bought.join(' '));
 await W(2500);
 // Gesamtmenge: Teile (+ Mods) in der Welt, in Automaten, in Händen und in versiegelten Kisten
+// Einzelteile zählen anteilig (ein Satz = 1 Bausatz), damit die Bilanz beim Montieren aufgeht
+await E(async () => { const D = await import('./js/data.js'); window.__u = k => k.startsWith('p:') ? 1 / D.partsOf(k.slice(2).split('.')[0]).length : 1; window.__NP = D.partsOf('kestrel').length; });
+const NP = await E(() => __NP), R3 = x => Math.round(x * 1000) / 1000;
 const UNITS = () => E(() => {
-  let n = 0; const add = (it) => { n += 1 + (it.mods?.length || 0); };
+  let n = 0; const add = (it) => { n += __u(it.key) + (it.mods?.length || 0); };
   for (const it of __cc.items.map.values()) if (it.state !== 'gone') add(it);
   for (const C of __cc.cases.all()) if (C.sealed) for (const c of C.contents) add(c);
-  return n + __cc.stations.chuteQueue.reduce((s, d) => s + 1 + (d.mods?.length || 0), 0);
+  return Math.round((n + __cc.stations.chuteQueue.reduce((s, d) => s + __u(d.key) + (d.mods?.length || 0), 0)) * 1000) / 1000;
 });
 
 await shot('a01-belt', { p: [-8, 3.6, -.5], t: [-11.5, .8, -5] });
@@ -63,19 +66,19 @@ const ord = await E(() => __cc.order({ 'k:kestrel': 2, 'w:vexp9': 2, 'a:a9': 4, 
 ok(ord.ok, 'bestellt: 12 Teile');
 // Bilanz laufend prüfen (alle 250 ms im Browser)
 await E(() => { window.__bal = { min: 1e9, max: -1e9 }; window.__balT = setInterval(() => {
-  let n = __cc.stations.chuteQueue.reduce((s, d) => s + 1 + (d.mods?.length || 0), 0);
-  for (const it of __cc.items.map.values()) if (it.state !== 'gone') n += 1 + it.mods.length;
+  let n = __cc.stations.chuteQueue.reduce((s, d) => s + __u(d.key) + (d.mods?.length || 0), 0);
+  for (const it of __cc.items.map.values()) if (it.state !== 'gone') n += __u(it.key) + it.mods.length;
   for (const C of __cc.cases.all()) if (C.sealed) for (const c of C.contents) n += 1 + c.mods.length;
   for (const o of __cc.eco.S.orders) for (const l of o.lines) n += l.qty;   // bestellt, noch unterwegs
-  window.__bal.min = Math.min(window.__bal.min, n); window.__bal.max = Math.max(window.__bal.max, n); }, 250); });
+  n = Math.round(n * 1000) / 1000; window.__bal.min = Math.min(window.__bal.min, n); window.__bal.max = Math.max(window.__bal.max, n); }, 250); });
 ok(await until(() => __cc.stations.chuteQueue.length > 0 || __cc.automation.stats.fed > 0, 30), 'Lieferung im Schacht');
 ok(await until(() => __cc.automation.belt.items.length >= 4, 30), 'Ware fällt einzeln aufs Band');
 await shot('b01-belt', { p: [-9.6, 2.6, -.6], t: [-12, .8, -4] });
 ok(await until(() => __cc.automation.flights.length > 0, 30), 'Sortierer schickt Drohne');
 await shot('b02-sorter', { p: [-8.2, 2.7, -4.2], t: [-10.6, 1.2, -6.8] });
-ok(await until(() => __cc.automation.stats.fed === 12 && !__cc.automation.belt.items.length && !__cc.automation.sorter.cur, 90), 'Band leer, alle 12 Teile sortiert');
+ok(await until(n => __cc.automation.stats.fed === 10 + 2 * n && !__cc.automation.belt.items.length && !__cc.automation.sorter.cur, 90, NP), `Band leer, alle ${10 + 2 * NP} Teile sortiert (Bausätze als Einzelteile)`);
 const st1 = await E(() => ({ ...__cc.automation.stats }));
-ok(st1.slot === 10 && st1.asm === 2 && st1.pile === 0, `Sortierer: ${st1.slot} ins Fach, ${st1.asm} in den Automaten, ${st1.pile} Haufen`);
+ok(st1.slot === 10 && st1.asm === 2 * NP && st1.pile === 0, `Sortierer: ${st1.slot} ins Fach, ${st1.asm} in den Automaten, ${st1.pile} Haufen`);
 await shot('b03-drone', { p: [-4, 3.2, -8.2], t: [-7, 1.2, -9.8] });
 
 // ---------- 2. Montageautomat → Mod-Roboter ----------
@@ -132,7 +135,7 @@ ok(await until(() => __cc.automation.stats.accepted >= 1, 30), 'Auftrag automati
 ok(await until(() => __cc.automation.pbs.some(p => p.warn && p.lamp.material.userData.c !== 0x2bd65a), 20), 'fehlende Ware: Packroboter stockt sichtbar – ' + await E(() => __cc.automation.pbs.map(p => p.warn).filter(Boolean).join(' / ')));
 await shot('e00-stall', { p: [10.2, 2.4, 1.2], t: [13, 1, 3] });
 // ---------- 6. Last: 60 Teile auf einmal (Stau am Sortierer), Rechenzeit der Automatik je Bild ----------
-await E(() => { const A = __cc.automation; A.speed = 1; window.__au = []; const f = A.update.bind(A); A.update = dt => { const t = performance.now(); f(dt); window.__au.push(performance.now() - t); }; __cc.order({ 'a:a9': 60 }); });
+await E(() => { const A = __cc.automation; A.speed = 1; window.__au = []; const f = A.update.bind(A); A.update = dt => { const t = performance.now(); f(dt); window.__au.push(performance.now() - t); }; __cc.eco.S.bigNext = 'chute'; __cc.order({ 'a:a9': 60 }); });   // Großlieferung als Sammellieferung durch den Schacht (Band)
 ok(await until(() => __cc.automation.belt.items.length >= 8, 90), 'Stau auf dem Band: ' + await E(() => __cc.automation.belt.items.length) + ' Teile');
 await W(4000); await shot('e01-jam', { p: [-9.4, 2.4, -.8], t: [-11.8, .8, -4.4] });
 const au = await E(() => { const a = window.__au.slice(-400).sort((x, y) => x - y); return { avg: a.reduce((s, x) => s + x, 0) / a.length, p95: a[Math.floor(a.length * .95)], n: a.length }; });
@@ -140,7 +143,7 @@ ok(au.avg < 1.5 && au.p95 < 4, `Automatik je Bild: Ø ${au.avg.toFixed(2)} ms, 9
 await E(() => { __cc.settings.quality = 'medium'; __cc.applySettings(); }); await W(2500);
 const fpsM = await E(() => __cc.fps); ok(fpsM > 40, 'fps (Qualität mittel, volle Halle, Band in Betrieb): ' + Math.round(fpsM));
 await E(() => { __cc.automation.speed = 4; });
-ok(await until(() => __cc.automation.idle() && __cc.automation.stats.fed >= 12 + 6 + 60, 180), 'alles einsortiert');
+ok(await until(n => __cc.automation.idle() && __cc.automation.stats.fed >= 10 + 2 * n + 6 + 60, 180, NP), 'alles einsortiert');
 ok(await UNITS() === U1 + 7 + 60, 'Mengenbilanz am Ende: ' + await UNITS() + ' (soll ' + (U1 + 67) + ')');
 const pr = await E(() => { const ia = __cc.interact, o = ia.tStation, A = __cc.automation, out = {};
   for (const [n, st] of [['server', A.server.st], ['assembler', A.asm.st], ['modbot', A.mb.st], ['belt', A.belt.st]]) { ia.tStation = () => st; const P = { title: '', sub: '', keys: [] }; A._prompt(ia, P); out[n] = P.title + ' · ' + P.sub; }

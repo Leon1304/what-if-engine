@@ -16,7 +16,7 @@ const page = await (await browser.newContext({ viewport: { width: 1280, height: 
 page.on('console', m => { if (m.type() === 'error' && !/fonts\.g|favicon|status of 404/.test(m.text())) { console.log('  console error: ' + m.text()); fails++; } });
 page.on('pageerror', e => { console.log('  PAGE ERROR: ' + e.message + '\n' + (e.stack || '').split('\n').slice(0, 5).join('\n')); fails++; });
 const W = (ms = 400) => page.waitForTimeout(ms), E = (f, a) => page.evaluate(f, a);
-const until = async (f, ms, what) => { try { await page.waitForFunction(f, null, { timeout: ms, polling: 100 }); return true; } catch (e) { ok(false, 'Zeitüberschreitung: ' + what); console.log('  ' + JSON.stringify(await E(() => __cc.staff.info()))); return false; } };
+const until = async (f, ms, what, arg = null) => { try { await page.waitForFunction(f, arg, { timeout: ms, polling: 100 }); return true; } catch (e) { ok(false, 'Zeitüberschreitung: ' + what); console.log('  ' + JSON.stringify(await E(() => __cc.staff.info()))); return false; } };
 // Bild einer Figur: Spiel anhalten, Kamera seitlich vor die Figur
 const shotOf = async (name, sel, ang = .75) => {
   const r = await E(([sel, ang]) => {
@@ -49,11 +49,13 @@ await E(() => {
   };
   // Grundeinheiten: Bausatz und Waffe zählen als dieselbe Waffe, angebaute Mods als Mod
   window.__bal = () => {
-    const u = {}, add = (k, n = 1) => { u[k] = (u[k] || 0) + n; }, unit = (key, mods) => { const [t, id] = key.split(':'); add(t === 'k' || t === 'w' ? 'W:' + id : key); for (const m of mods || []) add('m:' + m); };
+    const u = {}, add = (k, n = 1) => { u[k] = (u[k] || 0) + n; }, unit = (key, mods) => { const [t, id] = key.split(':'); if (t === 'p') { const wid = id.split('.')[0]; add('W:' + wid, 1 / window.__NP[wid]); } else add(t === 'k' || t === 'w' ? 'W:' + id : key); for (const m of mods || []) add('m:' + m); };   // Einzelteile anteilig
+    for (const b of __cc.stations.benches) if (b.parts) add('W:' + b.parts.wid, b.parts.have.length / window.__NP[b.parts.wid]);
     for (const it of __cc.items.map.values()) if (it.state !== 'gone') unit(it.key, it.mods);
     for (const C of __cc.cases.all()) if (C.sealed) for (const c of C.contents) unit(c.key, c.mods);
     for (const b of __cc.stations.benches) if (b.asm) add('W:' + b.asm.wid);
     for (const q of __cc.stations.chuteQueue) unit(q.key, q.mods);
+    for (const k in u) u[k] = Math.round(u[k] * 1000) / 1000;   // Einzelteile: 7 × 1/7 = 1
     return u;
   };
 });
@@ -61,12 +63,14 @@ ok((await E(() => window.__hire)).every(Boolean), 'alle 4 Rollen eingestellt');
 await W(500);
 ok(await E(() => __cc.staff.workers.length === 4 && __cc.staff.workers.every(w => w.model)), 'vier Figuren aus staff.glb: ' + (await E(() => __cc.staff.workers.map(w => w.name + '/' + w.role).join(', '))));
 ok(await E(() => __cc.staff.nav.nodes.filter(n => n.ok).length > 10), 'Laufwege-Netz: ' + (await E(() => __cc.staff.nav.nodes.filter(n => n.ok).length + ' Knoten')));
-await E(() => { __cc.zones.labelSlot('rack_1:slot_1_1', 'k:kestrel'); __cc.zones.labelSlot('rack_2:slot_1_0', 'a:a9'); });
+await E(async () => { const D = await import('./js/data.js'); window.__NP = Object.fromEntries(Object.keys(D.WEAPONS).map(w => [w, D.partsOf(w).length])); });
+const NPK = await E(() => __NP.kestrel);
+await E(() => { __cc.zones.labelSlot('rack_1:slot_1_1', 'p:kestrel'); __cc.zones.labelSlot('rack_2:slot_1_0', 'a:a9'); });
 const EXP = { 'W:kestrel': 2, 'W:vexp9': 2, 'a:a9': 3, 'a:a762': 2, 'm:reddot': 2 };
 const ord = await E(() => __cc.order({ 'k:kestrel': 2, 'w:vexp9': 2, 'a:a9': 3, 'a:a762': 2, 'm:reddot': 2 }));
 ok(ord.ok, 'bestellt');
 await E(() => { __cc.timeScale = 4; });
-await until(() => __cc.stations.chuteQueue.length === 11, 30000, 'Lieferung');
+await until(n => __cc.stations.chuteQueue.length === 9 + 2 * n, 30000, 'Lieferung', NPK);
 await E(() => __cc.stations.releaseChute());
 const balOk = async label => { const b = await E(() => window.__bal()); const good = Object.keys(EXP).every(k => b[k] === EXP[k]) && Object.keys(b).every(k => EXP[k]); return ok(good, 'Mengenbilanz ' + label + ': ' + JSON.stringify(b)); };
 // Bilder unterwegs

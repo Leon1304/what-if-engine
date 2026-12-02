@@ -43,7 +43,8 @@ if (nav) ok(nav.bad === 0 && nav.path, 'Laufwege frei, Weg Spawn → Pult: ' + J
 // ---------- Lieferung ohne Band ----------
 await E(() => { const o = __cc.eco.offers()[0]; __cc.acceptOffer(o.id); __cc.order({ 'k:kestrel': 2, 'w:vexp9': 2, 'a:a9': 3, 'm:reddot': 2 }); });
 await E(() => { for (let i = 0; i < 240; i++) __cc.eco.update(.05).forEach(ev => ev.type === 'delivery' && __cc.stations.queueDelivery(ev.order)); });
-const n0 = await E(() => __cc.stations.chuteQueue.length); ok(n0 === 9, 'Lieferung wartet im Schacht: ' + n0);
+const N9 = await E(async () => 2 * (await import('./js/data.js')).partsOf('kestrel').length + 7);   // Bausätze kommen als Einzelteile
+const n0 = await E(() => __cc.stations.chuteQueue.length); ok(n0 === N9, 'Lieferung wartet im Schacht: ' + n0);
 await E(() => __stand());
 const blink = await E(async () => { const seen = new Set(); for (let i = 0; i < 16; i++) { seen.add(__cc.stations.panelState().lamp.g); await new Promise(r => setTimeout(r, 70)); } return [...seen]; });
 ok(blink.includes(1) && blink.includes(0) && (await E(() => __cc.stations.panelState().lamp.y)) === 0, 'Lampe blinkt grün: ' + blink);
@@ -61,7 +62,7 @@ ok(tDrop != null && tDrop >= tDown - 40, `Schacht öffnet, wenn der Hebel unten 
 ok(lever[lever.length - 1][1] < maxF, 'Hebel federt zurück (f ' + lever[lever.length - 1][1] + ')');
 ok(await until(() => __cc.stations.chuteQueue.length === 0 && !__cc.stations.dropping, 6), 'Schacht leer');
 await W(1500);
-const free1 = await E(() => __cc.items.byState('free').length); ok(free1 - free0 === 9, `Ware gefallen: ${free1 - free0}`);
+const free1 = await E(() => __cc.items.byState('free').length); ok(free1 - free0 === N9, `Ware gefallen: ${free1 - free0}`);
 const ps = await E(() => __cc.stations.panelState()); ok(ps.lamp.g === 0 && ps.lamp.y === 0 && ps.lever === 0 && !ps.busy, 'danach: Lampe aus, Hebel oben ' + JSON.stringify(ps));
 await E(() => __stand('pile')); await W(400); await shot('04-blick-haufen');
 ok(await E(() => __ev.includes('lever') && __ev.includes('delivered')), 'Ereignisse lever + delivered (Tutorial)');

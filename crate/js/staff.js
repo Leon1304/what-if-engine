@@ -560,9 +560,18 @@ export class Staff {
     };
     for (const s of this.app.zones.slots()) { const its = this.app.zones.itemsIn(s); if (!b.parts) for (const it of its) if (it.key.startsWith('k:') && free(it)) consider([it], s, it.key.slice(2)); sets(its, s); }
     if (!best) { const pad = this._padItems(w); if (!b.parts) for (const it of pad) if (it.key.startsWith('k:')) consider([it], null, it.key.slice(2)); sets(pad, null); }
+    if (!best) {   // Satz über mehrere Fächer/Abladeplatz verteilt (ein Fach fasst nicht alle Teile) → Fach für Fach einsammeln
+      const all = [], where = new Map();
+      for (const s of this.app.zones.slots()) for (const it of this.app.zones.itemsIn(s)) if (it.key.startsWith('p:') && free(it)) { all.push(it); where.set(it, s); }
+      for (const it of this._padItems(w)) if (it.key.startsWith('p:')) { all.push(it); where.set(it, null); }
+      let its = null;
+      if (b.parts) { const got = partsOf(b.parts.wid).filter(x => !b.parts.have.includes(x)).map(x => all.find(it => it.key === partKey(b.parts.wid, x))); if (got.every(Boolean)) its = got; }
+      else { const set = partSets(all)[0]; if (set) its = set.items; }
+      if (its) best = { its, s: null, where, sc: 0 };
+    }
     if (!best) return null;
     this._res('b' + b.idx, w); for (const it of best.its) this._res('i' + it.id, w);
-    return { kind: 'build', gen: this._jobBench(w, b, { its: best.its, it: best.its[0], slot: best.s, kit: true }) };
+    return { kind: 'build', gen: this._jobBench(w, b, { its: best.its, it: best.its[0], slot: best.s, where: best.where, kit: true }) };
   }
   _benchStand(b) { return this.nav.approach(b.st.obj.position, _v.set(0, 0, 1).applyQuaternion(b.st.obj.quaternion).clone(), .62, 2.2); }
   *_jobBench(w, b, src) {
@@ -570,7 +579,10 @@ export class Staff {
     const stand = this._benchStand(b); if (!stand) return;
     if (src) {                                   // Bausatz/Waffe holen
       w.task = src.kit ? 'fetch' : 'mod'; w.taskArg = itemName(this.app.t, src.it.key.startsWith('p:') ? { key: 'p:' + src.it.key.slice(2).split('.')[0], mods: [] } : src.it);
-      yield* this._collect(w, src.its || [src.it], src.slot);
+      if (src.where) {   // Teile aus mehreren Fächern: je Fach einmal hinstellen
+        const groups = new Map(); for (const it of src.its) { const sl = src.where.get(it) ?? null; (groups.get(sl) || groups.set(sl, []).get(sl)).push(it); }
+        for (const [sl, list] of groups) yield* this._collect(w, list, sl);
+      } else yield* this._collect(w, src.its || [src.it], src.slot);
       if (!w.carry.length) return;
       if (!(yield* this._go(w, stand, { face: vise(), ok: () => !b.asm && (src.it.key.startsWith('p:') || !b.mounted) }))) return;
       const it = w.carry[0];

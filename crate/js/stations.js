@@ -305,6 +305,7 @@ export class Stations {
     const fl = this.chute?.parts?.flap; if (fl) fl.quaternion.copy(fl.userData.rest).multiply(_q.setFromAxisAngle(X, -this.flap * 1.2));
     const hold = this.app.automation?.belt && !this.chuteAuto && !this.dropping;   // Pult auf „Hand“: Ware wartet im Schacht wie ohne Band
     if (!hold && this.app.automation?.feedChute?.(dt)) return;   // Förderband: Ware fällt einzeln auf den Bandanfang (automation.js)
+    this._chuteRescue(dt);
     if (!this.dropping) return;
     this.dropT += dt;
     const drop = this.app.world.markWorld(this.chute, 'm_drop');
@@ -314,10 +315,22 @@ export class Stations {
       const p = drop.p.clone().add(new THREE.Vector3((Math.random() - .5) * sp, -.25, (Math.random() - .5) * sp));
       const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.random() * 6, Math.random() * 6, Math.random() * 6));
       this.app.items.free(it, p, q, { lin: { x: (Math.random() - .5) * .8, y: -2.5, z: (Math.random() - .5) * .8 }, ang: { x: (Math.random() - .5) * 8, y: (Math.random() - .5) * 8, z: (Math.random() - .5) * 8 } });
-      this.app.fx?.watchImpact?.(it, 1.1);   // Atmosphäre (fx.js): Staubwolke, wenn die Ware auf den Haufen schlägt
+      this.app.fx?.watchImpact?.(it, 1.1); it.chuteT = this.app.time;   // Atmosphäre (fx.js): Staubwolke, wenn die Ware auf den Haufen schlägt; Zeit für _chuteRescue
       this.app.audio?.play('rattle', { vol: .5 });
     }
     if (!this.chuteQueue.length) { this.dropping = false; this.app.events?.('delivered'); }
+  }
+  // Ware, die beim Herausfallen oben am Schacht liegen bleibt (lange dünne Teile verkeilen sich auf Gehäuse/Rahmen) → auf die Abladefläche
+  _chuteRescue(dt) {
+    if ((this.rescueT = (this.rescueT || 0) + dt) < 1) return; this.rescueT = 0;
+    const pad = this.app.world.spots.spot_pad, drop = this.chute && this.app.world.markWorld(this.chute, 'm_drop'); if (!pad || !drop) return;
+    for (const it of this.app.items.map.values()) {
+      if (it.state !== 'free' || !it.body || !(this.app.time - (it.chuteT ?? -1e9) < 30)) continue;   // nur frisch gefallene Ware
+      const p = it.pose.p; if (p.y < 1.6 || Math.hypot(p.x - drop.p.x, p.z - drop.p.z) > 4) continue;
+      const v = it.body.linvel(); if (Math.hypot(v.x, v.y, v.z) > .05) continue;
+      const to = pad.p.clone().add(new THREE.Vector3((Math.random() - .5) * 1.2, 1.0, (Math.random() - .5) * 1.2));
+      this.app.items.free(it, to, it.pose.q.clone()); this.app.events?.('itemRescued', { key: it.key });
+    }
   }
   // ---------- Schaltpult am Schacht (p_chute_panel, Teile lever + lamp) ----------
   _placePanel() {
