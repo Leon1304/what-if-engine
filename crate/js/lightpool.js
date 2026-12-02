@@ -1,0 +1,87 @@
+// Feste Zahl Punktlichter je Bild (Leon 02.12.2026: „wenn alles freigeschaltet ist, laggt das Spiel unnormal“).
+// three.js baut jeden Shader für eine bestimmte Lichterzahl. Labor/Laden schalten ihre Lampen in der Nähe an und aus, Laptop, Blaulicht
+// und Rundumleuchte ebenso – jede neue Zahl ließ alle ~120 Shader neu übersetzen (je 50–250 ms → Ruckler beim Herumlaufen).
+// Hier wird nur um jedes Szenen-Rendern herum (post.render, Spiegel-Würfel, Vorübersetzen) eingegriffen:
+//   apply(cam)  – von allen gewollten Punktlichtern (sichtbar, Stärke > 0) die N wichtigsten zeigen (nah zur Kamera, mit Reichweite),
+//                 alle übrigen kurz ausblenden, fehlende Plätze mit unsichtbaren Platzhaltern (Stärke 0) auffüllen → immer genau N
+//   restore()   – alles wie vorher (Module sehen ihre eigenen visible/intensity-Werte unverändert)
+// N je Qualität (POOL): weniger Lichter je Pixel = auch schneller; weit entfernte Lampen fallen kaum auf (Reichweite 7–18 m).
+// Schnittstelle: app.lightPool.apply(cam) / restore() / wrap(fn, cam) · warm() übersetzt alle Shader der Szene vorab (nach Laden/Ausbau)
+import * as THREE from 'three';
+
+// Zahl je Qualität: fest, damit three.js nie neu übersetzt (am M4 mit allen Ausbauten: 18 Lichter ≈ 8 Lichter, Bild+GPU ~4 ms)
+export const POOL = { low: 10, mid: 14, high: 18 };
+const FADE = .45;   // s, Licht weich ein-/ausblenden, wenn es in die nächsten N kommt/herausfällt
+const SMALL = .3;   // Radius (m), darunter kein Sonnenschatten
+const _p = new THREE.Vector3(), _q = new THREE.Vector3();
+
+export class LightPool {
+  constructor(app) {
+    this.app = app; this.list = []; this.age = 1e9; this.saved = []; this.scaled = []; this.w = new Map(); this.on = false; this.sel = new Set();
+    this.pads = []; this.root = new THREE.Group(); this.root.name = 'lightpool'; app.scene.add(this.root);
+  }
+  get n() { return POOL[this.app.settings?.quality] || POOL.high; }
+  _pad(i) {   // Platzhalter: Stärke 0, weit weg, kleine Reichweite – zählt für three.js, leuchtet nicht
+    while (this.pads.length <= i) { const L = new THREE.PointLight('#000000', 0, .01, 2); L.position.set(0, -500, 0); L.visible = false; L.userData.pad = true; this.root.add(L); this.pads.push(L); }
+    return this.pads[i];
+  }
+  _visible(o) { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; }
+  _refresh() {
+    const cam = this.app.camera;
+    this.list = []; this.app.scene.traverse(o => { if (o.isPointLight && !o.userData.pad) this.list.push(o); else if (o.isMesh && o.castShadow && !o.userData.shTrim) this._trim(o, cam); }); this.age = 0;
+  }
+  // kleine Teile (< 0,3 m) werfen keinen Sonnenschatten: die Schattenkarte deckt das ganze Gelände (~100 × 70 m) ab, ihr Schatten wäre ein
+  // Bruchteil eines Texels – sparte aber ~40 % der Zeichenaufrufe im Schatten-Durchlauf. Ausgenommen: Ware/Sammelobjekte (InstancedMesh), Hände, Figuren (Skinned)
+  _trim(o, cam) {
+    o.userData.shTrim = 1;
+    if (o.isInstancedMesh || o.isSkinnedMesh) return;
+    for (let x = o.parent; x; x = x.parent) if (x === cam) return;
+    const g = o.geometry; if (!g) return; g.boundingSphere || g.computeBoundingSphere();
+    if (g.boundingSphere && o.matrixWorld.getMaxScaleOnAxis() * g.boundingSphere.radius < SMALL) o.castShadow = false;
+  }
+  apply(cam = this.app.camera) {
+    if (this.on) return; this.on = true;
+    if (++this.age > 30) this._refresh();
+    const main = cam === this.app.camera, now = performance.now(), dt = main ? Math.min(.1, (now - (this.tLast || now)) / 1000) : 0; if (main) this.tLast = now;
+    const c = cam.getWorldPosition(_p), cand = [], N = this.n, sv = this.saved, sc = this.scaled; sv.length = 0; sc.length = 0;
+    for (const L of this.list) {
+      if (!L.parent || !this._visible(L)) continue;
+      if (L.intensity <= 0) { sv.push(L); L.visible = false; continue; }   // aus, zählt aber sonst mit
+      const d = L.getWorldPosition(_q).distanceTo(c) - (L.distance > 0 ? L.distance * .6 : 1e3) - (this.sel.has(L) ? 1.5 : 0) - (L.userData.poolBoost || 0);
+      cand.push([d, L]);
+    }
+    cand.sort((a, b) => a[0] - b[0]);
+    let show;
+    if (main) {   // Hauptbild: N−1 Plätze für die wichtigsten, einer für ein ausblendendes Licht; Wechsel weich (FADE s), neu angeschaltete sofort
+      const W = this.w, want = new Set(cand.slice(0, Math.max(1, N - 1)).map(x => x[1]));
+      for (const [, L] of cand) { const w = W.has(L) ? W.get(L) : want.has(L) ? 1 : 0; W.set(L, want.has(L) ? Math.min(1, w + dt / FADE) : Math.max(0, w - dt / FADE)); }
+      const out = cand.filter(([, L]) => !want.has(L) && W.get(L) > 0).sort((a, b) => W.get(b[1]) - W.get(a[1])).map(x => x[1]);
+      show = [...want, ...out].slice(0, N);
+      if (this.age === 0) for (const L of W.keys()) if (!L.parent) W.delete(L);
+    } else show = cand.slice(0, N).map(x => x[1]);   // Spiegel-Würfel u. a.: einfach die nächsten
+    this.sel = new Set(show);
+    for (const [, L] of cand) {
+      if (!this.sel.has(L)) { sv.push(L); L.visible = false; continue; }
+      const w = main ? this.w.get(L) : 1; if (w < 1) { sc.push([L, L.intensity]); L.intensity *= Math.max(w, 1e-4); }
+    }
+    for (let i = 0; i < Math.max(N, this.pads.length); i++) { const P = this._pad(i); P.visible = i < N - this.sel.size; }
+  }
+  restore() {
+    if (!this.on) return; this.on = false;
+    for (const [L, v] of this.scaled) L.intensity = v; this.scaled.length = 0;
+    for (const L of this.saved) L.visible = true; this.saved.length = 0;
+    for (const P of this.pads) P.visible = false;   // Platzhalter nur beim Rendern
+  }
+  wrap(fn, cam) { this.apply(cam); try { return fn(); } finally { this.restore(); } }
+  // alle Shader der Szene im Hintergrund übersetzen (mit derselben Lichterzahl wie beim Rendern) – danach ruckelt der erste Blick auf Neues nicht
+  warm() {   // gesammelt (mehrere Anstöße kurz hintereinander = ein Durchgang); compile() startet die Übersetzung, der Treiber arbeitet parallel (KHR_parallel_shader_compile)
+    clearTimeout(this.warmT); this.warmT = setTimeout(() => this._warm(), 120);
+  }
+  _warm() {
+    const R = this.app.renderer; if (!R?.compile) return;
+    this.age = 1e9;
+    // mit dem Ziel, in das wirklich gerendert wird (Nachbearbeitung: Halbfloat-Puffer → andere Shader-Variante als direkt auf den Bildschirm)
+    const prev = R.getRenderTarget(), rt = this.app.post?.composer?.readBuffer || null;
+    try { R.setRenderTarget(rt); this.wrap(() => R.compile(this.app.scene, this.app.camera)); } catch (e) { /* Vorübersetzen ist nur Komfort */ } finally { R.setRenderTarget(prev); }
+  }
+}

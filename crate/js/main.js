@@ -25,6 +25,8 @@ import { Staff } from './staff.js';
 import { Tote } from './tote.js';
 import { Icons } from './icons.js';
 import { Post, GFX_DEF } from './post.js';
+import { LightPool } from './lightpool.js';
+import { Batch } from './batch.js';
 import { Light } from './light.js';
 import { GI } from './gi.js';
 import { Life } from './life.js';
@@ -46,7 +48,9 @@ const app = window.__cc = { t, setLang, getLang, paused: true, time: 0, listener
 //   name · init(app) · refresh() (nach Kauf/Laden: aufstellen) · update(dt) · save() → JSON · load(d) · clear() (vor neuem Spiel/Laden)
 // Interaktions-Haken: app.hooks.push({ primary(ia), secondary(ia), use(ia), key(code, ia), prompt(ia, P), block(ia) }) – Rückgabe true = erledigt
 app.use = m => { app.modules.push(m); m.init?.(app); return m; };
-app.refresh = () => { app.stations.refresh(); for (const m of app.modules) m.refresh?.(); };
+app.refresh = () => { app.stations.refresh(); for (const m of app.modules) m.refresh?.(); app.warmShaders?.(); };
+// alle Shader im Hintergrund vorübersetzen (nach Laden/Ausbau/Qualität; nachgeladene Modelle kommen etwas später → zweiter Durchgang)
+app.warmShaders = () => { if (!app.lightPool) return; app.lightPool.warm(); clearTimeout(app._warmT); app._warmT = setTimeout(() => app.lightPool.warm(), 2500); };
 app.settings = Object.assign({ sens: 1, vol: .8, music: .4, quality: 'high', fov: 72 }, SAVE.loadSettings());
 // Grafik-Schalter (post, rays, life, intro, camBob, dayCycle): eigene Wahl, sonst Standard der Qualitätsstufe
 app.gfx = k => app.settings[k] ?? GFX_DEF[app.settings.quality]?.[k] ?? true;
@@ -69,6 +73,7 @@ app.applySettings = () => {
   if (app.world?.sun) { const s = app.settings.quality === 'high' ? 4096 : 2048; if (app.world.sun.shadow.mapSize.x !== s) { app.world.sun.shadow.mapSize.set(s, s); app.world.sun.shadow.map?.dispose(); app.world.sun.shadow.map = null; } }
   app.audio?.setVolume(app.settings.vol, app.settings.music);
   app.post.setup(); for (const m of app.modules) m.applySettings?.(); SAVE.saveSettings(app.settings);
+  app.warmShaders?.();   // Qualität ändert die Lichterzahl (lightpool POOL) → Shader gleich mit übersetzen
 };
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); app.post.setSize(innerWidth, innerHeight); });
 
@@ -173,6 +178,7 @@ async function boot() {
   app.phys = new Physics(); await app.phys.init(); bar(.2);
   await A.loadAll(p => bar(.2 + p * .6));
   app.world = new World(renderer, scene, app.phys); app.world.build(); bar(.85);
+  app.lightPool = new LightPool(app);   // feste Zahl Punktlichter je Bild (vor allen Modulen mit eigenen Lampen)
   app.items = new Items(scene, app.phys); app.cases = new Cases(app); app.stations = new Stations(app); app.fx = new FX(scene, app);
   app.phys.makePlayer(app.world.spawnPose().p);
   app.player = new Player(camera, app.phys, canvas); app.player.onStep = v => app.audio?.play('step', { vol: v });
@@ -188,6 +194,7 @@ async function boot() {
   app.outdoor = app.use(new Outdoor());   // Tauben im Hof, Straßenverkehr, Passanten, Wind
   app.coop = app.use(new Coop());   // Koop: Raum mit Code, Mitspieler-Figuren (Gast: Welt vom Host, speichert nie)
   app.secret = app.use(new Secret());   // versteckter Knopf hinter dem Büro-Schreibtisch (vor laptop3d: das setzt zuletzt die Kamera)
+  app.batch = app.use(new Batch());   // ruhende Teile je Material/Zelle bündeln (weniger Zeichenaufrufe)
   app.laptop3d = app.use(new Laptop3D()); app.clipboard = app.use(new Clipboard());   // Laptop auf dem Büro-Bildschirm (zuletzt: setzt die Kamera), Auftrags-Klemmbrett
   app.eco = new Economy(); app.refresh();   // auch Module (Bauzäune, Anbauwand …) schon im Menü-Hintergrund
   const sp = app.world.spawnPose(); app.player.spawn(sp.p, sp.yaw);

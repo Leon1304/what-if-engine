@@ -199,6 +199,9 @@ export class Post {
       g.updatePdMaterial?.({ samples: 8, rings: 2, radius: 6 });
       // Punkte/Linien/Sprites anderer Module nicht in den AO-Normalen-Durchlauf
       g.overrideVisibility = function () { const c = this._visibilityCache; this.scene.traverse(o => { c.set(o, o.visible); if (o.isPoints || o.isLine || o.isSprite || o.userData.noAO) o.visible = false; }); };
+      // Normalen aus der Szenen-Tiefe statt eigenem Szenen-Durchlauf (spart ~2000 Zeichenaufrufe je Bild); Tiefe des aktuellen Lesepuffers
+      g.setGBuffer(C.readBuffer.depthTexture);
+      const gr = g.render.bind(g); g.render = (r, w, read, ...a) => { const d = read.depthTexture; if (d && g.depthTexture !== d) { g.depthTexture = d; g.gtaoMaterial.uniforms.tDepth.value = d; g.pdMaterial.uniforms.tDepth.value = d; } return gr(r, w, read, ...a); };
       C.addPass(g);
     }
     if (aa === 'taa') C.addPass(this.taa = new TAAPass(this, w, h));   // vor fx/Bloom: Partikel/Strahlen bleiben weich, Bloom sieht ruhige Kanten
@@ -227,6 +230,10 @@ export class Post {
     if (fx) { fx.U.uNear.value = camera.near; fx.U.uFar.value = camera.far; }
     // Schatten nur jedes zweite Bild neu (Sonne wandert langsam; spart einen ganzen Szenen-Durchlauf je zweitem Bild)
     const sm = R.shadowMap; if (sm.enabled) { sm.autoUpdate = false; if ((this.n = (this.n || 0) + 1) % 2 === 0 || this.q === 'low' || this.forceShadow) sm.needsUpdate = true; }
+    const LP = this.app.lightPool; LP?.apply(camera);   // immer gleich viele Punktlichter (lightpool.js): keine Shader-Neuübersetzung beim Herumlaufen
+    try { this._render(R, scene, camera, fx, dt); } finally { LP?.restore(); }
+  }
+  _render(R, scene, camera, fx, dt) {
     if (this.composer) {
       const u = this.final.mat.uniforms; u.uTime.value = this.t; u.uFade.value = this.fade;
       const T = this.taa; if (T) { const rt = this.composer.readBuffer; T.jitter(camera, rt.width, rt.height); }

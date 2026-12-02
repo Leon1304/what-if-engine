@@ -302,12 +302,13 @@ export class Surface {
     this.patched.add(m);
     const U = this.U, refl = REFL.has(m.name), polish = refl && m.name !== 'hall_plate';
     const prev = m.onBeforeCompile && m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile ? m.onBeforeCompile : null;
-    const defs = `#define SF_KIND ${k[0]}\n#define SF_AMP ${k[1].toFixed(2)}\n${polish ? '#define SF_POLISH\n' : ''}`;
+    const defs = `#define SF_KIND ${k[0]}\nuniform float uSfAmp;\n#define SF_AMP uSfAmp\n${polish ? '#define SF_POLISH\n' : ''}`;   // Stärke als Uniform je Material: gleiche Art = ein Shader (vorher je Stärke ein eigener → viele Programmwechsel)
+    const amp = { value: k[1] };
     m.onBeforeCompile = (sh, r) => {
       prev?.(sh, r);
       const fs = sh.fragmentShader, vs = sh.vertexShader;
       if (!fs.includes('#include <color_fragment>') || !fs.includes('#include <roughnessmap_fragment>') || !vs.includes('#include <worldpos_vertex>') || (refl && !fs.includes('#include <lights_fragment_end>'))) { console.warn('[surface] Shader-Anker fehlen:', m.name); return; }
-      Object.assign(sh.uniforms, { tSfN: U.tSfN, uSfK: U.uSfK, uSfPol: U.uSfPol });
+      Object.assign(sh.uniforms, { tSfN: U.tSfN, uSfK: U.uSfK, uSfPol: U.uSfPol, uSfAmp: amp });
       if (refl) Object.assign(sh.uniforms, { tSfR0: U.tSfR0, tSfR1: U.tSfR1, tSfR2: U.tSfR2, uSfMin: U.uSfMin, uSfMax: U.uSfMax, uSfC: U.uSfC, uSfRK: U.uSfRK });
       sh.vertexShader = 'varying vec3 vSfW; varying vec3 vSfN;\n' + vs.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
         { vec4 sw = vec4(transformed, 1.); vec3 sn = objectNormal;
@@ -322,7 +323,7 @@ export class Surface {
       sh.fragmentShader = f;
     };
     const pk = m.customProgramCacheKey.bind(m);
-    m.customProgramCacheKey = () => pk() + `|sf${k[0]}_${k[1]}${polish ? 'p' : ''}${refl ? 'r' : ''}`;
+    m.customProgramCacheKey = () => pk() + `|sf${k[0]}${polish ? 'p' : ''}${refl ? 'r' : ''}`;
     m.needsUpdate = true;
   }
 
@@ -351,7 +352,7 @@ export class Surface {
     P.cam.position.set(...ROOMS[J.room].c); P.cam.updateMatrixWorld(true);
     const prevT = R.getRenderTarget(), vis = a.camera.visible;
     a.camera.visible = false;   // Hände/Werkzeug an der Kamera nicht mitspiegeln
-    R.setRenderTarget(P.rt, J.face); R.render(a.scene, cams[J.face]);
+    R.setRenderTarget(P.rt, J.face); a.lightPool ? a.lightPool.wrap(() => R.render(a.scene, cams[J.face]), cams[J.face]) : R.render(a.scene, cams[J.face]);
     R.setRenderTarget(prevT); a.camera.visible = vis;
     if (++J.face >= 6) {
       P.out = this.pmrem.fromCubemap(P.rt.texture, P.out);

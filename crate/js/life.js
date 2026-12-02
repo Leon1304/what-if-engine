@@ -176,14 +176,18 @@ export class Life {
   }
   _findPerches() {
     const hall = this.app.world.hall; if (!hall) return;
-    const rc = new THREE.Raycaster(), out = [];
-    const tryAt = (x, z) => { rc.set(_v.set(x, 7.55, z), _v2.set(0, -1, 0)); rc.far = 3.6; const h = rc.intersectObject(hall, true)[0];
+    const rc = new THREE.Raycaster(), out = []; rc.layers.enableAll();   // auch gebündelte Originale (batch.js, Ebene 1)
+    // nur kleinere Hallenteile oben (Lampen, Binder): Strahl gegen das ganze Modell (~290k Dreiecke, ohne BVH) kostete ~40 ms je Strahl → Ruckeln nach dem Start
+    const hi = []; hall.updateMatrixWorld(true);
+    hall.traverse(o => { if (!o.isMesh) return; const g = o.geometry, nt = (g.index ? g.index.count : g.attributes.position.count) / 3, b = new THREE.Box3().setFromObject(o); if (nt < 8000 && b.max.y > 3.95) hi.push([o, b]); });
+    const tryAt = (x, z) => { rc.set(_v.set(x, 7.55, z), _v2.set(0, -1, 0)); rc.far = 3.6;
+      const h = rc.intersectObjects(hi.filter(([, b]) => x >= b.min.x && x <= b.max.x && z >= b.min.z && z <= b.max.z).map(e => e[0]), false)[0];
       if (!h || h.point.y < HALL.y0 || !h.face || Math.abs(h.face.normal.y) < .6) return;
       if (out.some(p => p.distanceTo(h.point) < .5)) return;
       out.push(h.point.clone().add(_v.set(0, .005, 0))); };
     // auf den Deckenleuchten (Tauben sitzen gern auf Lampen) und auf Bindern (Zufallspunkte); je Bild ein Raycast
     for (const [n, s] of Object.entries(this.app.world.spots)) if (/^light_(hall|racks|pack)/.test(n)) for (const dx of [-.5, .55]) this._pq.push(() => tryAt(s.p.x + dx, s.p.z + rr(-.05, .05)));
-    for (let i = 0; i < 24; i++) this._pq.push(() => tryAt(rr(-14.5, 14.5), rr(-10, 10)));
+    for (let i = 0; i < 12; i++) this._pq.push(() => tryAt(rr(-14.5, 14.5), rr(-10, 10)));
     this._pq.push(() => {
     this.perches = out.map(p => ({ p, used: false }));
     for (const b of this.birds) { const f = this.perches.filter(q => !q.used); if (!f.length) break; const q = f[Math.floor(R() * f.length)]; q.used = true; b.perch = this.perches.indexOf(q); b.st = 'perch'; b.t = rr(5, 40); b.g.position.copy(q.p); b.g.visible = true; }
