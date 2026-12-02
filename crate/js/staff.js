@@ -447,10 +447,13 @@ export class Staff {
   // Lagerist: Haufen am Abladeplatz → Fach
   _padItems(w) {
     const pad = this.app.world.spots.spot_pad, r = +(pad?.ud?.r || 2.5) + .3, out = [];
+    // Großlieferung per Lieferwagen (bulk.js): Ware auf den Lieferpaletten im Hof räumt der Lagerist ebenfalls ein
+    const dels = (this.app.vehicles?.pallets || []).filter(P => P.del && P.body && !P.truck).map(P => P.obj.position);
+    const onDel = it => dels.some(q => Math.abs(it.pose.p.x - q.x) < .75 && Math.abs(it.pose.p.z - q.z) < .75 && it.pose.p.y < 2.2);
     for (const it of this.app.items.map.values()) {
       if (it.state !== 'free' || this._isRes('i' + it.id, w) || this.app.tote?.holds(it)) continue;   // Sammelkiste gehört dem Spieler
       const onPad = pad && Math.hypot(it.pose.p.x - pad.p.x, it.pose.p.z - pad.p.z) < r && it.pose.p.y < 1.2;
-      if ((onPad || this.loose.has(it.id)) && this._settled(it)) out.push(it);
+      if ((onPad || this.loose.has(it.id) || onDel(it)) && this._settled(it)) out.push(it);
     }
     return out;
   }

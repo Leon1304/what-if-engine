@@ -30,7 +30,7 @@ await E(() => {
   for (const s of A.eco.staff()) for (let i = s.n; i < s.max; i++) A.eco.hire(s.role);
   A.refresh();
   // Etiketten: gängige Ware je Fach
-  const kinds = ['a:a9', 'a:a762', 'a:a556', 'a:a12', 'a:a45', 'k:kestrel', 'k:hornet', 'w:vexp9', 'w:duke45', 'w:brute', 'm:reddot', 'm:supp_r', 'm:comp', 'm:light', 'w:kestrel', 'w:falcon', 'm:vgrip', 'm:laser'];
+  const kinds = ['a:a9', 'a:a762', 'a:a556', 'a:a12', 'a:a45', 'p:kestrel', 'p:hornet', 'w:vexp9', 'w:duke45', 'w:brute', 'm:reddot', 'm:supp_r', 'm:comp', 'm:light', 'w:kestrel', 'w:falcon', 'm:vgrip', 'm:laser'];
   A.zones.slots().forEach((s, i) => { if (i < kinds.length) A.zones.labelSlot(s.id, kinds[i]); });
   A.eco.setRule('autoDispatch', { on: true, wait: 20 });
   A.eco.setRule('reorder', { 'k:kestrel': 4, 'w:vexp9': 4, 'a:a9': 6, 'a:a762': 4, 'm:reddot': 4, 'a:a12': 4, 'w:brute': 2, 'k:hornet': 2 });
