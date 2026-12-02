@@ -16,11 +16,13 @@ const ROLES = {
   fitter:  { speed: 2.7, names: ['Jo', 'Kim'], col: 0x2f5fa8 },
   packer:  { speed: 3.0, names: ['Sam', 'Toni'], col: 0x8a8f96 },
   trucker: { speed: 3.0, names: ['Lou', 'Ben'], col: 0x5b4a3a },
+  chemist: { speed: 2.8, names: ['Nova', 'Rene'], col: 0xe8e6da },   // Laborant (Labor 2.0): arbeitet nur im Labor, Zutaten aus der Halle nur bei offener Geheimtür
 };
-const ROLE_KEY = { stocker: 'staff.role.stocker', fitter: 'staff.role.fitter', packer: 'staff.role.packer', trucker: 'staff.role.trucker' };
+const ROLE_KEY = { stocker: 'staff.role.stocker', fitter: 'staff.role.fitter', packer: 'staff.role.packer', trucker: 'staff.role.trucker', chemist: 'staff.role.chemist' };
 const TASK_KEY = {
   idle: 'staff.task.idle', strike: 'staff.task.strike', stock: 'staff.task.stock', build: 'staff.task.build', mod: 'staff.task.mod', store: 'staff.task.store',
   pack: 'staff.task.pack', seal: 'staff.task.seal', load: 'staff.task.load', dispatch: 'staff.task.dispatch', putaway: 'staff.task.putaway', noSlot: 'staff.task.noSlot', fetch: 'staff.task.fetch',
+  harvest: 'staff.task.harvest', water: 'staff.task.water', labFeed: 'staff.task.labFeed', labRun: 'staff.task.labRun', labPack: 'staff.task.labPack', labStore: 'staff.task.labStore',
 };
 const PARTS = ['hips', 'torso', 'head', 'arm_l', 'forearm_l', 'arm_r', 'forearm_r', 'leg_l', 'shin_l', 'leg_r', 'shin_r'];
 const CYCLE = 1.9, TURN = 8, CAP = 6, STEP_T = .6, UP = new THREE.Vector3(0, 1, 0);
@@ -434,6 +436,7 @@ export class Staff {
   }
   // ---------- Aufgaben ----------
   _plan(w) {
+    if (w.role === 'chemist') return this._planChemist(w);
     if (w.carry.length || w.case) return { kind: 'putaway', gen: this._jobPutAway(w) };
     const f = { stocker: this._planStocker, fitter: this._planFitter, packer: this._planPacker, trucker: this._planTrucker }[w.role];
     return f ? f.call(this, w) : null;
@@ -767,6 +770,140 @@ export class Staff {
     if (r.ok) { app.ui?.toast(app.t('staff.toast.dispatched', { name: w.name, n: T.i + 1 }), 'good'); app.events?.('dispatched', { staff: true }); }
   }
   // Pausenecke
+  // ---------- Laborant (Labor 2.0) ----------
+  // Reihenfolge: Getragenes einräumen → Ernten → Pflege (ohne Bewässerung) → Stationen beladen und laufen lassen (ohne Minispiel,
+  // feste Qualität, nie Prime) → abpacken (Taste halten) → lose Ware im Labor ins Laborregal. Quellen: lose Ware im Labor, Laborregale,
+  // offenes Versteck; Hallenregale nur bei offener Geheimtür.
+  _labOn() { const L = this.app.lab; return !!L?.avail?.(); }
+  _inLab(p) { return !!this.app.lab?.inner?.containsPoint(_v.set(p.x, Math.max(.2, p.y), p.z)); }
+  _labSlots() { return (this.app.zones?.xslots?.() || []).filter(s => !s.st.shop && /^lab_rack_/.test(s.st.spot.replace('spot_', ''))); }
+  _stStand(st, d = .75) { return this.nav.approach(st.obj.position, _w.set(0, 0, 1).applyQuaternion(st.obj.quaternion).clone(), d, 2.4); }
+  // freie Labor-Ware einer Art: lose im Labor (nicht im Fach, nicht im geschlossenen Versteck), in Laborregalen, Hallenregalen (Tür offen)
+  _labSources(match, w) {
+    const app = this.app, L = app.lab, Z = app.zones, out = [], inSlot = new Set();
+    for (const s of this._labSlots()) for (const it of Z.itemsIn(s)) { inSlot.add(it.id); if (match(it.key) && !this._isRes('i' + it.id, w)) out.push({ it, slot: s }); }
+    const stashOpen = L.byType('stash').some(st => st.S.open);
+    for (const it of app.items.map.values()) {
+      if (it.state !== 'free' || inSlot.has(it.id) || !match(it.key) || this._isRes('i' + it.id, w) || app.tote?.holds(it)) continue;
+      if (!this._inLab(it.pose.p) || (!stashOpen && L.inStash(it.pose.p)) || !this._settled(it)) continue;
+      out.push({ it, slot: null });
+    }
+    if (L.door.open) for (const s of Z.slots()) for (const it of Z.itemsIn(s)) if (match(it.key) && !this._isRes('i' + it.id, w)) out.push({ it, slot: s, far: true });
+    out.sort((a, b) => (a.far ? 1 : 0) - (b.far ? 1 : 0) || a.it.pose.p.distanceTo(w.pos) - b.it.pose.p.distanceTo(w.pos));
+    return out;
+  }
+  // Zutaten für alle fehlenden Schlüssel einer Station finden (null, wenn etwas fehlt)
+  _gather(st, need, w) {
+    const pick = [], used = new Set();
+    for (const [k, n] of Object.entries(need)) {
+      const match = k === 'b:*' ? (x => x.startsWith('b:')) : (x => x === k);
+      let src = this._labSources(match, w).filter(x => !used.has(x.it.id));
+      if (k === 'b:*' && src.length) { const kk = src[0].it.key; src = src.filter(x => x.it.key === kk); }   // eine Art Zwischenprodukt
+      if (src.length < n) return null;
+      for (const x of src.slice(0, n)) { pick.push(x); used.add(x.it.id); }
+    }
+    let hand = 0; for (const x of pick) hand += kindOf(x.it.key).hand;
+    return hand <= CAP + 2 ? pick : null;
+  }
+  _planChemist(w) {
+    const app = this.app, L = app.lab; if (!this._labOn()) return null;
+    if (w.carry.length) return { kind: 'labStore', gen: this._jobLabStore(w) };
+    const free = st => !this._isRes('s' + st.spot, w);
+    // 1) Ernte (Growbox braucht Platz auf dem Trockengestell)
+    for (const st of L.st) if ((st.type === 'growbox' || st.type === 'shroom') && st.S.phase === 'ready' && free(st)) {
+      if (st.type === 'growbox' && !L.byType('dryrack').some(d => d.S.batches.length < 4)) continue;
+      this._res('s' + st.spot, w); return { kind: 'harvest', gen: this._jobLabUse(w, st, 'harvest') };
+    }
+    // 2) Pflege (nur ohne Bewässerung – die macht das sonst selbst)
+    if (!app.eco.has('sprinkler')) { const now = app.eco.S.time; for (const st of L.st) if ((st.type === 'growbox' || st.type === 'shroom') && st.S.phase === 'grow' && free(st) && st.S.care.some(c => !c.hit && !c.auto && now >= c.at - 2 && now <= c.at + .07 * st.S.dur)) { this._res('s' + st.spot, w); return { kind: 'water', gen: this._jobLabWater(w, st) }; } }
+    // 3) Packtisch fertig beladen → halten
+    for (const st of L.byType('packtable')) if (L.ready(st) && free(st)) { this._res('s' + st.spot, w); return { kind: 'labPack', gen: this._jobLabPack(w, st) }; }
+    // 4) Stationen beladen (Extraktor vor Packtisch: Haze ist als Wachs mehr wert); Mischstation nur Neon Drops
+    const order = ['extractor', 'packtable', 'mixer', 'reactor', 'press', 'shroom', 'growbox'];
+    for (const type of order) for (const st of L.byType(type)) {
+      if (st.S.phase !== 'idle' || !free(st) || L.mini?.st === st) continue;
+      if (L.ready(st) && type !== 'packtable') { this._res('s' + st.spot, w); return { kind: 'labRun', gen: this._jobLabUse(w, st, 'run') }; }
+      let need = L.needs(st);
+      if (type === 'mixer') { const md = L.mode(st); if (!md || md.m !== 'main') continue; need = md.need; }
+      if (!Object.keys(need).length) continue;
+      const pick = this._gather(st, need, w); if (!pick) continue;
+      this._res('s' + st.spot, w); for (const x of pick) this._res('i' + x.it.id, w);
+      return { kind: 'labFeed', gen: this._jobLabFeed(w, st, pick) };
+    }
+    // 5) lose Ware/Zwischenprodukte im Labor einräumen
+    const loose = this._labSources(k => /^[bd]:/.test(k), w).filter(x => !x.slot && !x.far);
+    if (loose.length) { const take = []; let h = 0; for (const x of loose) { const hh = kindOf(x.it.key).hand; if (h + hh > CAP) break; h += hh; take.push(x); this._res('i' + x.it.id, w); } if (take.length) return { kind: 'labStore', gen: this._jobLabCollectStore(w, take) }; }
+    return null;
+  }
+  *_labTake(w, list) {   // [{it, slot}] einsammeln
+    let lastSlot = null;
+    for (const { it, slot } of list) {
+      if (!this._isFree(it)) { this._unres('i' + it.id); continue; }
+      const p0 = it.pose.p.clone(), ok = () => this._isFree(it) && it.pose.p.distanceTo(p0) < .5;
+      if (slot) { if (slot !== lastSlot) { const sp = this._slotStand(slot); if (!sp || !(yield* this._go(w, sp, { face: slot.p, ok }))) { this._unres('i' + it.id); continue; } lastSlot = slot; } }
+      else if (!(yield* this._go(w, p0, { stop: .55, face: p0, ok }))) { this._unres('i' + it.id); continue; }
+      yield* this._act(w, slot ? 'reach' : 'bend', .3, { h: it.pose.p.y + .1 });
+      if (!ok()) { this._unres('i' + it.id); continue; }
+      this._take(w, it); this._unres('i' + it.id);
+    }
+  }
+  *_jobLabFeed(w, st, pick) {
+    const L = this.app.lab; w.task = 'labFeed'; w.taskArg = this.app.t('lab.st.' + st.type);
+    yield* this._labTake(w, pick);
+    const sp = this._stStand(st); if (!sp || !(yield* this._go(w, sp, { face: st.obj.position }))) return;
+    for (const it of [...w.carry]) {
+      if (!L.accepts(st, it.key)) continue;
+      yield* this._act(w, 'reach', .3, { h: 1 });
+      this._fromCarry(w, it);
+      if (!L.insert(st, it)) { w.carry.push(it); this._carryView(w); }
+    }
+    if (L.ready(st)) {
+      if (st.type === 'packtable') yield* this._holdPack(w, st);
+      else { yield* this._act(w, 'reach', .4, { h: 1.1 }); L.autoRun(st); }
+    }
+  }
+  *_jobLabUse(w, st, what) {
+    const L = this.app.lab; w.task = what === 'harvest' ? 'harvest' : 'labRun'; w.taskArg = this.app.t('lab.st.' + st.type);
+    const sp = this._stStand(st); if (!sp || !(yield* this._go(w, sp, { face: st.obj.position }))) return;
+    yield* this._act(w, what === 'harvest' ? 'bend' : 'reach', what === 'harvest' ? 1.2 : .5, { h: what === 'harvest' ? .5 : 1.1 });
+    if (what === 'harvest') { if (st.S.phase === 'ready') L.harvest(st); }
+    else if (L.ready(st)) L.autoRun(st);
+  }
+  *_jobLabWater(w, st) {
+    const L = this.app.lab; w.task = 'water'; w.taskArg = this.app.t('lab.st.' + st.type);
+    const sp = this._stStand(st); if (!sp || !(yield* this._go(w, sp, { face: st.obj.position }))) return;
+    for (let i = 0; i < 40 && st.S.phase === 'grow'; i++) {   // aufs Fenster warten (bis ~4 s)
+      const r = L.water(st); if (r.ok) { yield* this._act(w, 'bend', .7, { h: .6 }); return; }
+      yield* this._act(w, 'coffee', .1);
+    }
+  }
+  *_jobLabPack(w, st) { w.task = 'labPack'; w.taskArg = ''; const sp = this._stStand(st); if (!sp || !(yield* this._go(w, sp, { face: st.obj.position }))) return; yield* this._holdPack(w, st); }
+  *_holdPack(w, st) {
+    const L = this.app.lab; w.task = 'labPack';
+    L.hold(true, st);
+    try { for (let i = 0; i < 600 && L.ready(st); i++) yield* this._act(w, 'reach', .25, { h: .95 }); }
+    finally { L.hold(false, st); }
+  }
+  *_jobLabCollectStore(w, take) { w.task = 'labStore'; w.taskArg = itemName(this.app.t, take[0].it); yield* this._labTake(w, take); yield* this._jobLabStore(w); }
+  // Getragenes ins Laborregal (Etikett der Art → gleiche Art → leeres Fach); sonst ins offene Versteck bzw. vor sich ablegen
+  *_jobLabStore(w) {
+    const Z = this.app.zones; w.task = 'labStore';
+    for (let tries = 0; tries < 6 && w.carry.length; tries++) {
+      const it0 = w.carry[0], k = slotKind(it0.key, it0.mods), same = w.carry.filter(x => slotKind(x.key, x.mods) === k);
+      let best = null;
+      for (const s of this._labSlots()) {
+        if (s.label && s.label !== k) continue;
+        const inS = Z.itemsIn(s), n = inS.filter(x => slotKind(x.key, x.mods) === k).length; if (!s.label && inS.length > n) continue;
+        const keys = inS.map(x => x.key); let m = 0; for (let c = same.length; c >= 1; c--) if (pack(keys.concat(same.slice(0, c).map(x => x.key)), s.area).top <= s.area.h + .02) { m = c; break; }
+        if (!m) continue;
+        const sc = (s.label === k ? 0 : n ? 50 : 100) + s.p.distanceTo(w.pos) - m * .3; if (!best || sc < best.sc) best = { s, sc };
+      }
+      if (!best) break;
+      const s = best.s, sp = this._slotStand(s); if (!sp || !(yield* this._go(w, sp, { face: s.p }))) continue;
+      for (const it of same) { yield* this._act(w, 'reach', .22, { h: s.p.y + .12 }); this._fromCarry(w, it); if (!Z.placeInto(s.id, it)) { w.carry.push(it); this._carryView(w); break; } this.app.audio?.play('put', { vol: .35 }); }
+    }
+    if (w.carry.length) { w.note = 'noSlot'; this._setBubble(w, this.app.t('staff.bubble.noSlot')); yield* this._act(w, 'bend', .4, { h: .2 }); this._dropAll(w); }
+  }
   _breakSpots() {
     const W = this.app.world, out = [];
     for (let i = 1; i <= 8; i++) {
@@ -796,7 +933,13 @@ export class Staff {
     }
     this.breaks = out;
   }
-  _breakSpot(w) { if (!this.breaks) this._breakSpots(); const i = Math.max(0, this.workers.indexOf(w)); return this.breaks[i % this.breaks.length]; }
+  _breakSpot(w) {
+    if (w.role === 'chemist') {   // Laborant wartet im Labor (Marke spot_lab_idle, sonst Raummitte)
+      const s = this.app.world.spots.spot_lab_idle || this.app.world.spots.nav_lab_3;
+      if (s) { const p = new THREE.Vector3(s.p.x, 0, s.p.z), f = new THREE.Vector3(0, 0, 1).applyQuaternion(s.q || new THREE.Quaternion()).setY(0).normalize(); return { p, q: s.q, f, sit: null, look: p.clone().add(f) }; }
+    }
+    if (!this.breaks) this._breakSpots(); const i = Math.max(0, this.workers.indexOf(w)); return this.breaks[i % this.breaks.length];
+  }
   *_jobIdle(w, strike = false) {
     w.task = strike ? 'strike' : 'idle'; w.taskArg = '';
     const sp = this._breakSpot(w);

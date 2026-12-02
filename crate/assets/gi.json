@@ -89,23 +89,23 @@
    "maps": {
     "sky": {
      "file": "gi/lab_sky.jpg",
-     "scale": 0.73525,
-     "bytes": 72980
+     "scale": 0.73299,
+     "bytes": 86415
     },
     "sun": {
      "file": "gi/lab_sun.jpg",
-     "scale": 0.40783,
-     "bytes": 75093
+     "scale": 0.38162,
+     "bytes": 88093
     },
     "lamp": {
      "file": "gi/lab_lamp.jpg",
-     "scale": 3.5576,
-     "bytes": 84526
+     "scale": 3.276,
+     "bytes": 98574
     },
     "ny": {
      "file": "gi/lab_ny.png",
      "scale": 1,
-     "bytes": 5553
+     "bytes": 6845
     }
    },
    "gain": {}

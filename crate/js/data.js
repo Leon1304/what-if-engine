@@ -85,6 +85,13 @@ export const INGREDIENTS = {
   base:   { name: 'Press Base',         L: .45, H: .14, D: .3,  hand: 3, buy: 120, lvl: 5 },   // Sack weiß
   dye:    { name: 'Dye "Flamingo"',     L: .08, H: .22, D: .08, hand: 1, buy: 70,  lvl: 5 },   // Flasche
   bags:   { name: 'Packaging',          L: .3,  H: .15, D: .2,  hand: 1, buy: 40,  lvl: 4 },   // Karton mit Tütchen/Döschen
+  // Labor 2.0 (Leon 02.12.2026): Extraktor, Pilzkammer, Mischstation – alles erfunden
+  solv:   { name: 'Solvent "Mist"',     L: .22, H: .32, D: .16, hand: 2, buy: 110, lvl: 5, need: 'z_lab2' },   // Kanister grün durchscheinend (Extraktor)
+  spores: { name: 'Spore Kit "Mycel"',  L: .28, H: .1,  D: .2,  hand: 1, buy: 100, lvl: 5, need: 'z_lab2' },   // Schachtel mit Petrischalen (Pilzkammer)
+  substr: { name: 'Grow Substrate',     L: .42, H: .16, D: .28, hand: 2, buy: 50,  lvl: 5, need: 'z_lab2' },   // Sack braun (Pilzkammer)
+  syrup:  { name: 'Base Syrup "Neon"',  L: .2,  H: .3,  D: .14, hand: 2, buy: 90,  lvl: 5, need: 'z_lab2' },   // Kanister (Mischstation)
+  flav:   { name: 'Flavor "Citrus Kick"', L: .08, H: .22, D: .08, hand: 1, buy: 60, lvl: 5, need: 'z_lab2' },  // Flasche (Mischstation)
+  filler: { name: 'Filler "Chalk"',     L: .4,  H: .14, D: .26, hand: 2, buy: 30,  lvl: 5, need: 'z_lab2' },   // Sack grau (Mischstation: Strecken)
 };
 export const INGREDIENT_IDS = Object.keys(INGREDIENTS);
 // Zwischenprodukte: Station, die sie liefert (LAB_RECIPES), Ware, die daraus wird
@@ -92,6 +99,9 @@ export const BATCHES = {
   haze:  { name: 'Haze Harvest',   L: .45, H: .12, D: .2,  hand: 2, lvl: 4, ware: 'haze' },   // Bündel getrocknet
   ice:   { name: 'Blue Ice Tray',  L: .4,  H: .05, D: .3,  hand: 2, lvl: 5, ware: 'ice' },    // Kristallblech
   pills: { name: 'Pink Panther Tray', L: .32, H: .06, D: .24, hand: 1, lvl: 5, ware: 'pills' }, // Pillenschale
+  wax:   { name: 'Amber Wax Slab',  L: .3,  H: .04, D: .22, hand: 1, lvl: 5, ware: 'wax', need: 'z_lab2' },    // Bernstein-Platte auf Backpapier (Extraktor)
+  caps:  { name: 'Violet Cap Crate', L: .36, H: .1, D: .26, hand: 2, lvl: 5, ware: 'caps', need: 'z_lab2' },   // Steige mit getrockneten Pilzen (Pilzkammer)
+  drops: { name: 'Neon Drops Jug',  L: .2,  H: .26, D: .2,  hand: 2, lvl: 5, ware: 'drops', need: 'z_lab2' },  // Kanne mit leuchtender Flüssigkeit (Mischstation)
 };
 export const BATCH_IDS = Object.keys(BATCHES);
 // Ware (Prime-Varianten = <id>_p)
@@ -103,10 +113,18 @@ export const WARES = {
   ice_p:   { name: 'Blue Ice Prime',    L: .16, H: .04, D: .1,  hand: 1, sell: 1035, lvl: 5, from: 'ice', prime: true },
   pills:   { name: 'Pink Panther',      L: .16, H: .03, D: .1,  hand: 1, sell: 345, lvl: 5, from: 'pills' },
   pills_p: { name: 'Pink Panther Prime', L: .16, H: .03, D: .1,  hand: 1, sell: 515, lvl: 5, from: 'pills', prime: true },
+  wax:     { name: 'Amber Wax',         L: .1,  H: .05, D: .1,  hand: 1, sell: 860, lvl: 5, from: 'wax', need: 'z_lab2' },     // Glasdöschen mit Bernstein
+  wax_p:   { name: 'Amber Wax Prime',   L: .1,  H: .05, D: .1,  hand: 1, sell: 1290, lvl: 5, from: 'wax', prime: true, need: 'z_lab2' },
+  caps:    { name: 'Violet Cap',        L: .14, H: .06, D: .1,  hand: 1, sell: 390, lvl: 5, from: 'caps', need: 'z_lab2' },    // Pappschachtel mit Sichtfenster
+  caps_p:  { name: 'Violet Cap Prime',  L: .14, H: .06, D: .1,  hand: 1, sell: 585, lvl: 5, from: 'caps', prime: true, need: 'z_lab2' },
+  drops:   { name: 'Neon Drops',        L: .12, H: .09, D: .06, hand: 1, sell: 470, lvl: 5, from: 'drops', need: 'z_lab2' },   // 3 Tropffläschchen auf Karte
+  drops_p: { name: 'Neon Drops Prime',  L: .12, H: .09, D: .06, hand: 1, sell: 705, lvl: 5, from: 'drops', prime: true, need: 'z_lab2' },
 };
 export const WARE_IDS = Object.keys(WARES);
 export const LAB_YIELD = 5;          // 1 Zwischenprodukt + 1 Verpackung → 5 Einheiten Ware
 export const PRIME_Q = .8;           // Prime ab Minispiel-Qualität 80 %
+// Helfer-Geräte (Labor 2.0): Analysegerät senkt die Prime-Grenze, Vakuumierer packt schneller und mehr, Klimagerät, Bewässerung
+export const LAB_HELP = { primeQ: .72, vacuumHold: .5, vacuumYield: 1, climateTime: .75, climateQ: .08, sprinklerHit: .5, chemistQ: .62 };
 // Rezepte je Station: in = verbrauchte Teile {Schlüssel: Anzahl}, out = Ergebnis, dur = s (Wachsen/Trocknen/Minispiel)
 //   growbox: Setzlinge + Nährlösung → wächst dur s (4 Stufen, 4 Pflanzen) → Ernte (1 Bündel je Pflanze = yield) ans Trockengestell (via), dort dur s → yield × b:haze
 //   packtable: beliebiges Zwischenprodukt (in 'b:*') + Verpackung → LAB_YIELD × Ware (Prime nach Qualität des Zwischenprodukts)
@@ -116,10 +134,17 @@ export const LAB_RECIPES = {
   reactor:   { in: { 'i:reag_a': 1, 'i:reag_b': 1, 'i:cat': 1 }, out: 'b:ice', dur: 30 },
   press:     { in: { 'i:base': 1, 'i:dye': 1 }, out: 'b:pills', dur: 20 },
   packtable: { in: { 'b:*': 1, 'i:bags': 1 }, out: 'd:*', yield: LAB_YIELD, dur: 8 },
+  // Labor 2.0 (Laborerweiterung z_lab2): Extraktor (Minispiel Temperatur), Pilzkammer (wächst wie die Growbox, Pflege = Nebel), Mischstation
+  extractor: { in: { 'b:haze': 2, 'i:solv': 1 }, out: 'b:wax', dur: 25 },
+  shroom:    { in: { 'i:spores': 1, 'i:substr': 1 }, out: 'b:caps', dur: 200, stages: 4, plants: 6, yield: 3 },
+  // Mischstation: zwei Rezepte – Neon Drops (Minispiel Rühren) oder Strecken (beliebiges Zwischenprodukt + Füllstoff → 2 Stück, Qualität × cutQ)
+  mixer:     { in: { 'i:syrup': 1, 'i:flav': 1, 'i:dye': 1 }, out: 'b:drops', dur: 20,
+               alt: { cut: { in: { 'b:*': 1, 'i:filler': 1 }, out: 'b:*', yield: 2, dur: 6 } } },
 };
+export const CUT_Q = .7;             // Strecken: Qualität × 0,7 (Prime geht verloren, Menge verdoppelt)
 export const LAB_STATIONS = Object.keys(LAB_RECIPES);
 // Herstellkosten eines Zwischenprodukts (Zutaten) bzw. einer Einheit Ware (+ Verpackung, geteilt durch Ausbeute)
-const batchCost = id => { const st = LAB_STATIONS.find(s => LAB_RECIPES[s].out === 'b:' + id && Object.keys(LAB_RECIPES[s].in).length), r = LAB_RECIPES[st]; return Math.round(Object.entries(r.in).reduce((s, [k, n]) => s + INGREDIENTS[k.slice(2)].buy * n, 0) / (r.yield || 1)); };
+const batchCost = id => { const st = LAB_STATIONS.find(s => LAB_RECIPES[s].out === 'b:' + id && Object.keys(LAB_RECIPES[s].in).length), r = LAB_RECIPES[st]; return Math.round(Object.entries(r.in).reduce((s, [k, n]) => s + (k.startsWith('b:') ? batchCost(k.slice(2)) : INGREDIENTS[k.slice(2)].buy) * n, 0) / (r.yield || 1)); };
 const wareCost = id => Math.round((batchCost(WARES[id].from) + INGREDIENTS.bags.buy) / LAB_YIELD);
 export const isDrug = key => typeof key === 'string' && (key.startsWith('d:') || key.startsWith('b:'));
 
@@ -161,9 +186,9 @@ export function kindOf(key) {
   if (t === 'k') { const w = WEAPONS[id]; return { t, id, name: w.name, L: KIT.L * (w.L > .7 ? 1.75 : 1), H: KIT.H, D: KIT.D, rest: 'flat', hand: HAND_W[w.cls] + 1, buy: w.kit, lvl: w.lvl, cls: w.cls, buyable: true }; }
   if (t === 'm') { const m = MODS[id]; return { t, id, name: m.name, L: .16, H: .08, D: .06, rest: 'flat', hand: 1, buy: m.buy, lvl: m.lvl, slot: m.slot, buyable: true }; }
   if (t === 'a') { const a = AMMO[id]; return { t, id, name: a.name, L: a.L, H: a.H, D: a.D, rest: 'flat', hand: a.hand, buy: a.buy, lvl: a.lvl, buyable: true }; }
-  if (t === 'i') { const x = INGREDIENTS[id]; return { t, id, name: x.name, L: x.L, H: x.H, D: x.D, rest: 'flat', hand: x.hand, buy: x.buy, lvl: x.lvl, buyable: true, lab: true }; }
-  if (t === 'b') { const x = BATCHES[id]; return { t, id, name: x.name, L: x.L, H: x.H, D: x.D, rest: 'flat', hand: x.hand, buy: batchCost(id), lvl: x.lvl, buyable: false, lab: true, ware: x.ware }; }
-  if (t === 'd') { const x = WARES[id]; return { t, id, name: x.name, L: x.L, H: x.H, D: x.D, rest: 'flat', hand: x.hand, buy: wareCost(id), sell: x.sell, lvl: x.lvl, buyable: false, lab: true, prime: !!x.prime, from: x.from }; }
+  if (t === 'i') { const x = INGREDIENTS[id]; return { t, id, name: x.name, L: x.L, H: x.H, D: x.D, rest: 'flat', hand: x.hand, buy: x.buy, lvl: x.lvl, buyable: true, lab: true, need: x.need }; }
+  if (t === 'b') { const x = BATCHES[id]; return { t, id, name: x.name, L: x.L, H: x.H, D: x.D, rest: 'flat', hand: x.hand, buy: batchCost(id), lvl: x.lvl, buyable: false, lab: true, ware: x.ware, need: x.need }; }
+  if (t === 'd') { const x = WARES[id]; return { t, id, name: x.name, L: x.L, H: x.H, D: x.D, rest: 'flat', hand: x.hand, buy: wareCost(id), sell: x.sell, lvl: x.lvl, buyable: false, lab: true, prime: !!x.prime, from: x.from, need: x.need }; }
   throw new Error('unknown kind ' + key);
 }
 export const ALL_KEYS = [...WEAPON_IDS.map(i => 'w:' + i), ...WEAPON_IDS.map(i => 'k:' + i), ...MOD_IDS.map(i => 'm:' + i), ...AMMO_IDS.map(i => 'a:' + i),
@@ -275,6 +300,15 @@ export const UPGRADES = {
   stash:      { cat: 'lab',   cost: 6000,  lvl: 5, need: 'z_lab' },
   reactor:    { cat: 'lab',   cost: 12000, lvl: 5, need: 'z_lab' },
   press:      { cat: 'lab',   cost: 8000,  lvl: 5, need: 'z_lab' },
+  // Labor 2.0 (Leon 02.12.2026): Erweiterung nach Westen (durch die alte Hintertür), neue Geräte dort, Helfer-Geräte im alten Raum
+  z_lab2:     { cat: 'lab',   cost: 18000, lvl: 5, need: 'z_lab' },
+  extractor:  { cat: 'lab',   cost: 14000, lvl: 5, need: ['z_lab2', 'dryrack'] },
+  shroom:     { cat: 'lab',   cost: 9000,  lvl: 5, need: 'z_lab2' },
+  mixer:      { cat: 'lab',   cost: 10000, lvl: 5, need: 'z_lab2' },
+  sprinkler:  { cat: 'lab',   cost: 4500,  lvl: 5, need: 'growbox1' },          // Bewässerung: verpasste Pflege zählt halb (Growbox, Pilzkammer)
+  vacuum:     { cat: 'lab',   cost: 3500,  lvl: 5, need: 'packtable' },         // Vakuumierer: schneller abpacken, +1 Päckchen
+  analyzer:   { cat: 'lab',   cost: 6500,  lvl: 5, need: 'z_lab' },             // Analysegerät: Prime schon ab 72 %, Qualität überall sichtbar
+  climate:    { cat: 'lab',   cost: 5500,  lvl: 5, need: 'z_lab' },             // Klimagerät: Wachsen/Trocknen 25 % schneller, +8 % Qualität beim Wachsen
   lawyer:     { cat: 'lab',   cost: 8000,  lvl: 5 },
   // ---------- Hinterhofladen (LABOR.md Abschnitt 3; shop.glb) ----------
   shop:       { cat: 'shop',  cost: 15000, lvl: 3 },
@@ -293,7 +327,8 @@ export const STAFF = {
   fitter:  { hire: 3000, wage: 45, lvl: 4, need: null, max: 1 },
   packer:  { hire: 4000, wage: 50, lvl: 5, need: null, max: 1 },
   trucker: { hire: 3000, wage: 35, lvl: 5, need: null, max: 1 },
-  clerk:   { hire: 3500, wage: 40, lvl: 4, need: 'shop', max: 1 },   // Verkäufer im Hinterhofladen
+  clerk:   { hire: 3500, wage: 40, lvl: 4, need: 'shop', max: 1 },   // Verkäufer im Hinterhofladen (füllt die Ladenfächer selbst nach)
+  chemist: { hire: 5000, wage: 55, lvl: 5, need: 'z_lab', max: 1 },  // Laborant: erntet, bedient Stationen (ohne Prime), packt ab, räumt Ware ins Laborregal
 };
 export const STAFF_IDS = Object.keys(STAFF);
 
@@ -352,7 +387,7 @@ export const HEAT = {
   decay: 1.1,                                // je Spielminute
   sell: { d: 1.2, w: .3, a: .04 },            // je verkaufter Einheit im Laden
   contract: .25,                             // je Einheit Labor-Ware in einem ausgelieferten Auftrag
-  lab: { growbox: 1.2, dryrack: .2, reactor: 3.5, press: 2, packtable: .4 },   // je Durchgang (noteLab)
+  lab: { growbox: 1.2, dryrack: .2, reactor: 3.5, press: 2, packtable: .4, extractor: 3, shroom: 1, mixer: 1.5 },   // je Durchgang (noteLab)
   tick: 30, raidP: .25, raidPPer: .08,       // Streife alle 30 s ab 90: Chance .25 + .08 je Punkt über 90
   fine: .1, lawyer: .5, after: 35,           // Bußgeld 10 % des Geldes (Anwalt: halbiert), Hitze danach
   bribe: { base: 1500, pct: .01, drop: 30 }, // Bestechung: 1 500 $ + 1 % des Geldes → −30 Hitze
@@ -361,9 +396,10 @@ export const HEAT = {
 export const COST_EVERY = 300;
 export const RENT = {
   z_racks: 1200, z_workshop: 1800, z_dock2: 3000, z_dock3: 4800, z_showroom: 2400, z_range: 2100, hall2: 30000, gallery: 6000,
-  z_lab: 6000, shop: 4000,
+  z_lab: 6000, shop: 4000, z_lab2: 4500,
 };
 export const POWER = {
   belt: 3000, sorter: 4800, assembler: 6000, modbot: 6000, packbot: 7200, loader: 4800, neon: 600, range: 600,
   growbox1: 1800, growbox2: 1800, dryrack: 600, reactor: 6000, press: 3600, packtable: 300, shop_neon: 600, shop_cam: 300, shop_case: 300,
+  extractor: 4200, shroom: 1500, mixer: 1800, sprinkler: 300, vacuum: 300, analyzer: 600, climate: 2400,
 };

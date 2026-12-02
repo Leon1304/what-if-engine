@@ -23,7 +23,7 @@ import {
   REGIONS, CLIENTS, CLIENT_IDS, LEVELS, UPGRADES, UPGRADE_IDS, needsOf, STAFF, STAFF_IDS,
   TRUCK_EVENTS, INSURE_PREMIUM, INSURE_REFUND, TURBO_FACTOR, FAIL_XP, BULK,
   START_MONEY, HAND_CAP, DELIVERY_DELAY, TRUCK_FUEL, OFFER_COUNT, OFFER_REFRESH, OFFER_LIFE, CRATE_IN, SAVE_VERSION,
-  WARES, WARE_IDS, BATCHES, LAB_RECIPES, LAB_YIELD, PRIME_Q, SHOP, HEAT, RENT, POWER, COST_EVERY, todAt, hourAt, dayAt,
+  WARES, WARE_IDS, BATCHES, LAB_RECIPES, LAB_YIELD, PRIME_Q, LAB_HELP, SHOP, HEAT, RENT, POWER, COST_EVERY, todAt, hourAt, dayAt,
 } from './data.js';
 import { fits, expand } from './layout.js';
 
@@ -153,7 +153,7 @@ export class Economy {
     return { lvl, cur: this.S.xp - lo, need: hi - lo, frac: Math.min(1, (this.S.xp - lo) / (hi - lo)) };
   }
   // Labor-Waren (i:/b:/d:) erst mit dem Laborraum z_lab
-  unlocked(key) { if (!isKey(key)) return false; const k = kindOf(key); return k.lvl <= this.level() && (!k.lab || this.has('z_lab')); }
+  unlocked(key) { if (!isKey(key)) return false; const k = kindOf(key); return k.lvl <= this.level() && (!k.lab || this.has('z_lab')) && (!k.need || this.has(k.need)); }
   // Großhandel: nur bestellbare Ware; cat = Präfix ('w','k','m','a','i' = Zutaten vom Schattenlieferanten)
   shopList() { return ALL_KEYS.filter(isBuyable).map(key => { const k = kindOf(key); return { key, cat: k.t, price: k.buy, lvl: k.lvl, locked: !this.unlocked(key) }; }); }
 
@@ -486,15 +486,19 @@ export class Economy {
 
   // ---------- Labor ----------
   labRecipe(station) { const r = LAB_RECIPES[station]; return r ? structuredClone(r) : null; }
-  packYield() { return LAB_YIELD; }
-  // Ergebnis-Schlüssel einer Station. packtable braucht das Zwischenprodukt (input 'b:ice' → 'd:ice' bzw. 'd:ice_p' ab quality ≥ PRIME_Q)
+  packYield() { return LAB_YIELD + (this.has('vacuum') ? LAB_HELP.vacuumYield : 0); }
+  // Prime-Grenze (Analysegerät senkt sie)
+  primeQ() { return this.has('analyzer') ? LAB_HELP.primeQ : PRIME_Q; }
+  // Ergebnis-Schlüssel einer Station. packtable braucht das Zwischenprodukt (input 'b:ice' → 'd:ice' bzw. 'd:ice_p' ab quality ≥ primeQ())
+  //   mixer mit Füllstoff (Strecken): input = eingelegtes Zwischenprodukt → gleiches Zwischenprodukt
   labResult(station, quality = 0, input = null) {
     const r = LAB_RECIPES[station];
     if (!r) return null;
+    if (station === 'mixer' && typeof input === 'string' && input.startsWith('b:') && BATCHES[input.slice(2)]) return input;
     if (station !== 'packtable') return r.out;
     const b = typeof input === 'string' && input.startsWith('b:') ? BATCHES[input.slice(2)] : null;
     if (!b) return null;
-    return 'd:' + b.ware + ((Number(quality) || 0) >= PRIME_Q - 1e-9 ? '_p' : '');
+    return 'd:' + b.ware + ((Number(quality) || 0) >= this.primeQ() - 1e-9 ? '_p' : '');
   }
   // Ein Durchgang an einer Station ist fertig → Hitze + Statistik
   noteLab(station) {

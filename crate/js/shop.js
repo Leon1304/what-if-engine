@@ -3,12 +3,16 @@
 // Modul (app.use). Ladenfächer sind Stationen 'xshelf' → Fach-API in zones.js (xslots, Etiketten mit L, Plaketten mit Warenbild).
 // Schnittstelle (Laptop, Tests): app.shop.state() · spawn(c?) · give(c, n) (Verkauf an Kunde c) · customers · stockKinds()
 // Kundschaft wird nicht gespeichert (save liefert nur den Ankunftszähler).
+// Nachschub (Labor 2.0, Leon 02.12.2026): Der Verkäufer füllt bei Leerlauf (keine Kundschaft) die Ladenfächer selbst auf – Etikett = Art,
+//   sonst die Art im Fach, sonst (leeres Fach) die Labor-Ware mit dem kleinsten Ladenbestand. Quellen: Laborregale und offenes Versteck
+//   (nur bei offener Geheimtür), Hallenregale (nur Arten mit Ladenetikett bzw. Labor-Ware). Wege über das Personalnetz (staff.nav).
 import * as THREE from 'three';
 import * as A from './assets.js';
 import { kindId } from './assets.js';
 import { kindOf } from './data.js';
 import { itemName } from './interact.js';
 import { makePerson, placePerson, removePerson, walk, stepPerson, face, bubble } from './people.js';
+import { pack } from './layout.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const _v = new THREE.Vector3();
@@ -279,6 +283,8 @@ export class Shop {
     if (!this.clerk) { const w = makePerson(app, 'clerk', 2.2); const s = W.spot_shop_clerk || W.spot_shop_counter; placePerson(app, w, s.p, wrapYaw(s.q)); this.clerk = { w, job: null, t: 0, home: s.p.clone() }; }
     const K = this.clerk, w = K.w, active = eco.staffActive?.('clerk') && !eco.S.strike && eco.has('shop');
     K.t += dt;
+    if (!K.job && active && !this.customers.some(c => c.st !== 'leave') && (K.rest = (K.rest || 0) - dt) <= 0) { K.rest = 3; this._planRestock(); }
+    if (K.job?.restock) { this._restockStep(dt); stepPerson(app, w, dt); bubble(w, null); return; }
     if (!K.job && active) {
       const c = this.front();
       if (c && c.got < c.qty) {
@@ -302,6 +308,66 @@ export class Shop {
     bubble(w, !active && on ? { text: app.t('staff.bubble.strike') } : null);
   }
 
+  // ---------- Nachschub ----------
+  // Platz im Ladenfach s für m Teile der Art key
+  _room(s, key) { const keys = this.app.zones.itemsIn(s).map(x => x.key); let m = 0; for (let n = 1; n <= 12; n++) { if (pack(keys.concat(Array(n).fill(key)), s.area).top <= s.area.h + .02) m = n; else break; } return m; }
+  _restockSources(match) {
+    const app = this.app, Z = app.zones, L = app.lab, out = [], busy = it => this._busy(it) || it.state !== 'free';
+    const labOpen = !!L?.avail?.() && L.door.open;
+    if (labOpen) {
+      for (const s of Z.xslots().filter(s => !s.st.shop)) for (const it of Z.itemsIn(s)) if (match(it) && !busy(it)) out.push({ it, s });
+      if (L.byType('stash').some(st => st.S.open)) for (const it of app.items.map.values()) if (it.state === 'free' && match(it) && !busy(it) && L.inStash(it.pose.p)) out.push({ it, s: null });
+    }
+    for (const s of Z.slots()) for (const it of Z.itemsIn(s)) if (match(it) && !busy(it)) out.push({ it, s });
+    const home = this.clerk.home; out.sort((a, b) => a.it.pose.p.distanceTo(home) - b.it.pose.p.distanceTo(home));
+    return out;
+  }
+  _planRestock() {
+    const app = this.app, eco = app.eco, Z = app.zones, K = this.clerk, nav = app.staff?.nav; if (!Z?.xslots || !nav) return;
+    const shopN = k => this.stockItems().filter(it => kindId(it.key, it.mods) === k).length;
+    for (const s of this.slots()) {
+      const inS = Z.itemsIn(s); let kinds;
+      if (s.label) kinds = [s.label];
+      else if (inS.length) kinds = [kindId(inS[0].key, inS[0].mods)];
+      else kinds = [...new Set(this._restockSources(it => it.key.startsWith('d:') && !it.mods.length).map(x => x.it.key))].sort((a, b) => shopN(a) - shopN(b));
+      for (const k of kinds) {
+        const [key] = String(k).split('|'); if (!eco.shopSellable?.(key)) continue;
+        const room = this._room(s, key); if (!room) continue;
+        const src = this._restockSources(it => kindId(it.key, it.mods) === k && (k.startsWith('d:') || !!s.label));
+        if (!src.length) continue;
+        const take = []; let h = 0; for (const x of src) { const hh = kindOf(x.it.key).hand; if (take.length >= room || h + hh > 6) break; h += hh; take.push(x); }
+        if (!take.length) continue;
+        const first = take[0], stand = first.s ? (app.staff._slotStand(first.s) || first.s.p) : (nav.nearFree(first.it.pose.p, .26, 1.6) || first.it.pose.p);
+        const path = nav.path(K.w.pos, stand); if (!path) continue;
+        for (const x of take) app.staff._res('i' + x.it.id, K);
+        K.job = { restock: true, phase: 'go', slot: s, take, took: [], stand }; walk(K.w, path); return;
+      }
+    }
+  }
+  _restockStep(dt) {
+    const app = this.app, K = this.clerk, J = K.job, w = K.w, nav = app.staff.nav;
+    const end = () => { for (const x of J.take) app.staff._unres('i' + x.it.id); K.job = null; walk(w, nav.path(w.pos, K.home) || [K.home]); };
+    if (!app.eco.staffActive?.('clerk') || app.eco.S.strike) { this._putBack(J); end(); return; }
+    if (J.phase === 'go' && w.arrived) {
+      if (!w.act) w.act = { kind: 'reach', t: 0, dur: .6, h: J.take[0].it.pose.p.y + .1 };
+      else if ((w.act.t += dt) > .6) {
+        w.act = null; J.took = J.take.map(x => x.it).filter(it => app.items.map.get(it.id) === it && it.state === 'free');
+        for (const it of J.took) app.items.stash(it, 'clerk');
+        for (const x of J.take) app.staff._unres('i' + x.it.id);
+        if (!J.took.length) { end(); return; }
+        const st = app.staff._slotStand(J.slot) || J.slot.p; J.phase = 'back'; walk(w, nav.path(w.pos, st) || [st]);
+      }
+    } else if (J.phase === 'back' && w.arrived) {
+      if (!w.act) w.act = { kind: 'reach', t: 0, dur: .6, h: J.slot.p.y + .1 };
+      else if ((w.act.t += dt) > .6) {
+        w.act = null; const left = [];
+        for (const it of J.took) { if (app.items.map.get(it.id) !== it || it.state !== 'clerk') continue; app.items.free(it, J.slot.p.clone().setY(J.slot.p.y + .2), it.pose.q.clone()); if (!app.zones.placeInto(J.slot.id, it)) left.push(it); }
+        for (const it of left) app.items.free(it, w.pos.clone().setY(.4), it.pose.q.clone());
+        if (J.took.length - left.length) { app.audio?.play('put', { vol: .4 }); app.events?.('shopRestock', { key: J.took[0].key, n: J.took.length - left.length }); }
+        J.took = []; K.job = null; walk(w, nav.path(w.pos, K.home) || [K.home]);
+      }
+    } else if (w.path === null && !w.arrived && !w.act) { this._putBack(J); end(); }
+  }
   // Verkäufer weg (entlassen, Laden, neues Spiel): getragene Ware zurück an ihren Platz
   _dropClerk() {
     if (!this.clerk) return;

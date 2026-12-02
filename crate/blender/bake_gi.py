@@ -45,6 +45,7 @@ def receiver(f, o):
     if o.type != 'MESH' or o.get('col') or o.parent is None: return False
     n = base_name(o.name)
     if any(p.get('part') for p in parents(o)): return False        # bewegliche/optionale Teile behalten Vertex-AO
+    if f == 'lab' and n in ('lab.wing', 'lab.backdoor'): return True # Labor 2.0: Anbau + altes Hintertür-Wandstück (statisch, ein-/ausgeblendet)
     if f in ('hall', 'hall2'):
         parts = n.split('_', 2)
         if len(parts) < 3 or parts[0] != f: return False
@@ -216,7 +217,7 @@ def lamp_lights(f, objs):
         ud = {k: e[k] for k in e.keys() if k in ('power', 'kind', 'color', 'aim', 'angle')}
         I = candela(f, n, ud); kind = 'SPOT' if ud.get('kind') == 'spot' else 'POINT'
         p = e.matrix_world.translation
-        grp = 'rt' if n in RT.get(f, ()) else ('night' if f == 'hall' and not HALL_IN(p) else 'in')
+        grp = 'rt' if (n in RT.get(f, ()) or e.get('rt')) else ('night' if f == 'hall' and not HALL_IN(p) else 'in')
         # Innenlampen ohne Echtzeit-Licht: Deckenleuchte strahlt nach unten (Flächenlicht) → keine Lichtflecken an der Decke direkt darüber
         if kind == 'POINT' and grp == 'in': kind = 'AREA'
         L = bpy.data.lights.new('gi_' + n, kind); L.color = hexcol(ud.get('color', '#ffd9a0'))
@@ -489,6 +490,7 @@ def run():
                 hide = g not in VIS[f]
                 if f == 'shop' and any('fence_shop' in x.name for x in [o] + parents(o)): hide = True
                 if g == 'shop' and not any(base_name(p.name) == 'shop' for p in [o] + parents(o)): hide = True   # p_shop_* (Ausbauten) weglassen
+                if g == 'lab' and any(base_name(p.name) == 'lab.yard' for p in [o] + parents(o)): hide = True    # Gerümpel außen (steht im Anbau)
                 o.hide_render = hide
         px, proxy = unwrap(f, recv, res)
         meta_objs = export_uv(f, recv)

@@ -3,6 +3,9 @@
 #                p_dryrack (Gestell mit 4 Netzböden; m_in, m_out, m_tray_0..3) · p_reactor (Edelstahlkessel mit Abzug; Teile lid, gauge_needle, valve;
 #                m_in, m_out, m_gauge) · p_press (Pillenpresse; Teile ram (fährt in z), lever; m_in, m_out) · p_packtable (Waage, Tütchen-/Döschen-
 #                spender, Etikettendrucker, Schweißgerät; m_in, m_out, m_scale) · p_stash (Bodenluke im Stahlpodest, Teil hatch; m_inside)
+#   Labor 2.0: p_extractor (Kessel, Glassäule, Kühler, Kolben; Teil gauge_needle; m_in, m_out, m_steam, m_gauge) · p_shroom (Drahtregal in
+#                Folien-Gewächshaus, 6 Substratblöcke; Teile plant_0..5 mit stage_0..3 = Pilz-Büschel; m_in, m_out, m_water, m_harvest)
+#                p_mixer (Rührkessel, Teil paddle Achse z; m_in, m_out) · Helfer p_sprinkler, p_vacuum, p_analyzer, p_climate (Wandgerät)
 #   labgoods.glb Wurzeln lab_<id> für alle Waren aus LABOR.md Abschnitt 1 (Zutaten, Zwischenprodukte, Ware; Prime mit Gold-Etikett)
 # Inhaltsregel: alles erfunden und abstrakt (Fantasienamen, Fantasie-Pflanze mit runden Dreierblättern, keine echten Stoffe/Verfahren).
 # Vorgaben: crate/ASSETS.md (Look, Achsen, props.glb, Physik). Bedienseite −y, Ursprung Mitte unten, col-Quader als Kinder (Prop col = 1).
@@ -645,6 +648,506 @@ def build_stash():
     colx(r, -W, -HW, -D, D, .03, H); colx(r, HW, W, -D, D, .03, H); colx(r, -HW, HW, -D, -HD, .03, H); colx(r, -HW, HW, HD, D, .03, H)
     return r
 
+# ================================================================ Labor 2.0 (Leon 02.12.2026): Extraktor, Pilzkammer, Mischstation, Helfer-Geräte
+# Alles erfunden und abstrakt: Fantasie-Apparate (Kessel → Säule → Kühler → Kolben), Fantasie-Pilz „Violet Cap“, Fantasie-Sirup „Neon“.
+PAL.update({
+    'lab_wax':      ('#e9a12a', .22, 0),     # Amber Wax (glasig)
+    'lab_wax_d':    ('#b5661a', .3, 0),
+    'lab_heat':     ('#ff6a1e', .4, 0),      # glühende Heizplatte (leuchtet)
+    'lab_copper':   ('#c77a45', .32, .9),
+    'lab_cool':     ('#a6ecff', .3, 0),      # kaltweiße LED (leuchtet)
+    'lab_myc':      ('#efe9dc', .92, 0),     # Myzel weiß
+    'lab_substr':   ('#8b6a45', .92, 0),     # Substrat/Beutel braun
+    'lab_substr_b': ('#cfc3a8', .7, 0),      # Filterbeutel hell
+    'lab_cap_v':    ('#6f43a8', .55, 0),     # Violet Cap
+    'lab_cap_v2':   ('#9c6fd6', .55, 0),
+    'lab_gill':     ('#dccbe9', .85, 0),
+    'lab_stem_w':   ('#efe6d6', .75, 0),
+    'lab_neon':     ('#53ffb5', .2, 0),      # Neon Drops (leuchtet leicht)
+    'lab_neon2':    ('#ff4fd8', .25, 0),
+    'lab_syrup':    ('#ffcc3d', .3, 0),
+    'lab_wire':     ('#c3c8cc', .35, .8),    # Drahtregal verchromt
+    'lab_mist':     ('#c8d8e6', .45, 0),     # Kanister „Mist“
+    'lab_citrus':   ('#ff8a1f', .35, 0),
+    'lab_chalk':    ('#e9e7e0', .9, 0),
+    'lab_parch':    ('#efe4c4', .8, 0),      # Backpapier
+    'lab_acryl':    ('#5d6b73', .1, 0),      # Rauchglas-Deckel (dunkel)
+})
+EMIT.update({'lab_heat': 2.2, 'lab_cool': 2.2, 'lab_neon': .9})
+
+def gauge(k, GC, GR, face=(0, -1, 0), bands=(('lab_blue', 0, .35), ('lab_zone_g', .35, .7), ('lab_tin_band', .7, .88), ('lab_zone_r', .88, 1)), unit='°C'):
+    """Rundes Messgerät, Zifferblatt schaut nach −y (Mitte GC, Radius GR): Gehäuse, Skala −135°…+135°, Farbbänder. Gibt (A0, A1) zurück."""
+    k(CY(GR + .015, .05, (GC.x, GC.y + .025, GC.z), 'Y', seg=24), 'lab_steel', bev=(.006, 2))
+    k(CY(GR, .004, (GC.x, GC.y - .001, GC.z), 'Y', seg=24), 'lab_dial')
+    A0, A1 = -2.36, 2.36
+    def arcband(a0, a1, r0, r1, mat, y):
+        n = max(2, int(abs(a1 - a0) / .12)); bm = bmesh.new()
+        for i in range(n):
+            ta, tb = a0 + (a1 - a0) * i / n, a0 + (a1 - a0) * (i + 1) / n
+            vs = [(GC.x + rr * math.sin(t), y, GC.z + rr * math.cos(t)) for rr, t in ((r0, ta), (r1, ta), (r1, tb), (r0, tb))]
+            bm.faces.new([bm.verts.new(v) for v in vs])
+        k(bm, mat)
+    arcband(A0, A1, GR * .8, GR * .86, 'lab_ink', GC.y - .0035)
+    for mat, f0, f1 in bands: arcband(A0 + (A1 - A0) * f0, A0 + (A1 - A0) * f1, GR * .62, GR * .8, mat, GC.y - .0038)
+    for i in range(11):
+        t = A0 + (A1 - A0) * i / 10; c = (GC.x + GR * .74 * math.sin(t), GC.z + GR * .74 * math.cos(t))
+        k(plate([(-.002, -.012), (.002, -.012), (.002, .012), (-.002, .012)], (c[0], GC.y - .004, c[1]), (math.cos(t), 0, -math.sin(t)), (math.sin(t), 0, math.cos(t)), (0, -1, 0), 0), 'lab_ink')
+    k(torus(GR + .008, .009, at=tuple(GC + Vector((0, -.012, 0))), seg=24, seg2=4, axis='Y'), 'lab_steel')
+    k(move(text_bm(unit, height=GR * .17, font='din'), (GC.x, GC.y - .0045, GC.z - GR * .42)), 'lab_ink')
+    return A0, A1
+
+def needle(r, name, GC, GR, A0, A1, col_='lab_zone_r'):
+    g = Kit('needle'); nb = bmesh.new()
+    vs = [Vector(v) for v in ((-.005, 0, -.015), (.005, 0, -.015), (.0015, 0, GR * .78), (-.0015, 0, GR * .78))]
+    nb.faces.new([nb.verts.new(GC + Vector((0, -.006, 0)) + v) for v in vs]); g(nb, col_)
+    g(CY(.012, .01, GC + Vector((0, -.01, 0)), 'Y', seg=10), 'lab_ink')
+    o = g.done(name, r, pivot=tuple(GC), part='gauge_needle', axis='y', sweep=A1 - A0)
+    o.rotation_euler = (0, A0, 0)
+    return o
+
+def table(k, W, D, T, up=.0, legs='lab_steel_d', top='lab_steel', shelf=.22):
+    """Edelstahltisch W × D (halb), Höhe T, Aufkantung hinten (up), Unterboden auf shelf."""
+    k(BX(-W, W, -D, D, T - .04, T), top, bev=(.008, 2))
+    k(BX(-W, W, -D - .002, -D + .02, T - .07, T), top, bev=(.004, 1))
+    if up: k(BX(-W, W, D - .03, D, T, T + up), top, bev=(.004, 1))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            k(BX(sx * (W - .05) - .022, sx * (W - .05) + .022, sy * (D - .05) - .022, sy * (D - .05) + .022, .03, T - .04), legs, bev=(.004, 1))
+            k(CY(.03, .03, (sx * (W - .05), sy * (D - .05), .015), seg=10), 'rubber')
+    if shelf: k(BX(-W + .03, W - .03, -D + .03, D - .03, shelf, shelf + .03), top, bev=(.004, 1))
+
+def flask(k, c, rr, neck=.025, nl=.1, fill=.45, liq='lab_wax', glass='glass'):
+    """Rundkolben (Glas) mit Hals, Mitte c (Kugelmitte), Füllung bis fill (0…1 der Höhe)."""
+    c = Vector(c); seg = 14; rings = []
+    for i in range(9):
+        th = PI * i / 8; rings.append(ring_pts(max(.004, rr * math.sin(th)), c.z - rr * math.cos(th), seg, c.x, c.y))
+    rings[-1] = ring_pts(neck, c.z + rr * .97, seg, c.x, c.y)
+    rings.append(ring_pts(neck, c.z + rr + nl, seg, c.x, c.y)); rings.append(ring_pts(neck * 1.25, c.z + rr + nl + .008, seg, c.x, c.y))
+    k(loft(rings, True, False), glass)
+    zf = c.z - rr + 2 * rr * fill; lr = []
+    for i in range(7):
+        z = c.z - rr * .94 + (zf - c.z + rr * .94) * i / 6; h = z - c.z; lr.append(ring_pts(max(.004, math.sqrt(max(0, (rr * .94) ** 2 - h * h))), z, seg, c.x, c.y))
+    k(loft(lr, True, True), liq)
+
+def beaker(k, c, rr, h, fill=.5, liq='lab_wax', glass='glass'):
+    c = Vector(c)
+    k(loft([ring_pts(rr, c.z, 12, c.x, c.y), ring_pts(rr, c.z + h, 12, c.x, c.y), ring_pts(rr * 1.08, c.z + h + .004, 12, c.x, c.y)], True, False), glass)
+    if fill: k(CY(rr * .92, h * fill, (c.x, c.y, c.z + .003 + h * fill / 2), seg=12), liq)
+
+# ---------------------------------------------------------------- p_extractor (Kessel → Säule → Kühler → Kolben; Temperatur-Minispiel)
+def build_extractor():
+    r = root('p_extractor', kind='extractor'); k = Kit('extr')
+    W, D, T = .8, .45, .86
+    table(k, W, D, T)
+    # Rückwand (Geräteträger) mit Kabelkanal, Schaltkasten, Messgerät, Schildern
+    PT = T + 1.28
+    k(BX(-W, W, D - .035, D, T, PT), 'lab_steel', bev=(.006, 1))
+    for x in (-W + .02, W - .02): k(BX(x - .02, x + .02, D - .06, D - .035, T, PT), 'lab_steel_d', bev=(.004, 1))
+    k(BX(-W + .04, W - .04, D - .07, D - .035, PT - .1, PT - .04), 'lab_steel_d', bev=(.004, 1))           # Kabelkanal oben
+    for i in range(4): k(tube([Vector((-W + .2 + i * .35, D - .055, PT - .07)), Vector((-W + .22 + i * .35, D - .055, PT + .08)), Vector((-W + .22 + i * .35, D - .02, PT + .25))], .009, 5), ('rubber', 'lab_ink', 'lab_blue', 'rubber')[i])
+    # Unten: Vakuumpumpe (grün) links, Umlaufkühler rechts
+    k(B(.4, .3, .22, -.42, .02, .25), 'lab_press', bev=(.02, 2))
+    k(CY(.095, .16, (-.7, .02, .37), 'X', seg=12), 'lab_cast', bev=(.006, 1))
+    for i in range(5): k(CY(.098, .01, (-.75 + i * .025, .02, .37), 'X', seg=12), 'lab_steel_d')
+    k(CY(.03, .05, (-.32, -.07, .49), seg=10), 'lab_steel_d'); k(CY(.022, .004, (-.32, -.1, .49), 'Y', seg=10), 'lab_wax')
+    k(B(.44, .38, .52, .4, .0, .25), 'paint_w', bev=(.02, 2))
+    k(B(.18, .004, .08, .44, -.19, .64), 'lab_ink'); k(B(.14, .002, .045, .44, -.193, .655), 'lab_lcd')
+    k(move(text_bm('-12°', height=.03, font='din'), (.44, -.196, .66)), 'lab_ink')
+    for i in range(7): k(BX(.22, .52, -.192, -.188, .3 + i * .035, .312 + i * .035), 'lab_ink')
+    k(CY(.02, .015, (.6, -.192, .64), 'Y', seg=10), 'lab_led_g')
+    # Kessel links mit Heizplatte, Heizmanschette, Schauglas, Einfüllstutzen
+    BC = Vector((-.42, .05)); BR = .22; Z0 = T + .05; Z1 = T + .44
+    k(CY(BR + .04, .045, (BC.x, BC.y, T + .022), seg=20), 'lab_cast', bev=(.006, 1))
+    k(torus(BR + .015, .006, at=(BC.x, BC.y, T + .046), seg=24, seg2=3, axis='Z'), 'lab_heat')
+    k(loft([ring_pts(BR * .7, Z0, 20, BC.x, BC.y), ring_pts(BR, Z0 + .04, 20, BC.x, BC.y), ring_pts(BR, Z1, 20, BC.x, BC.y), ring_pts(BR * .78, Z1 + .1, 20, BC.x, BC.y),
+            ring_pts(.075, Z1 + .16, 20, BC.x, BC.y)], True, True), 'lab_steel')
+    for z in (Z0 + .07, Z1 - .04): k(CY(BR + .012, .03, (BC.x, BC.y, z), seg=20), 'lab_steel_d', bev=(.004, 1))
+    k(CY(BR + .018, .15, (BC.x, BC.y, Z0 + .2), seg=20), 'lab_tin_band', bev=(.006, 1))
+    for i in range(3): k(CY(BR + .022, .01, (BC.x, BC.y, Z0 + .145 + i * .05), seg=20), 'lab_ink')
+    k(tube([Vector((BC.x + BR + .02, BC.y + .06, Z0 + .2)), Vector((BC.x + BR + .09, BC.y + .14, Z0 + .1)), Vector((-.1, D - .08, T + .015)), Vector((-.1, D - .045, T + .4))], .009, 5), 'lab_ink')
+    sgp = Vector((BC.x - .08, BC.y - BR, Z1 - .1))
+    k(CY(.045, .03, sgp + Vector((0, -.008, 0)), 'Y', seg=12), 'lab_steel_d', bev=(.004, 1)); k(CY(.032, .004, sgp + Vector((0, -.025, 0)), 'Y', seg=12), 'lab_wax')
+    k(CY(.06, .06, (BC.x, BC.y, Z1 + .19), seg=14), 'lab_steel_d', bev=(.004, 1)); k(CY(.07, .02, (BC.x, BC.y, Z1 + .23), seg=14), 'lab_cap', bev=(.004, 1))
+    k(CY(.014, .1, (BC.x + .1, BC.y + .05, Z1 + .14), seg=8), 'lab_steel_d'); k(CY(.02, .02, (BC.x + .1, BC.y + .05, Z1 + .2), seg=8), 'lab_zone_r')   # Überdruckventil
+    for i in range(3):                                                                                                       # Füße
+        a = PI / 2 + i * 2 * PI / 3; k(B(.05, .05, .04, BC.x + math.cos(a) * (BR - .02), BC.y + math.sin(a) * (BR - .02), T), 'lab_steel_d', bev=(.006, 1))
+    # Säule (Glas, Füllkörper bernsteinfarben) mitte, Flansche, Halteschellen zur Rückwand
+    CC = Vector((.02, .14)); CR = .072; C0, C1 = T + .2, T + 1.12
+    k(CY(.1, .2, (CC.x, CC.y, T + .1), seg=16), 'lab_steel', bev=(.008, 2))
+    k(tube([Vector((BC.x + .12, BC.y + .03, Z1 + .1)), Vector((BC.x + .26, BC.y + .07, Z1 + .08)), Vector((CC.x - .16, CC.y, T + .14)), Vector((CC.x - .09, CC.y, T + .14))], .022, 8), 'lab_steel')
+    k(CY(CR, C1 - C0, (CC.x, CC.y, (C0 + C1) / 2), seg=16), 'glass')
+    for i in range(14): k(torus(CR * .7, .009, at=(CC.x, CC.y, C0 + .06 + i * .045), seg=10, seg2=4, axis='X' if i % 2 else 'Y'), 'lab_wax' if i < 9 else 'lab_wax_d')
+    for z in (C0, (C0 + C1) / 2, C1): k(CY(CR + .022, .03, (CC.x, CC.y, z), seg=16), 'lab_steel', bev=(.005, 1))
+    for z in (C0 + .25, C1 - .2):
+        k(torus(CR + .012, .007, at=(CC.x, CC.y, z), seg=16, seg2=3, axis='Z'), 'lab_steel_d')
+        k(bar((CC.x, CC.y + CR + .01, z), (CC.x, D - .035, z), .03, .006, nh=(0, 0, 1)), 'lab_steel_d')
+    k(loft([ring_pts(CR + .02, C1 + .015, 16, CC.x, CC.y), ring_pts(CR, C1 + .1, 16, CC.x, CC.y), ring_pts(.03, C1 + .14, 16, CC.x, CC.y)], False, True), 'lab_steel')
+    k(rod((CC.x - .03, CC.y, C1 + .12), (CC.x - .03, CC.y, C1 + .28), .006, 6), 'lab_steel_d'); k(CY(.014, .03, (CC.x - .03, CC.y, C1 + .29), seg=8), 'lab_ink')   # Thermometer
+    k(CY(.016, .06, (CC.x + .03, CC.y, C1 + .16), seg=8), 'lab_steel_d'); k(CY(.022, .02, (CC.x + .03, CC.y, C1 + .2), seg=8), 'hazard_y')                       # Entlüftung
+    mark('m_steam', (CC.x + .03, CC.y, C1 + .24), r)
+    # Kühler rechts (Glasmantel, Kupferwendel), Schläuche zum Umlaufkühler
+    KD = Vector((.46, .14)); KR_ = .06; K0, K1 = T + .44, T + .98
+    k(tube([Vector((CC.x, CC.y, C1 + .1)), Vector((CC.x + .06, CC.y, C1 + .2)), Vector((KD.x - .1, KD.y, C1 + .2)), Vector((KD.x, KD.y, K1 + .1)), Vector((KD.x, KD.y, K1 + .02))], .02, 8), 'lab_steel')
+    k(CY(KR_, K1 - K0, (KD.x, KD.y, (K0 + K1) / 2), seg=14), 'glass')
+    for z in (K0, K1): k(CY(KR_ + .016, .03, (KD.x, KD.y, z), seg=14), 'lab_steel', bev=(.004, 1))
+    k(tube([Vector((KD.x + math.cos(a) * .038, KD.y + math.sin(a) * .038, K0 + .03 + a * .019)) for a in [i * .35 for i in range(76)]], .008, 5), 'lab_copper')
+    for z, mat, side in ((K0 + .05, 'lab_blue', 1), (K1 - .05, 'lab_zone_r', 1)):
+        p0 = Vector((KD.x + KR_, KD.y, z)); k(rod(p0, p0 + Vector((.04, 0, 0)), .012, 8), 'glass')
+        k(tube([p0 + Vector((.04, 0, 0)), p0 + Vector((.14, -.02, -.05)), Vector((.68, -.05, T + .02)), Vector((.68, -.05, T - .06)), Vector((.6, -.05, .78))], .012, 6), mat)
+    k(bar((KD.x, KD.y + KR_ + .01, (K0 + K1) / 2), (KD.x, D - .035, (K0 + K1) / 2), .03, .006, nh=(0, 0, 1)), 'lab_steel_d')
+    # Vorlage (Rundkolben) in Korkring, Ablaufrohr vom Kühler
+    FL = Vector((.56, -.1, T + .13))
+    k(torus(.075, .02, at=(FL.x, FL.y, T + .02), seg=14, seg2=4, axis='Z'), 'cardboard_d')
+    flask(k, FL, .11, neck=.024, nl=.09, fill=.4, liq='lab_wax')
+    k(tube([Vector((KD.x, KD.y, K0 - .015)), Vector((KD.x, KD.y, K0 - .06)), Vector((FL.x - .01, FL.y + .04, FL.z + .26)), Vector((FL.x, FL.y, FL.z + .2))], .012, 6), 'glass')
+    k(CY(.03, .03, (FL.x, FL.y, FL.z + .23), seg=10), 'lab_steel_d')
+    # Messgerät Temperatur (Teil gauge_needle) an der Rückwand über dem Kessel, Schaltkasten rechts
+    GC = Vector((-.42, D - .065, T + .9)); GR = .1
+    A0, A1 = gauge(k, GC, GR)
+    k(B(.06, .04, .3, GC.x, D - .06, T + .55), 'lab_steel_d')                                     # Halter
+    mark('m_gauge', tuple(GC + Vector((0, -.02, 0))), r, sweep=A1 - A0)
+    SB = BX(.2, .7, D - .13, D - .035, T + .62, T + 1.02); k(SB, 'paint_w', bev=(.012, 2))
+    k(B(.2, .004, .07, .36, D - .132, T + .9), 'lab_ink'); k(B(.17, .002, .045, .36, D - .135, T + .912), 'lab_lcd')
+    k(move(text_bm('142°', height=.03, font='din'), (.36, D - .138, T + .925)), 'lab_ink')
+    for i, (m_, z) in enumerate((('lab_led_g', .82), ('lab_tin_band', .76), ('lab_led_r', .7))):
+        k(CY(.011, .01, (.27, D - .136, T + z), 'Y', seg=10), m_); k(CY(.022, .02, (.36 + i * .1, D - .14, T + .72), 'Y', seg=12), 'lab_ink', bev=(.003, 1))
+    k(CY(.034, .025, (.62, D - .145, T + .88), 'Y', seg=14), 'lab_zone_r', bev=(.005, 1)); k(CY(.044, .006, (.62, D - .134, T + .88), 'Y', seg=14), 'hazard_y')
+    label_y(k, 'FLAMMABLE · NO SPARKS', .4, .07, -.5, D - .036, T + 1.17, 'hazard_y')
+    hazard_diamond(k, .11, .58, D - .036, T + 1.16, 'lab_zone_r', 'star', 'paint_w')
+    k(BX(-.2, .2, D - .036, D - .035, T + 1.07, T + 1.1), 'lab_ink')
+    # Absaugarm (Rüssel) über dem Säulenkopf, Flexrohr zur Decke
+    AJ = Vector((-.2, D - .08, PT)); AE = Vector((CC.x - .02, CC.y - .05, C1 + .36))
+    k(rod(AJ, AJ + Vector((0, 0, .08)), .025, 8), 'lab_steel_d')
+    k(tube([AJ + Vector((0, 0, .06)), AJ + Vector((.05, -.06, .16)), AE + Vector((-.05, .05, .12)), AE + Vector((0, 0, .05))], .045, 10), 'lab_duct')
+    k(loft([ring_pts(.05, AE.z + .05, 14, AE.x, AE.y), ring_pts(.13, AE.z - .03, 14, AE.x, AE.y), ring_pts(.13, AE.z - .05, 14, AE.x, AE.y)], False, False), 'lab_tin_band')
+    k(tube([AJ + Vector((0, 0, .08)), AJ + Vector((0, .02, .22)), Vector((AJ.x, D - .02, 2.56))], .05, 10), 'lab_duct')
+    # Zulauf: Ablage vorn links (m_in) – Eingaben (Haze + Lösemittel) kommen dort hin; Ausgabe-Schale vorn mitte (m_out)
+    tr = BX(-.74, -.3, -.42, -.2, T, T + .03); recess(tr, (0, 0, 1), .015, .02); k(tr, 'lab_tray', bev=(.004, 1))
+    mark('m_in', (-.52, -.31, T + .03), r, w=.4, d=.2)
+    tr = BX(-.1, .3, -.42, -.2, T, T + .025); recess(tr, (0, 0, 1), .015, .018); k(tr, 'lab_parch', bev=(.004, 1))
+    mark('m_out', (.1, -.31, T + .03), r, w=.38, d=.2)
+    # Kleinkram: Becher, Thermometer, Notizbuch, Handschuhe
+    beaker(k, (-.68, .25, T), .035, .1, .5, 'lab_wax'); beaker(k, (-.58, .3, T), .03, .08, .0)
+    k(B(.16, .22, .015, .28, .22, T), 'lab_ink', bev=(.003, 1)); k(B(.15, .21, .004, .28, .22, T + .015), 'paper')
+    k(rod((.22, .18, T + .022), (.34, .27, T + .022), .004, 5), 'lab_blue')
+    k(B(.1, .14, .02, .66, .3, T), 'lab_blue', bev=(.006, 1))
+    k.done('p_extractor.body', r)
+    needle(r, 'p_extractor.gauge_needle', GC, GR, A0, A1)
+    colx(r, -W, W, -D, D, 0, T); colx(r, -W, W, D - .14, D, T, PT)
+    col(r, 2 * BR + .04, 2 * BR + .04, Z1 + .25 - T, (BC.x, BC.y, (T + Z1 + .25) / 2))
+    colx(r, CC.x - .1, CC.x + .1, CC.y - .1, CC.y + .1, T, C1 + .2)
+    colx(r, KD.x - .08, KD.x + .08, KD.y - .08, KD.y + .08, K0 - .05, K1 + .12)
+    colx(r, FL.x - .12, FL.x + .12, FL.y - .12, FL.y + .12, T, FL.z + .24)
+    return r
+
+# ---------------------------------------------------------------- Fantasie-Pilz „Violet Cap“ (Wachstumsstufen) + p_shroom
+def mush(k, base, h, cr, lean=(0, 0), rnd=None, mats=('lab_cap_v', 'lab_cap_v2'), seg=10):
+    """Ein Pilz: krummer Stiel (Höhe h), Hut (Radius cr) mit Lamellen unten. base = Fuß."""
+    base = Vector(base); top = base + Vector((lean[0], lean[1], h))
+    mid = base.lerp(top, .5) + Vector((lean[1] * .3, -lean[0] * .3, 0))
+    k(tube([base, mid, top], max(.003, cr * .2), 5), 'lab_stem_w')
+    k(move(disc(cr * .32, 0, 6), base + Vector((0, 0, .002))), 'lab_myc')
+    ch = cr * .7; m_ = mats[rnd.randint(0, 1) if rnd else 0]
+    rings = [ring_pts(cr * .95, top.z - ch * .05, seg, top.x, top.y), ring_pts(cr, top.z + ch * .15, seg, top.x, top.y),
+             ring_pts(cr * .85, top.z + ch * .55, seg, top.x, top.y), ring_pts(cr * .45, top.z + ch * .9, seg, top.x, top.y), ring_pts(.002, top.z + ch, seg, top.x, top.y)]
+    k(loft(rings, False, True), m_)
+    k(CY(cr * .92, .003, (top.x, top.y, top.z - ch * .05 - .0015), seg=seg), 'lab_gill')
+    if cr > .025:                                                   # helle Tupfen auf großen Hüten
+        for i in range(3):
+            a = (rnd.uniform(0, 6.3) if rnd else i * 2.1); rr = cr * .55
+            k(move(CY(cr * .1, .002, (0, 0, 0), seg=6), (top.x + math.cos(a) * rr, top.y + math.sin(a) * rr, top.z + ch * .72)), 'lab_gill')
+
+def shroom_stage(stage, seed):
+    """Pilz-Büschel auf einem Substratblock, Ursprung = Mitte der Oberseite. Gibt Kit zurück."""
+    rnd = random.Random(seed * 17 + stage); k = Kit('mush')
+    for i in range(5 + stage):                                       # Myzel-Polster
+        b = bmesh.new(); s_ = rnd.uniform(.012, .022) * (1 + stage * .15)
+        bmesh.ops.create_icosphere(b, subdivisions=1, radius=s_); jitter(b, s_ * .3, seed=seed + i)
+        for v in b.verts: v.co.z *= .45
+        k(move(b, (rnd.uniform(-.1, .1), rnd.uniform(-.09, .09), .002)), 'lab_myc')
+    if stage == 0:
+        for i in range(5):
+            x, y = rnd.uniform(-.07, .07), rnd.uniform(-.06, .06)
+            k(CY(.004, .016, (x, y, .008), seg=5), 'lab_stem_w'); k(move(dome(.007, seg=6, rings=2, h=.006), (x, y, .016)), 'lab_cap_v')
+        return k
+    n = (6, 7, 8)[stage - 1]; H = (.04, .085, .14)[stage - 1]; CR = (.014, .028, .048)[stage - 1]
+    for i in range(n):
+        a = i * 2 * PI / n + rnd.uniform(-.3, .3); rr = rnd.uniform(.02, .085) if i else 0
+        b = (math.cos(a) * rr, math.sin(a) * rr, .004)
+        out = (math.cos(a) * H * .25 * (rr / .085), math.sin(a) * H * .25 * (rr / .085))
+        mush(k, b, H * rnd.uniform(.7, 1.15) * (1.15 if i == 0 else 1), CR * rnd.uniform(.75, 1.15) * (1.15 if i == 0 else 1), out, rnd, seg=8 if stage < 3 else 10)
+    return k
+
+SH_W, SH_D, SH_H = .9, .45, 2.0
+SH_Z = (.3, .9, 1.5, 1.95)                     # Regalböden
+SH_BAGS = [(-.56, .32), (0, .32), (.56, .32), (-.56, .92), (0, .92), (.56, .92)]   # (x, Bodenhöhe) der 6 Substratblöcke
+
+def build_shroom():
+    r = root('p_shroom', kind='shroom', w=2 * SH_W, d=2 * SH_D, h=SH_H); k = Kit('shr')
+    W, D = SH_W - .04, SH_D - .04
+    # Drahtregal verchromt: Pfosten, Böden mit Drahtgitter
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            k(CY(.014, SH_H - .02, (sx * W, sy * D, (SH_H - .02) / 2), seg=8), 'lab_wire')
+            k(CY(.022, .02, (sx * W, sy * D, .01), seg=8), 'rubber')
+    for z in SH_Z:
+        for (x0, x1, y0, y1) in ((-W, W, -D - .01, -D + .01), (-W, W, D - .01, D + .01), (-W - .01, -W + .01, -D, D), (W - .01, W + .01, -D, D)):
+            k(BX(x0, x1, y0, y1, z - .025, z), 'lab_wire')
+        for x in frange(-W + .08, W - .08, .08): k(BX(x - .003, x + .003, -D, D, z - .006, z), 'lab_wire')
+        for y in (-D * .5, 0, D * .5): k(BX(-W, W, y - .004, y + .004, z - .014, z - .006), 'lab_wire')
+    # Bodenwanne mit Erntekisten (m_out) unten
+    k(BX(-W + .02, W - .02, -D + .02, D - .02, .03, .05), 'lab_pot', bev=(.008, 1))
+    for i, x in enumerate((-.45, .1)):
+        c = BX(x - .22, x + .22, -D + .06, D - .1, .05, .2); recess(c, (0, 0, 1), .012, .13); k(c, ('lab_blue', 'paint_w')[i], bev=(.006, 1))
+    mark('m_out', (-.45, -.06, .2), r, w=.4, d=.28)
+    # Substratblöcke (Filterbeutel) auf den unteren zwei Böden, Myzel an den Seiten
+    rnd = random.Random(8)
+    for i, (x, z) in enumerate(SH_BAGS):
+        bw, bd, bh = .17, .15, .18
+        b = loft([[Vector((p.x + x, p.y, z + .002)) for p in rrect(2 * bw, 2 * bd, 0, .035, 3)], [Vector((p.x + x, p.y, z + bh)) for p in rrect(2 * bw - .01, 2 * bd - .01, 0, .035, 3)]], True, True)
+        k(b, 'lab_substr_b')
+        k(BX(x - bw + .02, x + bw - .02, -bd - .002, -bd + .01, z + .03, z + bh - .03), 'lab_substr')       # Substrat durch den Beutel (vorn)
+        for j in range(4): k(move(disc(rnd.uniform(.015, .03), 0, 8, wob=.3, seed=i * 9 + j), (x + rnd.uniform(-bw + .03, bw - .03), -bd - .003, z + rnd.uniform(.05, bh - .04))), 'lab_myc')   # (Fleck auf Vorderseite)
+        k(BX(x + bw - .07, x + bw - .02, -bd - .003, -bd, z + bh - .07, z + bh - .02), 'lab_label')        # Filterflicken
+        k(B(.06, .004, .03, x - .07, -bd - .003, z + .05), 'lab_label')
+    # Oberster Boden: Luftbefeuchter (Tank, Nebeldüse, Schlauch), Hygrometer, Sprühflasche, Kisten
+    HC = Vector((-.45, .05, SH_Z[2]))
+    k(CY(.14, .26, (HC.x, HC.y, HC.z + .13), seg=16), 'paint_w', bev=(.01, 2))
+    k(BX(HC.x - .04, HC.x + .04, HC.y - .142, HC.y - .13, HC.z + .05, HC.z + .2), 'lab_blue')
+    k(CY(.05, .06, (HC.x, HC.y, HC.z + .29), seg=12), 'paint_w', bev=(.006, 1)); k(CY(.03, .01, (HC.x, HC.y, HC.z + .325), seg=12), 'lab_cool')
+    k(tube([Vector((HC.x + .05, HC.y, HC.z + .3)), Vector((HC.x + .25, HC.y - .05, HC.z + .3)), Vector((.0, -.1, SH_Z[2] - .04)), Vector((.3, -.15, SH_Z[2] - .05)), Vector((.8, -.15, SH_Z[2] - .05))], .012, 6), 'lab_duct')
+    for x in (-.56, 0, .56): k(CY(.012, .03, (x, -.15, SH_Z[2] - .07), seg=8), 'lab_steel_d')                              # Nebeldüsen
+    k(B(.1, .03, .12, .35, -D + .02, HC.z), 'paint_w', bev=(.006, 1)); k(B(.07, .004, .04, .35, -D + .003, HC.z + .07), 'lab_lcd')
+    k(move(text_bm('RH 92%', height=.014, font='din'), (.35, -D - .001, HC.z + .095)), 'lab_ink')
+    k(CY(.035, .16, (.6, .1, HC.z + .08), seg=10), 'lab_cool'); k(CY(.02, .05, (.6, .1, HC.z + .185), seg=8), 'paint_w')
+    k(B(.3, .3, .2, .15, .12, SH_Z[3]), 'lab_substr_b', bev=(.012, 1)); k(B(.3, .3, .2, -.45, .1, SH_Z[3]), 'paint_w', bev=(.012, 1))
+    # LED-Leisten unter den Böden 2 und 3 (kaltweiß)
+    for z in (SH_Z[1], SH_Z[2]):
+        for y in (-.15, .15):
+            k(BX(-W + .06, W - .06, y - .02, y + .02, z - .04, z - .028), 'lab_ledbar'); k(BX(-W + .07, W - .07, y - .014, y + .014, z - .043, z - .04), 'lab_cool')
+    k(tube([Vector((W - .1, D - .02, SH_Z[1] - .03)), Vector((W - .02, D + .02, SH_Z[1] + .2)), Vector((W - .02, D + .02, SH_H - .1))], .005, 4), 'lab_ink')
+    # Gewächshaus-Hülle (Klarsichtfolie) mit hochgerollter Front, Reißverschlüssen, Schild
+    FW, FD, FH = SH_W, SH_D, SH_H + .04; t = .004
+    for sx in (-1, 1): k(BX(sx * FW - (t if sx > 0 else 0), sx * FW + (0 if sx > 0 else t), -FD, FD, 0, FH), 'lab_film')
+    k(BX(-FW, FW, FD - t, FD, 0, FH), 'lab_film'); k(BX(-FW, FW, -FD, FD, FH - t, FH), 'lab_film')
+    for sx in (-1, 1):
+        k(BX(sx * FW - .02, sx * FW + .02, -FD - .004, -FD + .004, 0, FH), 'lab_cool' if False else 'lab_ink')
+        k(BX(sx * (FW - .09), sx * (FW - .09) + (.0 if sx > 0 else .0) + .004 * sx, -FD - .004, -FD, .02, FH - .1), 'lab_ink')
+    k(CY(.06, 2 * FW - .02, (0, -FD - .05, FH - .1), 'X', seg=12), 'lab_film')
+    k(CY(.035, 2 * FW - .02, (0, -FD - .05, FH - .1), 'X', seg=10), 'lab_substr_b')
+    for x in (-.5, .5): k(bar((x, -FD - .11, FH - .03), (x, -FD - .11, FH - .2), .03, .005), 'lab_ink')
+    k(BX(-.36, .36, -FD - .006, -FD - .002, FH + .02, FH + .14), 'labr_white' if 'labr_white' in PAL else 'lab_label')
+    k(move(text_bm('MYCO CHAMBER · KEEP CLOSED', height=.045, width=.66, font='din'), (0, -FD - .008, FH + .08)), 'lab_ink')
+    mark('m_in', (.0, -.32, SH_Z[0] + .02), r, w=1.2, d=.2)
+    mark('m_water', (0, -.25, SH_Z[1] + .25), r)
+    mark('m_harvest', (0, -FD - .3, 1.0), r)
+    k.done('p_shroom.body', r)
+    # Pflanzen (Pilz-Büschel): Teil plant_i, Kinder stage_0..3 (gemeinsame Meshes für je 3 Plätze)
+    shared = {}
+    for i, (x, z) in enumerate(SH_BAGS):
+        e = bpy.data.objects.new(f'p_shroom.plant_{i}', None); e.empty_display_size = .08
+        bpy.context.scene.collection.objects.link(e); e.parent = r; e.location = (x, -.02, z + .18)
+        e['part'] = f'plant_{i}'; e['idx'] = i; e['stages'] = 4
+        for s in range(4):
+            key = (s, i % 2)
+            if key not in shared:
+                kk = shroom_stage(s, 5 + i % 2); o = kk.done(f'_mush_{s}_{i % 2}', None); shared[key] = o.data
+                print('MUSH stage', s, 'variant', i % 2, mesh_tris([o]), 'tris')
+                bpy.data.objects.remove(o, do_unlink=True)
+            st = bpy.data.objects.new(f'p_shroom.plant_{i}.stage_{s}', shared[key]); bpy.context.scene.collection.objects.link(st)
+            st.parent = e; st.rotation_euler = (0, 0, i * 1.3); st['stage'] = s
+    colx(r, -FW, FW, FD - .03, FD, 0, FH); colx(r, -FW, -FW + .03, -FD, FD, 0, FH); colx(r, FW - .03, FW, -FD, FD, 0, FH)
+    for z in SH_Z: colx(r, -FW, FW, -FD, FD, z - .025, z)
+    colx(r, -FW, FW, -FD, FD, 0, .2)
+    return r
+
+# ---------------------------------------------------------------- p_mixer (Rührkessel mit Rührwerk, Sirup-Spender, Tropffläschchen)
+def build_mixer():
+    r = root('p_mixer', kind='mixer'); k = Kit('mix')
+    W, D, T = .7, .4, .9
+    table(k, W, D, T, up=.3)
+    KC = Vector((-.18, .04)); KR = .25; K0, K1 = T, T + .38
+    # Kessel (offen), Rand, Ablaufhahn vorn, Kühlmantel-Ringe
+    for i in range(3):
+        a = PI / 2 + i * 2 * PI / 3; k(B(.05, .05, .03, KC.x + math.cos(a) * (KR - .04), KC.y + math.sin(a) * (KR - .04), T), 'rubber', bev=(.006, 1))
+    k(loft([ring_pts(KR * .6, K0 + .03, 20, KC.x, KC.y), ring_pts(KR, K0 + .1, 20, KC.x, KC.y), ring_pts(KR, K1, 20, KC.x, KC.y)], True, False), 'lab_steel')
+    k(torus(KR + .01, .014, at=(KC.x, KC.y, K1), seg=24, seg2=4, axis='Z'), 'lab_steel')
+    k(loft([ring_pts(KR - .008, K1, 20, KC.x, KC.y), ring_pts(KR - .008, K0 + .1, 20, KC.x, KC.y), ring_pts(KR * .6 - .006, K0 + .036, 20, KC.x, KC.y)], False, True), 'lab_steel_d')
+    k(CY(KR - .012, .006, (KC.x, KC.y, K0 + .2), seg=20), 'lab_neon')                                # Rest Sirup (leuchtet)
+    for z in (K0 + .16, K0 + .3): k(CY(KR + .012, .025, (KC.x, KC.y, z), seg=20), 'lab_steel_d', bev=(.004, 1))
+    k(tube([Vector((KC.x, KC.y - KR + .02, K0 + .06)), Vector((KC.x, KC.y - KR - .05, K0 + .06)), Vector((KC.x, KC.y - KR - .07, K0 + .03))], .018, 8), 'lab_steel')
+    k(bar((KC.x - .04, KC.y - KR - .05, K0 + .08), (KC.x + .04, KC.y - KR - .05, K0 + .08), .015, .01), 'lab_zone_r')
+    # Rührwerk-Stativ hinten, Ausleger, Motorgehäuse (grün), Drehzahlknopf
+    SP = Vector((KC.x, D - .1))
+    k(B(.2, .14, .03, SP.x, SP.y, T), 'lab_cast', bev=(.006, 1))
+    k(CY(.025, .95, (SP.x, SP.y, T + .475), seg=10), 'lab_steel')
+    MZ = T + .64
+    k(B(.08, .08, .08, SP.x, SP.y, MZ + .1), 'lab_cast', bev=(.008, 1))
+    k(rod((SP.x, SP.y, MZ + .14), (KC.x, KC.y + .02, MZ + .14), .02, 8), 'lab_steel')
+    k(CY(.075, .2, (KC.x, KC.y, MZ + .1), seg=14), 'lab_press', bev=(.01, 2))
+    k(CY(.08, .02, (KC.x, KC.y, MZ + .2), seg=14), 'lab_cast', bev=(.004, 1))
+    for i in range(8): a = i * PI / 4; k(B(.006, .02, .1, KC.x + math.cos(a) * .076, KC.y + math.sin(a) * .076, MZ + .04), 'lab_cast')
+    k(CY(.02, .03, (KC.x + .03, KC.y - .075, MZ + .14), 'Y', seg=10), 'lab_ink', bev=(.003, 1)); k(B(.04, .004, .02, KC.x - .03, KC.y - .077, MZ + .14), 'lab_lcd')
+    k(CY(.03, .04, (KC.x, KC.y, MZ - .02), seg=10), 'lab_steel_d')
+    k(tube([Vector((KC.x + .07, KC.y + .03, MZ + .15)), Vector((KC.x + .2, D - .05, MZ + .1)), Vector((.3, D - .03, T + .2)), Vector((.3, D - .03, T - .1))], .007, 5), 'lab_ink')
+    # Sirup-Spender auf Bord hinten rechts (Flaschen kopfüber mit Pumpe)
+    k(BX(.08, .66, .05, D - .03, T + .32, T + .35), 'lab_steel', bev=(.004, 1))
+    for x in (.1, .64): k(BX(x - .015, x + .015, D - .06, D - .03, T, T + .32), 'lab_steel_d')
+    for i, (x, mat) in enumerate(((.2, 'lab_syrup'), (.37, 'lab_neon2'), (.54, 'lab_neon'))):
+        k(loft([ring_pts(.025, T + .35, 12, x, .22), ring_pts(.06, T + .42, 12, x, .22), ring_pts(.06, T + .62, 12, x, .22), ring_pts(.045, T + .66, 12, x, .22)], True, True), mat)
+        k(CY(.02, .05, (x, .22, T + .3), seg=10), 'paint_w'); k(rod((x, .22, T + .3), (x, .12, T + .29), .006, 6), 'paint_w')
+        k(bar((x - .02, .14, T + .33), (x + .02, .14, T + .33), .02, .01, nh=(0, 0, 1)), 'lab_ink')
+        k(B(.08, .004, .04, x, .156, T + .5), 'lab_label')
+    # Tropffläschchen im Gestell vorn rechts, Abfüllschale (m_out)
+    k(BX(.12, .6, -.36, -.08, T, T + .02), 'lab_tray', bev=(.004, 1))
+    for j in range(2):
+        for i in range(5):
+            x, y = .18 + i * .09, -.3 + j * .1
+            k(CY(.018, .055, (x, y, T + .045), seg=10), 'lab_neon' if (i + j) % 3 else 'lab_neon2'); k(CY(.008, .03, (x, y, T + .085), seg=8), 'paint_w')
+    mark('m_out', (.36, -.22, T + .03), r, w=.44, d=.24)
+    mark('m_in', (KC.x, KC.y, K1 - .05), r, r=KR - .05)
+    # Trichter, Messbecher, Waage, Schild
+    k(loft([ring_pts(.012, T + .05, 10, -.56, -.28), ring_pts(.012, T + .1, 10, -.56, -.28), ring_pts(.07, T + .18, 10, -.56, -.28)], False, False), 'lab_steel')
+    beaker(k, (-.6, .2, T), .045, .13, .55, 'lab_neon'); beaker(k, (-.5, .27, T), .035, .1, .0)
+    k(B(.2, .16, .03, -.58, -.05, T), 'paint_w', bev=(.008, 1)); k(B(.14, .12, .006, -.58, -.05, T + .03), 'lab_steel')
+    label_y(k, 'STIR STEADY · NO SPLASH', .44, .06, .25, D - .031, T + .2, 'paint_w')
+    hazard_diamond(k, .1, -.55, D - .031, T + .2, 'hazard_y', 'drop')
+    k.done('p_mixer.body', r)
+    # Rührwerk (Teil paddle, Achse z): Welle + zwei Flügelpaare
+    p = Kit('paddle'); PC = Vector((KC.x, KC.y, MZ - .04))
+    p(CY(.011, MZ - .04 - (K0 + .08), (KC.x, KC.y, (MZ - .04 + K0 + .08) / 2), seg=8), 'lab_steel')
+    for z, L, rot_ in ((K0 + .1, .17, 0), (K0 + .24, .13, PI / 4)):
+        for a in (rot_, rot_ + PI / 2):
+            bb = B(2 * L, .012, .05, KC.x, KC.y, z); R(bb, a, 'Z', cent=(KC.x, KC.y, z)); R(bb, .3, 'X', cent=(KC.x, KC.y, z + .025)); p(bb, 'lab_steel', bev=(.003, 1))
+        p(CY(.02, .03, (KC.x, KC.y, z + .025), seg=8), 'lab_steel_d')
+    p.done('p_mixer.paddle', r, pivot=tuple(PC), part='paddle', axis='z')
+    colx(r, -W, W, -D, D, 0, T); colx(r, -W, W, D - .03, D, T, T + .3)
+    col(r, 2 * KR + .03, 2 * KR + .03, K1 - K0, (KC.x, KC.y, (K0 + K1) / 2))
+    colx(r, SP.x - .05, SP.x + .05, SP.y - .05, SP.y + .05, T, T + .95)
+    col(r, .16, .16, .26, (KC.x, KC.y, MZ + .1))
+    colx(r, .08, .66, .05, D, T, T + .7)
+    return r
+
+# ---------------------------------------------------------------- Helfer-Geräte
+def build_sprinkler():
+    """Auto-Bewässerung: Wassertank mit Pumpe, Zeitschaltuhr, Verteiler und Tropfschläuchen (Bedienseite −y, Schläuche nach +x / oben)."""
+    r = root('p_sprinkler', kind='sprinkler'); k = Kit('spr')
+    W, D = .3, .22
+    k(BX(-W, W, -D, D, 0, .04), 'lab_steel_d', bev=(.008, 1))
+    TC = Vector((-.08, .0)); TR = .19
+    k(loft([ring_pts(TR - .02, .04, 18, TC.x, TC.y), ring_pts(TR, .07, 18, TC.x, TC.y), ring_pts(TR, .72, 18, TC.x, TC.y), ring_pts(TR - .04, .78, 18, TC.x, TC.y)], True, True), 'lab_blue')
+    for z in (.2, .45): k(torus(TR + .004, .008, at=(TC.x, TC.y, z), seg=18, seg2=3, axis='Z'), 'lab_blue')
+    k(BX(TC.x - .025, TC.x + .025, TC.y - TR - .006, TC.y - TR + .02, .1, .68), 'lab_film')
+    k(BX(TC.x - .018, TC.x + .018, TC.y - TR - .005, TC.y - TR + .01, .1, .5), 'lab_cool')                   # Füllstand
+    for i in range(6): k(BX(TC.x + .03, TC.x + .05, TC.y - TR - .004, TC.y - TR, .15 + i * .1, .155 + i * .1), 'lab_ink')
+    k(CY(.06, .04, (TC.x, TC.y, .8), seg=12), 'paint_w', bev=(.006, 1))
+    k(B(.2, .16, .16, .18, -.04, .04), 'lab_press', bev=(.012, 2)); k(CY(.06, .1, (.18, -.04, .26), seg=12), 'lab_cast', bev=(.006, 1))
+    k(B(.1, .04, .14, .18, -.14, .36), 'paint_w', bev=(.008, 1)); k(CY(.035, .01, (.18, -.165, .45), 'Y', seg=14), 'lab_dial'); k(B(.004, .002, .03, .18, -.172, .46), 'lab_ink')
+    k(B(.04, .004, .015, .18, -.162, .39), 'lab_led_g')
+    k(tube([Vector((TC.x + TR - .02, TC.y, .08)), Vector((.12, -.02, .1)), Vector((.14, -.04, .12))], .015, 6), 'lab_blue')
+    k(BX(.02, .28, .1, .16, .55, .6), 'lab_steel_d', bev=(.004, 1))                                         # Verteiler
+    for i in range(4):
+        x = .05 + i * .07; k(CY(.012, .04, (x, .13, .53), seg=8), 'lab_steel'); k(B(.03, .01, .015, x, .112, .53), 'lab_zone_r')
+        k(tube([Vector((x, .13, .6)), Vector((x, .14, .74 + i * .012)), Vector((x + .12, .15, .78 + i * .012)), Vector((1.2 + i * .025, .16, .78 + i * .012)),
+                Vector((1.27 + i * .025, .17, .86)), Vector((1.27 + i * .025, .17, 1.92)), Vector((1.36 + i * .05, .19, 2.02)),
+                Vector((1.45 + i * .1, .2 + i * .03, 2.05))], .006, 5), 'lab_ink')   # tief an der Wand entlang, dann hoch aufs Zeltdach der Growbox
+        for z in (.5, 1.1, 1.6): k(BX(1.25 + i * .025, 1.29 + i * .025, .15, .19, z + i * .01, z + .015 + i * .01), 'frame_dark') if i == 0 else None
+    k(tube([Vector((.18, .0, .32)), Vector((.18, .1, .45)), Vector((.15, .13, .55))], .012, 6), 'lab_blue')
+    k(tube([Vector((.25, .1, .3)), Vector((W, .15, .2)), Vector((W + .1, .2, .02))], .007, 5), 'rubber')
+    label_y(k, 'AUTO DRIP', .16, .05, TC.x, TC.y - TR - .008, .76, 'lab_label')
+    k.done('p_sprinkler.body', r)
+    colx(r, -W, W, -D, D, 0, .82)
+    return r
+
+def build_vacuum():
+    """Vakuumierer auf Rollwagen: Kammergerät mit Rauchglas-Deckel, Folienrolle, Beutelkarton."""
+    r = root('p_vacuum', kind='vacuum'); k = Kit('vac')
+    W, D, T = .34, .24, .78
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            k(BX(sx * (W - .03) - .015, sx * (W - .03) + .015, sy * (D - .03) - .015, sy * (D - .03) + .015, .1, T), 'lab_steel_d', bev=(.004, 1))
+            k(CY(.035, .03, (sx * (W - .03), sy * (D - .03), .04), 'X', seg=10), 'rubber', bev=(.004, 1)); k(B(.04, .05, .04, sx * (W - .03), sy * (D - .03), .06), 'lab_steel_d')
+    for z in (.12, .45, T - .03):
+        b = BX(-W, W, -D, D, z, z + .03); recess(b, (0, 0, 1), .02, .015); k(b, 'lab_steel', bev=(.005, 1))
+    k(bar((-W - .04, -D + .03, T + .02), (-W - .04, D - .03, T + .02), .025, .025), 'rubber'); k(bar((-W, -D + .03, T + .02), (-W - .05, -D + .03, T + .02), .02, .02), 'lab_steel_d'); k(bar((-W, D - .03, T + .02), (-W - .05, D - .03, T + .02), .02, .02), 'lab_steel_d')
+    # Kammergerät
+    k(B(.46, .34, .12, .02, .0, T), 'paint_w', bev=(.015, 2))
+    k(BX(-.19, .23, -.15, .15, T + .12, T + .125), 'lab_steel_d')
+    dm = loft([[Vector((p.x + .02, p.y, T + .125)) for p in rrect(.42, .3, 0, .04, 3)], [Vector((p.x + .02, p.y, T + .2)) for p in rrect(.38, .26, 0, .05, 3)]], False, True)
+    k(dm, 'lab_acryl'); k(BX(-.19, .23, -.155, -.13, T + .118, T + .14), 'lab_steel', bev=(.004, 1))
+    k(BX(-.16, .2, -.16, -.15, T + .02, T + .1), 'lab_ink'); k(B(.08, .004, .03, -.08, -.172, T + .06), 'lab_lcd')
+    for i, m_ in enumerate(('lab_led_g', 'lab_blue', 'lab_zone_r')): k(B(.03, .006, .02, .05 + i * .045, -.172, T + .05), m_)
+    k(BX(-.12, .16, -.03, .03, T + .126, T + .134), 'lab_zone_r')                                         # Schweißbalken
+    # Folienrolle + Beutelkarton + fertige Vakuumpäckchen unten
+    k(CY(.06, .4, (0, 0, .58), 'X', seg=14), 'lab_film'); k(CY(.025, .42, (0, 0, .58), 'X', seg=10), 'cardboard')
+    for sx in (-1, 1): k(B(.02, .06, .1, sx * .21, 0, .48), 'lab_steel_d')
+    k(B(.3, .2, .14, -.08, 0, .15), 'cardboard', bev=(.006, 1)); label_y(k, 'VAC BAGS', .2, .05, -.08, -.1, .22, 'lab_label')
+    for i in range(3): k(B(.12, .08, .02, .2, -.05 + i * .02, .15 + i * .021), 'lab_film', bev=(.006, 1)); k(B(.1, .06, .012, .2, -.05 + i * .02, .154 + i * .021), 'lab_ice' if i % 2 else 'lab_haze')
+    k(tube([Vector((.2, .17, T + .05)), Vector((.28, .22, T - .1)), Vector((.3, .22, .3)), Vector((.4, .3, .02))], .006, 4), 'lab_ink')
+    k.done('p_vacuum.body', r)
+    colx(r, -W - .06, W, -D, D, 0, T + .2)
+    return r
+
+def build_analyzer():
+    """Analysegerät auf kleinem Labortisch: Gehäuse mit schrägem Bildschirm (Spektrum), Probenkarussell, Drucker, Probenständer."""
+    r = root('p_analyzer', kind='analyzer'); k = Kit('ana')
+    W, D, T = .36, .25, .8
+    table(k, W, D, T, shelf=.18)
+    # Gehäuse mit schrägem Bildschirm
+    k(B(.42, .34, .2, -.08, .05, T), 'paint_w', bev=(.02, 2))
+    sc = loft([[Vector(p) for p in ((-.29, -.12, T + .2), (.13, -.12, T + .2), (.13, .22, T + .2), (-.29, .22, T + .2))],
+               [Vector(p) for p in ((-.29, .0, T + .34), (.13, .0, T + .34), (.13, .22, T + .34), (-.29, .22, T + .34))]], True, True)
+    k(sc, 'paint_w', bev=(.012, 2))
+    n = Vector((0, -.14, .12)).normalized()
+    o = Vector((-.08, -.065, T + .272)) + n * .002; u = Vector((1, 0, 0)); v = Vector((0, .12, .14)).normalized()
+    k(plate([(-.17, -.055), (.17, -.055), (.17, .055), (-.17, .055)], o, u, v, n, 0), 'lab_ink')
+    k(plate([(-.15, -.045), (.15, -.045), (.15, .045), (-.15, .045)], o + n * .001, u, v, n, 0), 'screen')
+    pts = [(-.14 + i * .014, -.03 + (.06 if i in (6, 7, 14) else .025 if i in (5, 8, 13, 15) else .006 * (i % 3))) for i in range(21)]
+    for (a0, b0), (a1, b1) in zip(pts, pts[1:]):
+        k(plate([(a0, b0), (a1, b1), (a1, b1 + .003), (a0, b0 + .003)], o + n * .0018, u, v, n, 0), 'lab_lcd')
+    k(B(.36, .004, .03, -.08, -.122, T + .1), 'lab_ink'); k(move(text_bm('QX-7 ANALYZER', height=.016, font='din'), (-.08, -.125, T + .12)), 'paint_w')
+    for i, m_ in enumerate(('lab_led_g', 'lab_tin_band')): k(CY(.008, .008, (.08 + i * .03, -.124, T + .06), 'Y', seg=8), m_)
+    # Probenkarussell oben rechts mit Fläschchen
+    CC = Vector((.22, .05, T))
+    k(CY(.11, .06, (CC.x, CC.y, T + .03), seg=18), 'lab_steel_d', bev=(.006, 1)); k(CY(.1, .02, (CC.x, CC.y, T + .07), seg=18), 'lab_cast')
+    for i in range(8):
+        a = i * PI / 4; p = (CC.x + math.cos(a) * .07, CC.y + math.sin(a) * .07)
+        k(CY(.011, .045, (p[0], p[1], T + .1), seg=8), 'glass'); k(CY(.009, .02, (p[0], p[1], T + .088), seg=8), ('lab_wax', 'lab_ice', 'lab_cap_v', 'lab_neon', 'lab_haze', 'lab_pill')[i % 6])
+        k(CY(.012, .012, (p[0], p[1], T + .128), seg=8), ('lab_zone_r', 'lab_blue', 'paint_w')[i % 3])
+    k(CY(.025, .06, (CC.x, CC.y, T + .11), seg=10), 'lab_steel')
+    # Etikettendrucker mit Ausdruck, Probenständer, Pipette
+    k(B(.12, .1, .06, -.28, .16, T + .2), 'lab_ink', bev=(.008, 1))
+    k(plate([(-.04, 0), (.04, 0), (.04, .07), (-.04, .07)], (-.28, .11, T + .24), (1, 0, 0), (0, -.35, .94), (0, -1, 0), 0), 'paper')
+    k(B(.18, .06, .04, -.22, -.18, T), 'lab_blue', bev=(.006, 1))
+    for i in range(5): k(CY(.008, .07, (-.29 + i * .035, -.18, T + .055), seg=6), 'glass')
+    k(rod((.1, -.17, T + .01), (.22, -.12, T + .02), .006, 6), 'paint_w'); k(CY(.01, .03, (.22, -.12, T + .035), seg=8), 'lab_zone_r')
+    k(tube([Vector((-.08, .22, T + .05)), Vector((-.1, D + .02, T - .05)), Vector((-.1, D + .02, .25))], .007, 5), 'lab_ink')
+    k.done('p_analyzer.body', r)
+    colx(r, -W, W, -D, D, 0, T); colx(r, -.3, .14, -.13, .23, T, T + .35)
+    return r
+
+def build_climate():
+    """Klimagerät (Wandgerät): Ursprung Mitte unten an der Wand, Gerät schaut nach −y; Kältemittelleitungen + Kondensatschlauch nach hinten/unten."""
+    r = root('p_climate', kind='climate'); k = Kit('cli')
+    W, D, H = .45, .12, .3
+    body = loft([[Vector((p.x, p.y + .02, 0)) for p in rrect(2 * W, 2 * D - .04, 0, .04, 3)], [Vector((p.x, p.y, .06)) for p in rrect(2 * W, 2 * D, 0, .05, 3)],
+                 [Vector((p.x, p.y, H - .05)) for p in rrect(2 * W, 2 * D, 0, .06, 3)], [Vector((p.x, p.y + .01, H)) for p in rrect(2 * W - .02, 2 * D - .02, 0, .05, 3)]], True, True)
+    k(body, 'paint_w', bev=None)
+    k(BX(-W + .03, W - .03, -D - .004, -D + .01, .04, .08), 'lab_ink')                                      # Luftauslass
+    lv = B(2 * W - .08, .05, .008, 0, -D - .01, .07); R(lv, -.5, 'X', cent=(0, -D, .07)); k(lv, 'labr_white' if 'labr_white' in PAL else 'paint_w', bev=(.003, 1))
+    for x in frange(-W + .05, W - .05, .06): k(BX(x - .002, x + .002, -.04, .08, H - .002, H + .002), 'lab_steel_d')   # Gitter oben
+    k(B(.1, .004, .03, W - .12, -D - .002, H - .1), 'lab_ink'); k(B(.08, .002, .02, W - .12, -D - .005, H - .095), 'lab_lcd')
+    k(move(text_bm('18°', height=.014, font='din'), (W - .12, -D - .006, H - .09)), 'lab_ink')
+    k(CY(.006, .004, (W - .2, -D - .002, H - .085), 'Y', seg=8), 'lab_led_g')
+    k(move(text_bm('COOLAIR', height=.025, font='din'), (-W + .12, -D - .002, H - .08)), 'lab_steel_d')
+    for i, (m_, rr) in enumerate((('lab_steel_d', .012), ('lab_steel_d', .009), ('lab_ink', .007))):   # Leitungen + Kondensat hinten in die Wand
+        k(tube([Vector((-W + .1 + i * .035, D - .03, .06)), Vector((-W + .1 + i * .035, D + .02, .04)), Vector((-W + .1 + i * .035, D + .06, .04))], rr, 6), m_)
+    k(BX(-W + .05, -W + .26, D, D + .02, .0, .1), 'paint_w', bev=(.004, 1))                                 # Wanddurchführung
+    k(BX(-W, W, D - .006, D, .02, H - .02), 'lab_steel_d')                                                  # Montageplatte
+    k.done('p_climate.body', r)
+    colx(r, -W, W, -D, D, 0, H)
+    return r
+
 # ================================================================ labgoods
 GOODS = {}
 def good(gid, key, name):
@@ -874,15 +1377,149 @@ def pack_pills(k, prime):
         k(move(p, c), 'lab_pill_v' if i % 4 else 'lab_pill_d')
     return (2 * W, 2 * D, H)
 
-for _gid, _fn in (('lab_d_haze', pack_haze), ('lab_d_ice', pack_ice), ('lab_d_pills', pack_pills)):
-    _n = {'lab_d_haze': 'Green Haze', 'lab_d_ice': 'Blue Ice', 'lab_d_pills': 'Pink Panther'}[_gid]
+# ---------------------------------------------------------------- Labor 2.0: Zutaten, Zwischenprodukte, Ware (alles Fantasie)
+@good('lab_solv', 'i:solv', 'Lösemittel Mist')
+def g_solv(k): return canister(k, 'lab_mist', 'MIST', 'SOLVENT · FLAMMABLE', 'star')
+
+@good('lab_syrup', 'i:syrup', 'Grundsirup Neon')
+def g_syrup(k): return canister(k, 'lab_syrup', 'NEON', 'BASE SYRUP · 5L', 'drop')
+
+@good('lab_spores', 'i:spores', 'Sporen-Set Mycel')
+def g_spores(k):
+    W, D, H = .1, .07, .05
+    k(BX(-W, W, -D, D, 0, H), 'paint_w', bev=(.006, 2))
+    k(BX(-W + .008, W - .008, -D + .008, D - .008, H - .012, H + .001), 'lab_ink')                 # Schaumeinlage
+    for i in range(4):
+        y = -D + .021 + i * .033
+        k(CY(.009, .12, (-.01, y, H + .002), 'X', seg=8), 'glass'); k(CY(.0065, .08, (-.02, y, H + .002), 'X', seg=8), 'lab_myc')
+        k(CY(.011, .025, (.06, y, H + .002), 'X', seg=8), 'lab_cap_v')
+    k(BX(-W, W, D - .006, D + .004, H, H + .12), 'paint_w', bev=(.004, 1))                              # Deckel offen (steht hinten)
+    label_y(k, 'MYCEL', .15, .05, 0, D - .006, H + .075, 'lab_cap_v', 'paint_w')
+    k(move(text_bm('SPORE KIT · 4 VIALS', height=.009, width=.15, font='din'), (0, D - .0075, H + .035)), 'lab_ink')
+    return (2 * W, 2 * D + .01, H + .12)
+
+@good('lab_substr', 'i:substr', 'Substrat (Beutel)')
+def g_substr(k):
+    W, D, H = .12, .08, .15
+    rings = []
+    for i in range(6):
+        t = i / 5; s_ = 1 + .06 * math.sin(PI * t); rings.append([Vector((p.x * s_, p.y * s_, H * t)) for p in rrect(2 * W, 2 * D, 0, .03, 3)])
+    k(loft(rings, True, True), 'lab_substr_b')
+    k(plate([(-W + .01, 0), (W - .01, 0), (W - .03, .05), (-W + .03, .05)], (0, 0, H), (1, 0, 0), (0, -.3, .95), (0, -1, 0), .003), 'lab_substr_b')   # umgeschlagene Lasche
+    k(BX(-W + .02, W - .02, -D - .006, -D, .015, .09), 'lab_substr')                                        # Substrat sichtbar
+    k(BX(.03, .09, -D - .007, -D - .005, .1, .14), 'lab_label')                                              # Filterflicken
+    label_y(k, 'GROW SUBSTRATE', .15, .03, -.03, -D - .007, .12, 'lab_label', text_h=.014)
+    k(move(text_bm('3 KG', height=.012, font='din'), (-.08, -D - .008, .1)), 'lab_ink')
+    return (2 * W, 2 * D, H + .05)
+
+@good('lab_flav', 'i:flav', 'Aroma Citrus Kick')
+def g_flav(k):
+    rings = [ring_pts(.032, 0, 16), ring_pts(.036, .005, 16), ring_pts(.036, .12, 16), ring_pts(.028, .145, 16), ring_pts(.012, .16, 16), ring_pts(.012, .175, 16)]
+    k(loft(rings, True, True), 'lab_citrus')
+    k(CY(.016, .03, (0, 0, .172), seg=12), 'paint_w', bev=(.003, 1))
+    k(CY(.037, .065, (0, 0, .065), seg=16), 'lab_label')
+    k(move(text_bm('CITRUS', height=.014, width=.055, font='impact'), (0, -.0375, .08)), 'lab_citrus')
+    k(move(text_bm('KICK · FLAVOR', height=.006, width=.05, font='din'), (0, -.0375, .062)), 'lab_ink')
+    for i in range(3): k(move(CY(.004, .001, (0, 0, 0), 'Y', seg=8), (-.018 + i * .018, -.0375, .045)), 'lab_zone_g')
+    return (.08, .08, .2)
+
+@good('lab_filler', 'i:filler', 'Füllstoff Chalk')
+def g_filler(k):
+    W, D, H = .16, .11, .07
+    rings = []
+    for i in range(7):
+        t = i / 6; z = H * (.5 - .5 * math.cos(PI * t)); s_ = .8 + .2 * math.sin(PI * t)
+        rings.append([Vector((p.x * s_, p.y * s_, z)) for p in rrect(2 * W, 2 * D, 0, .04, 3)])
+    k(loft(rings, True, True), 'lab_chalk')
+    for y in frange(-D * .6, D * .6, .025): k(B(.01, .004, .004, W - .008, y, H * .3 + .012), 'lab_ink')
+    k(B(.03, 2 * D * .75, .014, W - .008, 0, H * .3), 'lab_chalk', bev=(.005, 1))
+    k(plate([(-.1, -.055), (.1, -.055), (.1, .055), (-.1, .055)], (-.02, 0, H + .001), (1, 0, 0), (0, 1, 0), (0, 0, 1), 0), 'lab_steel_d')
+    t = text_bm('CHALK', height=.03, width=.16, font='impact'); R(t, -PI / 2, 'X'); k(move(t, (-.02, .012, H + .002)), 'paint_w')
+    t = text_bm('FILLER · 10 KG', height=.011, width=.16, font='din'); R(t, -PI / 2, 'X'); k(move(t, (-.02, -.03, H + .002)), 'lab_chalk')
+    return (2 * W, 2 * D, H)
+
+@good('lab_b_wax', 'b:wax', 'Amber Wax (Platten)')
+def g_b_wax(k):
+    W, D = .14, .1; rnd = random.Random(12)
+    k(plate([(-W, -D), (W, -D), (W, D), (-W, D)], (0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1), .002), 'lab_parch')
+    k(plate([(W - .05, D), (W, D), (W, D - .05)], (0, 0, .002), (1, 0, 0), (0, 1, 0), (0, 0, 1), .001), 'lab_parch')
+    for i, (x, y, w, h) in enumerate(((-.05, .01, .06, .055), (.06, -.02, .05, .045), (.02, .055, .035, .025), (-.085, -.06, .03, .025), (.09, .055, .025, .02))):
+        pts = [(math.cos(a) * w * (1 + rnd.uniform(-.28, .18)), math.sin(a) * h * (1 + rnd.uniform(-.28, .18))) for a in [j * 2 * PI / 8 + rnd.uniform(-.2, .2) for j in range(8)]]
+        k(plate(pts, (x, y, .003), (1, 0, 0), (0, 1, 0), (0, 0, 1), .008 - i * .001), 'lab_wax' if i % 3 else 'lab_wax_d')
+    return (2 * W, 2 * D, .02)
+
+@good('lab_b_caps', 'b:caps', 'Violet Cap (Ernte)')
+def g_b_caps(k):
+    W, D, H = .13, .09, .04
+    t = BX(-W, W, -D, D, 0, H); recess(t, (0, 0, 1), .008, .032); k(t, 'lab_blue', bev=(.004, 1))
+    rnd = random.Random(3)
+    for (x, y) in ((-.08, -.035), (-.02, .03), (.05, -.03), (.085, .04), (-.075, .045), (.015, -.045), (.03, .04)):
+        mush(k, (x, y, .009), rnd.uniform(.04, .07), rnd.uniform(.022, .032), (rnd.uniform(-.012, .012), rnd.uniform(-.012, .012)), rnd, seg=8)
+    return (2 * W, 2 * D, .12)
+
+@good('lab_b_drops', 'b:drops', 'Neon Drops (Flasche)')
+def g_b_drops(k):
+    rr = .055
+    k(loft([ring_pts(rr - .004, 0, 16), ring_pts(rr, .006, 16), ring_pts(rr, .16, 16), ring_pts(.026, .2, 16), ring_pts(.02, .23, 16), ring_pts(.024, .236, 16)], True, False), 'glass')
+    k(loft([ring_pts(rr * .9, .004, 16), ring_pts(rr * .9, .13, 16)], True, True), 'lab_neon')
+    k(CY(.02, .03, (0, 0, .245), seg=10, r2=.023), 'cardboard_d')
+    k(CY(rr + .0015, .045, (0, 0, .075), seg=16), 'lab_label')
+    k(move(text_bm('NEON', height=.018, width=.07, font='impact'), (0, -rr - .002, .082)), 'lab_ink')
+    k(move(text_bm('BATCH · 1L', height=.007, width=.06, font='din'), (0, -rr - .002, .064)), 'lab_ink')
+    return (2 * rr, 2 * rr, .26)
+
+def pack_wax(k, prime):
+    W, D, H = .08, .05, .024
+    film(pillow(W, D, H, .006, r=.008))
+    rnd = random.Random(41 + prime)
+    for i, (x, w) in enumerate(((-.02, .045), (.035, .03))):
+        pts = [(math.cos(a) * w * (1 + rnd.uniform(-.22, .15)), math.sin(a) * .03 * (1 + rnd.uniform(-.22, .15))) for a in [j * 2 * PI / 8 for j in range(8)]]
+        k(plate(pts, (x, 0, .005 + i * .002), (1, 0, 0), (0, 1, 0), (0, 0, 1), .008), 'lab_wax' if i == 0 else 'lab_wax_d')
+    k(BX(W - .022, W - .016, -D + .01, D - .01, H - .006, H - .0035), 'lab_wax_d')                       # Zipper
+    label_top(k, -.03, .024, .06, .03, H - .0008, 'AMBER WAX', 'PRIME' if prime else 'STANDARD', prime)
+    return (2 * W, 2 * D, H)
+
+def pack_caps(k, prime):
+    W, D, H = .08, .05, .045
+    film(pillow(W - .012, D, H, .012, x0=-W + .012, x1=W - .012))
+    for sx in (-1, 1):
+        film(BX(sx * (W - .013), sx * W, -D + .006, D - .006, H * .46, H * .54))
+        for j in range(4): k(BX(sx * (W - .011 + j * .0028) - .0006, sx * (W - .011 + j * .0028) + .0006, -D + .008, D - .008, H * .455, H * .545), 'lab_bag')
+    k(BX(W - .03, W - .024, -D + .012, D - .012, H - .006, H - .0035), 'lab_cap_v')
+    rnd = random.Random(53 + prime)
+    for i in range(22):                                              # getrocknete Hut-Stücke und Stiele
+        c = Vector((rnd.uniform(-W + .03, W - .03), rnd.uniform(-D + .016, D - .016), rnd.uniform(.01, H - .016)))
+        if i % 3:
+            rr = rnd.uniform(.01, .016); b = dome(rr, seg=8, rings=3, h=rr * .55); R(b, rnd.uniform(-1.2, 1.2), 'X'); R(b, rnd.uniform(0, 6.3), 'Z')
+            k(move(b, c), 'lab_cap_v' if i % 2 else 'lab_cap_v2')
+        else:
+            b = CY(.0035, rnd.uniform(.015, .025), (0, 0, 0), 'X', seg=6); R(b, rnd.uniform(0, 6.3), 'Z'); k(move(b, c), 'lab_stem_w')
+    label_top(k, -.012, 0, .072, .042, H - .0008, 'VIOLET CAP', 'PRIME' if prime else 'STANDARD', prime)
+    return (2 * W, 2 * D, H)
+
+def pack_drops(k, prime):
+    W, D = .08, .05
+    card = 'gold' if prime else 'lab_neon2'
+    k(BX(-W, W, -D, D, 0, .003), card, bev=(.001, 1))
+    k(plate([(math.cos(a) * .0045, math.sin(a) * .012) for a in [i * 2 * PI / 12 for i in range(12)]], (W - .01, 0, .0032), (1, 0, 0), (0, 1, 0), (0, 0, 1), 0), 'lab_ink')
+    film(BX(-W + .008, .028, -D + .008, D - .008, .003, .03), bev=(.006, 2))
+    for y in (-.026, 0, .026):
+        k(CY(.0105, .05, (-.03, y, .0145), 'X', seg=10), 'lab_neon'); k(CY(.009, .012, (.001, y, .0145), 'X', seg=10), 'paint_w')
+        k(CY(.0045, .016, (.015, y, .0145), 'X', seg=8, r2=.002), 'paint_w')
+    label_top(k, .055, 0, .085, .038, .0034, 'NEON DROPS', 'PRIME' if prime else '3 × 10 ML', prime, rot=PI / 2)
+    return (2 * W, 2 * D, .032)
+
+for _gid, _fn in (('lab_d_haze', pack_haze), ('lab_d_ice', pack_ice), ('lab_d_pills', pack_pills), ('lab_d_wax', pack_wax), ('lab_d_caps', pack_caps), ('lab_d_drops', pack_drops)):
+    _n = {'lab_d_haze': 'Green Haze', 'lab_d_ice': 'Blue Ice', 'lab_d_pills': 'Pink Panther', 'lab_d_wax': 'Amber Wax', 'lab_d_caps': 'Violet Cap', 'lab_d_drops': 'Neon Drops'}[_gid]
     for _p in (False, True):
         GOODS[_gid + ('_p' if _p else '')] = ('d:' + _gid[6:] + ('_p' if _p else ''), _n + (' Prime' if _p else ''), (lambda f, p: (lambda k: f(k, p)))(_fn, _p))
 
 def build_goods():
     roots = []
     order = ['lab_seeds', 'lab_fert', 'lab_reag_a', 'lab_reag_b', 'lab_cat', 'lab_base', 'lab_dye', 'lab_bags', 'lab_b_haze', 'lab_b_ice',
-             'lab_b_pills', 'lab_d_haze', 'lab_d_haze_p', 'lab_d_ice', 'lab_d_ice_p', 'lab_d_pills', 'lab_d_pills_p']
+             'lab_b_pills', 'lab_d_haze', 'lab_d_haze_p', 'lab_d_ice', 'lab_d_ice_p', 'lab_d_pills', 'lab_d_pills_p',
+             'lab_solv', 'lab_spores', 'lab_substr', 'lab_syrup', 'lab_flav', 'lab_filler', 'lab_b_wax', 'lab_b_caps', 'lab_b_drops',
+             'lab_d_wax', 'lab_d_wax_p', 'lab_d_caps', 'lab_d_caps_p', 'lab_d_drops', 'lab_d_drops_p']
     for gid in order:
         key, name, fn = GOODS[gid]
         r = root(gid, kind='labgood', id=key, title=name, prime=1 if gid.endswith('_p') else 0); k = Kit(gid)
@@ -929,18 +1566,21 @@ if True:
     for m in list(bpy.data.materials): bpy.data.materials.remove(m)
     allbad = []
     if ONLY in (None, 'kit'):
-        kit = [build_growbox(), build_dryrack(), build_reactor(), build_press(), build_packtable(), build_stash()]
+        kit = [build_growbox(), build_dryrack(), build_reactor(), build_press(), build_packtable(), build_stash(),
+               build_extractor(), build_shroom(), build_mixer(), build_sprinkler(), build_vacuum(), build_analyzer(), build_climate()]
         bpy.context.view_layer.update()
         REQ = {'p_growbox': ['m_harvest'] + [f'p_growbox.plant_{i}' for i in range(4)] + [f'p_growbox.plant_{i}.stage_{s}' for i in range(4) for s in range(4)],
                'p_dryrack': ['m_in', 'm_out'], 'p_reactor': ['m_in', 'm_out', 'm_gauge', 'p_reactor.lid', 'p_reactor.gauge_needle', 'p_reactor.valve'],
-               'p_press': ['m_in', 'm_out', 'p_press.ram', 'p_press.lever'], 'p_packtable': ['m_in', 'm_out', 'm_scale'], 'p_stash': ['m_inside', 'p_stash.hatch']}
-        stat(kit); allbad += check(kit, REQ, 45000)
+               'p_press': ['m_in', 'm_out', 'p_press.ram', 'p_press.lever'], 'p_packtable': ['m_in', 'm_out', 'm_scale'], 'p_stash': ['m_inside', 'p_stash.hatch'],
+               'p_extractor': ['m_in', 'm_out', 'm_steam', 'm_gauge', 'p_extractor.gauge_needle'], 'p_mixer': ['m_in', 'm_out', 'p_mixer.paddle'],
+               'p_shroom': ['m_in', 'm_out', 'm_harvest'] + [f'p_shroom.plant_{i}' for i in range(6)] + [f'p_shroom.plant_{i}.stage_{s}' for i in range(6) for s in range(4)]}
+        stat(kit); allbad += check(kit, REQ, 96000)
         finish(kit, lambda r: .3)
         export_lib(kit, 'labkit')
     if ONLY in (None, 'goods'):
         if ONLY is None: clear_scene()
         goods = build_goods(); bpy.context.view_layer.update()
-        stat(goods); allbad += check(goods, {}, 25000)
+        stat(goods); allbad += check(goods, {}, 45000)
         finish(goods, lambda r: .04)
         export_lib(goods, 'labgoods')
     if not NOPREV:
@@ -998,12 +1638,29 @@ if True:
                 for o in _desc(byname['p_stash']):
                     if o.get('_orig', o.name) == 'p_stash.hatch': o.rotation_euler = (-1.4, 0, 0)
             show('p_stash', (1.3, -1.7, 1.3), (0, 0, .1), 'lab-stash', 32, open_hatch)
+            def stage_sh(st_):
+                def f():
+                    for o in _desc(byname['p_shroom']):
+                        nm_ = o.get('_orig', o.name)
+                        if '.stage_' in nm_: o.hide_render = not nm_.endswith(f'stage_{st_}')
+                return f
+            show('p_extractor', (1.5, -2.7, 2.0), (0, 0, 1.15), 'lab-extractor', 32)
+            show('p_extractor', (-.5, -1.3, 1.75), (-.1, .1, 1.5), 'lab-extractor-2', 30)
+            show('p_shroom', (1.4, -3.2, 1.6), (0, 0, 1.0), 'lab-shroom', 32, stage_sh(3))
+            show('p_shroom', (.3, -1.6, 1.2), (0, 0, 1.0), 'lab-shroom-2', 30, stage_sh(2))
+            show('p_mixer', (1.3, -2.4, 1.85), (0, 0, 1.05), 'lab-mixer', 32)
+            hide_all(kit, [byname[n] for n in ('p_sprinkler', 'p_vacuum', 'p_analyzer', 'p_climate')])
+            for n, xx in (('p_sprinkler', -1.5), ('p_vacuum', -.6), ('p_analyzer', .35), ('p_climate', 1.35)): byname[n].location = (xx, 0, 1.4 if n == 'p_climate' else 0)
+            preview('lab-helpers', (0, -3.6, 1.6), (0, 0, .8), lens=32, res=(1400, 800))
+            for n in ('p_sprinkler', 'p_vacuum', 'p_analyzer', 'p_climate'): byname[n].location = (0, 0, 0)
             hide_all(kit, [])
         if ONLY in (None, 'goods'):
             if ONLY is None: pass
             goods_r = [o for o in bpy.data.objects if o.name.startswith('lab_') and o.parent is None and o.type == 'EMPTY']
             ROWS = [['lab_fert', 'lab_reag_a', 'lab_reag_b', 'lab_dye', 'lab_cat'], ['lab_seeds', 'lab_bags', 'lab_base', 'lab_b_haze'],
-                    ['lab_b_ice', 'lab_b_pills', 'lab_d_haze', 'lab_d_haze_p', 'lab_d_ice', 'lab_d_ice_p', 'lab_d_pills', 'lab_d_pills_p']]
+                    ['lab_b_ice', 'lab_b_pills', 'lab_d_haze', 'lab_d_haze_p', 'lab_d_ice', 'lab_d_ice_p', 'lab_d_pills', 'lab_d_pills_p'],
+                    ['lab_solv', 'lab_syrup', 'lab_spores', 'lab_substr', 'lab_flav', 'lab_filler'],
+                    ['lab_b_wax', 'lab_b_caps', 'lab_b_drops', 'lab_d_wax', 'lab_d_wax_p', 'lab_d_caps', 'lab_d_caps_p', 'lab_d_drops', 'lab_d_drops_p']]
             byg = {r.get('_orig', r.name): r for r in goods_r}
             for j, row in enumerate(ROWS):
                 xs = []; x = 0
@@ -1011,9 +1668,10 @@ if True:
                     ms = [o for o in _desc(byg[g_]) if o.type == 'MESH' and not o.get('col')]
                     w = max(max((o.matrix_world @ Vector(c)).x for o in ms for c in o.bound_box) - min((o.matrix_world @ Vector(c)).x for o in ms for c in o.bound_box), .05)
                     xs.append(x + w / 2); x += w + .06
-                for g_, xx in zip(row, xs): byg[g_].location = (xx - x / 2, .55 - j * .42, 0)
+                for g_, xx in zip(row, xs): byg[g_].location = (xx - x / 2, .95 - j * .42, 0)
             for r in goods_r:
                 for o in _desc(r): o.hide_render = bool(o.get('col'))
-            preview('lab-goods', (0, -1.75, 1.45), (0, .2, .05), lens=36, res=(1300, 900))
+            preview('lab-goods', (0, -2.0, 1.9), (0, .05, .05), lens=34, res=(1300, 1000))
+            preview('lab-goods-new', (.1, -1.25, .75), (.0, -.6, .0), lens=40, res=(1300, 800))
             preview('lab-goods-2', (.15, -.75, .28), (.15, -.3, .0), lens=42, res=(1300, 800))
     print('DONE', 'CHECK OK' if not allbad else 'CHECK FEHLER')

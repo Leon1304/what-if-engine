@@ -616,6 +616,52 @@ DYN['ui2.cat.'].push('lab', 'shop'); DYN['staff.role.'].push('clerk'); DYN['ui2.
 Object.assign(DYN, { 'lt.cat.': ['w', 'k', 'a', 'm', 'i', 'b', 'd'], 'why.ev.': ['customs', 'breakdown', 'robbery', 'raid'], 'lu.g.': ['i', 'b', 'd'], 'lu.sub.': ['i', 'b', 'd'],
   'lu.store.g.': ['d', 'w', 'a'], 'lu.store.c.': ['arrive', 'queue', 'window', 'leave'], 'lu.st.': ['idle', 'loaded', 'ready', 'grow', 'harvest', 'run', 'dry', 'pack', 'open', 'closed', 'none'],
   'lab.mini.': ['reactor', 'press'], 'lu.heat.': ['calm', 'warm', 'hot'], 'lu.cost.': ['rent', 'power', 'wages'] });
+// ---------- Labor 2.0 (Leon 02.12.2026): Erweiterung, Extraktor, Pilzkammer, Mischstation, Helfer-Geräte, Laborant, Nachschub ----------
+Object.assign(S, {
+  'good.i_solv': ['Lösungsmittel „Nebel“', 'Solvent "Mist"'], 'good.i_spores': ['Sporen-Set „Myzel“', 'Spore kit "Mycel"'], 'good.i_substr': ['Zuchtsubstrat', 'Grow substrate'],
+  'good.i_syrup': ['Basis-Sirup „Neon“', 'Base syrup "Neon"'], 'good.i_flav': ['Aroma „Citrus Kick“', 'Flavor "Citrus Kick"'], 'good.i_filler': ['Füllstoff „Kreide“', 'Filler "Chalk"'],
+  'good.b_wax': ['Amber-Wax-Platte', 'Amber Wax slab'], 'good.b_caps': ['Violet-Cap-Steige', 'Violet Cap crate'], 'good.b_drops': ['Neon-Drops-Kanne', 'Neon Drops jug'],
+  'good.d_wax': ['Amber Wax', 'Amber Wax'], 'good.d_wax_p': ['Amber Wax Prime', 'Amber Wax Prime'], 'good.d_caps': ['Violet Cap', 'Violet Cap'], 'good.d_caps_p': ['Violet Cap Prime', 'Violet Cap Prime'],
+  'good.d_drops': ['Neon Drops', 'Neon Drops'], 'good.d_drops_p': ['Neon Drops Prime', 'Neon Drops Prime'],
+  'lab.st.extractor': ['Extraktor', 'Extractor'], 'lab.st.shroom': ['Pilzkammer', 'Mushroom chamber'], 'lab.st.mixer': ['Mischstation', 'Mixing station'],
+  'lab.st.sprinkler': ['Bewässerungsanlage', 'Irrigation unit'], 'lab.st.vacuum': ['Vakuumierer', 'Vacuum sealer'], 'lab.st.analyzer': ['Analysegerät', 'Analyzer'], 'lab.st.climate': ['Klimagerät', 'Climate unit'],
+  'lab.help.sprinkler': ['Springt ein, wenn du die Pflege verpasst (zählt halb) – Growbox und Pilzkammer', 'Steps in when you miss a care window (counts half) – grow tents and mushroom chamber'],
+  'lab.help.vacuum': ['Packtisch: doppelt so schnell, +1 Päckchen je Durchgang', 'Packing table: twice as fast, +1 pack per run'],
+  'lab.help.analyzer': ['Prime schon ab 72 % · Qualität loser Zwischenprodukte sichtbar · E mit Ware in der Hand: prüfen', 'Prime from 72 % · quality of loose batches shown · E with goods in hand: test'],
+  'lab.help.climate': ['Wachsen und Trocknen 25 % schneller, +8 % Qualität beim Wachsen', 'Growing and drying 25 % faster, +8 % quality when growing'],
+  'lab.analyze.q': [v => `${v.name}: Qualität ${v.q} %`, v => `${v.name}: quality ${v.q} %`],
+  'lab.analyze.prime': [v => `${v.name}: Prime-Ware`, v => `${v.name}: prime goods`], 'lab.analyze.std': [v => `${v.name}: Standard-Ware`, v => `${v.name}: standard goods`],
+  'lab.key.analyze': ['Prüfen', 'Test'], 'lab.q': [v => `Qualität ${v.n} %`, v => `Quality ${v.n} %`],
+  'lab.key.mist': ['Nebel sprühen', 'Mist'], 'lab.key.heat': ['Halten: heizen', 'Hold: heat'], 'lab.key.stir': ['Rühren', 'Stir'], 'lab.key.cut': ['Strecken', 'Cut'],
+  'lab.toast.noMist': ['Die Pilze brauchen gerade nichts', "The mushrooms don't need anything right now"],
+  'lab.toast.shroomReady': ['Pilzkammer: erntereif', 'Mushroom chamber: ready to harvest'],
+  'lab.toast.running': [v => `Läuft noch ${v.s} s`, v => `Still running for ${v.s} s`],
+  'lab.auto': [v => `Laborant arbeitet · ${v.n} %`, v => `Lab tech at work · ${v.n} %`], 'lab.cutting': [v => `Wird gestreckt · ${v.n} %`, v => `Cutting · ${v.n} %`],
+  'lab.mixer.modes': ['Sirup + Aroma + Farbstoff → Neon Drops · oder Zwischenprodukt + Füllstoff → strecken', 'Syrup + flavor + dye → Neon Drops · or batch + filler → cut'],
+  'lab.mini.extractor': ['Extraktor: Temperatur im Band halten', 'Extractor: keep the temperature in the band'], 'lab.mini.extractorHelp': ['E halten = heizen, loslassen = abkühlen', 'Hold E = heat, release = cool'],
+  'lab.mini.mixer': ['Mischstation: Rührtempo im Band halten', 'Mixing station: keep the stirring speed in the band'], 'lab.mini.mixerHelp': ['E / Leertaste = schneller rühren', 'E / Space = stir faster'],
+  'lab.toast.ext': ['Laborerweiterung offen – die alte Hintertür führt jetzt in den neuen Raum', 'Lab extension open – the old back door now leads into the new room'],
+  'up.z_lab2': ['Laborerweiterung', 'Lab extension'], 'up.extractor': ['Extraktor', 'Extractor'], 'up.shroom': ['Pilzkammer', 'Mushroom chamber'], 'up.mixer': ['Mischstation', 'Mixing station'],
+  'up.sprinkler': ['Bewässerungsanlage', 'Irrigation unit'], 'up.vacuum': ['Vakuumierer', 'Vacuum sealer'], 'up.analyzer': ['Analysegerät', 'Analyzer'], 'up.climate': ['Klimagerät', 'Climate unit'],
+  'upd.z_lab2': ['Zweiter Laborraum hinter der alten Hintertür. Platz für Extraktor, Pilzkammer, Mischstation und zwei weitere Regale; schaltet drei neue Sorten frei.', 'Second lab room behind the old back door. Room for the extractor, mushroom chamber, mixing station and two more racks; unlocks three new products.'],
+  'upd.extractor': ['2 Haze-Ernten + Lösungsmittel → Amber-Wax-Platte. Minispiel: Temperatur im wandernden Band halten.', '2 Haze harvests + solvent → Amber Wax slab. Minigame: keep the temperature in the moving band.'],
+  'upd.shroom': ['Schrank mit 6 Pilzbeeten: Sporen + Substrat → 3 Violet-Cap-Steigen. Rechtzeitig Nebel sprühen = bessere Qualität.', 'Cabinet with 6 mushroom beds: spores + substrate → 3 Violet Cap crates. Mist on time for better quality.'],
+  'upd.mixer': ['Sirup + Aroma + Farbstoff → Neon-Drops-Kanne (Minispiel: Rührtempo). Oder strecken: Zwischenprodukt + Füllstoff → 2 Stück, Qualität × 0,7.', 'Syrup + flavor + dye → Neon Drops jug (minigame: stirring speed). Or cut: batch + filler → 2 batches, quality × 0.7.'],
+  'upd.sprinkler': ['Tank mit Pumpe und Leitungen zu den Growboxen: verpasste Pflege zählt halb.', 'Tank with pump and lines to the grow tents: missed care windows count half.'],
+  'upd.vacuum': ['Vakuumierer am Packtisch: doppelt so schnell abpacken, +1 Päckchen je Durchgang.', 'Vacuum sealer at the packing table: pack twice as fast, +1 pack per run.'],
+  'upd.analyzer': ['Prüft Chargen: Prime schon ab 72 % Qualität, Qualität überall sichtbar.', 'Tests batches: prime from 72 % quality, quality shown everywhere.'],
+  'upd.climate': ['Hält Temperatur und Feuchte: Wachsen/Trocknen 25 % schneller, +8 % Qualität beim Wachsen.', 'Keeps temperature and humidity: growing/drying 25 % faster, +8 % quality when growing.'],
+  'staff.role.chemist': ['Laborant', 'Lab tech'],
+  'ui2.stf.d.chemist': ['Arbeitet im Labor: erntet, pflegt, belädt die Stationen (ohne Minispiel, nie Prime), packt ab und räumt Ware ins Laborregal.', 'Works in the lab: harvests, tends, loads the stations (no minigame, never prime), packs and shelves goods in the lab racks.'],
+  'staff.task.harvest': [v => `Erntet: ${v.name}`, v => `Harvesting: ${v.name}`], 'staff.task.water': [v => `Pflegt: ${v.name}`, v => `Tending: ${v.name}`],
+  'staff.task.labFeed': [v => `Belädt: ${v.name}`, v => `Loading: ${v.name}`], 'staff.task.labRun': [v => `Bedient: ${v.name}`, v => `Operating: ${v.name}`],
+  'staff.task.labPack': ['Packt ab', 'Packing goods'], 'staff.task.labStore': [v => `Räumt ins Laborregal: ${v.name}`, v => `Shelving in the lab: ${v.name}`],
+});
+DYN['good.'].push('i_solv', 'i_spores', 'i_substr', 'i_syrup', 'i_flav', 'i_filler', 'b_wax', 'b_caps', 'b_drops', 'd_wax', 'd_wax_p', 'd_caps', 'd_caps_p', 'd_drops', 'd_drops_p');
+DYN['lab.st.'].push('extractor', 'shroom', 'mixer', 'sprinkler', 'vacuum', 'analyzer', 'climate');
+DYN['lab.mini.'].push('extractor', 'mixer'); DYN['staff.role.'].push('chemist'); DYN['ui2.stf.d.'].push('chemist');
+DYN['staff.task.'].push('harvest', 'water', 'labFeed', 'labRun', 'labPack', 'labStore');
+Object.assign(DYN, { 'lab.help.': ['sprinkler', 'vacuum', 'analyzer', 'climate'] });
 // Eigene Hände / Ansehen-Modus (hands.js)
 Object.assign(S, {
   'key.inspect': ['Ansehen', 'Inspect'], 'set.hands': ['Hände anzeigen', 'Show hands'], 'set.gi': ['Indirektes Licht', 'Indirect light'], 'set.decals': ['Gebrauchsspuren', 'Wear & decals'], 'set.grain': ['Oberflächen-Korn', 'Surface grain'], 'set.floorRefl': ['Bodenspiegelung', 'Floor reflections'], 'set.aa': ['Kantenglättung', 'Anti-aliasing'],

@@ -180,7 +180,8 @@ const xpFor = lvl => LEVELS[lvl - 1];
   const SPEC = ['z_racks', 'rack3', 'rack4', 'rack5', 'rack6', 'z_workshop', 'bench2', 'z_dock2', 'pack2', 'truck2', 'z_dock3', 'pack3', 'truck3', 'z_showroom', 'wall2', 'neon',
     'z_range', 'range', 'hall2', ...[1, 2, 3, 4, 5, 6, 7, 8].map(i => 'hrack' + i), 'gallery', 'carry1', 'carry2', 'carry3', 'cart', 'jack', 'forklift', 'express', 'driver', 'air', 'modjig',
     'belt', 'sorter', 'assembler', 'modbot', 'packbot', 'loader', 'sw_dispatch', 'sw_reorder', 'sw_accept', 'bigtruck', 'heavytruck', 'turbo', 'armor', 'insurance',
-    'z_lab', 'growbox1', 'growbox2', 'dryrack', 'packtable', 'stash', 'reactor', 'press', 'lawyer', 'shop', 'shop_neon', 'shop_case', 'shop_cam'];
+    'z_lab', 'growbox1', 'growbox2', 'dryrack', 'packtable', 'stash', 'reactor', 'press', 'z_lab2', 'extractor', 'shroom', 'mixer', 'sprinkler', 'vacuum', 'analyzer', 'climate',
+    'lawyer', 'shop', 'shop_neon', 'shop_case', 'shop_cam'];
   ok(SPEC.every(id => UPGRADES[id]) && UPGRADE_IDS.length === SPEC.length, 'Alle Ausbauten aus AUSBAU.md + LABOR.md vorhanden (' + UPGRADE_IDS.length + ')');
   const LAB_SPEC = { z_lab: [20000, 5], growbox1: [3000, 5], growbox2: [3000, 5], dryrack: [1500, 5], reactor: [12000, 5], press: [8000, 5], packtable: [2000, 5], stash: [6000, 5], lawyer: [8000, 5],
     shop: [15000, 3], shop_neon: [1200, 3], shop_case: [3500, 4], shop_cam: [2500, 4] };
@@ -190,7 +191,7 @@ const xpFor = lvl => LEVELS[lvl - 1];
   ok(UPGRADE_IDS.every(id => needsOf(id).every(n => UPGRADES[n] && UPGRADES[n].lvl <= UPGRADES[id].lvl)), 'Voraussetzungen existieren, nie höhere Stufe');
   const depth = (id, seen = new Set()) => { if (seen.has(id)) return Infinity; seen.add(id); return 1 + Math.max(0, ...needsOf(id).map(n => depth(n, new Set(seen)))); };
   ok(UPGRADE_IDS.every(id => Number.isFinite(depth(id))), 'Voraussetzungen ohne Kreis');
-  ok(ZONES.every(z => UPGRADES[z]?.cat === 'hall') && STAFF_IDS.join() === 'stocker,fitter,packer,trucker,clerk' && STAFF.clerk.hire === 3500 && STAFF.clerk.wage === 40 && STAFF.clerk.need === 'shop', 'Zonen + Personal-ids (clerk braucht shop)');
+  ok(ZONES.every(z => UPGRADES[z]?.cat === 'hall') && STAFF_IDS.join() === 'stocker,fitter,packer,trucker,clerk,chemist' && STAFF.clerk.hire === 3500 && STAFF.clerk.wage === 40 && STAFF.clerk.need === 'shop', 'Zonen + Personal-ids (clerk braucht shop)');
   const e = new Economy(Economy.fresh(9));
   ok(e.buyUpgrade('rack4').err === 'level' && e.buyUpgrade('nope').err === 'unknown', 'Upgrade: Stufe/unbekannt');
   ok(e.buyUpgrade('rack3').err === 'need' && !e.zone('racks'), 'rack3 braucht z_racks');
@@ -441,10 +442,11 @@ function rollUntil(e, id, kind) {
 
 // ---------- Labor-Waren (LABOR.md Abschnitt 1) ----------
 {
-  const SPEC_I = ['seeds', 'fert', 'reag_a', 'reag_b', 'cat', 'base', 'dye', 'bags'], SPEC_B = ['haze', 'ice', 'pills'], SPEC_D = ['haze', 'haze_p', 'ice', 'ice_p', 'pills', 'pills_p'];
+  const SPEC_I = ['seeds', 'fert', 'reag_a', 'reag_b', 'cat', 'base', 'dye', 'bags', 'solv', 'spores', 'substr', 'syrup', 'flav', 'filler'], SPEC_B = ['haze', 'ice', 'pills', 'wax', 'caps', 'drops'],
+    SPEC_D = ['haze', 'haze_p', 'ice', 'ice_p', 'pills', 'pills_p', 'wax', 'wax_p', 'caps', 'caps_p', 'drops', 'drops_p'];   // Labor 2.0: +6 Zutaten, +3 Sorten
   ok(INGREDIENT_IDS.join() === SPEC_I.join() && BATCH_IDS.join() === SPEC_B.join() && WARE_IDS.join() === SPEC_D.join(), 'Labor-Waren: ids wie LABOR.md');
   const LK = ALL_KEYS.filter(k => /^[ibd]:/.test(k));
-  ok(LK.length === 17 && LK.every(k => ALL_KEYS.includes(k)), 'ALL_KEYS enthält i:/b:/d: (' + LK.length + ')');
+  ok(LK.length === 32 && LK.every(k => ALL_KEYS.includes(k)), 'ALL_KEYS enthält i:/b:/d: (' + LK.length + ')');
   ok(LK.every(k => { const x = kindOf(k); return x.t === k[0] && x.lab && x.L > 0 && x.H > 0 && x.D > 0 && x.rest === 'flat' && Number.isInteger(x.hand) && x.hand >= 1 && x.buy > 0 && x.lvl >= 4; }), 'kindOf: Maße, hand, Preis, Stufe');
   ok(LK.every(k => fitsCrateOne(k)) && LK.every(k => { const f = footprint(k), x = kindOf(k); return f.fx === x.L && f.fz === x.D && f.fh === x.H; }), 'footprint liegend + passt in die Kiste');
   ok(LK.every(k => kindOf(k).buyable === (k[0] === 'i')), 'nur Zutaten bestellbar');
@@ -471,8 +473,18 @@ function rollUntil(e, id, kind) {
 // ---------- Laborrezepte ----------
 {
   const e = new Economy(Economy.fresh(502));
-  ok(LAB_STATIONS.join() === 'growbox,dryrack,reactor,press,packtable', 'Stationen');
-  ok(LAB_STATIONS.every(st => { const r = e.labRecipe(st); return r && r.dur > 0 && Object.keys(r.in).every(k => k === 'b:*' || (ALL_KEYS.includes(k) && k[0] === 'i')); }), 'Rezepte: Eingaben gültig, Dauer > 0');
+  ok(LAB_STATIONS.join() === 'growbox,dryrack,reactor,press,packtable,extractor,shroom,mixer', 'Stationen');
+  {   // Labor 2.0: Freischaltung über z_lab2, Helfer-Geräte, Strecken
+    const x = new Economy(Economy.fresh(77)); x.S.xp = 1e6; x.S.upgrades.z_racks = x.S.upgrades.hall2 = x.S.upgrades.z_lab = true;
+    ok(!x.unlocked('i:solv') && !x.unlocked('d:wax') && x.unlocked('d:ice'), 'Labor 2.0: neue Zutaten/Sorten erst mit z_lab2');
+    x.S.upgrades.z_lab2 = true;
+    ok(x.unlocked('i:solv') && x.unlocked('d:caps_p') && x.labResult('extractor', .5) === 'b:wax' && x.labResult('shroom', .5) === 'b:caps' && x.labResult('mixer', .5) === 'b:drops', 'Labor 2.0: Rezepte liefern wax/caps/drops');
+    ok(x.labResult('mixer', .4, 'b:ice') === 'b:ice' && x.labResult('packtable', .75, 'b:wax') === 'd:wax' && x.packYield() === 5 && x.primeQ() === .8, 'Strecken behält die Art; ohne Helfer Prime ab 80 %, 5 Päckchen');
+    x.S.upgrades.analyzer = x.S.upgrades.vacuum = true;
+    ok(x.labResult('packtable', .75, 'b:wax') === 'd:wax_p' && x.packYield() === 6 && x.primeQ() === .72, 'Analysegerät: Prime ab 72 % · Vakuumierer: 6 Päckchen');
+    ok(kindOf('b:wax').buy > kindOf('b:haze').buy * 2 && kindOf('d:wax').sell > kindOf('d:ice').sell && kindOf('d:caps').sell < kindOf('d:pills_p').sell, 'Labor 2.0: Herstellkosten/Preise plausibel');
+  }
+  ok(LAB_STATIONS.every(st => { const r = e.labRecipe(st); return r && r.dur > 0 && [r, ...Object.values(r.alt || {})].every(x => Object.keys(x.in).every(k => k === 'b:*' || (ALL_KEYS.includes(k) && (k[0] === 'i' || k[0] === 'b')))); }), 'Rezepte: Eingaben gültig, Dauer > 0');
   const rc = e.labRecipe('reactor'); rc.in['i:cat'] = 99;
   ok(LAB_RECIPES.reactor.in['i:cat'] === 1 && e.labRecipe('nix') === null, 'labRecipe liefert Kopie / null');
   ok(e.labResult('growbox', .5) === 'b:haze' && e.labResult('dryrack', .9) === 'b:haze' && e.labResult('reactor', .2) === 'b:ice' && e.labResult('press', 1) === 'b:pills', 'labResult: Zwischenprodukte');
@@ -946,7 +958,7 @@ function bot(seed, minutes = 240, auto = true, lab = true) {
     ok(r.hall2At !== null && r.hall2At >= 80 && r.hall2At <= 160, 'Bot: hall2 nach ' + (r.hall2At ?? -1).toFixed(0) + ' min (Ziel 90–150)');
     ok(r.labAt !== null && r.labAt <= 120, 'Bot: Labor nach ' + (r.labAt ?? -1).toFixed(0) + ' min');
     ok(r.minMoney > -500 && r.strikeS < 120, `Bot: kein Bankrott (min. ${Math.round(r.minMoney)} $, Streik ${r.strikeS} s)`);
-    ok(r.marks[240].staff === STAFF_IDS.length && ['belt', 'assembler', 'sorter', 'reactor', 'press', 'shop'].every(x => r.e.has(x)), 'Bot: Automaten, Labor, Laden + Personal nach 4 h');
+    ok(r.marks[240].staff === STAFF_IDS.filter(x => x !== 'chemist').length && ['belt', 'assembler', 'sorter', 'reactor', 'press', 'shop'].every(x => r.e.has(x)), 'Bot: Automaten, Labor, Laden + Personal nach 4 h');
     ok(r.e.S.stats.shopSales > 100 && r.e.S.stats.drugsSold > 200 && r.e.S.stats.labBatches > 100, `Bot: Laden/Labor laufen (${r.e.S.stats.shopSales} verkauft, ${r.e.S.stats.drugsSold} Einheiten Ware, ${r.e.S.stats.labBatches} Durchgänge)`);
     ok(r.e.S.stats.rent + r.e.S.stats.power > 50000, `Bot: laufende Kosten spürbar (${r.e.S.stats.rent + r.e.S.stats.power} $)`);
   }

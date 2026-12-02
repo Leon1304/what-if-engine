@@ -73,3 +73,33 @@ Leuchtschild, Qualität. Personal `clerk` (Verkäufer, 3 500 + 40 $/min, Stufe 4
 - **people.glb**: 6 Kundinnen/Kunden `f_cust_0..5` (gleicher Aufbau/Teile/Marken wie staff.glb: hips/torso/head/arm_*/forearm_*/leg_*/shin_*),
   verschiedene Kleidung (Kapuzenpulli, Lederjacke, Trainingsanzug, Anzug, Arbeitsjacke, Jeansjacke), plus `f_clerk` (Verkäufer) und 2 Polizisten `f_cop_0..1`;
   `v_police` (Polizeiwagen, Front +x, Räder wheel_*, Blaulicht-Teil `lightbar`).
+
+## 6. Labor 2.0 (Leon 02.12.2026: „schöner, mehr nutzbare Geräte, mehr Sorten“)
+**Raum:** Ausbau `z_lab2` (18 000, Stufe 5, braucht z_lab) öffnet die alte Hintertür West zu einem Anbau (Innen x −54,30…−48,30,
+y ±4,05, Decke 2,55; Betonstein außen, schwarze Folie, LED-Leisten cyan/magenta, offene alte Backsteinwand mit Stahlrahmen, Arbeitsinsel,
+Sicherheitsschrank, Pinnwand, Augendusche, Pultdach mit Lüfterhaube und Abluftrohr). In lab.glb als Teil `wing` (Prop `show_if: z_lab2`);
+die zugeschweißte Tür samt Wandstück ist Teil `backdoor`, das Gerümpel außen Teil `yard` (beide `hide_if: z_lab2`, Kollision je Teil).
+Alter Raum: dunklerer Epoxidboden, gelbe Bodenmarkierung um jeden Stationsplatz, LED-Leisten, Abtropfgestell mit Glaswaren.
+Lightmap: bake_gi backt `lab.wing`/`lab.backdoor` mit, blendet `lab.yard` aus; Lampen mit Prop `rt` nur indirekt (Echtzeit-Pool in lab.js).
+
+| id | Kosten | braucht | Station / Wirkung |
+|---|---|---|---|
+| `extractor` | 14 000 | z_lab2, dryrack | Extraktor: 2× Green Haze + Lösemittel „Mist“ → Minispiel Temperatur (E halten = heizen, Zeiger im wandernden Band, 25 s) → `b:wax` |
+| `shroom` | 9 000 | z_lab2 | Pilzkammer: Sporen-Set „Mycel“ + Substrat → wächst wie die Growbox (6 Beutel, Pflege = Nebel) → 3× `b:caps` direkt |
+| `mixer` | 10 000 | z_lab2 | Mischstation: Grundsirup „Neon“ + Aroma „Citrus Kick“ + Farbstoff → Rühr-Minispiel (Tempo im Band, 20 s) → `b:drops`; **oder Strecken**: beliebiges Zwischenprodukt + Füllstoff „Chalk“ → 2 Stück, Qualität × 0,7 (`CUT_Q`) |
+| `sprinkler` | 4 500 | growbox1 | Bewässerung: verpasste Pflege-Fenster zählen halb (Growbox + Pilzkammer) |
+| `vacuum` | 3 500 | packtable | Vakuumierer: Abpacken doppelt so schnell, 6 statt 5 Einheiten |
+| `analyzer` | 6 500 | z_lab | Analysegerät: Prime schon ab 72 % |
+| `climate` | 5 500 | z_lab | Klimagerät (Wandgerät): Wachsen/Trocknen 25 % schneller, +8 % Qualität beim Wachsen |
+
+**Neue Sorten** (je Standard/Prime): Amber Wax (`d:wax` 860 $ / 1 290 $), Violet Cap (`d:caps` 390 / 585), Neon Drops (`d:drops` 470 / 705).
+Neue Zutaten: `i:solv`, `i:spores`, `i:substr`, `i:syrup`, `i:flav`, `i:filler` (Großhandel, ab z_lab2). Modelle in labgoods.glb
+(`lab_solv` … `lab_b_wax/caps/drops`, `lab_d_wax(_p)` …), Stationen `p_extractor`, `p_shroom`, `p_mixer`, `p_sprinkler`, `p_vacuum`,
+`p_analyzer`, `p_climate` in labkit.glb; Marken `spot_<typ>` in lab.glb, nav `nav_lab_13..22` (Zone `z_lab2`).
+
+**Personal:** Laborant `chemist` (5 000 + 55 $/min, braucht z_lab; Figur `f_chemist` im Schutzanzug mit Atemschutz): erntet, pflegt
+(ohne Bewässerung), belädt Stationen aus dem Laborregal (aus der Halle nur bei offener Geheimtür), bedient Minispiel-Stationen ohne
+Minispiel (feste Qualität 62 %, nie Prime), packt ab, räumt Ware ins Laborregal; wartet an `spot_lab_idle`.
+**Laden-Nachschub:** Der Verkäufer (`clerk`) füllt leere/beschriftete Ladenfächer selbst auf – aus Hallenregalen und, bei offener
+Geheimtür, aus den Laborregalen und dem offenen Versteck.
+Test: `node crate/tools/lab2-test.mjs` → `LAB2 OK` (Bilder work/crate-lab2/).

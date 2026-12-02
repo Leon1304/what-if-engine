@@ -3,6 +3,7 @@
 #   f_fitter  (Monteur: blauer Overall, hochgekrempelte Ärmel, Schutzbrille auf der Stirn, Uhr)
 #   f_packer  (Packerin: graue Kapuzenjacke, graue Latzschürze, Cutter am Gürtel, Turnschuhe)
 #   f_trucker (Fahrer: rote Blousonjacke, Schirmmütze, Vollbart, Klemmbrett-Halter am Gürtel)
+#   f_chemist (Laborant, Labor 2.0: weißer Schutzanzug mit Kapuze, Atemschutzmaske mit pinken Filtern, Schutzbrille, blaue Nitrilhandschuhe, gelbe Gummistiefel)
 # Vorgaben: crate/AUSBAU.md Abschnitt 5 „staff.glb“, crate/ASSETS.md (Look, Achsen, Teile mit Drehpunkt).
 #   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python crate/blender/b_staff.py [-- --nopreview]
 #
@@ -61,6 +62,12 @@ PAL.update({
     'staff_white':    ('#ecebe6', .8, 0),
     'staff_cutter':   ('#f2c11d', .45, 0),
     'staff_radio':    ('#25282c', .55, .1),
+    'staff_suit':     ('#eceae0', .78, 0),     # Schutzanzug (Laborant)
+    'staff_suit_d':   ('#c9c6b8', .8, 0),      # Nähte, Gummizüge, Reißverschlussleiste
+    'staff_nitrile':  ('#3f7fd6', .45, 0),     # Nitrilhandschuh
+    'staff_wellie':   ('#e8c22a', .5, 0),      # Gummistiefel
+    'staff_filter':   ('#e0559a', .5, 0),      # Atemfilter
+    'staff_mask':     ('#2a2d31', .55, 0),
 })
 
 # ================================================================ Gelenke (Modellkoordinaten, linke Seite; rechts = x gespiegelt)
@@ -295,6 +302,9 @@ FIGS = {
     'f_trucker': dict(role='trucker', label='Trucker', skin='staff_skin_a', hair='staff_hair_gy', top='staff_jacket', sleeve=.007,
                       pants='staff_jeans', pants_d='staff_jeans_d', shoe='boot', shoe_mat='staff_boot_br', hand='bare',
                       brow=(.0, -.003), nose=1.05),
+    'f_chemist': dict(role='chemist', label='Chemist', skin='staff_skin_b', hair='staff_hair_bk', top='staff_suit', sleeve=.009,
+                      pants='staff_suit', pants_d='staff_suit_d', shoe='boot', shoe_mat='staff_wellie', hand='nitrile',
+                      brow=(.002, .0), nose=.98),
 }
 
 # ---------------------------------------------------------------- Becken (hips)
@@ -307,7 +317,10 @@ def build_hips(f, F, r):
         if role != 'packer': K(sweep([PEL.ps(z, -PI / 2 + s * a, .003) for z, a in ((.972, .52), (.94, .68), (.905, .86), (.885, 1.02))], [.0035] * 4, n=5), F['pants_d'])
         K(patch(PEL, PI / 2 - s * .46 - .2, PI / 2 - s * .46 + .2, 3, .875, .95, 2, .005, lip=.005), F['pants'])
         K(sweep([PEL.ps(.951, PI / 2 - s * .46 + u * .19, .006) for u in (-1, 0, 1)], [.003] * 3, n=4), F['pants_d'])
-    if role == 'fitter':
+    if role == 'chemist':   # Schutzanzug: Gummizug in der Taille (Falten), kein Gürtel
+        K(patch(PEL, -PI / 2, 3 * PI / 2, 22, .975, 1.01, 2, .007, closed=True), 'staff_suit_d')
+        for i in range(8): K(onsurf(PEL, .992, -PI / 2 + i * 2 * PI / 8, .011, rb(.006, .004, .03)), 'staff_suit_d')
+    elif role == 'fitter':
         K(patch(PEL, -PI / 2, 3 * PI / 2, 22, .975, 1.02, 2, .006, closed=True), 'staff_overall_d')            # Gummibund
         for s in (1, -1): K(onsurf(PEL, .997, -PI / 2 + s * 1.25, .008, cy(.008, .006, m=Matrix.Rotation(PI / 2, 4, 'X'))), 'latch')
     else:
@@ -420,6 +433,18 @@ def build_torso(f, F, hips):
             a = Vector((s * .03, -.07, 1.42))
             K(sweep([a, a + Vector((0, -.03, -.04)), a + Vector((s * .004, -.075, -.12))], [.004] * 3, n=5), 'staff_white')
             K(cy(.006, .022, a + Vector((s * .004, -.075, -.13)), seg=6), 'staff_hoodie_d')
+    if role == 'chemist':
+        K(patch(TOR, -PI / 2 - .05, -PI / 2 + .05, 2, 1.0, 1.44, 8, .008, lip=.004), 'staff_suit_d')        # Abdeckleiste
+        K(onsurf(TOR, 1.425, -PI / 2 + .03, .012, rb(.012, .006, .03)), 'latch', bev=(.003, 1))           # Zipper
+        K(patch(TOR, -PI / 2 + .18, 3 * PI / 2 - .18, 18, 1.41, 1.49, 2, .014), 'staff_suit')              # Kapuzenansatz/Kragen
+        t = -PI / 2 + .52                                                                                    # Klebeband mit Namen
+        K(onsurf(TOR, 1.3, t, .01, rb(.1, .004, .03)), 'hazard_y', bev=(.002, 1))
+        K(onsurf(TOR, 1.3, t, .0125, rb(.07, .001, .008)), 'staff_mask')
+        K(onsurf(TOR, 1.28, -PI / 2 - .5, .01, rb(.06, .004, .06)), 'staff_suit_d', bev=(.003, 1))         # Ausweis-Hülle
+        K(onsurf(TOR, 1.282, -PI / 2 - .5, .0125, rb(.045, .001, .03)), 'staff_white')
+        K(onsurf(TOR, 1.27, PI / 2, .008, rb(.16, .004, .05)), 'staff_filter', bev=(.003, 1))              # Rücken: Leuchtstreifen
+        for z in (1.14, 1.06):                                                                               # Knitterfalten
+            K(patch(TOR, -PI / 2 + .9, -PI / 2 + 1.5, 3, z, z + .012, 2, .006, lip=.003), 'staff_suit_d')
     if role == 'trucker':
         K(patch(TOR, -PI / 2, 3 * PI / 2, 22, 1.03, 1.085, 2, .014, closed=True), 'staff_jacket_d')         # Strickbund
         K(patch(TOR, -PI / 2 + .2, 3 * PI / 2 - .2, 18, 1.40, 1.50, 2, .016), 'staff_jacket_d')            # Stehkragen
@@ -458,16 +483,17 @@ def build_head(f, F, torso):
         pts = [HEAD.ps(1.681 + .0045 * (1 - u * u) + bt * u + bs, -PI / 2 + s * (.40 + u * .16), .003) for u in (-1, -.35, .35, 1)]
         K(sweep(pts, [(.0045, .0035), (.0062, .004), (.0058, .004), (.004, .003)], n=5, ref=(0, 0, 1)), hair)  # Brauen
         ea = HEAD.pt(1.632, 0 if s > 0 else PI)
-        K(ell(ea + Vector((s * .004, .004, 0)), (.012, .024, .034), 6, 4, Matrix.Rotation(-.12, 4, 'X')), skin)    # Ohren
+        if role != 'chemist': K(ell(ea + Vector((s * .004, .004, 0)), (.012, .024, .034), 6, 4, Matrix.Rotation(-.12, 4, 'X')), skin)    # Ohren (Laborant: unter der Kapuze)
         if role == 'packer': K(ell(ea + Vector((s * .008, -.004, -.034)), (.0045, .0045, .0045), 5, 3), 'gold')
     ns = F['nose']
     K(ell(HEAD.ps(1.613, -PI / 2, .002), (.0145 * ns, .02, .026 * ns), 8, 5, Matrix.Rotation(.25, 4, 'X')), skin)   # Nase
     K(ell(HEAD.ps(1.598, -PI / 2, .014 * ns), (.0135 * ns, .012, .0115), 6, 4), skin)
-    K(sweep([HEAD.ps(1.566 + .004 * u * u, -PI / 2 + u * .22, .001) for u in (-1, -.5, 0, .5, 1)], [.0028, .0034, .0036, .0034, .0028], n=6), 'staff_lip')
+    if role != 'chemist': K(sweep([HEAD.ps(1.566 + .004 * u * u, -PI / 2 + u * .22, .001) for u in (-1, -.5, 0, .5, 1)], [.0028, .0034, .0036, .0034, .0028], n=6), 'staff_lip')
     # Frisuren / Bärte / Kopfbedeckung
-    style = {'stocker': 'crop', 'fitter': 'part', 'packer': 'long', 'trucker': 'short'}[role]
+    style = {'stocker': 'crop', 'fitter': 'part', 'packer': 'long', 'trucker': 'short', 'chemist': 'short'}[role]
     hoff = {'crop': .011, 'part': .016, 'long': .015, 'short': .009}[style]
-    K(patch(HEAD, -PI / 2, 3 * PI / 2, 16, ftab(HL[style]), 1.783, 6 if role != 'trucker' else 3, hoff, closed=True, pole=HEAD_TOP, lip=.007), hair)
+    if role == 'chemist': K(patch(HEAD, -PI / 2 - .7, -PI / 2 + .7, 6, ftab(HL[style]), 1.73, 2, hoff, lip=.005), hair)   # nur der Haaransatz unter der Kapuze
+    else: K(patch(HEAD, -PI / 2, 3 * PI / 2, 16, ftab(HL[style]), 1.783, 6 if role != 'trucker' else 3, hoff, closed=True, pole=HEAD_TOP, lip=.007), hair)
     top_z = HEAD_TOP + hoff
     if role == 'stocker':
         K(ell(Vector((.01, -.055, 1.768)), (.055, .04, .016), 6, 4, Matrix.Rotation(-.35, 4, 'X')), hair)          # Tolle
@@ -517,6 +543,31 @@ def build_head(f, F, torso):
             ro.append(row); ri.append([p + Vector((0, 0, -.007)) for p in row])
         K(sheet(ro, ri), 'staff_cap', sharp=50)
         top_z = HEAD_TOP + .035
+    if role == 'chemist':
+        # Kapuze: Kappe oben, Seiten/hinten bis zum Hals, Gesicht frei (vorn ±0,78 rad unter 1,715 m), Gummizug um das Gesicht
+        K(patch(HEAD, -PI / 2, 3 * PI / 2, 14, 1.712, 1.783, 3, .024, closed=True, pole=HEAD_TOP, lip=.006), 'staff_suit')
+        K(patch(HEAD, -PI / 2 + .78, 3 * PI / 2 - .78, 12, 1.50, 1.716, 4, .024, lip=.006), 'staff_suit')
+        K(patch(NECKP, -PI / 2 + .5, 3 * PI / 2 - .5, 10, 1.42, 1.53, 2, .03, lip=.005), 'staff_suit')
+        rim = [HEAD.ps(z, -PI / 2 + u * .8, .022) for z, u in ((1.51, -1), (1.6, -1.02), (1.69, -.95), (1.722, -.5), (1.728, 0), (1.722, .5), (1.69, .95), (1.6, 1.02), (1.51, 1))]
+        K(sweep(rim, [(.008, .006)] * len(rim), n=4), 'staff_suit_d')
+        K(patch(HEAD, -PI / 2 + .9, 3 * PI / 2 - .9, 8, 1.59, 1.604, 2, .027, lip=.003), 'staff_mask')     # Maskenband hinten
+        # Atemschutzmaske: Körper über Mund/Nase, zwei Filter seitlich, Ausatemventil
+        mc = HEAD.ps(1.578, -PI / 2, .028)
+        K(ell(mc, (.048, .034, .042), 8, 5, Matrix.Rotation(.2, 4, 'X')), 'staff_mask')
+        K(ell(mc + Vector((0, -.03, -.012)), (.018, .01, .018), 8, 4), 'rubber')
+        for s_ in (1, -1):
+            d = Vector((s_ * .8, -.6, -.08)).normalized(); c = mc + Vector((s_ * .04, -.012, -.006))
+            m = face_to(d) @ Matrix.Rotation(PI / 2, 4, 'X')
+            K(mv(xf(cy(.026, .028, (0, 0, .014), seg=10), m), c), 'staff_filter')
+            K(mv(xf(cy(.02, .004, (0, 0, .03), seg=10), m), c), 'staff_mask')
+            for k in range(2): K(mv(xf(torus(.0265, .0025, at=(0, 0, .009 + k * .01), seg=10, seg2=3, axis='Z'), m), c), 'staff_suit_d')
+        # Schutzbrille: Rahmen + Scheibe vor beiden Augen, Band über der Kapuze
+        K(patch(HEAD, -PI / 2 + .7, 3 * PI / 2 - .7, 8, 1.632, 1.652, 2, .028, lip=.003), 'staff_mask')
+        gc = HEAD.ps(1.645, -PI / 2, .022)
+        go = [gc + Vector((u * .07, .012 * u * u, .022 * (1 - abs(u)) ** .3 - .006)) for u in (-1, -.5, 0, .5, 1)]
+        K(sweep(go, [(.02, .008), (.022, .008), (.017, .008), (.022, .008), (.02, .008)], n=4, ref=(0, -1, 0)), 'rubber')
+        K(sweep([p + Vector((0, -.008, 0)) for p in go], [(.016, .002)] * 5, n=4, ref=(0, -1, 0)), 'lens')
+        top_z = HEAD_TOP + .03
     K.top_z = top_z
     return K
 
@@ -557,8 +608,8 @@ def build_forearm(f, F, arm, s):
         S(torus(.05, .013, at=(0, 0, -.048), seg=8, seg2=4, axis='Z'), F['top'])
     else:
         S(solid(FORE, FORE_Z, 8, None, .05, off=e), F['top'])
-        cuff = {'stocker': F['top'], 'packer': 'staff_hoodie_d', 'trucker': 'staff_jacket_d'}[role]
-        if kind != 'glove': S(solid(Prof([(-.245, .033, .031, .031, 0, 0), (-.235, .036, .035, .035, 0, 0), (-.20, .039, .038, .038, 0, 0), (-.19, .036, .035, .035, 0, 0)]),
+        cuff = {'stocker': F['top'], 'packer': 'staff_hoodie_d', 'trucker': 'staff_jacket_d', 'chemist': 'staff_suit_d'}[role]
+        if kind not in ('glove', 'nitrile'): S(solid(Prof([(-.245, .033, .031, .031, 0, 0), (-.235, .036, .035, .035, 0, 0), (-.20, .039, .038, .038, 0, 0), (-.19, .036, .035, .035, 0, 0)]),
                 [-.245, -.235, -.20, -.19], 8, off=e), cuff)
     if kind == 'glove':
         S(solid(Prof([(-.262, .03, .032, .032, -.001, 0), (-.25, .036, .04, .04, 0, 0), (-.215, .042, .043, .043, 0, 0), (-.205, .039, .04, .04, 0, 0)]),
@@ -566,6 +617,12 @@ def build_forearm(f, F, arm, s):
         hand(S, 'staff_glove', True)
         S(rb(.006, .05, .028, (.018, 0, -.282)), 'staff_glove_d')                                 # Handrücken-Polster
         S(rb(.004, .03, .012, (.02, -.01, -.248)), 'staff_glove_d')                                              # Klett
+    elif kind == 'nitrile':   # langer Nitrilhandschuh, Stulpe über dem Ärmel (abgeklebt)
+        S(solid(Prof([(-.262, .03, .032, .032, -.001, 0), (-.25, .034, .037, .037, 0, 0), (-.17, .043, .045, .045, 0, 0), (-.15, .047, .048, .048, 0, 0)]),
+                [-.262, -.25, -.17, -.15], 8), 'staff_nitrile')
+        S(torus(.047, .006, at=(0, 0, -.152), seg=10, seg2=3, axis='Z'), 'staff_nitrile')
+        S(solid(Prof([(-.15, .05, .05, .05, 0, 0), (-.125, .049, .049, .049, 0, 0)]), [-.15, -.125], 8), 'hazard_y')   # Klebeband
+        hand(S, 'staff_nitrile', True)
     else:
         hand(S, skin, False)
     if s > 0 and role in ('fitter', 'trucker'):   # Armbanduhr links
@@ -639,6 +696,10 @@ def build_shin(f, F, leg, s):
         S(patch(P, -PI / 2 - .9, -PI / 2 + .9, 6, .42, .54, 3, .005, lip=.004), F['pants_d'])
     if role in ('packer', 'trucker'):
         S(patch(P, -PI / 2, 3 * PI / 2, 10, zs[0] + .001, zs[0] + .014, 2, .003, closed=True, lip=.003), F['pants_d'])  # Saum
+    if role == 'chemist':   # Gummistiefel: Schaft bis unters Knie, Anzug darüber gestülpt
+        S(patch(P, -PI / 2, 3 * PI / 2, 10, zs[0] + .001, .33, 3, .012, closed=True, lip=.004), F['shoe_mat'])
+        S(patch(P, -PI / 2, 3 * PI / 2, 10, .33, .36, 2, .02, closed=True, lip=.004), F['pants'])
+        S(patch(P, -PI / 2, 3 * PI / 2, 10, .12, .135, 2, .015, closed=True, lip=.003), 'staff_mask')
     boot(S, F['shoe_mat'], low)
     return K
 
@@ -770,21 +831,24 @@ if '--nopreview' not in ARGS:
                 FIG[f][0].location = (x, 0, 0)
                 for o in _desc(FIG[f][0]): o.hide_render = bool(o.get('col'))
         bpy.context.view_layer.update()
-    place([-1.2, -.4, .4, 1.2])
+    place([-1.6, -.8, 0, .8, 1.6])
     preview('staff-front', (0, -6.0, 1.0), (0, 0, .92), lens=40, res=(1600, 900))
     preview('staff-oblique', (-3.3, -4.6, 1.75), (0, 0, .95), lens=38, res=(1600, 900), sun=(.9, .2, -.5))
-    place([-.93, -.31, .31, .93])
+    place([-1.24, -.62, 0, .62, 1.24])
     preview('staff-faces', (0, -3.0, 1.66), (0, 0, 1.64), lens=45, res=(1600, 600))
     preview('staff-back', (1.8, 5.4, 1.5), (0, 0, .95), lens=40, res=(1600, 900), sun=(.9, .2, 2.6))
     preview('staff-heads-back', (.4, 2.6, 2.3), (0, 0, 1.66), lens=45, res=(1600, 600), sun=(.9, .2, 2.6))
     # Laufpose (Lagerist) und Trage-Pose (Packerin) einzeln
-    place([0, None, None, None]); pose(FIG['f_stocker'][1], POSE_WALK)
+    place([None, None, None, None, 0])                                   # Laborant einzeln (Gesicht/Maske, schräg)
+    preview('staff-chemist', (-1.1, -2.4, 1.5), (0, 0, 1.05), lens=40, res=(1000, 1000))
+    preview('staff-chemist-face', (-.35, -1.0, 1.66), (0, 0, 1.62), lens=50, res=(900, 700))
+    place([0, None, None, None, None]); pose(FIG['f_stocker'][1], POSE_WALK)
     preview('staff-walk', (-2.3, -2.6, 1.25), (0, 0, .9), lens=40, res=(1100, 900))
     preview('staff-walk-side', (-3.4, -.2, 1.0), (0, 0, .85), lens=40, res=(1100, 900), sun=(.9, .2, -1.2))
     pose(FIG['f_stocker'][1], POSE_SQUAT)
     preview('staff-squat', (-2.6, -1.4, .95), (0, -.1, .72), lens=40, res=(1100, 900), sun=(.9, .2, -.9))
     pose(FIG['f_stocker'][1], {})
-    place([None, None, 0, None]); _r, _P = FIG['f_packer']; pose(_P, POSE_CARRY)
+    place([None, None, 0, None, None]); _r, _P = FIG['f_packer']; pose(_P, POSE_CARRY)
     tm = _P['torso'].obj.matrix_world
     bx = obj('_prev_box', box(GRIP - .01, .34, .2, at=(0, 0, -.1)), 'cardboard', bev=(.01, 2)); bx['nogame'] = 1
     ca = bx.data.color_attributes.new('AO', 'BYTE_COLOR', 'CORNER')

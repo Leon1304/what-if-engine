@@ -25,8 +25,10 @@ const DIST_MAX = Math.max(...Object.values(REGIONS).map(r => r.dist));      // R
 const CAT_IC = { hall: 'hall', carry: 'dolly', tools: 'drill', auto: 'robot', fleet: 'truck', lab: 'flask', shop: 'store' };
 const ROLE_COL = { stocker: '#f2701c', fitter: '#2f5fa8', packer: '#8a8f96', trucker: '#b8322a', clerk: '#c0398a' };
 // lab-ui: Labor-Stationen je Ausbau [Ausbau, Stationsart, Spot] und Symbole
-const LAB_UPS = [['growbox1', 'growbox', 'spot_growbox_1'], ['growbox2', 'growbox', 'spot_growbox_2'], ['dryrack', 'dryrack'], ['reactor', 'reactor'], ['press', 'press'], ['packtable', 'packtable'], ['stash', 'stash']];
-const ST_IC = { growbox: 'leaf', dryrack: 'dry', reactor: 'flask', press: 'press', packtable: 'bag', stash: 'hatch' };
+const LAB_UPS = [['growbox1', 'growbox', 'spot_growbox_1'], ['growbox2', 'growbox', 'spot_growbox_2'], ['dryrack', 'dryrack'], ['reactor', 'reactor'], ['press', 'press'], ['packtable', 'packtable'], ['stash', 'stash'],
+  ['extractor', 'extractor'], ['shroom', 'shroom'], ['mixer', 'mixer'], ['sprinkler', 'sprinkler'], ['vacuum', 'vacuum'], ['analyzer', 'analyzer'], ['climate', 'climate']];
+const ST_IC = { growbox: 'leaf', dryrack: 'dry', reactor: 'flask', press: 'press', packtable: 'bag', stash: 'hatch',
+  extractor: 'flask', shroom: 'leaf', mixer: 'flask', sprinkler: 'drop', vacuum: 'bag', analyzer: 'star', climate: 'fan' };
 const isLabKey = k => /^[ibd]:/.test(k);
 const HOLD_IC = { customs: 'idcard', breakdown: 'wrench', robbery: 'warn', hold: 'clock' };
 
@@ -78,6 +80,8 @@ const IC = {
   leaf: '<path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14z"/><path d="M5 19l8-8"/>',
   bag: '<path d="M6 8h12l-1 13H7z"/><path d="M9 8a3 3 0 0 1 6 0"/>',
   hatch: '<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M4 12h16M10 16h4"/>',
+  drop: '<path d="M12 3c3 4 6 8 6 11a6 6 0 0 1-12 0c0-3 3-7 6-11z"/>',
+  fan: '<circle cx="12" cy="12" r="2"/><path d="M12 10c0-4 1-7 4-7 2 0 2 3-2 7M14 12c4 0 7 1 7 4 0 2-3 2-7-2M12 14c0 4-1 7-4 7-2 0-2-3 2-7M10 12c-4 0-7-1-7-4 0-2 3-2 7 2"/>',
   dry: '<path d="M4 3v18M20 3v18M4 7h16M4 14h16"/><path d="M8 7v4M12 7v5M16 7v4M8 14v4M12 14v5M16 14v4"/>',
   press: '<path d="M6 3h12v4H6zM12 7v5M8 12h8v3H8zM4 21h16M7 18h10"/>',
   siren: '<path d="M6 18v-6a6 6 0 0 1 12 0v6"/><path d="M4 18h16v3H4zM12 2v2M4.2 5.2l1.4 1.4M19.8 5.2l-1.4 1.4"/>',
@@ -1252,17 +1256,18 @@ export class UI {
     const needTxt = () => Object.entries(needs).map(([k, n]) => `${n}× ${k === 'b:*' ? t('lu.anyBatch') : this.itemTitle(k)}`).join(', ');
     const loaded = Object.keys(s.load || {}).length > 0;
     if (type === 'stash') return { k: s.open ? 'open' : 'closed', p: null, sub: t('lu.stashN', { n: s.items || 0 }) };
+    if (s.helper) return { k: 'ready', p: null, sub: t('lab.help.' + type) };
     if (type === 'dryrack') {
       const B = s.batches || [];
       if (!B.length) return { k: 'idle', p: null, sub: t('lu.dryN', { n: 0, cap: s.cap || 4 }) };
       const q = B.reduce((x, b) => x + (b.q || 0), 0) / B.length;
       return { k: 'dry', p: Math.min(...B.map(b => b.progress)), q, sub: t('lu.dryN', { n: B.length, cap: s.cap || 4 }), bars: B.map(b => b.progress) };
     }
-    if (type === 'growbox') {
+    if (type === 'growbox' || type === 'shroom') {
       if (s.phase === 'grow') return { k: 'grow', p: s.progress, q: s.q, sub: t('lu.care', { a: s.care || 0, b: 4 }) + (s.careOpen ? ' · ' + t('lu.careNow') : ''), hot: !!s.careOpen };
       if (s.phase === 'ready') return { k: 'harvest', p: 1, q: s.q, hot: true };
     } else {
-      if (s.phase === 'run') return { k: 'run', p: s.progress || 0 };
+      if (s.phase === 'run') return { k: 'run', p: s.progress || 0, sub: s.auto ? t('staff.role.chemist') : s.mode === 'cut' ? t('lab.key.cut') : '' };
       if (type === 'packtable' && s.progress > 0) return { k: 'pack', p: s.progress };
     }
     if (loaded && !Object.keys(needs).length) return { k: 'ready', p: null, hot: true };
@@ -1294,20 +1299,20 @@ export class UI {
       const st = this.labStatus(type, s);
       const bar = st.bars ? `<div class="lst-bars">${st.bars.map(p => `<i><u style="width:${(p * 100).toFixed(0)}%"></u></i>`).join('')}</div>`
         : st.p != null ? `<div class="lst-bar"><i style="width:${(st.p * 100).toFixed(0)}%"></i><span>${Math.round(st.p * 100)} %</span></div>` : '';
-      const q = st.q != null ? `<span class="lst-q${st.q >= PRIME_Q ? ' prime' : ''}">${ic('star')}${esc(t('lu.q', { n: Math.round(st.q * 100) }))}</span>` : '';
+      const q = st.q != null ? `<span class="lst-q${st.q >= (eco.primeQ?.() ?? PRIME_Q) ? ' prime' : ''}">${ic('star')}${esc(t('lu.q', { n: Math.round(st.q * 100) }))}</span>` : '';
       return `<article class="lst s-${st.k}${st.hot ? ' hot' : ''}" data-st="${id}" data-k="${st.k}"><header><span class="lst-ic">${ic(ST_IC[type])}</span><b>${esc(t('up.' + id))}</b><em class="pill">${esc(t('lu.st.' + st.k))}</em></header>
         ${bar}<div class="lst-sub">${st.sub ? `<span>${esc(st.sub)}</span>` : ''}${q}</div></article>`;
     }).join('');
     // Rezeptkarten (nur Spielinfo)
     const chip = (k, n) => `<span class="rc-it">${k === 'b:*' ? `<span class="it-ic">${this.labGlyph(kindOf('b:ice'))}</span>` : `<span class="it-ic">${this.glyph(k)}</span>`}<b>${n}×</b><small>${esc(k === 'b:*' ? t('lu.anyBatch') : k === 'd:*' ? t('lu.anyWare') : this.itemTitle(k))}</small></span>`;
-    const recipes = ['growbox', 'reactor', 'press', 'packtable'].map(stn => {
+    const recipes = ['growbox', 'reactor', 'press', 'packtable', ...(eco.has('z_lab2') ? ['extractor', 'shroom', 'mixer'] : [])].map(stn => {
       const r = eco.labRecipe ? eco.labRecipe(stn) : LAB_RECIPES[stn]; if (!r) return '';
-      const outN = stn === 'growbox' ? r.yield || 1 : stn === 'packtable' ? (eco.packYield?.() || r.yield) : 1;
+      const outN = stn === 'growbox' || stn === 'shroom' ? r.yield || 1 : stn === 'packtable' ? (eco.packYield?.() || r.yield) : 1;
       const out = stn === 'packtable' ? `<span class="rc-it"><span class="it-ic">${this.glyph('d:ice')}</span><b>${outN}×</b><small>${esc(t('lu.anyWare'))}</small></span>` : chip(r.out, outN);
-      const dur = stn === 'growbox' ? `${t('lu.sec', { n: r.dur })} + ${t('lu.sec', { n: LAB_RECIPES.dryrack?.dur || 60 })}` : t('lu.sec', { n: r.dur });
+      const ck = eco.has('climate') ? .75 : 1, dur = stn === 'growbox' ? `${t('lu.sec', { n: Math.round(r.dur * ck) })} + ${t('lu.sec', { n: Math.round((LAB_RECIPES.dryrack?.dur || 60) * ck) })}` : t('lu.sec', { n: stn === 'shroom' ? Math.round(r.dur * ck) : r.dur });
       return `<article class="rc"><header>${ic(ST_IC[stn])}<b>${esc(t('lab.st.' + stn))}</b>${r.via ? `<small>${esc(t('lu.via', { name: t('lab.st.' + r.via) }))}</small>` : ''}</header>
         <div class="rc-flow">${Object.entries(r.in).map(([k, n]) => chip(k, n)).join('<i class="plus">+</i>')}<i class="arr">→</i>${out}</div>
-        <div class="ac-meta"><span>${ic('clock')}${esc(dur)}</span><span>${esc(t('lu.yield', { n: outN }))}</span>${stn !== 'growbox' && stn !== 'packtable' ? `<span>${esc(t('lab.mini.' + stn))}</span>` : ''}${stn === 'packtable' ? `<span>${esc(t('lu.prime', { n: Math.round(PRIME_Q * 100) }))}</span>` : ''}</div></article>`;
+        <div class="ac-meta"><span>${ic('clock')}${esc(dur)}</span><span>${esc(t('lu.yield', { n: outN }))}</span>${stn !== 'growbox' && stn !== 'shroom' && stn !== 'packtable' ? `<span>${esc(t('lab.mini.' + stn))}</span>` : ''}${stn === 'packtable' ? `<span>${esc(t('lu.prime', { n: Math.round((eco.primeQ?.() ?? PRIME_Q) * 100) }))}</span>` : ''}</div>${stn === 'mixer' && r.alt?.cut ? `<div class="rc-flow">${Object.entries(r.alt.cut.in).map(([k, n]) => chip(k, n)).join('<i class="plus">+</i>')}<i class="arr">→</i>${chip('b:*', r.alt.cut.yield || 2)}</div>` : ''}</article>`;
     }).join('');
     // Bestand
     const { out, safe } = this.labStock();
