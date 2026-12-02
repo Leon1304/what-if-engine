@@ -2379,7 +2379,7 @@ FK = {'rack': (-1.59, 1.59, -.455, .455), 'bench': (-1.7, 1.7, -1.4, .5), 'pack'
 for name, at, rz, pr in SPOTS + MACH:
     k = 'chutepanel' if name == 'spot_chute_panel' else name.split('_')[1]
     if k == 'shutter': free(name, (at[0] - 1.9, at[1] - 1.9, at[0] + .3, at[1] + 1.9)); continue
-    if k == 'chutepanel': continue
+    if k in ('chutepanel', 'neon'): continue          # Neon hängt in 3,9 m an der Wand, Boden darunter bleibt frei
     if k in FK: free(name, _foot_rect(at, rz, *FK[k]))
     elif pr.get('foot'): fw, fd = pr['foot']; free(name, _foot_rect(at, rz, -fw / 2, fw / 2, -fd / 2 - .6, fd / 2))
     elif name.startswith('spot_staff'): free(name, _foot_rect(at, rz, -.35, .35, -.6, .35))

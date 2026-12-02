@@ -343,7 +343,7 @@ def build_lounge():
     parts.append((B(.2, .1, .002, -.05, .14, .501), 'decor_leather_d', None))                          # Riss im Polster
     for bm, m, bv in parts: k(xf(bm, rz, (sx_, sy_, 0)), m, bev=bv)
     newspaper(k, sx_ + .05, sy_ - .02, .52, .7, seed=2)
-    bcx, bcy = -9.15, -7.95
+    bcx, bcy = -9.15, -7.84   # ≥ 0,1 m vor dem Showroom-Zaun (zone_z_showroom_1 ab y −8,1)
     for i in range(2):
         z0 = i * .29
         bm = B(.4, .3, .28, bcx, bcy, z0); recess(bm, (0, 0, 1), .015, .2); k(bm, 'decor_beercrate', bev=(.008, 1))
@@ -355,8 +355,8 @@ def build_lounge():
     butts(k, [(-9.6, -7.2), (-9.55, -7.25), (-8.7, -7.0)], .0045)
     newspaper(k, -10.25, -6.95, .003, -.4, seed=7)
     # ---- Feuertonne (Ölfass mit Feuerkorb)
-    fire_barrel(k, -8.35, -7.75, seed=1)
-    mark('light_fire_1', (-8.35, -7.75, 1.12), ROOT, color='#ff8a2a', power=140, kind='point', flicker=1)
+    fire_barrel(k, -8.35, -7.66, seed=1)
+    mark('light_fire_1', (-8.35, -7.66, 1.12), ROOT, color='#ff8a2a', power=140, kind='point', flicker=1)
     o = done(k, 'lounge', True)
     # Physik
     colw(tx - .35, tx + .35, ty - .7, ty + .7, 0, .78, 'Geldtisch')
@@ -366,7 +366,7 @@ def build_lounge():
     for a in (PI / 2, -PI / 2, 0, PI): colr(px + .85 * math.cos(a), py + .85 * math.sin(a), .44, .44, 0, .9, 0, 'Stuhl Poker')
     colr(sx_, sy_, .74, .74, 0, .92, rz, 'Sessel')
     colw(bcx - .2, bcx + .2, bcy - .15, bcy + .15, 0, .63, 'Getränkekiste')
-    colr(-8.35, -7.75, .6, .6, 0, .98, 0, 'Feuertonne')
+    colr(-8.35, -7.66, .6, .6, 0, .98, 0, 'Feuertonne')
     return o
 
 def fire_barrel(k, x, y, seed=0):
@@ -881,7 +881,7 @@ def check():
             if dmin < .8: bad.append(f'Gruppe {g}: Teil {dmin:.2f} m an Laufweg {a}–{b}')
     # Wandteile dürfen nicht in Fenster/Tore ragen: grob über die Gruppen-Bounding-Box der Kameras/Plakate entfällt (Raycast setzt sie vor die Wand)
     # gesperrte Flächen der Halle (crate/blender/hall_free.json, Blender-Achsen x0, y0, x1, y1) – wenn vorhanden
-    fp = os.path.join(HERE, 'hall_free.json')
+    fp = os.path.join(HERE, 'hall_free.json'); WALL_SPOTS = {'spot_neon'}
     if os.path.exists(fp):
         rects, segs = [], []
         def walk(v, nm=''):
@@ -902,6 +902,7 @@ def check():
                 dd = np.linalg.norm(V[:, :2] - (P0 + t[:, None] * D), axis=1)
                 if (dd < wd / 2 + .2).any(): bad.append(f'Gruppe {g}: {int((dd < wd / 2 + .2).sum())} Punkte im Laufweg {nm} (Breite {wd})')
             for nm, a0, b0, a1, b1 in rects:
+                if nm in WALL_SPOTS: continue   # hängt hoch an der Wand (Neon 3,9 m), sperrt den Boden darunter nicht
                 xa, xb, ya, yb = min(a0, a1), max(a0, a1), min(b0, b1), max(b0, b1)
                 hit = (V[:, 0] > xa) & (V[:, 0] < xb) & (V[:, 1] > ya) & (V[:, 1] < yb)
                 if hit.any(): bad.append(f'Gruppe {g}: {int(hit.sum())} Punkte in gesperrter Fläche {nm} {[xa, ya, xb, yb]}')
