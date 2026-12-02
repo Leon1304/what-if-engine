@@ -4,6 +4,8 @@
 //   Vor jeder Bewegung prüft _hits() Quader gegen Wände, Regale, Lkw, andere Fahrzeuge (gleiten an Wänden, sonst stehen bleiben).
 // Lasten: Palette/Kiste auf den Gabeln + alles darauf wird gekoppelt (Körper kinematisch, folgt V.carrier); beim Absetzen wieder dynamisch.
 // Steuerung: E schieben/loslassen bzw. ein-/aussteigen · Sackkarre LMB Kiste auf, RMB ab · Hubwagen RMB heben/senken · Stapler WASD, R/F Gabel.
+// Koop: V.by = wer das Fahrzeug gerade schiebt/fährt (0 = Host, sonst Gast-Id), V.mode 'push'|'drive'. Gast-Aktionen laufen beim Host mit
+//   getauschtem push/drive (coopsync asActor; this.remote = der Gast); Kamera, Körper und Hände des Hosts bleiben dann unberührt.
 import * as THREE from 'three';
 import * as A from './assets.js';
 import { G, GROUPS } from './physics.js';
@@ -81,6 +83,14 @@ export class Vehicles {
     app.on((n, d) => { if (n === 'truckLoaded' && d?.T) this._palletsToTruck(d.T); });
   }
   get R() { return this.app.phys.R; }
+  // Koop: Gast, für den gerade eine Aktion läuft (null = der Spieler an diesem Rechner)
+  get remote() { return this.app.coop?.acting || null; }
+  _who() { return this.remote?.id ?? 0; }
+  busy(V) { return V.by != null && V.by !== this._who(); }
+  _take(V, mode) { V.by = this._who(); V.mode = mode; }
+  _free(V) { if (V) { V.by = null; V.mode = null; } }
+  // Blickstrahl des Handelnden (Gast: von seinem Standort)
+  _eye() { const ia = this.app.interact, cam = this.app.camera; return this.remote && ia.origin ? { o: ia.origin.clone(), d: ia.dir.clone() } : { o: cam.getWorldPosition(new THREE.Vector3()), d: cam.getWorldDirection(new THREE.Vector3()) }; }
   // ---------- Aufstellen ----------
   refresh() {
     const eco = this.app.eco; if (!eco) return;
@@ -367,29 +377,30 @@ export class Vehicles {
   // ---------- Schieben (Sackkarre, Hubwagen) ----------
   grab(V) {
     const ia = this.app.interact; if (ia.carry) { this._toast('veh.t.handsFull'); return false; }
+    if (this.busy(V)) { this._toast('veh.t.busy'); this.app.audio?.play('deny'); return false; }
     if (this.push) this.release();
-    this.push = V; ia.view.visible = false; this.app.audio?.play('cart'); this.app.events?.('vehicleGrab', { kind: V.kind });
+    this.push = V; this._take(V, 'push'); if (!this.remote) ia.view.visible = false; this.app.audio?.play('cart'); this.app.events?.('vehicleGrab', { kind: V.kind });
     return true;
   }
   release() {
-    const V = this.push; if (!V) return; this.push = null;
+    const V = this.push; if (!V) return; this.push = null; this._free(V);
     if (V.kind === 'jack') V.liftT = 0;
-    this.app.player.slow = 1; this.app.interact.view.visible = true;
+    this.app.player.slow = 1; if (!this.remote) this.app.interact.view.visible = true;
   }
   _updatePush(V, dt) {
     const P = this.app.player, S = V.S;
     const yaw = V.yaw + ang(P.yaw - V.yaw) * (1 - Math.exp(-dt * 7));
     const np = fwd(yaw, new THREE.Vector3()).multiplyScalar(S.grip + V.gripZ).add(P.pos); np.y = V.pos.y;
     this._move(V, np, yaw);
-    if (Math.hypot(np.x - V.pos.x, np.z - V.pos.z) > .9) { this.release(); this._toast('veh.t.stuck'); return; }
+    if (Math.hypot(np.x - V.pos.x, np.z - V.pos.z) > .9) { if (this.app.coop?.guest) return; this.release(); this._toast('veh.t.stuck'); return; }   // Koop-Gast: loslassen entscheidet der Host
     P.slow = V.load.length || V.carry ? S.slowL : S.slow;
-    this.app.audio?.hum?.('cart', Math.min(1, V.spd / dt / 3), .8 + V.spd / dt / 6);
+    if (!this.remote) this.app.audio?.hum?.('cart', Math.min(1, V.spd / dt / 3), .8 + V.spd / dt / 6);
   }
   // Sackkarre: Kiste auf die Schaufel (aus den Armen oder vom Boden)
   loadCase(V, C) {
     const ia = this.app.interact;
     if (V.load.length >= 2) { this._toast('veh.t.full'); this.app.audio?.play('deny'); return false; }
-    if (ia.carry === C) { this.app.camera.remove(C.obj); ia.carry = null; this.app.player.slow = 1; }
+    if (ia.carry === C) { C.obj.parent?.remove(C.obj); ia.carry = null; this.app.player.slow = 1; }
     else if (!C.sealed || C.truck || C.carried || !this.app.cases.pick(C)) return false;
     const mk = this._loadMark(V, V.load.length);
     V.inner.add(C.obj); C.obj.position.copy(mk.p); C.obj.quaternion.copy(mk.q); C.onCart = true;
@@ -399,7 +410,7 @@ export class Vehicles {
   }
   unloadCase(V) {
     const C = V.load[V.load.length - 1]; if (!C) return false;
-    const cam = this.app.camera, o = cam.getWorldPosition(new THREE.Vector3()), d = cam.getWorldDirection(new THREE.Vector3());
+    const { o, d } = this._eye();
     // Karre steht vor dem Spieler → etwas mehr Reichweite (Kiste wird vorn abgekippt), höchstens 3,4 m von der Karre
     const hit = this.app.phys.ray(o, d, REACH + 1.3, RAY, V.body), sz = this.app.cases._template().size;
     let p;
@@ -432,8 +443,10 @@ export class Vehicles {
   // ---------- Gabelstapler ----------
   enter(V) {
     const ia = this.app.interact, P = this.app.player; if (ia.carry) { this._toast('veh.t.handsFull'); return false; }
+    if (this.busy(V)) { this._toast('veh.t.busy'); this.app.audio?.play('deny'); return false; }
     if (this.push) this.release();
-    this.drive = V; V.look = 0; P.yaw = V.yaw; V.lastYaw = P.yaw; P.pitch = -.12; P.slow = 1;
+    if (this.remote) { this.drive = V; this._take(V, 'drive'); V.v = 0; this.app.audio?.play('forklift_engine'); this.app.events?.('forkliftIn'); return true; }   // Gast: Kamera/Körper stellt sein Rechner um
+    this.drive = V; this._take(V, 'drive'); V.look = 0; P.yaw = V.yaw; V.lastYaw = P.yaw; P.pitch = -.12; P.slow = 1;
     P.ride = () => {}; this.app.phys.pCol.setEnabled(false); ia.view.visible = false;
     this.app.audio?.play('forklift_engine'); this.app.events?.('forkliftIn');
     this._driveCam(V); return true;
@@ -452,7 +465,9 @@ export class Vehicles {
     const V = this.drive; if (!V) return false;
     const spot = this._exitSpot(V);
     if (!spot && !force) { this._toast('veh.t.noRoom'); this.app.audio?.play('deny'); return false; }
-    const P = this.app.player; this.drive = null; P.ride = null; V.v = 0;
+    const P = this.app.player; this.drive = null; this._free(V); V.v = 0;
+    if (this.remote) { const p = spot || new THREE.Vector3(-1.1, 0, .4).applyMatrix4(V.obj.matrixWorld); P.pos.copy(p); this.app.coop?.sync.teleport(this.remote, p, P.yaw); this.app.events?.('forkliftOut'); return true; }
+    P.ride = null;
     this.app.phys.pCol.setEnabled(true); this.app.interact.view.visible = true;
     P.spawn(spot || new THREE.Vector3(-1.1, 0, .4).applyMatrix4(V.obj.matrixWorld), P.yaw);
     this.app.events?.('forkliftOut'); return true;
@@ -466,8 +481,9 @@ export class Vehicles {
     // Körper-Position für Speichern/Abstände: neben dem Fahrersitz
     P.pos.copy(new THREE.Vector3(-1.05, 0, .4).applyMatrix4(V.obj.matrixWorld)); P.pos.y = V.pos.y;
   }
-  _updateDrive(V, dt) {
-    const k = this.app.player.keys, ui = !this.app.player.enabled ? {} : k;
+  // keys: Tasten eines Gasts (Koop) – dann ohne Kamera und Klang (die laufen bei ihm)
+  _updateDrive(V, dt, keys = null) {
+    const k = keys || this.app.player.keys, ui = keys || (!this.app.player.enabled ? {} : k);
     const thr = (ui.KeyW || ui.ArrowUp ? 1 : 0) - (ui.KeyS || ui.ArrowDown ? 1 : 0), st = (ui.KeyA || ui.ArrowLeft ? 1 : 0) - (ui.KeyD || ui.ArrowRight ? 1 : 0);
     // träge: Gas, Bremse (Gegenrichtung), Ausrollen
     const vmax = V.carry ? 2.8 : 3.6;
@@ -485,7 +501,7 @@ export class Vehicles {
     const np = fa.sub(new THREE.Vector3(0, 0, fz).applyAxisAngle(UP, ny));
     if (Math.abs(V.v) > .001 || Math.abs(ny - V.yaw) > 1e-5) {
       const r = this._move(V, np, ny);
-      if (r === 0 || (r === 1 && Math.abs(V.v) > .3)) { if (Math.abs(V.v) > 1.3) { this.app.audio?.play('thud'); this.app.player.kick = .6; } V.v *= r === 0 ? -.15 : .6; }
+      if (r === 0 || (r === 1 && Math.abs(V.v) > .3)) { if (Math.abs(V.v) > 1.3) { this.app.audio?.play('thud'); if (!keys) this.app.player.kick = .6; } V.v *= r === 0 ? -.15 : .6; }
     }
     // Gabel: R hoch, F runter
     const hk = (ui.KeyR ? 1 : 0) - (ui.KeyF ? 1 : 0);
@@ -495,9 +511,10 @@ export class Vehicles {
       if (V.hv < 0 && V.carry && this._supported(V)) { this.uncouple(V, true); this.app.audio?.play('thud'); }
       const nh = clamp(V.h + V.hv * dt, 0, V.maxH);
       if (nh !== V.h && !this._hits(V, V.pos, V.yaw, false, nh)) V.h = nh; else V.hv = 0;
-      if (hk && !V.hydr) this.app.audio?.play('hydraulic');
+      if (hk && !V.hydr && !keys) this.app.audio?.play('hydraulic');
     }
     V.hydr = !!hk;
+    if (keys) return;
     // Klang: Motor, Pumpe, Rückfahrwarner
     const A_ = this.app.audio;
     A_?.hum?.('forklift_engine', .55 + Math.abs(V.v) / 5 + (hk ? .2 : 0), .85 + Math.abs(V.v) / 3.5 + (hk ? .35 : 0));
@@ -512,21 +529,21 @@ export class Vehicles {
       w.g.quaternion.copy(w.g.userData.rest).multiply(_q.setFromAxisAngle(w.ax, -V.roll / w.r));
       if (w.steer) w.g.quaternion.premultiply(_q2.setFromAxisAngle(UP, -V.steer));
     }
-    if (V.kind === 'cart') { V.tilt += ((this.push === V ? V.S.tilt : 0) - V.tilt) * Math.min(1, dt * 5); V.tiltG.rotation.x = V.tilt; }
+    if (V.kind === 'cart') { V.tilt += ((V.mode === 'push' ? V.S.tilt : 0) - V.tilt) * Math.min(1, dt * 5); V.tiltG.rotation.x = V.tilt; }
     if (V.kind === 'jack') {
       const was = V.lift; V.lift = clamp(V.lift + Math.sign(V.liftT - V.lift) * dt / .8, 0, 1);
       if (V.lift !== was && V.carry && this._hits(V, V.pos, V.yaw, false)) V.lift = was;   // Last stößt oben an
       if (P.forks) P.forks.position.y = P.forks.userData.restP.y + V.lift * V.liftMax;
       if (V.lift <= 0 && V.carry) { this.uncouple(V); this.app.audio?.play('thud'); }
-      V.handle += ((this.push === V ? V.S.handle : 0) - V.handle) * Math.min(1, dt * 6);
+      V.handle += ((V.mode === 'push' ? V.S.handle : 0) - V.handle) * Math.min(1, dt * 6);
       if (P.handle && V.handleAx) P.handle.quaternion.copy(P.handle.userData.rest).multiply(_q.setFromAxisAngle(V.handleAx, V.handle));
-      if (Math.abs(V.lift - was) > 1e-4) this.app.audio?.hum?.('hydraulic', .6, 1.2);
+      if (Math.abs(V.lift - was) > 1e-4 && !this.guestView) this.app.audio?.hum?.('hydraulic', .6, 1.2);
     }
     if (V.kind === 'forklift') {
       if (P.carriage) P.carriage.position.y = P.carriage.userData.restP.y + V.h;
       if (P.mast2) P.mast2.position.y = P.mast2.userData.restP.y + V.h * V.ratio;
       if (P.steer) P.steer.quaternion.copy(P.steer.userData.rest).multiply(_q.setFromAxisAngle(V.steerAx, V.steer * 3));
-      if (V.beacon) { const on = this.drive === V, ph = (this.app.time * 2.2) % 1, f = on ? Math.max(0, Math.sin(ph * Math.PI * 2)) ** 3 : 0; V.beacon.mat.emissiveIntensity = .2 + f * 6; V.beacon.light.intensity = f * 3; V.beacon.light.visible = on; }
+      if (V.beacon) { const on = V.mode === 'drive', ph = (this.app.time * 2.2) % 1, f = on ? Math.max(0, Math.sin(ph * Math.PI * 2)) ** 3 : 0; V.beacon.mat.emissiveIntensity = .2 + f * 6; V.beacon.light.intensity = f * 3; V.beacon.light.visible = on; }
     }
     V.carrier.position.y = this._off(V);
   }
@@ -585,10 +602,14 @@ export class Vehicles {
       if (t.y < -5) { P.body.setTranslation({ x: t.x, y: 1, z: t.z }, true); P.body.setLinvel({ x: 0, y: 0, z: 0 }, true); }
     }
     for (const V of Object.values(this.V)) {
-      if (V === this.push) this._updatePush(V, dt);
-      if (V === this.drive) this._updateDrive(V, dt);
-      else if (V.kind === 'forklift') { V.v = 0; V.steer *= Math.max(0, 1 - dt * 2); }
-      if (V !== this.push) V.spd = 0;
+      const mate = V.by != null && V.by !== 0 && this.app.coop?.host;   // ein Gast schiebt/fährt (Koop): Schritt mit seinen Tasten/seiner Lage
+      if (mate) { if (!this.app.coop.sync.vehStep(V, dt)) this._free(V); }
+      else {
+        if (V === this.push) this._updatePush(V, dt);
+        if (V === this.drive) this._updateDrive(V, dt);
+        else if (V.kind === 'forklift') { V.v = 0; V.steer *= Math.max(0, 1 - dt * 2); }
+      }
+      if (V !== this.push && !(mate && V.mode === 'push')) V.spd = 0;
       this._animate(V, dt);
       this._syncCarry(V);
     }
@@ -600,7 +621,7 @@ export class Vehicles {
   _tPallet(ia) { const o = ia.target?.owner; return o?.type === 'pallet' ? o.P : null; }
   // Kiste im Blick, Karre selbst ausgenommen (sie steht beim Schieben im Weg)
   _rayCase(V) {
-    const cam = this.app.camera, h = this.app.phys.ray(cam.getWorldPosition(_p), cam.getWorldDirection(_w), REACH, RAY, V.body);
+    const { o, d } = this._eye(), h = this.app.phys.ray(o, d, REACH, RAY, V.body);
     return h?.owner?.type === 'case' ? h.owner.C : null;
   }
   _toast(key, kind = 'bad') { this.app.ui?.toast(this.app.t(key), kind); }
@@ -649,7 +670,9 @@ export class Vehicles {
       P.title = t(NAME[V.kind]);
       if (V.kind === 'cart') P.sub = t('veh.cartLoad', { n: V.load.length, cap: 2 });
       if (V.kind === 'forklift') P.sub = t('veh.forkH', { n: ((V.M.marks.m_fork?.p.y || 0) + V.h).toFixed(2) });
-      if (ia.carry) { if (V.kind === 'cart' && V.load.length < 2) k.push(['RMB', t('veh.k.putCart')]); }
+      const mate = V.by != null && V.by !== (this.app.coop?.guest ? this.app.coop.myId : 0) ? this.app.coop?.nameOf?.(V.by) : null;
+      if (mate) P.sub = t('veh.busyBy', { name: mate });
+      else if (ia.carry) { if (V.kind === 'cart' && V.load.length < 2) k.push(['RMB', t('veh.k.putCart')]); }
       else k.push(['E', V.kind === 'forklift' ? t('veh.k.enter') : t('veh.k.push')]);
       return true;
     }
@@ -688,7 +711,7 @@ export class Vehicles {
   }
   clear() {
     if (this.drive) { const P = this.app.player; this.drive = null; P.ride = null; this.app.phys.pCol.setEnabled(true); }
-    this.push = null; if (this.app.player) this.app.player.slow = 1; if (this.app.interact) this.app.interact.view.visible = true;
+    this.push = null; this._guest = null; if (this.app.player) this.app.player.slow = 1; if (this.app.interact) this.app.interact.view.visible = true;
     for (const V of Object.values(this.V)) {
       if (V.carry) this.uncouple(V);
       for (const C of V.load) { C.obj.parent?.remove(C.obj); C.onCart = false; }

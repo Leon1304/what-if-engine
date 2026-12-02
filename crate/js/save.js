@@ -1,8 +1,8 @@
-// Spielstände: localStorage 'crate.save.<platz>' (Plätze: auto, 1, 2, 3), Einstellungen 'crate.settings', Datei-Export/-Import (.crate.json).
+// Spielstände: localStorage 'crate.save.<platz>' (Plätze: auto, 1, 2, 3, coop = Koop-Kopie eines Gasts), Einstellungen 'crate.settings', Datei-Export/-Import (.crate.json).
 // Ältere Versionen werden über migrate() angehoben; unbekannte Felder bleiben erhalten (Economy füllt Fehlendes auf).
 import { SAVE_VERSION } from './data.js';
 
-export const SLOTS = ['auto', '1', '2', '3'];
+export const SLOTS = ['auto', '1', '2', '3', 'coop'];
 const K = s => 'crate.save.' + s;
 function ls() { try { return window.localStorage; } catch (e) { return null; } }
 
@@ -12,9 +12,10 @@ export function migrate(d) {
   // zukünftige Versionen: if (d.v < 2) { …; d.v = 2; }
   return d;
 }
-export function write(slot, data) {
+// last = als „Weiterspielen“-Platz merken (Koop-Kopie nicht: die ist nur ein Angebot)
+export function write(slot, data, last = true) {
   const s = ls(); if (!s) return false;
-  try { s.setItem(K(slot), JSON.stringify(data)); s.setItem('crate.last', slot); return true; } catch (e) { console.warn('[save]', e); return false; }
+  try { s.setItem(K(slot), JSON.stringify(data)); if (last) s.setItem('crate.last', slot); return true; } catch (e) { console.warn('[save]', e); return false; }
 }
 export function read(slot) {
   const s = ls(); if (!s) return null;

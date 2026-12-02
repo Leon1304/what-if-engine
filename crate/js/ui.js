@@ -388,7 +388,7 @@ export class UI {
     if (ok) { this.toast(this.app.t('load.imported'), 'good'); this.play(); } else this.toast(this.app.t('load.importFail'), 'bad');
   }
   anySave() { return SAVE.SLOTS.some(s => this.app.hasSave(s)); }
-  slotName(s) { return s === 'auto' ? this.app.t('slot.auto') : this.app.t('slot.n', { n: s }); }
+  slotName(s) { return s === 'auto' ? this.app.t('slot.auto') : s === 'coop' ? this.app.t('slot.coop') : this.app.t('slot.n', { n: s }); }
 
   // ---------- Bestätigungsfenster ----------
   confirm({ title, text, ok, cancel, danger }) {
@@ -537,7 +537,7 @@ export class UI {
       else if (i) btns = `<button class="btn hz" data-act="slotLoad" data-slot="${s}">${ic('play')}${esc(t('load.load'))}</button>
         <button class="iconbtn" data-act="slotExport" data-slot="${s}" title="${esc(t('load.export'))}">${ic('down')}</button>
         <button class="iconbtn red" data-act="slotDel" data-slot="${s}" title="${esc(t('load.delete'))}">${ic('trash')}</button>`;
-      return `<div class="slot${i ? '' : ' free'}"><div class="slot-tag">${s === 'auto' ? 'A' : s}</div><div class="slot-main"><b>${esc(this.slotName(s))}</b>${info}</div><div class="slot-btns">${btns}</div></div>`;
+      return `<div class="slot${i ? '' : ' free'}"><div class="slot-tag">${s === 'auto' ? 'A' : s === 'coop' ? 'K' : s}</div><div class="slot-main"><b>${esc(this.slotName(s))}</b>${info}</div><div class="slot-btns">${btns}</div></div>`;
     }).join('');
     const foot = save
       ? `<button class="btn ghost" data-act="exportCur">${ic('down')}${esc(t('load.exportCur'))}</button>`

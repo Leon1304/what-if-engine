@@ -68,7 +68,7 @@ Object.assign(S, {
   'menu.load': ['Laden', 'Load'], 'menu.save': ['Speichern', 'Save'], 'menu.settings': ['Einstellungen', 'Settings'], 'menu.manual': ['Handbuch', 'Manual'],
   'menu.resume': ['Weiter', 'Resume'], 'menu.mainmenu': ['Hauptmenü', 'Main menu'],
   'menu.foot': ['Ego-Lagersimulation', 'First-person warehouse sim'], 'menu.fiction': ['Alle Firmen und Waffen sind erfunden', 'All companies and weapons are fictional'],
-  'slot.auto': ['Autosave', 'Autosave'], 'slot.n': [v => `Platz ${v.n}`, v => `Slot ${v.n}`],
+  'slot.auto': ['Autosave', 'Autosave'], 'slot.coop': ['Koop-Kopie', 'Co-op copy'], 'slot.n': [v => `Platz ${v.n}`, v => `Slot ${v.n}`],
   // Spielstände
   'load.empty': ['Leer', 'Empty'], 'load.load': ['Laden', 'Load'], 'load.save': ['Speichern', 'Save'], 'load.overwrite': ['Überschreiben', 'Overwrite'],
   'load.delete': ['Löschen', 'Delete'], 'load.export': ['Als Datei exportieren', 'Export as file'], 'load.exportCur': ['Aktuellen Stand exportieren', 'Export current game'],
@@ -262,6 +262,7 @@ Object.assign(S, {
   'veh.k.load': ['Kiste aufladen', 'Load case'], 'veh.k.unload': ['Kiste abladen', 'Unload case'], 'veh.k.lift': ['Anheben', 'Raise'], 'veh.k.lower': ['Absenken', 'Lower'],
   'veh.k.drive': ['Fahren', 'Drive'], 'veh.k.steer': ['Lenken', 'Steer'], 'veh.k.fork': ['Gabel hoch / runter', 'Forks up / down'], 'veh.k.putCart': ['Auf die Sackkarre stellen', 'Put on the hand truck'], 'veh.k.unstack': ['Vom Stapel nehmen', 'Take off the stack'],
   'veh.t.full': ['Sackkarre ist voll', 'Hand truck is full'], 'veh.t.stuck': ['Hängt fest – losgelassen', 'Stuck – you let go'], 'veh.t.handsFull': ['Erst die Kiste abstellen', 'Put the case down first'],
+  'veh.t.busy': ['Das hat gerade jemand anderes', 'Someone else is using it'], 'veh.busyBy': [v => `in Benutzung: ${v.name}`, v => `in use: ${v.name}`],
   'veh.t.noRoom': ['Kein Platz zum Aussteigen', 'No room to get out'], 'veh.t.blocked': ['Kein Platz zum Abstellen', 'No room to put it down'], 'veh.t.swap': ['Neuer Lkw steht im Dock', 'New truck is in the dock'],
 });
 // ---------- staff ----------
@@ -653,7 +654,7 @@ Object.assign(S, {
   'coop.leave': ['Raum verlassen', 'Leave room'], 'coop.leaveQ': ['Du gehst zurück ins Hauptmenü. Gespeichert wird beim Host.', 'You return to the main menu. The host keeps the save.'],
   'coop.menuQ': ['Der Raum wird geschlossen und alle Mitspieler getrennt. Der aktuelle Stand wird gespeichert.', 'The room closes and all players are disconnected. The current state is saved.'],
   'coop.inNote': [v => `Verbunden mit Raum ${v.code}.`, v => `Connected to room ${v.code}.`],
-  'coop.guestNote': ['Ihr spielt in derselben Halle: Ware, Kisten, Werkbank, Lkw und Laptop gehören allen. Gespeichert wird beim Host. Fahrzeuge und Labor-Stationen bedient vorerst der Host.', 'You share the same warehouse: items, cases, workbench, trucks and laptop belong to everyone. The host keeps the save. For now the host runs vehicles and lab stations.'],
+  'coop.guestNote': ['Ihr spielt in derselben Halle: Ware, Kisten, Werkbank, Lkw, Fahrzeuge, Labor und Laptop gehören allen. Gespeichert wird beim Host. Beim Verlassen kannst du eine Koop-Kopie für dich behalten.', 'You share the same warehouse: items, cases, workbench, trucks, vehicles, lab and laptop belong to everyone. The host keeps the save. When you leave you can keep a co-op copy for yourself.'],
   'coop.notePeer': ['Verbindung direkt von Browser zu Browser (WebRTC). Für den Verbindungsaufbau wird der öffentliche PeerJS-Dienst genutzt; er sieht nur den Raum-Code.', 'Direct browser-to-browser connection (WebRTC). The public PeerJS service is used to set it up; it only sees the room code.'],
   'coop.noteLocal': ['Testmodus: verbindet nur Tabs in diesem Browser.', 'Test mode: connects tabs in this browser only.'],
   'coop.st.opening': ['Raum wird geöffnet …', 'Opening room …'], 'coop.st.joining': ['Verbinde …', 'Connecting …'],
@@ -667,7 +668,10 @@ Object.assign(S, {
   'coop.t.welcome': [v => `Koop: Raum ${v.code}`, v => `Co-op: room ${v.code}`],
   'coop.t.hostLeft': ['Der Host hat den Raum geschlossen', 'The host closed the room'], 'coop.t.lost': ['Verbindung zum Host verloren', 'Lost connection to the host'],
   'coop.t.kicked': ['Du wurdest aus dem Raum genommen', 'You were removed from the room'], 'coop.t.world': ['Der Host hat einen anderen Spielstand geladen', 'The host loaded a different save'],
-  'coop.hostOnly': ['Fahrzeuge und Labor bedient im Koop vorerst der Host', 'For now the host runs vehicles and the lab in co-op'],
+  'coop.copyT': ['Koop-Kopie behalten?', 'Keep a co-op copy?'],
+  'coop.copyQ': ['Der Stand dieser Runde wird bei dir als eigener Platz „Koop-Kopie“ gespeichert. Damit kannst du allein weiterspielen oder selbst hosten – er läuft dann getrennt vom Stand des Hosts weiter.', 'This session is saved on your side as its own slot “Co-op copy”. You can keep playing alone or host it yourself – it then runs separately from the host’s save.'],
+  'coop.copyQOver': ['Der Stand dieser Runde ersetzt deine bisherige „Koop-Kopie“. Damit kannst du allein weiterspielen oder selbst hosten – er läuft dann getrennt vom Stand des Hosts weiter.', 'This session replaces your previous “Co-op copy”. You can keep playing alone or host it yourself – it then runs separately from the host’s save.'],
+  'coop.copyOk': ['Kopie speichern', 'Save copy'], 'coop.copyNo': ['Nein danke', 'No thanks'], 'coop.copySaved': ['Koop-Kopie gespeichert (Laden › Koop-Kopie)', 'Co-op copy saved (Load › Co-op copy)'],
   'coop.badge': ['Koop', 'Co-op'],
 });
 Object.assign(DYN, { 'coop.err.': ['code', 'notfound', 'timeout', 'net', 'version', 'full'], 'coop.st.': ['opening', 'joining'] });

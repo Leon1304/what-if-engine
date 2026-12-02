@@ -2,6 +2,8 @@
 // Ware hineinlegen/werfen (gemischt, physikalisch, wird automatisch eingeräumt). LMB mit leeren Händen = tragen (Inhalt fährt mit),
 // mit getragener Kiste auf eine offene Auftragskiste zielen → E/RMB: auskippen (nur was der Auftrag braucht), RMB sonst = abstellen.
 // Personal/Automaten zählen den Inhalt nicht als Lagerbestand (holds(it)). Modul (app.use) mit Interaktions-Haken.
+// Koop: T.by = wer die Kiste trägt (0 = Host, sonst Gast-Id), T.cam = hängt an der eigenen Kamera (sonst an der Figur des Trägers).
+//   this.carry ist immer die Kiste des gerade Handelnden (coopsync asActor tauscht sie für Gast-Aktionen).
 import * as THREE from 'three';
 import * as A from './assets.js';
 import { GROUPS } from './physics.js';
@@ -15,7 +17,7 @@ const FB = { W: .8, D: .5, H: .36, t: .025 };
 const ease = t => t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
 
 export class Tote {
-  constructor() { this.name = 'tote'; this.list = []; this.carry = null; this.auto = new AutoTidy(); this.autoT = 0; this.tpl = null; }
+  constructor() { this.name = 'tote'; this.list = []; this.carry = null; this.actAt = -9; this.auto = new AutoTidy(); this.autoT = 0; this.tpl = null; }
   init(app) {
     this.app = app;
     // eigene Haken vorn (Vorrang vor Fahrzeugen, Zonen …), wirken nur bei Sammelkiste im Ziel bzw. in den Händen
@@ -67,11 +69,19 @@ export class Tote {
     if (T.body) this.app.phys.removeBody(T.body);
     T.body = this.app.phys.addBody({ boxes: this._template().boxes, pos: T.obj.position, quat: T.obj.quaternion, groups: GROUPS.case, density: 180, owner: { type: 'tote', T }, friction: .9, restitution: .02, ccd: true });
   }
+  get remote() { return this.app.coop?.acting || null; }
+  // wer trägt T und wo steht er (Speichern, Ablegen, Koop-Kopie)
+  _holder(T) {
+    const P = T.cam || T.by == null ? null : this.app.coop?.players.get(T.by);
+    if (P?.w) return { pos: P.w.pos, yaw: P.w.heading + Math.PI };
+    return { pos: this.app.player.pos, yaw: this.app.player.yaw };
+  }
   refresh() {
     for (const b of this.app.stations.benches) if (!this.list.find(T => T.i === b.idx)) { const h = this._home(b); this.list.push(this._make(b.idx, h.p, h.q)); }
   }
   clear() {
-    if (this.carry) { this.app.camera.remove(this.carry.obj); this.app.player.slow = 1; this.carry = null; }
+    if (this.carry && this.carry.cam) this.app.player.slow = 1;
+    this.carry = null;
     for (const T of this.list) { T.obj.parent?.remove(T.obj); if (T.body) this.app.phys.removeBody(T.body); }
     this.list = []; this.auto.clear();
   }
@@ -81,7 +91,7 @@ export class Tote {
     return { q: q.clone(), floor: tp.floor.clone().applyQuaternion(q).add(T.obj.position), area: tp.area };
   }
   _inside(T, it, pad = .05) {
-    if (T === this.carry) return false;
+    if (T.by != null) return false;
     const p = it.pose.p; if (Math.abs(p.x - T.obj.position.x) > 1.2 || Math.abs(p.z - T.obj.position.z) > 1.2) return false;
     const I = this.inner(T), c = _v.copy(it.K.center).applyQuaternion(it.pose.q).add(p).sub(I.floor).applyQuaternion(_q.copy(I.q).invert());
     return Math.abs(c.x) < I.area.w / 2 + pad && Math.abs(c.z) < I.area.d / 2 + pad && c.y > -.06 && c.y < I.area.h + .12;
@@ -94,33 +104,44 @@ export class Tote {
     const its = this.itemsIn(T); this.app.phys.removeBody(T.body); T.body = null;
     T.obj.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(T.obj.matrixWorld).invert();
     T.load = its.map(it => { _m.compose(it.pose.p, it.pose.q, _s).premultiply(inv); const lp = new THREE.Vector3(), lq = new THREE.Quaternion(); _m.decompose(lp, lq, new THREE.Vector3()); this.app.items.show(it, it.pose.p, it.pose.q, 'tote', { tote: T.i }); return { it, lp, lq }; });
-    this.carry = T; this.app.camera.add(T.obj);
-    // Ausgieß-Kante nach vorn (vom Spieler weg)
-    T.flip = this._template().pour.z > 0 ? Math.PI : 0;
+    this.carry = T; T.by = this.remote?.id ?? 0;
+    this._attach(T, !this.remote);
     this._carryPose(T, 0); this.app.player.slow = .78; this.app.audio?.play('lift'); this.app.events?.('toteCarry', { n: its.length });
   }
+  // an die eigene Kamera (cam) oder an die Figur des Trägers (Koop) hängen; Ausgieß-Kante nach vorn (vom Träger weg)
+  _attach(T, cam) {
+    T.obj.parent?.remove(T.obj); T.cam = cam;
+    const P = cam ? null : this.app.coop?.players.get(T.by);
+    (cam ? this.app.camera : P?.w?.obj || this.app.scene).add(T.obj);
+    const pz = this._template().pour.z > 0; T.flip = cam ? (pz ? Math.PI : 0) : (pz ? 0 : Math.PI);
+  }
   _carryPose(T, tilt) {
+    T.tilt = tilt;
+    if (!T.cam) {   // vor dem Bauch der Figur (vorn = +z)
+      T.obj.position.set(0, .56 + tilt * .4, .52 + tilt * .2);
+      T.obj.quaternion.setFromAxisAngle(XA, tilt).multiply(_q.setFromAxisAngle(UP, T.flip || 0)); return;
+    }
     const bob = Math.sin(this.app.player.bob) * .012;
     T.obj.position.set(0, -.84 + bob + tilt * .52, -1.18 - tilt * .28);   // tief vor dem Bauch, beim Kippen angehoben
     T.obj.quaternion.setFromAxisAngle(XA, -tilt).multiply(_q.setFromAxisAngle(UP, T.flip || 0));
   }
   _syncLoad(T) {
-    this.app.camera.updateMatrixWorld(true); T.obj.updateMatrixWorld(true);
+    T.obj.parent?.updateMatrixWorld(true); T.obj.updateMatrixWorld(true);
     for (const e of T.load) { _m.compose(e.lp, e.lq, _s).premultiply(T.obj.matrixWorld); const p = new THREE.Vector3(), q = new THREE.Quaternion(); _m.decompose(p, q, new THREE.Vector3()); if (!e.fly) this.app.items.move(e.it, p, q); }
   }
   // Ablagepose vor dem Spieler (auch fürs Speichern während des Tragens)
-  _dropPose(target) {
-    const P = this.app.player, fwd = new THREE.Vector3(-Math.sin(P.yaw), 0, -Math.cos(P.yaw));
+  _dropPose(target, P = this.app.player) {
+    const fwd = new THREE.Vector3(-Math.sin(P.yaw), 0, -Math.cos(P.yaw));
     let p;
     if (target && target.normal.y > .55) p = target.point.clone().add(new THREE.Vector3(0, .03, 0));
     else p = P.pos.clone().addScaledVector(fwd, 1.15).setY(P.pos.y + .03);
-    return { p, q: new THREE.Quaternion().setFromAxisAngle(UP, P.yaw + (this.carry?.flip || 0)) };
+    return { p, q: new THREE.Quaternion().setFromAxisAngle(UP, P.yaw + (this.carry?.cam === false ? (this.carry.flip || 0) + Math.PI : this.carry?.flip || 0)) };
   }
   place(T, pose) {
-    this.app.camera.remove(T.obj); this.app.scene.add(T.obj); T.obj.position.copy(pose.p); T.obj.quaternion.copy(pose.q); T.obj.updateMatrixWorld(true);
+    T.obj.parent?.remove(T.obj); this.app.scene.add(T.obj); T.obj.position.copy(pose.p); T.obj.quaternion.copy(pose.q); T.obj.updateMatrixWorld(true);
     this._body(T);
     for (const e of T.load) { _m.compose(e.lp, e.lq, _s).premultiply(T.obj.matrixWorld); const p = new THREE.Vector3(), q = new THREE.Quaternion(); _m.decompose(p, q, new THREE.Vector3()); p.addScaledVector(UP, .01); this.app.items.free(e.it, p, q); }
-    T.load = []; this.carry = null; this.app.player.slow = 1; this.app.audio?.play('thud'); this.app.events?.('toteDrop');
+    T.load = []; T.by = null; T.cam = false; T.pour = null; if (this.carry === T) this.carry = null; this.app.player.slow = 1; this.app.audio?.play('thud'); this.app.events?.('toteDrop');
   }
   // ---------- Auskippen ----------
   // nur, was der Auftrag noch braucht; Rest bleibt in der Kiste. Rückgabe {n, left}
@@ -129,7 +150,7 @@ export class Tote {
     const rem = this.app.eco.remaining(C.cid, this.app.cases.itemsIn(C).map(it => ({ key: it.key, mods: it.mods }))), out = [];
     for (const e of T.load) { const l = rem.find(r => r.qty > 0 && this.app.eco.matches(r, e.it)); if (l) { l.qty--; out.push(e); } }
     if (out.length) T.pour = { C, t: 0, list: out, k: 0 };
-    if (this.app.ui) this.app.ui.focusCid = C.cid;   // Auftragskarte zeigt diese Kiste
+    if (this.app.ui && !this.remote) this.app.ui.focusCid = C.cid;   // Auftragskarte zeigt diese Kiste
     return { n: out.length, left: T.load.length - out.length };
   }
   _updatePour(T, dt) {
@@ -203,16 +224,15 @@ export class Tote {
   // ---------- pro Bild ----------
   update(dt) {
     for (const T of this.list) {
-      if (T === this.carry) continue;
+      if (T.by != null) continue;
       if (T.body) { const p = T.body.translation(), r = T.body.rotation(); T.obj.position.set(p.x, p.y, p.z); T.obj.quaternion.set(r.x, r.y, r.z, r.w);
         if (p.y < -5) { T.body.setTranslation({ x: p.x, y: 1, z: p.z }, true); T.body.setLinvel({ x: 0, y: 0, z: 0 }, true); } }
     }
-    const T = this.carry;
-    if (T) { if (T.pour) this._updatePour(T, dt); else { this._carryPose(T, 0); this._syncLoad(T); } }
+    for (const T of this.list) if (T.by != null) { if (T.pour) this._updatePour(T, dt); else { this._carryPose(T, 0); this._syncLoad(T); } }   // auch die von Mitspielern (Koop)
     // abgestellte Kisten automatisch einräumen
     if ((this.autoT += dt) >= .2) {
       for (const X of this.list) {
-        if (X === this.carry || !X.body) continue;
+        if (X.by != null || !X.body) continue;
         const v = X.body.linvel(); if (Math.hypot(v.x, v.y, v.z) > .2) continue;
         this.auto.step(X.i, this.itemsIn(X), this.autoT, its => {
           const I = this.inner(X); if (pack(its.map(it => it.key), I.area).top > I.area.h + .02) return true;
@@ -224,13 +244,19 @@ export class Tote {
   }
   // ---------- Speichern ----------
   // getragene Kiste: wird als abgestellt (vor dem Spieler) gespeichert, Inhalt als freie Ware darin
-  _savePose(T) { return T === this.carry ? this._dropPose(null) : { p: T.obj.position.clone(), q: T.obj.quaternion.clone() }; }
+  _savePose(T) {
+    if (T.by == null) return { p: T.obj.position.clone(), q: T.obj.quaternion.clone() };
+    const keep = this.carry; this.carry = T; const ps = this._dropPose(null, this._holder(T)); this.carry = keep; return ps;
+  }
   saveItems(list) {
-    const T = this.carry; if (!T || !T.load.length) return list;
-    const pose = this._savePose(T), M = new THREE.Matrix4().compose(pose.p, pose.q, _s), by = new Map(T.load.map(e => [e.it.id, e]));
+    const by = new Map(), M = new Map();
+    for (const T of this.list) if (T.by != null && T.load.length) { const ps = this._savePose(T); M.set(T, new THREE.Matrix4().compose(ps.p, ps.q, _s)); for (const e of T.load) by.set(e.it.id, [T, e]); }
+    if (!by.size) return list;
     return list.map(s => {
-      const e = by.get(s.id); if (!e || s.s !== 'tote') return s;
-      _m.compose(e.lp, e.lq, _s).premultiply(M); const p = new THREE.Vector3(), q = new THREE.Quaternion(); _m.decompose(p, q, new THREE.Vector3());
+      const x = by.get(s.id); if (!x || s.s !== 'tote') return s;
+      const [T, e] = x;
+      _m.compose(e.lp, e.lq, _s).premultiply(M.get(T));
+      const p = new THREE.Vector3(), q = new THREE.Quaternion(); _m.decompose(p, q, new THREE.Vector3());
       return { ...s, s: 'free', ref: null, p: p.toArray().map(v => +v.toFixed(4)), q: q.toArray().map(v => +v.toFixed(5)) };
     });
   }

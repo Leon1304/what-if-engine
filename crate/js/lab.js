@@ -4,6 +4,7 @@
 //   Growbox: wächst über Spielzeit (eco.S.time), Pflege-Hinweise (Tropfen) → E gießen = Treffer → Qualität; Ernte (E) ans Trockengestell
 //   Reaktor: Zeiger driftet, E/Leertaste gegensteuern, im grünen Bereich halten (30 s) · Presse: Takt (8 Schläge, Ring) · Packtisch: E halten
 //   Versteck: Bodenluke; Ware darin gilt bei Razzien als sicher (inStash). Qualität je Zwischenprodukt: this.qual[item.id]
+// Koop: Der Host rechnet (Gast-Eingaben laufen über coopsync), der Gast zeigt nur an: update(dt, true) bewegt Teile/HUD ohne Ergebnis.
 import * as THREE from 'three';
 import * as A from './assets.js';
 import { LAB_RECIPES, BATCHES, PRIME_Q, LAB_YIELD, kindOf } from './data.js';
@@ -276,13 +277,14 @@ export class Lab {
     this._dryVis(rack); app.events?.('labHarvest', { q });
     return { ok: true, q };
   }
-  // Minispiel-Eingabe (E/Leertaste)
+  // Minispiel-Eingabe (E/Leertaste). Koop-Gast: gewertet wird mit seiner Minispiel-Zeit (mt, was er gesehen hat), wenn sie plausibel ist
   press() {
     const M = this.mini; if (!M) return false;
+    const mt = this.app.coop?.acting?.mt, t = Number.isFinite(mt) && Math.abs(mt - M.t) < .8 && Math.floor(mt / PRESS.period) === M.beat ? mt : M.t;
     if (M.type === 'reactor') { M.vel -= REACT.push * 6; M.n++; this.app.audio?.play('valve', { vol: .4 }); return true; }
     if (M.type === 'press') {
       if (M.judged) return false;
-      const ring = 1 - (M.t % PRESS.period) / PRESS.period, d = Math.abs(ring - PRESS.target);
+      const ring = 1 - (t % PRESS.period) / PRESS.period, d = Math.abs(ring - PRESS.target);
       M.judged = true; const s = d < .07 ? 1 : d < .15 ? .5 : 0; M.score += s; M.hit = s; M.ram = 1;
       this.app.audio?.play('pill_press'); return true;
     }
@@ -329,7 +331,8 @@ export class Lab {
     const near = !!this.inner && (this._lb ||= new THREE.Box3()).copy(this.inner).expandByScalar(7).containsPoint(this.app.camera.position);
     for (const L of this.lights) L.visible = !!L.userData.want && near;
   }
-  update(dt) {
+  // view = Koop-Gast: nur Darstellung (Zustand kommt vom Host)
+  update(dt, view = false) {
     const app = this.app, eco = app.eco; if (!eco) return;
     const now = eco.S.time;
     this._lightLod();
@@ -339,21 +342,21 @@ export class Lab {
       if (st.type === 'growbox' && S.phase === 'grow') {
         const k = clamp((now - S.t0) / S.dur, 0, 1); this._growVis(st, k);
         for (const [i, pl] of (st.plants || []).entries()) pl.drop.visible = S.care.some(c => c.plant === i && !c.hit && now >= c.at && now <= c.at + CARE_WIN * S.dur);
-        if (k >= 1) { S.phase = 'ready'; for (const pl of st.plants || []) pl.drop.visible = false; eco.noteLab?.('growbox'); app.audio?.play('done'); app.ui?.toast(app.t('lab.toast.grown'), 'good'); app.events?.('labGrown', {}); }
+        if (k >= 1 && !view) { S.phase = 'ready'; for (const pl of st.plants || []) pl.drop.visible = false; eco.noteLab?.('growbox'); app.audio?.play('done'); app.ui?.toast(app.t('lab.toast.grown'), 'good'); app.events?.('labGrown', {}); }
       }
       if (st.type === 'dryrack' && S.batches.length) {
         const dur = R.dryrack?.dur || 60;
-        for (const b of [...S.batches]) if (now - b.t0 >= dur) { S.batches.splice(S.batches.indexOf(b), 1); this._finish(st, eco.labResult?.('dryrack', b.q) || R.dryrack?.out || 'b:haze', b.q, b.n || 1); this._dryVis(st); }
+        if (!view) for (const b of [...S.batches]) if (now - b.t0 >= dur) { S.batches.splice(S.batches.indexOf(b), 1); this._finish(st, eco.labResult?.('dryrack', b.q) || R.dryrack?.out || 'b:haze', b.q, b.n || 1); this._dryVis(st); }
         this._dryVis(st, now);
       }
       if (st.type === 'stash') { S.a += ((S.open ? 1 : 0) - S.a) * Math.min(1, dt * 5); const h = st.parts.hatch; if (h) rot(h, ease(S.a) * angOf(h, -1.75), X); for (const c of st.partCols?.hatch || []) if (c.isEnabled() !== S.a < .08) c.setEnabled(S.a < .08); }
-      if (st.type === 'packtable' && this.ready(st)) {
+      if (st.type === 'packtable' && this.ready(st) && !view) {
         const looking = app.interact?.target?.owner === st && app.player.locked !== false;
-        if (this.eHeld && looking || st.S.autoHold) { S.prog = (S.prog || 0) + dt / HOLD; if (Math.random() < dt * 6) app.audio?.play('pick', { vol: .25 }); if (S.prog >= 1) { S.used = { ...S.load }; S.load = {}; this._pack(st); } }
+        if (this.eHeld && looking || st.S.autoHold || app.coop?.sync?.holding(st)) { S.prog = (S.prog || 0) + dt / HOLD; if (Math.random() < dt * 6) app.audio?.play('pick', { vol: .25 }); if (S.prog >= 1) { S.used = { ...S.load }; S.load = {}; this._pack(st); } }
         else S.prog = Math.max(0, (S.prog || 0) - dt * .5);
       }
     }
-    this._mini(dt);
+    this._mini(dt, view);
     this._hud();
   }
   // Pause/Menü/Laptop: update() läuft nicht (bzw. ohne HUD) → Minispiel-Anzeige ausblenden, sonst bliebe sie über dem Menü stehen
@@ -365,9 +368,14 @@ export class Lab {
     if (!D.open && D.a < .03 && D.cols[0] && !D.cols[0].isEnabled()) for (const c of D.cols) c.setEnabled(true);
   }
   _doorPose() { const D = this.door; D.obj.quaternion.copy(D.rest || new THREE.Quaternion()).multiply(_q.setFromAxisAngle(D.axis || Y, ease(D.a) * (D.ang ?? -1.65))); }
-  _mini(dt) {
+  _mini(dt, view = false) {
     const M = this.mini; if (!M) return;
     const app = this.app, st = M.st; M.t += dt;
+    if (view) {   // Koop-Gast: Zeiger/Stempel nach dem Stand vom Host
+      if (M.type === 'reactor') { const nd = st.parts.gauge_needle; if (nd) rot(nd, -M.v * +(nd.userData.ud?.sweep ?? 2.4), Z); const vv = st.parts.valve; if (vv) rot(vv, M.n * .6, Z); }
+      else { M.ram = Math.max(0, M.ram - dt * 3.5); const ram = st.parts.ram; if (ram) { const tr = +(ram.userData.ud?.travel ?? -.18); ram.position.copy(ram.userData.restP).addScaledVector(axisOf(ram, Y).clone().applyQuaternion(ram.userData.rest), ease(M.ram) * tr * sgnOf(ram)); } const lv = st.parts.lever; if (lv) rot(lv, ease(M.ram) * angOf(lv, .8), X); }
+      return;
+    }
     if (M.type === 'reactor') {
       // Druck steigt, schwankt; Tastendruck senkt ihn (weich über vel)
       const drift = .045 + .03 * Math.sin(M.t * .7) + .025 * Math.sin(M.t * 2.3 + 1);
@@ -531,6 +539,31 @@ export class Lab {
   }
   hold(on, st = this.byType('packtable')[0]) { if (st) st.S.autoHold = !!on; return !!st; }
   quality(it) { return this.qual[it?.id ?? it] ?? null; }
+
+  // ---------- Koop: Zustand für Gäste / beim Gast übernehmen ----------
+  coopState() {
+    const M = this.mini;
+    // Stationen nach Spot (die Reihenfolge hängt davon ab, in welcher Folge gekauft wurde)
+    return { d: this.door.open ? 1 : 0, q: this.qual, s: Object.fromEntries(this.st.map(st => { const S = { ...st.S }; delete S.autoHold; delete S.a; return [st.spot, S]; })),
+      m: M ? { type: M.type, s: M.st.spot, t: +M.t.toFixed(3), v: M.v, lo: M.lo, hi: M.hi, green: M.green, n: M.n, beat: M.beat, score: M.score, judged: M.judged, hit: M.hit, ram: M.ram } : null };
+  }
+  coopApply(d) {
+    if (!d) return;
+    if (this.avail() && !!d.d !== this.door.open) this.setDoor(!!d.d);
+    this.qual = d.q || {};
+    for (const [spot, S] of Object.entries(d.s || {})) {
+      const st = this.st.find(x => x.spot === spot); if (!st) continue;
+      const lk = JSON.stringify(S.load || {}), a = st.S.a;
+      st.S = { ...S, a: a ?? (S.open ? 1 : 0) };
+      if (st.type !== 'dryrack' && lk !== st.loadKey) { st.loadKey = lk; this._loadVis(st); }
+      if (st.type === 'growbox' && S.phase === 'idle') this._growVis(st, 0);
+      if (st.type === 'growbox' && S.phase === 'ready') { this._growVis(st, 1); for (const pl of st.plants || []) pl.drop.visible = false; }
+    }
+    const m = d.m, mst = m && this.st.find(x => x.spot === m.s);
+    if (!mst) { this.mini = null; return; }
+    const keepT = this.mini && this.mini.st === mst && Math.abs(this.mini.t - m.t) < .3 ? this.mini.t : m.t;   // Zeit läuft lokal weich weiter
+    this.mini = { ...m, st: mst, t: keepT, ram: Math.max(m.ram || 0, this.mini?.ram || 0) };
+  }
 
   // ---------- Speichern ----------
   save() {

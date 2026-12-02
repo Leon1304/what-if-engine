@@ -5,15 +5,17 @@
 // BroadcastChannel (?net=local bzw. app.coop.net = 'local'). Nachrichten als JSON-Text, große (Spielstand) in Stücken.
 // Protokoll (Gast ↔ Host, der Host verteilt weiter):
 //   Gast→Host hello {name, look, v} · Host→Gast welcome {id, snap, spawn, players, code} | reject {why}
-//   join {id, name, look} · leave {id} · p {i, p, y, a} (Lage, 15/s in Bewegung, sonst 2/s = Lebenszeichen)
+//   join {id, name, look} · leave {id} · p {i, p, y, a, k} (Lage, 15/s in Bewegung, sonst 2/s = Lebenszeichen; k = Staplertasten des Gasts)
 //   s {time, money, xp} (Host, 1/s) · world {snap} (Host hat anderen Stand geladen) · end (Host schließt) · bye (Gast geht)
 //   gemeinsame Welt: w / a / rpc / rpcR / toast / sfx / tk / lt – siehe coopsync.js
 // Speichern (Host): mods.coop.players[name] = {p, yaw} – kommt ein Gast wieder, steht er da, wo er aufgehört hat.
+// Koop-Kopie (Gast): beim Verlassen auf Wunsch der gespiegelte Stand als eigener Platz „Koop-Kopie“ (save.js 'coop') – solo weiterspielbar.
 import * as THREE from 'three';
 import { makePerson, placePerson, removePerson } from './people.js';
 import { G, GROUPS } from './physics.js';
 import { SAVE_VERSION } from './data.js';
-import { Sync } from './coopsync.js';
+import { Sync, keyBits, fromBits } from './coopsync.js';
+import * as SAVE from './save.js';
 
 export const PROTO = 2, MAX_GUESTS = 3, LOOKS = 6;
 const PEER_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/+esm', PREFIX = 'crate-caliber-';
@@ -22,7 +24,7 @@ const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', CHUNK = 15000, TIMEOUT = 10
 export const LOOK_COL = ['#8b9098', '#5d5450', '#2f5fc0', '#a3242e', '#c8822e', '#6aa2dc'];
 // Simulations-Module, die beim Gast ruhen: alles, was die Welt verändert, rechnet der Host (Ergebnis kommt über coopsync.js)
 const GUEST_SKIP = new Set(['vehicles', 'automation', 'staff', 'lab', 'shop', 'police', 'tote']);
-const GUEST_KEYS = new Set(['KeyE', 'KeyG', 'KeyQ', 'KeyF', 'KeyT', 'KeyL']);
+const GUEST_KEYS = new Set(['KeyE', 'KeyG', 'KeyQ', 'KeyF', 'KeyT', 'KeyL', 'KeyX']);
 const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const newCode = () => Array.from({ length: 5 }, () => CODE_ABC[Math.floor(Math.random() * CODE_ABC.length)]).join('');
@@ -120,7 +122,11 @@ export class Coop {
       primary: () => this.guest && (this.sync.send('primary'), true),
       secondary: () => this.guest && (this.sync.send('secondary'), true),
       use: ia => this.guest && (this._guestUse(ia) || (this.sync.send('key', 'KeyE'), true)),
-      key: (code, ia) => { if (!this.guest || !GUEST_KEYS.has(code)) return false; if (code === 'KeyE' && this._guestUse(ia)) return true; this.sync.send('key', code); return true; },
+      key: (code, ia) => {
+        if (!this.guest) return false;
+        const L = app.lab; if (code === 'Space' && L?.mini?.type === 'reactor' && L._near(L.mini.st, 3.2)) { this.sync.send('key', code); return true; }   // Reaktor: gegensteuern
+        if (!GUEST_KEYS.has(code)) return false; if (code === 'KeyE' && this._guestUse(ia)) return true; this.sync.send('key', code); return true;
+      },
     });
     app.on((name, d) => {
       if (!this.host) return;
@@ -187,6 +193,7 @@ export class Coop {
   leave(why) {
     if (!this.active) return;
     const was = this.role;
+    const copy = was === 'guest' && why !== 'quiet' ? this.sync.copySnapshot() : null;   // Koop-Kopie: Stand vor dem Abbau festhalten
     if (this.host) { this._toAll({ t: 'end' }); for (const P of this.players.values()) this.sync.dropFor(P); }
     else if (why !== 'lost' && why !== 'hostLeft') this._send(0, { t: 'bye' });
     if (was === 'guest') this.sync.unpatchGuest();
@@ -200,9 +207,20 @@ export class Coop {
       a.coopLock = true;
       if (why) a.ui?.toast(a.t(why === 'hostLeft' ? 'coop.t.hostLeft' : why === 'kicked' ? 'coop.t.kicked' : 'coop.t.lost'), 'bad');
       a.ui?.showMenu();
+      if (copy) this._offerCopy(copy);
     }
     a.events('coop', { left: true, why }); this._refresh();
   }
+  // Gast: Koop-Kopie anbieten (eigener Platz „Koop-Kopie“, solo weiterspielbar; läuft danach getrennt vom Host weiter)
+  async _offerCopy(d) {
+    const a = this.app, t = a.t, ui = a.ui; if (!ui?.confirm) return false;
+    const ok = await ui.confirm({ title: t('coop.copyT'), text: t(SAVE.read('coop') ? 'coop.copyQOver' : 'coop.copyQ'), ok: t('coop.copyOk'), cancel: t('coop.copyNo') });
+    if (!ok) return false;
+    const r = SAVE.write('coop', d, false);
+    ui.toast(t(r ? 'coop.copySaved' : 'load.saveFail'), r ? 'good' : 'bad'); if (r && ui.page === 'load') ui.renderPage();
+    return r;
+  }
+  nameOf(id) { if (id === 0 && this.host) return this.app.settings.coopName; if (id === this.myId && this.guest) return this.myName; return this.players.get(id)?.name || '?'; }
   _net() { return (this.app.coopNet || this.mode) === 'local' ? new LocalNet() : new PeerNet(); }
   _wire() {
     const n = this.net;
@@ -296,13 +314,14 @@ export class Coop {
     else if (m.t === 'sfx') a.audio?.play(m.name, m.vol != null ? { vol: m.vol } : undefined);
     else if (m.t === 'lt') { if (m.tab && a.ui) a.ui.tab = m.tab; a.ui?.openLaptop(); }
     else if (m.t === 's') { const S = a.eco?.S; if (S) { S.time = m.time; S.money = m.money; S.xp = m.xp; } }
-    else if (m.t === 'world') { const me = this._myPose(); a.applySnapshot(m.snap); this.sync.patchEco(); this.sync.hideLocal(); this.sync.kinAll(); a.player.spawn(new THREE.Vector3().fromArray(me.p), me.y); a.ui?.toast(a.t('coop.t.world'), 'info'); }
+    else if (m.t === 'tp') { a.player.spawn(new THREE.Vector3().fromArray(m.p), +m.y || a.player.yaw); }
+    else if (m.t === 'world') { const me = this._myPose(); this.sync.resetGuest(); a.applySnapshot(m.snap); this.sync.patchEco(); this.sync.hideLocal(); this.sync.kinAll(); a.player.spawn(new THREE.Vector3().fromArray(me.p), me.y); a.ui?.toast(a.t('coop.t.world'), 'info'); }
     else if (m.t === 'end') this.leave(m.kick ? 'kicked' : 'hostLeft');
   }
   _enter(m) {
     const a = this.app;
     a.coopLock = true; this.myId = m.id; this.myName = m.name;
-    a.applySnapshot(m.snap);
+    this.sync.resetGuest(); a.applySnapshot(m.snap);
     a.interact.hand = []; a.interact._view();   // Hände kommen gleich vom Host (im Spielstand stecken die Hände des Hosts)
     this.sync.patchGuest(); this.sync.patchEco(); this.sync.hideLocal(); this.sync.kinAll();
     a.player.spawn(new THREE.Vector3().fromArray(m.spawn.p), m.spawn.yaw);
@@ -339,6 +358,7 @@ export class Coop {
   _pose(id, m) {
     const P = this.players.get(id); if (!P?.tgt || !Array.isArray(m.p)) return;
     P.tgt.p.set(+m.p[0] || 0, +m.p[1] || 0, +m.p[2] || 0); P.tgt.y = +m.y || 0; P.tgt.a = +m.a || 0;
+    if (this.host) P.keys = fromBits(m.k | 0);
   }
   _myPose() { const pl = this.app.player; return { p: pl.pos.toArray().map(v => +v.toFixed(3)), y: +pl.yaw.toFixed(3), a: +pl.pitch.toFixed(2) }; }
 
@@ -348,10 +368,11 @@ export class Coop {
     if (!this.active) return;
     const a = this.app, now = performance.now();
     // eigene Lage senden: in Bewegung oft, sonst als Lebenszeichen
+    const kb = this.guest && a.vehicles?.drive && a.player.enabled ? keyBits(a.player.keys) : 0;   // Gast fährt: Tasten gehen mit
     const me = this._myPose(), moved = !this.last || Math.hypot(me.p[0] - this.last.p[0], me.p[1] - this.last.p[1], me.p[2] - this.last.p[2]) > .004 || Math.abs(me.y - this.last.y) > .004 || Math.abs(me.a - this.last.a) > .01;
     this.sendT += dt;
-    if (this.sendT >= (moved ? SEND_MOVE : SEND_IDLE)) {
-      this.sendT = 0; this.last = me; const m = { t: 'p', i: this.myId, ...me };
+    if (this.sendT >= (moved ? SEND_MOVE : SEND_IDLE) || kb !== (this.lastK || 0)) {
+      this.sendT = 0; this.last = me; this.lastK = kb; const m = { t: 'p', i: this.myId, ...me, ...(this.guest ? { k: kb } : {}) };
       if (this.host) this._toAll(m); else this._send(0, m);
     }
     if (this.host) {
@@ -366,9 +387,10 @@ export class Coop {
     const k = 1 - Math.exp(-dt * 12), mePos = a.player.pos;
     for (const P of this.players.values()) {
       const w = P.w; if (!w) continue;
-      const tp = P.tgt.p, ox = w.pos.x, oz = w.pos.z;
-      if (w.pos.distanceTo(tp) > 4) w.pos.copy(tp); else w.pos.lerp(tp, k);
-      const moved2 = Math.hypot(w.pos.x - ox, w.pos.z - oz), dh = wrap(P.tgt.y + Math.PI - w.heading);
+      const tp = P.tgt.p, ox = w.pos.x, oz = w.pos.z, seat = this._seat(P.id);
+      if (seat) { w.pos.copy(seat.p); w.heading = seat.h; w.sit = { k: 1, seat: seat.y }; if (P.col?.isEnabled()) P.col.setEnabled(false); }   // fährt Stapler: sitzt im Fahrersitz
+      else { if (w.sit) w.sit = null; if (w.pos.distanceTo(tp) > 4) w.pos.copy(tp); else w.pos.lerp(tp, k); }
+      const moved2 = seat ? 0 : Math.hypot(w.pos.x - ox, w.pos.z - oz), dh = seat ? 0 : wrap(P.tgt.y + Math.PI - w.heading);
       w.heading = wrap(w.heading + dh * k); w.dist += moved2 + Math.abs(dh * k) * .15; w.speedNow = dt > 0 ? moved2 / dt : 0; w.turning = Math.abs(dh) > .25;
       w.obj.position.copy(w.pos); w.obj.rotation.y = w.heading;
       a.staff?._animate(w, Math.max(dt, 1e-4));
@@ -377,6 +399,12 @@ export class Coop {
       if (P.col && !P.col.isEnabled() && Math.hypot(w.pos.x - mePos.x, w.pos.z - mePos.z) > .75) P.col.setEnabled(true);
     }
     if (dt > 0 && (this.badgeT = (this.badgeT || 0) + dt) > .5) { this.badgeT = 0; this._badge(); }
+  }
+  // Fahrersitz des Staplers, den Spieler id gerade fährt (Figur sitzt dort): {p, h, y}
+  _seat(id) {
+    const V = Object.values(this.app.vehicles?.V || {}).find(V => V.by === id && V.mode === 'drive'); if (!V) return null;
+    const m = V.M.marks.m_seat?.p || new THREE.Vector3(0, 1, .3); V.obj.updateMatrixWorld(true);
+    const p = m.clone().applyMatrix4(V.obj.matrixWorld); return { p: p.setY(V.pos.y), h: V.yaw + Math.PI, y: Math.max(.3, m.y) };
   }
   list() {
     const a = this.app, out = [];
@@ -392,6 +420,8 @@ export class Coop {
   _badge() {
     const b = this.badge; if (!b) return;
     const on = this.active && this.app.ui?.mode !== 'menu'; b.hidden = !on; if (!on) return;
+    const tl = document.querySelector('.hud-tl')?.getBoundingClientRect(), top = tl && tl.height ? Math.round(tl.bottom + 8) + 'px' : '';   // unter Konto/Uhr/Kosten (Höhe wechselt)
+    if (b.style.top !== top) b.style.top = top;
     const html = `<b>${esc(this.app.t('coop.badge'))} · ${esc(this.code)}</b>` + this.list().map(p => `<span><i style="background:${LOOK_COL[p.look] || '#999'}"></i>${esc(p.name)}${p.me ? ' ·' : ''}</span>`).join('');
     if (html !== this.badgeHtml) { this.badgeHtml = html; b.innerHTML = html; }
   }
