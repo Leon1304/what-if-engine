@@ -77,7 +77,7 @@ export class Vehicles {
   constructor() { this.name = 'vehicles'; this.V = {}; this.pallets = []; this.push = null; this.drive = null; this.cool = 0; this.nextPal = 1; this.tk = 0; this._fixExit = null; }
   init(app) {
     this.app = app;
-    app.hooks.push({ use: ia => this.onUse(ia), primary: ia => this.onPrimary(ia), secondary: ia => this.onSecondary(ia), key: code => this.onKey(code), prompt: (ia, P) => this.onPrompt(ia, P) });
+    app.hooks.push({ owner: 'vehicles', use: ia => this.onUse(ia), primary: ia => this.onPrimary(ia), secondary: ia => this.onSecondary(ia), key: code => this.onKey(code), prompt: (ia, P) => this.onPrompt(ia, P) });
     app.on((n, d) => { if (n === 'truckLoaded' && d?.T) this._palletsToTruck(d.T); });
   }
   get R() { return this.app.phys.R; }

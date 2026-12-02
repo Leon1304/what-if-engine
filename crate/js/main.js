@@ -101,9 +101,12 @@ app.cancelContract = cid => { const C = app.cases.ofContract(cid); if (C && C.se
   if (C) { for (const it of app.cases.itemsIn(C)) it.body?.wakeUp(); app.cases.remove(C); } return app.eco.cancel(cid); };   // Ware bleibt liegen
 
 // ---------- Spielstand ----------
-function snapshot() {
-  return { v: SAVE_VERSION, at: Date.now(), eco: app.eco.S, items: app.modules.reduce((l, m) => m.saveItems ? m.saveItems(l) : l, app.items.save()), cases: app.cases.save(), st: app.stations.save(), mods: Object.fromEntries(app.modules.filter(m => m.name && m.save).map(m => [m.name, m.save()])),
+// raw = für Koop-Gäste (Hände/getragene Kisten wie sie sind); sonst räumt coop.saveFix Gast-Hände für den Spielstand auf
+function snapshot(raw = false) {
+  const d = { v: SAVE_VERSION, at: Date.now(), eco: app.eco.S, items: app.modules.reduce((l, m) => m.saveItems ? m.saveItems(l) : l, app.items.save()), cases: app.cases.save(), st: app.stations.save(), mods: Object.fromEntries(app.modules.filter(m => m.name && m.save).map(m => [m.name, m.save()])),
     player: { p: app.player.pos.toArray().map(v => +v.toFixed(3)), yaw: +app.player.yaw.toFixed(3) } };
+  if (!raw) for (const m of app.modules) m.saveFix?.(d);
+  return d;
 }
 // app.coopLock: Welt stammt von einem Koop-Host (Gast) → nie speichern, bis ein eigener Stand geladen/neu begonnen ist
 app.save = (slot = app.slot || 'auto') => { if (!app.eco || app.coopLock) return false; const ok = SAVE.write(slot, snapshot()); if (ok) app.slot = slot; app.events('saved', { slot }); return ok; };
@@ -148,7 +151,7 @@ app.newGame = () => {
 app.load = slot => { const d = SAVE.read(slot); if (!d) return false; app.coopLock = false; clearWorld(); restore(d); app.slot = slot; app.events('loaded', { slot }); return true; };
 app.importSave = async file => { const d = await SAVE.fromFile(file); if (!d) return false; app.coopLock = false; clearWorld(); restore(d); app.slot = 'auto'; app.save('auto'); app.events('imported'); return true; };
 // Koop (coop.js): Stand des Hosts an Gäste geben / beim Gast übernehmen (ohne Speichern)
-app.snapshot = snapshot;
+app.snapshot = () => snapshot(true);
 app.applySnapshot = d => { clearWorld(); restore(SAVE.migrate(d)); };
 app.hasSave = slot => !!SAVE.read(slot);
 app.pause = p => { app.paused = p; if (p) app.player?.unlock(); };

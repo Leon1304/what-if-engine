@@ -29,7 +29,7 @@ export class Lab {
   constructor() { this.name = 'lab'; this.st = []; this.qual = {}; this.door = { a: 0, open: false, cols: [] }; this.mini = null; this.eHeld = false; this.racks = []; this.fx = []; }
   init(app) {
     this.app = app; this._room();
-    app.hooks.push({
+    app.hooks.push({ owner: 'lab',
       use: ia => this._use(ia), secondary: ia => this._secondary(ia), primary: ia => this._primary(ia),
       key: code => code === 'Space' && this.mini?.type === 'reactor' && this._near(this.mini.st, 3.2) ? (this.press(), true) : false,
       prompt: (ia, P) => this._prompt(ia, P),

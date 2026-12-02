@@ -1,25 +1,28 @@
-// Koop (Etappe 1): Raum mit Code öffnen/beitreten, zusammen herumlaufen und sich sehen.
-// Host-Modell: Die Welt gehört dem Host (sein Spielstand, sein Autosave). Ein Gast bekommt beim Beitreten den Stand des Hosts
-// (app.snapshot), speichert selbst nie (app.coopLock) und darf in Etappe 1 nichts anfassen (Interaktions-Haken ganz vorn, Laptop gesperrt).
+// Koop: Raum mit Code öffnen/beitreten, zusammen spielen. Lobby, Verbindung und Mitspieler-Figuren hier, gemeinsame Welt in coopsync.js.
+// Host-Modell: Die Welt gehört dem Host (sein Spielstand, sein Autosave, seine Physik). Ein Gast bekommt beim Beitreten den Stand des Hosts
+// (app.snapshot), danach laufend die Änderungen; seine Aktionen führt der Host aus. Der Gast speichert nie (app.coopLock).
 // Netz: PeerJS (WebRTC direkt Browser↔Browser, Vermittlung über den öffentlichen PeerJS-Server) oder – für Tests/zwei Tabs –
 // BroadcastChannel (?net=local bzw. app.coop.net = 'local'). Nachrichten als JSON-Text, große (Spielstand) in Stücken.
 // Protokoll (Gast ↔ Host, der Host verteilt weiter):
 //   Gast→Host hello {name, look, v} · Host→Gast welcome {id, snap, spawn, players, code} | reject {why}
 //   join {id, name, look} · leave {id} · p {i, p, y, a} (Lage, 15/s in Bewegung, sonst 2/s = Lebenszeichen)
 //   s {time, money, xp} (Host, 1/s) · world {snap} (Host hat anderen Stand geladen) · end (Host schließt) · bye (Gast geht)
+//   gemeinsame Welt: w / a / rpc / rpcR / toast / sfx / tk / lt – siehe coopsync.js
 // Speichern (Host): mods.coop.players[name] = {p, yaw} – kommt ein Gast wieder, steht er da, wo er aufgehört hat.
 import * as THREE from 'three';
 import { makePerson, placePerson, removePerson } from './people.js';
 import { G, GROUPS } from './physics.js';
 import { SAVE_VERSION } from './data.js';
+import { Sync } from './coopsync.js';
 
-export const PROTO = 1, MAX_GUESTS = 3, LOOKS = 6;
+export const PROTO = 2, MAX_GUESTS = 3, LOOKS = 6;
 const PEER_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/+esm', PREFIX = 'crate-caliber-';
 const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', CHUNK = 15000, TIMEOUT = 10, SEND_MOVE = 1 / 15, SEND_IDLE = .5;
 // Farbpunkt je Figur (people.glb f_cust_0..5: grauer Jogger, Lederjacke, blauer Trainingsanzug, Anzug mit roter Krawatte, Ockerjacke, hellblaue Jacke)
 export const LOOK_COL = ['#8b9098', '#5d5450', '#2f5fc0', '#a3242e', '#c8822e', '#6aa2dc'];
-// Simulations-Module, die beim Gast in Etappe 1 ruhen (Wirtschaft läuft nur beim Host)
-const GUEST_SKIP = new Set(['vehicles', 'automation', 'lab', 'police']);
+// Simulations-Module, die beim Gast ruhen: alles, was die Welt verändert, rechnet der Host (Ergebnis kommt über coopsync.js)
+const GUEST_SKIP = new Set(['vehicles', 'automation', 'staff', 'lab', 'shop', 'police', 'tote']);
+const GUEST_KEYS = new Set(['KeyE', 'KeyG', 'KeyQ', 'KeyF', 'KeyT', 'KeyL']);
 const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const newCode = () => Array.from({ length: 5 }, () => CODE_ABC[Math.floor(Math.random() * CODE_ABC.length)]).join('');
@@ -111,11 +114,22 @@ export class Coop {
     const s = app.settings;
     if (!s.coopName) s.coopName = (app.getLang() === 'de' ? 'Spieler ' : 'Player ') + (10 + Math.floor(Math.random() * 90));
     if (!(s.coopLook >= 0)) s.coopLook = Math.floor(Math.random() * LOOKS);
-    // Gast: nichts anfassen (Haken ganz vorn, damit Stapler/Labor/Knopf nicht vorher greifen)
-    const g = () => this.guest;
-    app.hooks.unshift({ primary: g, secondary: g, use: g, key: g, prompt: (ia, P) => { if (!this.guest) return false; if (ia.target) P.sub = app.t('coop.noTouch'); return true; } });
-    app.on((name, d) => {   // Host lädt einen anderen Stand → Gäste bekommen ihn auch
-      if (this.host && (name === 'newGame' || name === 'imported' || (name === 'loaded' && d?.slot))) this._toAll({ t: 'world', snap: app.snapshot() });
+    this.sync = new Sync(this);
+    // Gast: Aktionen gehen an den Host (Haken ganz vorn, damit Stapler/Labor/Knopf nicht vorher lokal greifen)
+    app.hooks.unshift({ owner: 'coop',
+      primary: () => this.guest && (this.sync.send('primary'), true),
+      secondary: () => this.guest && (this.sync.send('secondary'), true),
+      use: ia => this.guest && (this._guestUse(ia) || (this.sync.send('key', 'KeyE'), true)),
+      key: (code, ia) => { if (!this.guest || !GUEST_KEYS.has(code)) return false; if (code === 'KeyE' && this._guestUse(ia)) return true; this.sync.send('key', code); return true; },
+    });
+    app.on((name, d) => {
+      if (!this.host) return;
+      // Host lädt einen anderen Stand → Gäste bekommen ihn auch
+      if (name === 'newGame' || name === 'imported' || (name === 'loaded' && d?.slot)) { this._toAll({ t: 'world', snap: app.snapshot() }); this.sync.resetSent(); }
+      // Meldungen der Wirtschaft auch bei den Gästen (in ihrer Sprache)
+      else if (name === 'deliveryReady') this._toAll({ t: 'tk', k: 'toast.delivery', kind: 'info', s: 'bell' });
+      else if (name === 'paid') this._toAll({ t: 'tk', k: 'toast.paid', v: { n: Math.round(d?.pay || 0) }, kind: 'money', s: 'cash' });
+      else if (name === 'levelUp') this._toAll({ t: 'tk', k: 'toast.level', v: { n: d?.level }, kind: 'level', s: 'level' });
     });
     addEventListener('pagehide', () => { if (this.active) this.leave('quiet'); });
     this.badge = document.createElement('div'); this.badge.id = 'coopBadge'; this.badge.hidden = true;
@@ -123,6 +137,13 @@ export class Coop {
     this._ui = () => { const ui = document.getElementById('ui'); if (ui && !this.badge.parentNode) ui.appendChild(this.badge); };
   }
   skip(name) { return this.guest && GUEST_SKIP.has(name); }
+  // Gast: Büro-PC und Server öffnen den eigenen Laptop (Anzeige lokal, Aktionen gehen an den Host)
+  _guestUse(ia) {
+    ia.aim(); const st = ia.tStation();
+    if (st?.type === 'desk' || (st && this.app.automation?._mine?.(ia)?.type === 'server')) { this.app.ui?.openLaptop(); return true; }
+    return false;
+  }
+  saveFix(d) { if (this.host) this.sync.saveFix(d); }
   save() { return { players: this.known }; }
   load(d) { if (!this.guest) this.known = d?.players && typeof d.players === 'object' ? { ...d.players } : {}; }
   clear() { if (!this.guest) this.known = {}; }
@@ -166,7 +187,9 @@ export class Coop {
   leave(why) {
     if (!this.active) return;
     const was = this.role;
-    if (this.host) this._toAll({ t: 'end' }); else if (why !== 'lost' && why !== 'hostLeft') this._send(0, { t: 'bye' });
+    if (this.host) { this._toAll({ t: 'end' }); for (const P of this.players.values()) this.sync.dropFor(P); }
+    else if (why !== 'lost' && why !== 'hostLeft') this._send(0, { t: 'bye' });
+    if (was === 'guest') this.sync.unpatchGuest();
     const net = this.net; this.net = null; setTimeout(() => net?.close(), 60);
     for (const id of [...this.players.keys()]) this._removeAvatar(id);
     this.role = null; this.code = ''; this.status = ''; this.parts.clear();
@@ -209,7 +232,7 @@ export class Coop {
   _gone(id) {
     if (this.guest && id === 0) { this.leave('lost'); return; }
     const P = this.players.get(id); if (!P) return;
-    const name = P.name; this._removeAvatar(id);
+    const name = P.name; if (this.host) this.sync.dropFor(P); this._removeAvatar(id);
     if (this.host && name) { this._toAll({ t: 'leave', id }); this.app.ui?.toast(this.app.t('coop.t.left', { name }), ''); this.app.save?.(); }
     this._refresh();
   }
@@ -229,13 +252,16 @@ export class Coop {
       for (const [i, x] of this.players) if (i !== id && !x.pending && x.w) players.push({ id: i, name: x.name, look: x.look, p: x.w.pos.toArray(), y: x.tgt.y });
       a.save?.();   // frischer Stand
       this._send(id, { t: 'welcome', id, name, code: this.code, snap: a.snapshot(), spawn: { p: spawn.p.toArray(), yaw: spawn.yaw }, players });
+      this.sync.resetSent();   // nächster Abgleich schickt alles (Hände, getragene Kisten, Stationen)
       this._toAll({ t: 'join', id, name, look, p: spawn.p.toArray(), y: spawn.yaw }, id);
       a.ui?.toast(a.t('coop.t.joined', { name }), 'good'); a.audio?.play('ui_ok'); a.events('coop', { joined: name });
       this._refresh();
     } else if (m.t === 'p' && !P.pending) {
       this._pose(id, m); this._toAll({ ...m, i: id }, id);
       this.known[P.name] = { p: m.p.map(v => +(+v).toFixed(2)), yaw: +(+m.y).toFixed(3) };
-    } else if (m.t === 'bye') { this.net?.close(id); this._gone(id); }
+    } else if (m.t === 'a' && !P.pending) this.sync.act(P, m);
+    else if (m.t === 'rpc' && !P.pending) this.sync.rpc(P, m);
+    else if (m.t === 'bye') { this.net?.close(id); this._gone(id); }
   }
   // Startplatz: gemerkter Platz (wenn frei), sonst neben dem Host
   _spawnFor(name) {
@@ -251,7 +277,7 @@ export class Coop {
   }
   _free(p) {
     const ph = this.app.phys;
-    return !ph.overlaps([{ c: [0, .95, 0], h: [.3, .8, .3], q: [0, 0, 0, 1] }], p, new THREE.Quaternion(), ((0xffff) << 16) | (G.STATIC | G.CASE | G.TRUCK));
+    return !ph.overlaps([{ c: [0, .95, 0], h: [.24, .8, .24], q: [0, 0, 0, 1] }], p, new THREE.Quaternion(), ((0xffff) << 16) | (G.STATIC | G.CASE | G.TRUCK));
   }
   _taken(p) { for (const P of this.players.values()) if (P.w && P.w.pos.distanceTo(p) < .9) return true; return false; }
 
@@ -263,14 +289,22 @@ export class Coop {
     if (m.t === 'join') { this._addAvatar(m.id, m.name, m.look, new THREE.Vector3().fromArray(m.p), m.y); a.ui?.toast(a.t('coop.t.joined', { name: m.name }), 'good'); this._refresh(); }
     else if (m.t === 'leave') { const n = this.players.get(m.id)?.name; this._removeAvatar(m.id); if (n) a.ui?.toast(a.t('coop.t.left', { name: n }), ''); this._refresh(); }
     else if (m.t === 'p') this._pose(m.i, m);
+    else if (m.t === 'w') this.sync.apply(m);
+    else if (m.t === 'rpcR') this.sync.rpcReply(m);
+    else if (m.t === 'toast') a.ui?.toast(m.text, m.kind || '');
+    else if (m.t === 'tk') { a.ui?.toast(a.t(m.k, m.v || {}), m.kind || ''); if (m.s) a.audio?.play(m.s); }
+    else if (m.t === 'sfx') a.audio?.play(m.name, m.vol != null ? { vol: m.vol } : undefined);
+    else if (m.t === 'lt') { if (m.tab && a.ui) a.ui.tab = m.tab; a.ui?.openLaptop(); }
     else if (m.t === 's') { const S = a.eco?.S; if (S) { S.time = m.time; S.money = m.money; S.xp = m.xp; } }
-    else if (m.t === 'world') { const me = this._myPose(); a.applySnapshot(m.snap); a.player.spawn(new THREE.Vector3().fromArray(me.p), me.y); a.ui?.toast(a.t('coop.t.world'), 'info'); }
+    else if (m.t === 'world') { const me = this._myPose(); a.applySnapshot(m.snap); this.sync.patchEco(); this.sync.hideLocal(); this.sync.kinAll(); a.player.spawn(new THREE.Vector3().fromArray(me.p), me.y); a.ui?.toast(a.t('coop.t.world'), 'info'); }
     else if (m.t === 'end') this.leave(m.kick ? 'kicked' : 'hostLeft');
   }
   _enter(m) {
     const a = this.app;
     a.coopLock = true; this.myId = m.id; this.myName = m.name;
     a.applySnapshot(m.snap);
+    a.interact.hand = []; a.interact._view();   // Hände kommen gleich vom Host (im Spielstand stecken die Hände des Hosts)
+    this.sync.patchGuest(); this.sync.patchEco(); this.sync.hideLocal(); this.sync.kinAll();
     a.player.spawn(new THREE.Vector3().fromArray(m.spawn.p), m.spawn.yaw);
     this.players.set(0, { id: 0, seen: performance.now() });   // Verbindung zum Host (Lebenszeichen)
     for (const x of m.players) this._addAvatar(x.id, x.name, x.look, new THREE.Vector3().fromArray(x.p), x.y);
@@ -321,9 +355,11 @@ export class Coop {
       if (this.host) this._toAll(m); else this._send(0, m);
     }
     if (this.host) {
+      if ([...this.players.values()].some(P => P.name)) { this.sync.hostTick(dt); this.sync.pourStep(dt); }
       this.syncT += dt;
       if (this.syncT > 1) { this.syncT = 0; const S = a.eco?.S; if (S) this._toAll({ t: 's', time: S.time, money: S.money, xp: S.xp }); }
     }
+    if (this.guest) this.sync.guestFrame(dt);
     // Zeitüberschreitung
     for (const [id, P] of [...this.players]) if (now - (P.seen || now) > TIMEOUT * 1000) { if (this.guest && id === 0) { this.leave('lost'); return; } this.net?.close(id); this._gone(id); }
     // Figuren nachführen

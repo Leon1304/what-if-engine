@@ -54,6 +54,7 @@ export class Interact {
     if (!this.hands[0].length && this.hands[1].length) this.act = 1;
     this.viewKind = null;
   }
+  allHand() { return this.hands[0].concat(this.hands[1]); }   // beide Hände als eine Liste (it.side = Seite; Koop, Speichern)
   handCount() { return this.hands[0].length + this.hands[1].length; }
   handWeight() { return this.hands.reduce((s, h) => s + h.reduce((x, it) => x + kindOf(it.key).hand, 0), 0); }
   handKind() { return this.hand[0] || null; }

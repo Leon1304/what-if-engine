@@ -184,7 +184,6 @@ export class UI {
   }
   openLaptop() {
     if (this.mode !== 'play' && this.mode !== 'laptop') return;
-    if (this.app.coop?.guest) { this.toast(this.app.t('coop.noLaptop'), 'info'); this.app.audio?.play('deny'); return; }
     const a = this.app, again = this.mode === 'laptop'; this.mode = 'laptop';
     if (a.player) { a.player.enabled = false; a.player.keys = {}; }
     a.player?.unlock();
@@ -268,14 +267,14 @@ export class UI {
       case 'tourBack': this.tour.back(); break;
       case 'tourSkip': this.tour.finish(); break;
       case 'accept': {
-        const r = app.acceptOffer(+ds.id);
+        const r = await app.acceptOffer(+ds.id);   // await: im Koop als Gast eine Anfrage an den Host
         if (r.ok) this.toast(t('lt.accepted', { n: cid3(r.contract.id) }), 'good');
         else { this.toast(this.err(r.err), 'bad'); app.audio?.play('deny'); }
         this.renderLaptop(); break;
       }
       case 'cancelC': {
         if (!await this.confirm({ title: t('conf.cancelTitle'), text: t('conf.cancelText', { n: cid3(+ds.id) }), ok: t('lt.cancel'), danger: true })) return;
-        const r = app.cancelContract(+ds.id);
+        const r = await app.cancelContract(+ds.id);
         this.toast(r.ok ? t('lt.cancelled') : this.err(r.err), r.ok ? '' : 'bad'); this.renderLaptop(); break;
       }
       case 'cat': this.shopCat = ds.c; app.audio?.play('ui_click'); this.renderLaptop(); break;
@@ -288,19 +287,19 @@ export class UI {
       case 'clearCart': this.cart = {}; this.renderCart(); this.renderShopGrid(); break;
       case 'need': { const add = this.needCart(ds.kits === '1'); if (!Object.keys(add).length) { this.toast(t('lt.needNone'), 'info'); break; } for (const [k, q] of Object.entries(add)) this.cart[k] = (this.cart[k] || 0) + q; this.renderCart(); this.renderShopGrid(); break; }
       case 'order': {
-        const r = app.order(this.cart);
+        const r = await app.order(this.cart);
         if (r.ok) { this.cart = {}; this.toast(t('lt.ordered', { n: clock(r.order.at - app.eco.S.time) }), 'money'); }
         else { this.toast(this.err(r.err), 'bad'); app.audio?.play('deny'); }
         this.renderLaptop(); break;
       }
       case 'dispatch': {
-        const r = app.dispatchTruck(+ds.i);
+        const r = await app.dispatchTruck(+ds.i);
         if (r.ok) { this.toast(t('toast.dispatched', { n: r.n }), 'good'); app.events('dispatched', { via: 'laptop' }); }
         else { this.toast(this.err(r.err), 'bad'); app.audio?.play('deny'); }
         this.renderLaptop(); break;
       }
       case 'upgrade': {
-        const r = app.buyUpgrade(ds.id);
+        const r = await app.buyUpgrade(ds.id);
         if (r.ok) this.toast(t('lt.upBought', { name: t('up.' + ds.id) }), 'level'); else { this.toast(this.err(r.err), 'bad'); app.audio?.play('deny'); }
         this.renderLaptop(); break;
       }
@@ -313,7 +312,7 @@ export class UI {
           ? { title: t('ui2.stf.confHireT', { name }), text: t('ui2.stf.confHire', { cost: money(S0.hire), wage: money(S0.wage) }), ok: t('ui2.stf.hire') }
           : { title: t('ui2.stf.confFireT', { name }), text: t('ui2.stf.confFire', { cost: money(S0.hire) }), ok: t('ui2.stf.fire'), danger: true });
         if (!ok) return;
-        const r = hire ? app.eco.hire(role) : app.eco.fire(role);
+        const r = await (hire ? app.eco.hire(role) : app.eco.fire(role));
         if (r.ok) { app.refresh(); app.events(hire ? 'hire' : 'fire', { role }); this.toast(t(hire ? 'ui2.stf.hired' : 'ui2.stf.fired', { name }), hire ? 'good' : ''); }
         else { this.toast(this.err(r.err), 'bad'); app.audio?.play('deny'); }
         this.renderLaptop(); break;
@@ -343,7 +342,7 @@ export class UI {
         const eco = app.eco, cost = eco.bribeCost(), drop = Math.round(Math.min(eco.heat(), HEAT.bribe.drop));
         if (!(eco.heat() > 0)) { this.toast(t('lu.noHeat'), 'info'); break; }
         if (!await this.confirm({ title: t('lu.bribeT'), text: t('lu.bribeQ', { cost: money(cost), n: drop }), ok: t('lu.bribe') })) return;
-        const r = app.bribe ? app.bribe() : eco.bribe();
+        const r = await (app.bribe ? app.bribe() : eco.bribe());
         if (r?.ok) { this.toast(t('lu.bribed', { n: Math.round(r.drop) }), 'money'); this.sampleHeat(true); }
         else { this.toast(this.err(r?.err), 'bad'); app.audio?.play('deny'); }
         this.renderLaptop(); break;
