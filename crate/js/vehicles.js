@@ -381,11 +381,22 @@ export class Vehicles {
     const below = this.app.phys.ray(P.obj.position.clone().add(new THREE.Vector3(0, .03, 0)), new THREE.Vector3(0, -1, 0), .12, grp(G.CASE, G.CASE), P.body);
     return below?.owner?.type === 'pallet' && !this._column({ kind: 'pallet', ref: P }).length;
   }
+  // Paletten an derselben Stelle wie P (Stapel), unten → oben; die oberste nimmt E herunter, egal auf welche gezielt wird
+  _stackAt(P) {
+    const p = P.obj.position;
+    return this.pallets.filter(o => o === P || (o.body && o.truck == null && !this._coupled(o) && Math.abs(o.obj.position.x - p.x) < .35 && Math.abs(o.obj.position.z - p.z) < .35 && Math.abs(o.obj.position.y - p.y) < 2))
+      .sort((a, b) => a.obj.position.y - b.obj.position.y);
+  }
+  _stackTop(P) { const s = this._stackAt(P); return s[s.length - 1]; }
   unstack(P) {
     const pl = this.app.player, q = new THREE.Quaternion().setFromAxisAngle(UP, pl.yaw + Math.PI / 2), h = PAL.size.clone().multiplyScalar(.5).subScalar(.02);
     const pred = c => c.parent()?.handle !== P.body.handle;
-    for (const d of [1.5, 2.1, 1.1]) {
-      const p = fwd(pl.yaw, new THREE.Vector3()).multiplyScalar(d).add(pl.pos); p.y = pl.pos.y + .004;
+    // Vor dem Spieler, sonst links/rechts daneben – meist steht man direkt vor dem Stapel, dann ist genau davor kein Platz
+    // (früher nur geradeaus gesucht → E auf den Stapel tat nichts). Die Palette liegt längs zum Blick: Hubwagen fährt direkt darunter.
+    const f = fwd(pl.yaw, new THREE.Vector3()), rt = new THREE.Vector3(-f.z, 0, f.x), iq = q.clone().invert(), lp = new THREE.Vector3();
+    for (const [d, sd] of [[1.5, 0], [2.1, 0], [1.1, 0], [1.1, 1.1], [1.1, -1.1], [.6, 1.2], [.6, -1.2], [1.7, 1.3], [1.7, -1.3], [0, 1.3], [0, -1.3], [-.9, 1.2], [-.9, -1.2], [-1.3, 0]]) {
+      const p = f.clone().multiplyScalar(d).addScaledVector(rt, sd).add(pl.pos); p.y = pl.pos.y + .004;
+      lp.copy(pl.pos).sub(p).applyQuaternion(iq); if (Math.abs(lp.x) < h.x + .38 && Math.abs(lp.z) < h.z + .38) continue;   // nicht auf die eigenen Füße
       let hit = false; this.app.phys.world.intersectionsWithShape({ x: p.x, y: p.y + .08, z: p.z }, q, new this.R.Cuboid(h.x, .06, h.z), () => { hit = true; return false; }, undefined, QG_PLAYER, undefined, undefined, pred);
       if (hit) continue;
       this.app.phys.removeBody(P.body); this._palBody(P, p, q); this.app.audio?.play('thud'); this.app.events?.('unstack'); return true;
@@ -651,7 +662,7 @@ export class Vehicles {
   onUse(ia) {
     if (this.drive) { this.exit(); return true; }
     if (this.push) { this.release(); this.app.audio?.play('put'); return true; }
-    const Pl = this._tPallet(ia); if (Pl && !ia.carry && this.canUnstack(Pl)) { this.unstack(Pl); return true; }
+    const Pa = this._tPallet(ia), Pl = Pa && this._stackTop(Pa); if (Pl && !ia.carry && this.canUnstack(Pl)) { this.unstack(Pl); return true; }
     const V = this._tV(ia); if (!V) return false;
     if (V.kind === 'cart' && ia.carry) { this.loadCase(V, ia.carry); return true; }
     if (V.kind === 'forklift') this.enter(V); else this.grab(V);
@@ -685,7 +696,12 @@ export class Vehicles {
         P.title = t('veh.cart'); P.sub = t('veh.cartLoad', { n: V.load.length, cap: 2 });
         const C = this._rayCase(V); if (C?.sealed && !C.truck && V.load.length < 2) k.push(['LMB', t('veh.k.load')]);
         if (V.load.length) k.push(['RMB', t('veh.k.unload')]);
-      } else { P.title = t('veh.jack'); P.sub = V.liftT ? t('veh.jackUp') : this.onForks(V).length ? t('veh.jackReady') : t('veh.jackFree'); k.push(['RMB', V.liftT ? t('veh.k.lower') : t('veh.k.lift')]); }
+      } else {
+        P.title = t('veh.jack');
+        const on = V.liftT ? [] : this.onForks(V), pal = on.find(e => e.kind === 'pallet'), n = pal ? this._stackAt(pal.ref).length : 0;
+        P.sub = V.liftT ? t('veh.jackUp') : n > 1 ? t('veh.jackStack', { n }) : on.length ? t('veh.jackReady') : t('veh.jackFree');
+        k.push(['RMB', V.liftT ? t('veh.k.lower') : t('veh.k.lift')]);
+      }
       k.push(['E', t('veh.k.park')]); return true;
     }
     const V = this._tV(ia);
@@ -700,7 +716,12 @@ export class Vehicles {
       return true;
     }
     const Pl = this._tPallet(ia);
-    if (Pl) { P.title = t('veh.pallet'); P.sub = t('veh.palletHint'); if (!ia.carry && this.canUnstack(Pl)) k.push(['E', t('veh.k.unstack')]); return !ia.hand.length && !ia.carry; }
+    if (Pl) {
+      const st = this._stackAt(Pl), top = st[st.length - 1];
+      P.title = t('veh.pallet'); P.sub = st.length > 1 ? t('veh.palletStack', { n: st.length }) : t('veh.palletHint');
+      if (!ia.carry && this.canUnstack(top)) k.push(['E', t('veh.k.unstack')]);
+      return !ia.hand.length && !ia.carry;
+    }
     return false;
   }
   // ---------- Speichern / Laden ----------

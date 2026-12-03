@@ -261,6 +261,8 @@ Object.assign(S, {
   'veh.cart': ['Sackkarre', 'Hand truck'], 'veh.jack': ['Hubwagen', 'Pallet jack'], 'veh.forklift': ['Gabelstapler', 'Forklift'], 'veh.pallet': ['Europalette', 'Euro pallet'],
   'veh.cartLoad': [v => `${v.n} / ${v.cap} Kisten geladen`, v => `${v.n} / ${v.cap} cases loaded`],
   'veh.jackUp': ['Palette angehoben', 'Pallet raised'], 'veh.jackReady': ['Palette über den Gabeln', 'Pallet over the forks'], 'veh.jackFree': ['Gabeln unter eine Palette schieben', 'Slide the forks under a pallet'],
+  'veh.jackStack': [v => `Ganzer Stapel (${v.n} Paletten) · einzeln: loslassen, E auf den Stapel`, v => `Whole stack (${v.n} pallets) · single one: let go, E on the stack`],
+  'veh.palletStack': [v => `Stapel aus ${v.n} Paletten · E nimmt die oberste herunter`, v => `Stack of ${v.n} pallets · E takes the top one off`],
   'veh.forkH': [v => `Gabel ${v.n} m`, v => `Forks ${v.n} m`], 'veh.loaded': ['beladen', 'loaded'], 'veh.palletHint': ['Mit Hubwagen oder Stapler anheben', 'Lift it with a pallet jack or forklift'],
   'veh.k.push': ['Schieben', 'Push'], 'veh.k.park': ['Loslassen', 'Let go'], 'veh.k.enter': ['Einsteigen', 'Get in'], 'veh.k.exit': ['Aussteigen', 'Get out'],
   'veh.k.load': ['Kiste aufladen', 'Load case'], 'veh.k.unload': ['Kiste abladen', 'Unload case'], 'veh.k.lift': ['Anheben', 'Raise'], 'veh.k.lower': ['Absenken', 'Lower'],
@@ -941,7 +943,7 @@ Object.assign(S, {
   'ft.handTruck': ['Sackkarre', 'Hand truck'],
   'ftx.handTruck': ['[LMB] lädt eine Kiste auf (zwei übereinander), [RMB] stellt ab, [E] lässt die Karre los.', '[LMB] loads a case (two stacked), [RMB] unloads, [E] lets go of the hand truck.'],
   'ft.palletJack': ['Hubwagen', 'Pallet jack'],
-  'ftx.palletJack': ['[RMB] hebt und senkt die Palette, [E] lässt los. Alles, was auf der Palette liegt, fährt mit.', '[RMB] raises and lowers the pallet, [E] lets go. Everything on the pallet comes along.'],
+  'ftx.palletJack': ['[RMB] hebt und senkt die Palette, [E] lässt los. Alles, was auf der Palette liegt, fährt mit – auch Paletten darüber. Eine einzelne Palette: ohne Hubwagen [E] auf den Stapel, die oberste landet vor dir.', '[RMB] raises and lowers the pallet, [E] lets go. Everything on the pallet comes along – including pallets on top. A single pallet: without the jack, [E] on the stack drops the top one in front of you.'],
   'ft.forklift': ['Gabelstapler', 'Forklift'],
   'ftx.forklift': ['[W][A][S][D] fahren, [R]/[F] Gabel hoch und runter, [E] aussteigen. Schafft Hochregale und Lkw.', '[W][A][S][D] to drive, [R]/[F] fork up and down, [E] to get out. Reaches pallet racks and trucks.'],
   // Automaten
