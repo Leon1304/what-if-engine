@@ -21,6 +21,13 @@ PAL.update({
     'mod_cash_d':    ('#5c7c50', .85, 0),
     'mod_gold_d':    ('#a9802a', .4, 1.0),
     'mod_hull':      ('#b8302a', .6, 0),      # Schrothülse
+    'mod_alu':       ('#a7abb0', .38, .45),   # Lampenkörper (Alu natur) – hebt sich von Schwarz, Sand, Oliv und Holz ab
+    'mod_laser':     ('#687079', .55, .15),   # Lasergehäuse (Wolfsgrau) – auf schwarzen und sandfarbenen Handschützen erkennbar
+    'tray_shell':    ('#3e4437', .62, 0),     # Teilesatz-Tablett (Spritzguss oliv-anthrazit)
+    'tray_shell_d':  ('#30352b', .7, 0),
+    'tray_rim':      ('#e2862a', .5, 0),      # C&C-Orange (Griffmulden, Kantenschutz)
+    'tray_foam':     ('#26282b', .97, 0),     # Schaumeinlage (Teile liegen darauf)
+    'tray_foam_cut': ('#1b1c1e', .98, 0),     # Schnittfugen im Schaum
 })
 
 QUICK = '--nopreview' in ARGS
@@ -358,8 +365,8 @@ def m_laser(r):
     b = B()
     b(cb(.05, .007, .028, 0, -.0035, 0), 'gun_black', (.0015, 2))                        # Klemmbacke
     b(lathe([(0, 0), (0, .005), (.006, .005), (.007, .0035), (.007, 0)], 10, '-Z', at=(0, -.0035, -.014)), 'gun_metal')
-    b(cb(.07, .028, .032, 0, -.021, 0), 'gun_tan', (.003, 2))                             # Gehäuse
-    b(cb(.05, .02, .004, -.004, -.021, .017), 'gun_tan', (.0015, 2))                      # Deckelrippe
+    b(cb(.07, .028, .032, 0, -.021, 0), 'mod_laser', (.003, 2))                           # Gehäuse
+    b(cb(.05, .02, .004, -.004, -.021, .017), 'mod_laser', (.0015, 2))                    # Deckelrippe
     for y, z, rr, m in ((-.027, .007, .004, 'lens_red'), (-.0135, -.006, .0055, 'lens')):
         b(lathe([(0, 0), (0, rr + .0022), (.005, rr + .0022), (.005, rr + .0006), (.0035, rr), (.0035, 0)], 12, 'X', at=(.035, y, z)), 'gun_black')
         b(lens(rr, (.0385, y, z), '+x', seg=12), m)
@@ -379,8 +386,10 @@ def m_light(r):
     b(screw((-.004, -.004, -.013), '-z', r=.003), 'gun_steel')
     pts = [(0, 0), (0, .0085), (.002, .0125), (.022, .0125), (.024, .0116)]
     for i in range(6): a = .028 + i * .0055; pts += [(a, .0126), (a + .0025, .0117)]
-    pts += [(.062, .0125), (.08, .0125), (.094, .0168), (.118, .0168), (.12, .0158), (.12, .0138), (.114, .0136), (.114, 0)]
-    b(lathe(pts, 14, at=(x0, yc, 0)), 'gun_black')
+    pts += [(.062, .0125), (.08, .0125), (.08, 0)]
+    b(lathe(pts, 14, at=(x0, yc, 0)), 'mod_alu')                                        # Körper Alu natur (auf schwarzen Waffen sichtbar)
+    head = [(.08, 0), (.08, .0125), (.094, .0168), (.118, .0168), (.12, .0158), (.12, .0138), (.114, .0136), (.114, 0)]
+    b(lathe(head, 14, at=(x0, yc, 0)), 'gun_black')                                     # Kopf schwarz
     b(cyl(.0134, .0006, at=(x0 + .114, yc, 0), axis='X', seg=16), 'mod_reflector')
     b(lens(.0034, (x0 + .1146, yc, 0), '+x', h=.002, seg=10), 'mod_lamplens')            # LED
     b(lens(.0135, (x0 + .1147, yc, 0), '+x', h=.0016, seg=16), 'glass')
@@ -389,6 +398,168 @@ def m_light(r):
     b(lens(.0078, (x0, yc, 0), '-x', h=.0035, seg=12), 'rubber')                          # Heckschalter
     b(cb(.016, .006, .003, -.03, yc, .0128), 'rubber', (.0008, 1))                        # Druckschalterleiste
     return b.make('mod_light.body', r)
+
+# ================================================================ Pistolen-Aufsätze (Leon 03.12.2026: eigene, kleinere Modelle)
+# Unterschienen-Zubehör (Slot side, nur Pistolen): gebaut im Hilfsrahmen F – Schienenfläche bei z = 0, Gehäuse wächst nach +z (vom Rahmen weg),
+# Seiten ±y (+y = Sichtseite), Lichtaustritt +x. pistol_side() dreht F um x (+90°): F-z → −y (ragt wie jeder Seitenaufsatz nach −y), F+y → +z.
+# An Vex P9/Duke 45 ist m_side um +90° um x gedreht (Unterschiene, Aufsatz hängt nach unten, F+y zeigt nach links), an der Viper (Seitenschiene links) nicht.
+def pistol_side(b):
+    for bm, mat, bev in b.p: rot(bm, rx=H)
+
+def ptext(s_, size, at):
+    """Schrift auf der Sichtseite F+y, Oberkante zur Schiene (an der Pistole von links lesbar, nicht kopfüber)."""
+    bm = text(s_, size, '+y'); rot(bm, ry=math.pi); return move(bm, at)
+
+def p_clamp(b, L, x=0.0, W=.0205):
+    """Schienenklemme mit Klauen links/rechts, Querbolzen (Schlitzkopf +y, Mutter −y)."""
+    b(cb(L, W, .0058, x, 0, .0029), 'gun_black', (.0012, 2))
+    for sy in (-1, 1): b(cb(L * .92, .0017, .0042, x, sy * (W / 2 + .0002), -.0009), 'gun_black', (.0006, 1))   # Klauen um die Schiene
+    xb = x - L * .26
+    b(cyl(.0024, W + .004, at=(xb, -W / 2 - .002, .0032), axis='Y', seg=8), 'gun_steel')                        # Querbolzen
+    b(screw((xb, W / 2 + .002, .0032), '+y', r=.0031, h=.0011), 'gun_steel')
+    b(cyl(.0034, .0016, at=(xb, -W / 2 - .0036, .0032), axis='Y', seg=6), 'gun_metal')                          # Sechskantmutter
+    b(cb(.0035, W * .56, .0012, x + L * .22, 0, -.0005), 'gun_metal', (.0004, 1))                                # Querriegel (in der Schienennut)
+
+def p_housing(b, x0, x1, d0, d1, W, mat, rear_cut=.006, front_cut=.0):
+    """Gehäuse: Seitenprofil (x, Tiefe) mit abgeschrägter Hinterkante, über W extrudiert, kräftige Fase."""
+    pts = [(x0, d0), (x1, d0), (x1, d1 - front_cut), (x1 - front_cut, d1), (x0 + rear_cut, d1), (x0, d1 - rear_cut)]
+    b(prism(pts, W, -W / 2), mat, (.0032, 2))
+
+def p_paddles(b, x, d, W):
+    """Beidseitige Wippschalter hinten (gummiert, mit Riffeln)."""
+    for sy in (-1, 1):
+        y = sy * (W / 2 + .0002)
+        pr = [(x - .0035, d - .0055), (x + .0055, d - .0055), (x + .007, d + .0055), (x - .0045, d + .0065)]
+        b(prism(pr, .0022, y if sy > 0 else y - .0022), 'rubber', (.0006, 1))
+        for k in range(3): b(cb(.0012, .0006, .0085, x - .001 + k * .0028, y + sy * .0024, d + .0004), 'gun_black')
+
+def p_ribs(b, x0, n, d, W, step=.003, h=.009):
+    for sy in (-1, 1):
+        for k in range(n): b(cb(.0013, .0007, h, x0 + k * step, sy * (W / 2 + .0002), d), 'gun_black')
+
+def m_light_p(r):
+    """Kompakte Pistolenlampe (Alu natur, schwarzer Kopf): 56 mm lang, 23,5 mm breit, hängt 28 mm unter der Schiene."""
+    b = B(); W = .0235; zc = .0172
+    p_clamp(b, .03, x=-.003)
+    p_housing(b, -.024, .02, .0055, .028, W, 'mod_alu', rear_cut=.007)
+    b(lathe([(.019, 0), (.019, .0104), (.0205, .0112), (.0275, .0112), (.029, .0105), (.029, .0094), (.0278, .0091), (.0278, 0)], 16, at=(0, 0, zc)), 'gun_black')   # Kopf
+    for k in range(4):   # Zinnen am Kopf
+        t = cb(.003, .004, .003, .0275, 0, .0109); rot(t, rx=k * H + math.pi / 4, c=(0, 0, 0)); move(t, (0, 0, zc)); b(t, 'gun_black', (.0006, 1))
+    b(cyl(.0092, .0006, at=(.0276, 0, zc), axis='X', seg=16), 'mod_reflector')
+    b(lens(.0026, (.0282, 0, zc), '+x', h=.0016, seg=10), 'mod_lamplens')                                       # LED
+    b(lens(.0092, (.0284, 0, zc), '+x', h=.0012, seg=16), 'glass')
+    p_paddles(b, -.0175, .0175, W)
+    p_ribs(b, -.008, 5, .019, W)
+    for sy in (-1, 1): b(cb(.03, .0006, .0013, -.002, sy * (W / 2 + .0001), .0095), 'gun_black')                 # Gehäusefuge
+    b(cb(.024, .015, .0008, -.004, 0, .0283), 'gun_black', (.0003, 1))                                            # Batteriedeckel (außen)
+    b(screw((-.0145, 0, .0287), '+z', r=.0016, h=.0006), 'gun_steel'); b(screw((.0065, 0, .0287), '+z', r=.0016, h=.0006), 'gun_steel')
+    b(ptext('PL-1', .0042, (.0045, W / 2 + .0005, .021)), 'gun_black')                                       # Typenschild Sichtseite
+    b(cb(.011, .0005, .0016, .0045, W / 2 + .0003, .0158), 'paint_w')                                            # Lumen-Streifen
+    pistol_side(b); return b.make('mod_light_p.body', r)
+
+def m_laser_p(r):
+    """Kompakter Pistolenlaser (Wolfsgrau): 34 mm lang, rote Austrittsöffnung vorn unten, Justierschrauben, Warnschild."""
+    b = B(); W = .021; zc = .0175
+    p_clamp(b, .026, x=-.002, W=.0195)
+    p_housing(b, -.018, .016, .0052, .0235, W, 'mod_laser', rear_cut=.006, front_cut=.003)
+    b(lathe([(.0155, 0), (.0155, .0046), (.0172, .0046), (.0186, .0041), (.0186, .0032), (.0178, .003), (.0178, 0)], 12, at=(0, 0, zc)), 'gun_black')   # Fassung
+    b(lens(.0029, (.0179, 0, zc), '+x', h=.0012, seg=10), 'lens_red')
+    b(screw((-.002, W / 2 + .0002, .0175), '+y', r=.0022, h=.0007), 'gun_metal')                                 # Seitenjustage
+    b(screw((-.002, 0, .0236), '+z', r=.0022, h=.0007), 'gun_metal')                                             # Höhenjustage
+    for sy in (-1, 1): b(cb(.0075, .0016, .007, -.0125, sy * (W / 2 + .0004), .0145), 'rubber', (.0006, 1))       # Drucktaster beidseitig
+    b(cb(.014, .0005, .0062, .0045, W / 2 + .0003, .0115), 'hazard_y')                                            # Warnschild
+    b(ptext('LASER', .0028, (.0045, W / 2 + .0007, .0115)), 'hazard_k')
+    b(cb(.02, .0005, .0011, -.001, -W / 2 - .0002, .0105), 'gun_black')                                          # Fuge rechts
+    b(cb(.016, .012, .0007, -.003, 0, .0237), 'gun_black', (.0003, 1))                                            # Batteriedeckel
+    pistol_side(b); return b.make('mod_laser_p.body', r)
+
+def m_combo_p(r):
+    """Lampe + Laser für die Pistolen-Unterschiene: Wolfsgrau, Alu-Lampenring, Laser unter dem Reflektor, 54 mm lang."""
+    b = B(); W = .025; zl = .0158; zr = .0278; f = -.004   # f: Front gegenüber dem ersten Entwurf zurückgesetzt (frei vom Abzugbügel, bündig mit dem Schlitten)
+    p_clamp(b, .03, x=-.004, W=.0205)
+    p_housing(b, -.026, .024 + f, .0055, .0325, W, 'mod_laser', rear_cut=.008)
+    b(lathe([(.023, 0), (.023, .0098), (.0245, .0106), (.0305, .0106), (.032, .0099), (.032, .0088), (.0308, .0085), (.0308, 0)], 16, at=(f, 0, zl)), 'mod_alu')   # Lampenring
+    b(cyl(.0086, .0006, at=(.0306 + f, 0, zl), axis='X', seg=16), 'mod_reflector')
+    b(lens(.0024, (.0312 + f, 0, zl), '+x', h=.0015, seg=10), 'mod_lamplens')
+    b(lens(.0086, (.0314 + f, 0, zl), '+x', h=.0011, seg=16), 'glass')
+    b(cb(.006, .016, .0062, .027 + f, 0, zr), 'gun_black', (.0012, 2))                                           # Laserfenster-Block
+    b(lathe([(.0298, 0), (.0298, .0026), (.0304, .0023), (.0304, 0)], 10, at=(f, 0, zr)), 'gun_black')
+    b(lens(.002, (.0302 + f, 0, zr), '+x', h=.0009, seg=8), 'lens_red')
+    p_paddles(b, -.019, .02, W)
+    p_ribs(b, -.008, 4, .022, W, h=.01)
+    b(screw((.009, W / 2 + .0002, .027), '+y', r=.0019, h=.0006), 'gun_metal'); b(screw((.009, 0, .0327), '+z', r=.0019, h=.0006), 'gun_metal')   # Laser-Justage
+    b(cb(.015, .0005, .0055, .0095, W / 2 + .0003, .0205), 'hazard_y')                                           # Warnschild zwischen Rippen und Lampenring
+    b(ptext('LASER', .0025, (.0095, W / 2 + .0007, .0205)), 'hazard_k')
+    b(ptext('CL-2', .0042, (-.004, W / 2 + .0005, .0135)), 'gun_black')
+    b(cb(.028, .018, .0008, -.004, 0, .0328), 'gun_black', (.0003, 1))                                           # Batteriedeckel
+    for x in (-.0155, .0075): b(screw((x, 0, .0332), '+z', r=.0015, h=.0006), 'gun_steel')
+    pistol_side(b); return b.make('mod_combo_p.body', r)
+
+# Pistolen-Mündung (Slot muzzle, nur Pistolen): Ursprung = hintere Stirnfläche auf der Laufachse, ragt nach +x, Innengewinde (das Laufgewinde
+# verschwindet darin). m_muzzle der Pistolen sitzt direkt vor dem Schlitten (Vex P9, Duke 45) bzw. am Gewindeanfang (Viper).
+def m_comp_p(r):
+    """Kurzer Pistolen-Kompensator im Schlittenprofil: 30 mm, drei Gasschlitze oben, Klemmschrauben beidseitig."""
+    b = B(); W = .0225
+    prof = [(0, -.0118), (.0255, -.0118), (.03, -.0075), (.03, .0085), (.026, .0124), (0, .0124)]
+    b(prism(prof, W, -W / 2), 'gun_black', (.0028, 2))
+    for i, x in enumerate((.009, .0155, .022)):                                                                 # Gasschlitze oben
+        b(cb(.0036, .0105 - i * .0012, .0016, x, 0, .0118), 'rubber', (.0005, 1))
+    for sy in (-1, 1):
+        for x in (.012, .021): b(cb(.0042, .0012, .0034, x, sy * (W / 2 - .0002), .0035), 'rubber', (.0004, 1))    # Seitenports
+        b(screw((.0055, sy * (W / 2 + .0001), -.0045), '+y' if sy > 0 else '-y', r=.0019, h=.0006), 'gun_steel')   # Klemmschrauben
+        b(cb(.018, .0005, .0011, .015, sy * (W / 2 + .0001), -.0085), 'gun_metal')                               # Zierlinie
+    b(lathe([(.0296, 0), (.0296, .0052), (.0303, .0048), (.0303, 0)], 12), 'rubber')                              # Bohrung vorn
+    b(lathe([(-.0004, 0), (-.0004, .0072), (.0006, .0072), (.0006, 0)], 12), 'gun_metal')                       # Innengewinde-Kragen hinten
+    b(text('C&C', .0034, '-y', (.015, -W / 2 - .0005, -.0035)), 'gun_metal')
+    return b.make('mod_comp_p.body', r)
+
+def m_supp_p(r):
+    """Kurzer Pistolen-Schalldämpfer (Ø 27 mm, 118 mm): gerändelter Gewindekragen hinten, Rohr mit Rillen, Frontkappe mit Schlüsselbohrungen."""
+    b = B(); R = .0135; L = .118
+    body = [(0, 0), (0, R * .62), (.0008, R * .9)]
+    for k in range(10): x = .002 + k * .0024; body += [(x, R * .99), (x + .0012, R * .93)]                     # Rändel hinten
+    body += [(.026, R * .93), (.027, R)] + grooves(.04, L - .03, R, .019, w=.004, d=.0009) + [(L - .016, R), (L - .016, 0)]
+    b(lathe(body, 16), 'gun_black')
+    b(lathe([(-.0004, 0), (-.0004, .0072), (.001, .0072), (.001, 0)], 12), 'gun_metal')                         # Innengewinde
+    b(lathe([(.0258, R * .935), (.0258, R * 1.003), (.0272, R * 1.003), (.0272, R * .935)], 16), 'gun_metal')   # Trennring
+    b(lathe([(L - .016, 0), (L - .016, R * .995), (L - .004, R * .995), (L, R * .86), (L, .0058), (L - .006, .0054), (L - .006, 0)], 16), 'gun_metal', (.0008, 1))
+    b(cyl(.0052, .0009, at=(L - .0065, 0, 0), axis='X', seg=10), 'rubber')                                       # Bohrung
+    for k in range(4):   # Schlüsselbohrungen in der Frontkappe
+        a = k * H + math.pi / 4; b(cyl(.0013, .001, at=(L - .0002, .0088 * math.cos(a), .0088 * math.sin(a)), axis='X', seg=6), 'rubber')
+    b(text('C&C  9MM', .0036, '-y', (.07, -R - .0004, 0)), 'paint_w')
+    return b.make('mod_supp_p.body', r)
+
+# Magazinverlängerung (Slot mag, nur Pistolen): Ursprung = Mitte Oberseite am Magazinschacht, hängt nach −z; m_mag der Pistolen ist um den
+# Griffwinkel gedreht. Kurz (Vex P9, Duke 45: Griff 42 mm länger) und lang (Viper, Variante 'long' über die Marken-Prop var).
+def m_extmag_p(r, name='mod_extmag_p', long=False):
+    b = B()
+    if long:   # 33er-Stangenmagazin für die Viper (Werksmagazin ist schon 85 mm lang)
+        d, w, Lb = .03, .024, .132
+        b(cb(d, w, Lb + .004, 0, 0, .002 - (Lb + .004) / 2), 'gun_black', (.003, 2))
+        for sx in (-1, 1): b(cb(.0045, w + .0026, Lb - .03, sx * d * .26, 0, -.012 - (Lb - .03) / 2), 'gun_black', (.0012, 1))   # Längsrippen
+        for k in range(7): b(cyl(.0022, .0008, at=(-d * .05, -w / 2 - .0006, -.016 - k * .015), axis='Y', seg=8), 'brass')         # Sichtlöcher
+        b(text('33', .0068, '-y', (d * .12, -w / 2 - .0008, -.09)), 'gun_steel')
+        zb = -Lb
+    else:      # Verlängerungshülse im Griffprofil + Bodenplatte: Griff 42 mm länger
+        d, w, Ls = .0305, .0285, .028
+        sl = [(-d / 2, .004), (d / 2, .004), (d / 2 + .002, -Ls * .45), (d / 2 + .001, -Ls), (-d / 2 - .001, -Ls), (-d / 2, -Ls * .5)]
+        b(prism(sl, w, -w / 2), 'gun_black', (.0025, 2))
+        for k in range(4): b(cb(.0015, w + .0012, .0026, d / 2 + .0013 - k * .0002, 0, -.006 - k * .0055), 'gun_black', (.0005, 1))   # Fingerrillen vorn
+        for sy in (-1, 1):
+            for k in range(3):
+                for j in range(4): b(cb(.0014, .0005, .0014, -.009 + j * .006 + (k % 2) * .003, sy * (w / 2 + .0001), -.008 - k * .006), 'rubber')   # Griffstruktur
+        b(cyl(.0022, .0008, at=(-.0035, -w / 2 - .0005, -.017), axis='Y', seg=8), 'brass')                       # Sichtloch
+        b(cb(d * .8, .0006, .0012, 0, -w / 2 - .0002, -.0015), 'gun_metal')                                         # Fuge Griff/Hülse
+        zb = -Ls
+    # Bodenplatte (Alu) mit Frontlippe, Halteschraube und Gravur
+    bw = w + .004; bd = d + .006
+    pl = [(-bd / 2, zb), (bd / 2, zb), (bd / 2 + .003, zb - .005), (bd / 2 + .001, zb - .0125), (-bd / 2 + .003, zb - .0125), (-bd / 2 - .001, zb - .007)]
+    b(prism(pl, bw, -bw / 2), 'mod_alu', (.0022, 2))
+    b(cb(bd * .55, bw * .72, .0012, -.002, 0, zb - .0126), 'gun_black', (.0004, 1))                                 # Gummi-Auflage
+    b(screw((-.002, 0, zb - .0139), '-z', r=.0021, h=.0007), 'gun_steel')
+    for sy in (-1, 1): b(cb(bd * .7, .0005, .0011, .001, sy * (bw / 2 + .0001), zb - .0035), 'gun_black')           # Zierfuge
+    b(text('+5' if not long else '+13', .0042, '-y', (.0, -bw / 2 - .0004, zb - .008)), 'gun_black')
+    return b.make(name + '.body', r)
 
 # ================================================================ Mods – Magazine (Ursprung: Mitte Oberseite, hängt nach −z)
 def mag_top(b, w=.05):
@@ -546,6 +717,68 @@ def kit_box(r, L, D=.32, Hh=.16):
 def flat_arrow(at):
     pts = [(-.006, 0), (.006, 0), (.006, .022), (.014, .022), (0, .038), (-.014, .022), (-.006, .022)]
     bm = prism(pts, .0006); return move(bm, (at[0], at[1] - .0006, at[2] - .019))
+
+# ================================================================ Teilesatz-Tablett (Leon 02.12.2026: statt Karton/loser Teile)
+# Flaches Spritzguss-Tablett mit Schaumeinlage und Klappdeckel (Teil lid, Drehpunkt hinten oben, Achse x).
+# Die Waffenteile setzt das Spiel selbst auf die Schaumfläche (m_bed); das Etikett mit Waffenbild klebt es auf m_label (Deckel oben).
+def kit_tray(r, L, D, hb=.072, hl=.032):
+    n = r.name; w = .011; piv = Vector((0, D / 2 + .004, hb)); fy = -D / 2
+    b = B(); iw, idp = L - 2 * w - .012, D - 2 * w - .012
+    sh = box(L - .012, D - .012, hb - .006, at=(0, 0, .006)); recess(sh, (0, 0, 1), inset=w, depth=hb - .02); b(sh, 'tray_shell', (.006, 2))
+    b(frame(L, D, .008, .016, .004), 'tray_shell_d', (.004, 2))                                   # Fußrand
+    b(frame(L - .006, D - .006, .007, .012, hb - .012), 'tray_shell', (.004, 2))                  # Oberrand (Dichtfläche)
+    for sx in (-1, 1):                                                                             # Stapelfüße
+        for sy in (-1, 1): b(cb(.05, .03, .006, sx * (L / 2 - .05), sy * (D / 2 - .04), .003), 'rubber', (.002, 1))
+    for sx in (-1, 1):                                                                             # Eck-Kantenschutz (orange)
+        for sy in (-1, 1):
+            b(cb(.03, .03, hb - .01, sx * (L / 2 - .013), sy * (D / 2 - .013), (hb - .01) / 2 + .004), 'tray_rim', (.008, 2))
+    nr = max(4, int(L / .07))                                                                      # Längsrippen außen (vorn/hinten)
+    for i in range(nr):
+        x = -L / 2 + .06 + i * (L - .12) / (nr - 1)
+        for sy in (-1, 1): b(cb(.008, .006, hb - .03, x, sy * (D / 2 - .004), (hb - .03) / 2 + .012), 'tray_shell_d', (.0025, 1))
+    for sx in (-1, 1):                                                                             # Griffmulden an den Stirnseiten
+        gm = cb(.012, .13, .028, sx * (L / 2 - .001), 0, hb * .52); b(gm, 'tray_rim', (.004, 2))
+        b(cb(.004, .1, .012, sx * (L / 2 + .0035), 0, hb * .52), 'tray_shell_d', (.0015, 1))
+    for x in (-L * .3, L * .3):                                                                    # Schnappverschlüsse vorn (Körper)
+        b(cb(.05, .006, .03, x, fy - .001, hb - .02), 'latch', (.002, 2))
+        b(cb(.044, .009, .036, x, fy - .006, hb - .014), 'tray_rim', (.0025, 2))
+        b(cb(.03, .011, .005, x, fy - .009, hb - .033), 'latch', (.0015, 1))
+    b(cb(.14, .003, .034, 0, fy - .0005, hb * .5), 'paper', (.001, 1))                             # Lieferschein-Tasche vorn
+    for k in range(16): b(cb(.0012 + .0012 * (k % 3 == 0), .0004, .014, -.05 + k * .0034, fy - .0021, hb * .5 - .004), 'mod_print')
+    b(text('C&C PARTS', .016, '-y', (0, fy - .0022, hb * .5 + .01)), 'mod_print')
+    for sx in (-1, 1):                                                                             # Scharniere hinten (Körper)
+        b(cyl(.0065, .04, at=(sx * L * .32 - .02, piv.y, hb), axis='X', seg=10), 'latch')
+    # Schaumeinlage: Platte mit Schnittfugen-Raster (Teile liegen darauf)
+    fz = hb - .022
+    b(cb(iw, idp, .03, 0, 0, fz - .015), 'tray_foam', (.003, 1))
+    nx, ny = max(3, int(iw / .14)), 2
+    for i in range(1, nx): b(cb(.004, idp - .02, .0008, -iw / 2 + i * iw / nx, 0, fz + .0004), 'tray_foam_cut')
+    b(cb(iw - .02, .004, .0008, 0, 0, fz + .0004), 'tray_foam_cut')
+    for sx in (-1, 1):                                                                             # Fingerausschnitte im Schaum
+        for sy in (-1, 1): b(cyl(.018, .0009, at=(sx * (iw / 2 - .03), sy * (idp / 2 - .03), fz), seg=12), 'tray_foam_cut')
+    b.make(n + '.body', r)
+    # Deckel: flach, Kreuzrippen, vertieftes Etikettfeld (m_label), Stapelmulden
+    l = B()
+    ld = box(L - .012, D - .012, hl, at=(0, 0, hb)); recess(ld, (0, 0, -1), inset=w, depth=hl - .01); l(ld, 'tray_shell', (.006, 2))
+    l(frame(L - .006, D - .006, .007, .01, hb), 'tray_shell_d', (.003, 1))
+    for sx in (-1, 1):
+        for sy in (-1, 1): l(cb(.03, .03, hl, sx * (L / 2 - .013), sy * (D / 2 - .013), hb + hl / 2), 'tray_rim', (.008, 2))
+    top = hb + hl
+    for sx in (-1, 1):                                                                             # Rippen längs/quer (um das Etikettfeld)
+        l(cb(.006, D - .07, .004, sx * (L / 2 - .07), 0, top + .002), 'tray_shell_d', (.002, 1))
+        l(cb((L - .3) / 2 - .02, .006, .004, sx * (L / 4 + .065), 0, top + .002), 'tray_shell_d', (.002, 1))
+    for sy in (-1, 1): l(cb(L - .14, .006, .004, 0, sy * (D / 2 - .04), top + .002), 'tray_shell_d', (.002, 1))
+    l(cb(.25, .15, .0012, 0, 0, top + .0006), 'tray_shell_d')                                    # Etikettfeld (leicht vertieft wirkend)
+    for x in (-L * .3, L * .3): l(cb(.04, .008, .014, x, fy - .002, hb + .005), 'latch', (.002, 1))   # Verschlusshaken
+    for sx in (-1, 1):
+        for dx in (-.027, .027): l(cyl(.0065, .022, at=(sx * L * .32 - .02 + dx, piv.y, hb), axis='X', seg=10), 'latch')
+    l(text('C&C', .022, '+z', (-L / 2 + .07, D / 2 - .06, top + .0012)), 'tray_rim')
+    lido = l.make(n + '.lid', r, loc=tuple(piv), off=tuple(-piv), part='lid', axis='x', open=OPEN)
+    col(n + '.col_0', r, L, D, hb, (0, 0, hb / 2))
+    col(n + '.lid.col_0', lido, L, D, hl, (0, 0, hl / 2), off=tuple(Vector((0, 0, hb)) - piv))
+    mark('m_bed', (0, 0, fz + .0012), r, w=round(iw - .02, 3), d=round(idp - .02, 3))
+    mark('m_label', (0, 0, top + .0014), r, w=.24, d=.14)
+    return lido
 
 # ================================================================ Auftragskiste (wichtigstes Objekt)
 CC = dict(bw=1.22, bd=.72, hb=.52, hl=.10, wall=.04, floor=.05)
@@ -784,17 +1017,20 @@ def bake_asset(r, dist, strength=.55, samples=24):
 
 # ================================================================ Aufbau
 clear_scene()
-MOD_SLOTS = dict(rmr='optic', reddot='optic', holo='optic', scope4='optic', scope8='optic', scope12='optic', supp_p='muzzle', supp_r='muzzle',
-                 comp='muzzle', brake='muzzle', vgrip='under', agrip='under', bipod='under', laser='side', light='side', extmag='mag', drum='mag')
+MOD_SLOTS = dict(rmr='optic', reddot='optic', holo='optic', scope4='optic', scope8='optic', scope12='optic', supp_p='muzzle', supp_s='muzzle', supp_r='muzzle',
+                 comp_p='muzzle', comp='muzzle', brake='muzzle', vgrip='under', agrip='under', bipod='under', light_p='side', laser_p='side', combo_p='side',
+                 laser='side', light='side', extmag_p='mag', extmag_p_long='mag', extmag='mag', drum='mag')   # extmag_p_long: Variante (Marke m_mag var=long, Viper)
 BUILD_MOD = {
     'rmr': m_rmr, 'reddot': m_reddot, 'holo': m_holo,
     'scope4': lambda r: scope(r, 'mod_scope4', .26, .015, .02, .019, (-.04, .045)),
     'scope8': lambda r: scope(r, 'mod_scope8', .31, .015, .026, .02, (-.055, .05), side=True, cap=True),
     'scope12': lambda r: scope(r, 'mod_scope12', .38, .017, .031, .021, (-.07, .055), sun=.035, side=True, cap=True),
-    'supp_p': lambda r: m_supp(r, 'mod_supp_p', .0165, .165, .0062, .012, 'gun_black', 'gun_black'),
+    'supp_p': m_supp_p,
+    'supp_s': lambda r: m_supp(r, 'mod_supp_s', .0165, .165, .0062, .012, 'gun_black', 'gun_black'),   # MP-Schalldämpfer (bis 03.12.2026 supp_p)
     'supp_r': lambda r: m_supp(r, 'mod_supp_r', .0215, .205, .0078, .016, 'gun_tan', 'gun_black', hexr=.0205),
-    'comp': m_comp, 'brake': m_brake, 'vgrip': m_vgrip, 'agrip': m_agrip, 'bipod': m_bipod,
-    'laser': m_laser, 'light': m_light, 'extmag': m_extmag, 'drum': m_drum,
+    'comp_p': m_comp_p, 'comp': m_comp, 'brake': m_brake, 'vgrip': m_vgrip, 'agrip': m_agrip, 'bipod': m_bipod,
+    'light_p': m_light_p, 'laser_p': m_laser_p, 'combo_p': m_combo_p, 'laser': m_laser, 'light': m_light,
+    'extmag_p': m_extmag_p, 'extmag_p_long': lambda r: m_extmag_p(r, 'mod_extmag_p_long', long=True), 'extmag': m_extmag, 'drum': m_drum,
 }
 AMMO = {   # L, H, D aus crate/js/data.js
     'a9': (.13, .07, .09), 'a45': (.13, .07, .09), 'a357': (.12, .07, .08), 'a556': (.28, .18, .12),
@@ -806,7 +1042,7 @@ def place(r, x, y): LAYOUT[r.name] = (x, y)
 
 for i, (mid, fn) in enumerate(BUILD_MOD.items()):
     r = root('mod_' + mid, kind='mod', slot=MOD_SLOTS[mid]); fn(r); ROOTS.append(r)
-    row = {'optic': 0, 'muzzle': 1, 'under': 1, 'side': 2, 'mag': 2}[MOD_SLOTS[mid]]
+    row = 7 if mid.endswith(('_p', '_p_long')) else {'optic': 0, 'muzzle': 1, 'under': 1, 'side': 2, 'mag': 2}[MOD_SLOTS[mid]]   # Pistolen-Aufsätze: eigene Reihe
     place(r, None, row)
 for aid, (L, Hh, D) in AMMO.items():
     r = root('ammo_' + aid, kind='ammo'); ROOTS.append(r)
@@ -819,8 +1055,8 @@ for aid, (L, Hh, D) in AMMO.items():
     elif aid == 'a12': ammo_shells(r, L, D, Hh)
     elif aid == 'a40': ammo_40(r, L, D, Hh)
     place(r, None, 3)
-for nm, L in (('kit_box', .6), ('kit_box_long', 1.05)):
-    r = root(nm, kind='kit'); kit_box(r, L); mark('m_label', (0, 0, .16 + .0024), r); ROOTS.append(r); place(r, None, 4)
+for nm, L, D in (('kit_tray', .58, .36), ('kit_tray_long', .86, .42)):   # Teilesatz-Tablett (Bausatz 'k:<wid>', Leergut 'e:…')
+    r = root(nm, kind='kit'); LIDS.append(kit_tray(r, L, D)); ROOTS.append(r); place(r, None, 4)
 r = root('cash_stack', kind='valuable'); cash_stack(r); ROOTS.append(r); place(r, None, 4)
 r = root('gold_bar', kind='valuable'); gold_bar(r); ROOTS.append(r); place(r, None, 4)
 r = root('case_contract', kind='case'); LIDS.append(case_contract(r)[1]); ROOTS.append(r); place(r, None, 5)
@@ -835,8 +1071,8 @@ def bounds(r):
     bpy.context.view_layer.update()
     vs = [o.matrix_world @ v.co for o in _desc(r) if o.type == 'MESH' and not o.get('col') for v in o.data.vertices]
     return Vector((min(v.x for v in vs), min(v.y for v in vs), min(v.z for v in vs))), Vector((max(v.x for v in vs), max(v.y for v in vs), max(v.z for v in vs)))
-ROW_Y = {0: 0, 1: .7, 2: 1.4, 3: 3.0, 4: 5.0, 5: 8.0, 6: 11.0}
-GAP = {0: .1, 1: .12, 2: .12, 3: .12, 4: .2, 5: .4, 6: .35}
+ROW_Y = {0: 0, 1: .7, 2: 1.4, 7: 2.1, 3: 3.0, 4: 5.0, 5: 8.0, 6: 11.0}
+GAP = {0: .1, 1: .12, 2: .12, 7: .05, 3: .12, 4: .2, 5: .4, 6: .35}
 POS = {}
 for row in sorted(ROW_Y):
     rs = [r for r in ROOTS if LAYOUT[r.name][1] == row]; ext = []
@@ -886,6 +1122,8 @@ if not QUICK:
     pv('optics', rows[0], (0, -1, .45))
     pv('muzzle-under', rows[1], (0, -1, .4))
     pv('side-mag', rows[2], (0, -1, .35))
+    pv('pistol', rows[7], (-.25, -1, .5), fill=1.0)
+    pv('pistol-r', rows[7], (.3, 1, .45), fill=1.0)
     pv('ammo', rows[3], (0, -1, .6))
     pv('kits', rows[4], (0, -1, .8))
     pv('case-closed', rows[5], (-.5, -1, .7), lens=40, fill=1.4)
@@ -894,7 +1132,8 @@ if not QUICK:
     for lid in LIDS: lid.rotation_euler.x = 0
     pv('deco', rows[6], (0, -1, .7), lens=40)
     for nm, names, dv in (('cu-dots', ['mod_rmr', 'mod_reddot', 'mod_holo'], (-.35, -1, .45)), ('cu-scopes', ['mod_scope4', 'mod_scope8', 'mod_scope12'], (-.2, -1, .5)),
-                          ('cu-muzzle', ['mod_supp_p', 'mod_supp_r', 'mod_comp', 'mod_brake'], (-.3, -1, .5)), ('cu-under', ['mod_vgrip', 'mod_agrip', 'mod_bipod'], (-.35, -1, .3)),
+                          ('cu-muzzle', ['mod_supp_s', 'mod_supp_r', 'mod_comp', 'mod_brake'], (-.3, -1, .5)),
+ ('cu-under', ['mod_vgrip', 'mod_agrip', 'mod_bipod'], (-.35, -1, .3)),
                           ('cu-side-mag', ['mod_laser', 'mod_light', 'mod_extmag', 'mod_drum'], (-.3, -1, .3)), ('cu-boxes', ['ammo_a9', 'ammo_a45', 'ammo_a357', 'ammo_a12'], (-.3, -1, .8)),
                           ('cu-cans', ['ammo_a556', 'ammo_a762', 'ammo_a50', 'ammo_a40'], (-.3, -1, .8)), ('cu-valuables', ['cash_stack', 'gold_bar'], (-.3, -1, .9))):
         pv(nm, names, dv, fill=1.05)

@@ -72,7 +72,7 @@ def parents(o):
 
 # ---------------------------------------------------------------- Lichter wie im Spiel (light.js, zones.js, lab.js, shop.js)
 # Echtzeit-Lampen (im Spiel als PointLight/SpotLight) → nur indirekt backen; alle anderen direkt + indirekt.
-RT = {'hall': {'light_hall_1', 'light_hall_2', 'light_hall_3', 'light_hall_4', 'light_hall_5', 'light_hall_6', 'light_pad', 'light_racks', 'light_pack', 'light_office'},
+RT = {'hall': {'light_hall_1', 'light_hall_2', 'light_hall_3', 'light_hall_4', 'light_hall_5', 'light_hall_6', 'light_pad', 'light_racks', 'light_pack', 'light_office', 'light_office_2', 'light_door_aisle'},
       'hall2': {'light_h2_1', 'light_h2_3', 'light_h2_5', 'light_h2_7'},
       'lab': {'light_lab_1', 'light_lab_4', 'light_lab_2'},
       'shop': {'light_shop_1', 'light_shop_alley'}}

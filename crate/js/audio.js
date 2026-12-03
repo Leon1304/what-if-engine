@@ -89,8 +89,8 @@ export class Audio {
     this._nz(b, t + .01, .05, { type: 'bandpass', f: 2400 + Math.random() * 900, q: 1.4, gain: .12 });
     return .15;
   }
-  s_pick(t) {
-    const b = this._bus(.5, .12, (Math.random() - .5) * .3), f = 700 + Math.random() * 300;
+  s_pick(t, o = {}) {   // o.n: Sammeln (LMB gehalten) – jedes weitere Stück etwas heller
+    const b = this._bus(.5, .12, (Math.random() - .5) * .3), f = (700 + Math.random() * 300) * (1 + Math.min(o.n || 0, 10) * .035);
     this._nz(b, t, .05, { f: 3200, q: 2, gain: .4 }); this._osc(b, 'triangle', f, t, .08, { gain: .22, f2: f * 1.5 });
     return .12;
   }
@@ -271,6 +271,14 @@ export class Audio {
     return 1.4;
   }
   // ---------- Atmosphäre (light.js/life.js/fx.js): opt.vol, opt.pan ----------
+  s_shred(t, o) {   // Schredder (recycle.js): Motor läuft an, Walzen knirschen und reißen Metall, Schrott scheppert in die Gitterbox
+    const b = this._bus(.6 * (o.vol ?? .8), .25);
+    this._osc(b, 'sawtooth', 48, t, 1.05, { gain: .16, f2: 74, a: .08, curve: 'lin' }); this._osc(b, 'square', 96, t + .05, .95, { gain: .05, f2: 140, a: .1 });
+    this._nz(b, t + .08, .9, { type: 'bandpass', f: 700, f2: 1300, q: .9, gain: .22, a: .06 });
+    for (let i = 0; i < 9; i++) { const d = t + .15 + i * .085 + Math.random() * .04; this._nz(b, d, .05 + Math.random() * .05, { type: 'bandpass', f: 1800 + Math.random() * 2600, q: 2.5, gain: .3 + Math.random() * .2 }); if (i % 3 === 1) this._metal(b, d, 420 + Math.random() * 500, .18, .07); }
+    for (let i = 0; i < 4; i++) this._metal(b, t + .62 + i * .07 + Math.random() * .03, 900 + Math.random() * 900, .22, .05);
+    return 1.2;
+  }
   s_spark(t, o) {   // Funken an der Werkbank: kurzes Knistern + heller Zischer
     const b = this._bus(.35 * (o.vol ?? 1), .2);
     for (let i = 0; i < 7; i++) this._nz(b, t + Math.random() * .22, .02 + Math.random() * .03, { type: 'highpass', f: 3500 + Math.random() * 3000, gain: .25 + Math.random() * .25 });
@@ -340,6 +348,12 @@ export class Audio {
     const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = o.vol != null && o.vol < .4 ? 1400 : 3000;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.18, t + .1); g.gain.setValueAtTime(.18, t + 1.7); g.gain.linearRampToValueAtTime(0, t + 1.85);
     osc.connect(lp); lp.connect(g); g.connect(b); osc.start(t); osc.stop(t + 1.9); return 1.9;
+  }
+  s_door(t, o) {   // Stahltür zum Hof: Panikschloss klackt, Band knarrt kurz (o.shut: Tür fällt ins Schloss)
+    const b = this._bus(.4 * (o.vol ?? .8), .2);
+    if (o.shut) { this._nz(b, t, .09, { type: 'lowpass', f: 420, gain: .9, brown: true }); this._metal(b, t + .01, 240, .18, .12); return .35; }
+    this._nz(b, t, .04, { f: 2600, q: 2, gain: .35 }); this._metal(b, t + .03, 640 + Math.random() * 90, .12, .05);
+    this._osc(b, 'sawtooth', 210, t + .08, .3, { gain: .025, f2: 260, curve: 'lin' }); return .45;
   }
   s_secret_door(t, o) {   // schwere Regal-Geheimtür: Riegel, Knarren, Rollen
     const b = this._bus(.5 * (o.vol ?? 1), .35);

@@ -62,7 +62,11 @@ Leuchtschild, Qualität. Personal `clerk` (Verkäufer, 3 500 + 40 $/min, Stufe 4
   Zugang über Geheimtür (`lab.door`, Teil `door` – getarnt als Regal/Lochwand, schwenkt auf) aus der Halle; im Raum: Fliesen/Folie,
   Abzugshauben, Rohre, Lüftung, UV-/Grow-Licht, Kabel, Planen, Warnschilder (Fantasie-Gefahrstoffzeichen). Marken `spot_lab_door`,
   `spot_growbox_1..2`, `spot_dryrack`, `spot_reactor`, `spot_press`, `spot_packtable`, `spot_stash`, `spot_lab_rack_1..2` (Regale für Ware),
-  Lichter `light_lab_*`, nav `nav_lab_*` (mit der Halle verbunden). Möbel als eigene Wurzeln in **labkit.glb**:
+  Lichter `light_lab_*`, nav `nav_lab_*` (mit der Halle verbunden).
+  Schleuse (Gang, Trennwand Gangseite, `hazmat_corner()` in b_lab.py): Garderobenleiste mit Doppelhaken, weißer Einweg-Overall und orangefarbener
+  Chemikalienschutz-Overall (Kapuze mit Gummizug-Öffnung, Falten, Reißverschluss unter Abdeckleiste, angeklebte Nitrilhandschuhe, Etiketten,
+  Flicken/Schmutz), Vollmaske am Haken + zweite Maske auf der Ablage darüber, 4 Gummistiefel (einer umgekippt), Handschuh-/Überschuh-Spender;
+  alles in col-Quadern x XP1…+0,42 / y 2,10…3,45 bzw. Spender y 1,69…2,04. Möbel als eigene Wurzeln in **labkit.glb**:
   `p_growbox` (Zelt mit Lampe, Teile `plant_0..3` mit Ursprung am Topf; Wachstum macht das Spiel per Skalierung/Austausch der Stufen-Meshes `stage_0..3` je Pflanze),
   `p_dryrack`, `p_reactor` (Kessel, Teile `lid`, `gauge_needle`, `valve`; Marke m_in, m_out), `p_press` (Teil `ram` hebt/senkt, `lever`), `p_packtable` (Waage, Tütchen-Spender), `p_stash` (Bodenluke, Teil `hatch`).
 - **labgoods.glb**: Wurzeln `lab_<id>` für alle Waren aus Abschnitt 1 (Zutaten, Zwischenprodukte, Ware; Prime-Varianten mit Goldetikett).
@@ -103,3 +107,17 @@ Minispiel (feste Qualität 62 %, nie Prime), packt ab, räumt Ware ins Laborrega
 **Laden-Nachschub:** Der Verkäufer (`clerk`) füllt leere/beschriftete Ladenfächer selbst auf – aus Hallenregalen und, bei offener
 Geheimtür, aus den Laborregalen und dem offenen Versteck.
 Test: `node crate/tools/lab2-test.mjs` → `LAB2 OK` (Bilder work/crate-lab2/).
+
+## 7. Türschalter an der Geheimtür (Leon 02.12.2026: „Schalter, mit dem man die Tür auf- und zumachen kann“)
+**Modell:** `p_labswitch` in labkit.glb (b_labkit.py `build_labswitch`): Wandgerät, Ursprung an der Wand, Bedienseite −y – Montageplatte mit
+Warnstreifen, Schaltkasten (Deckel, Scharniere, Schrauben, Vorhängeschloss), Schild „DOOR CONTROL“, Kipphebel (Teil `lever`, Achse x,
+Ruhelage unten = zu, Prop `open` = Winkel bis oben), Leuchtmelder (Teile `lamp_r`/`lamp_g` = leuchtende Gläser), Kabelrohr mit Abzweigdose;
+Marken `m_lever`, `m_front`. **Plätze:** Marken `spot_lab_switch_h` (Halle, Innenfläche der Westwand) und `spot_lab_switch_g` (Gang) in
+b_lab.py; solange lab.glb ohne sie exportiert ist (Neuexport braucht ein neues Lightmap-Backen), rechnet lab.js dieselben Plätze aus dem
+Prop `opening` von `spot_lab_door` (0,42 m neben der Öffnung auf der Schlossseite, Unterkante 1,0 m).
+**Spiel:** E am Schalter (oder wie bisher an der Tür) = Tür auf/zu (`door.open`, gespeichert wie bisher); Hebel fährt weich, Lampe rot = zu,
+grün = offen, blinkt, solange die Tür fährt. Koop: Zustand kommt vom Host (`lb.d`, `lb.h`), der Gast schaltet über die normale E-Aktion.
+**Personal:** Das Laufnetz ignoriert die Labortür (nav.js); Figuren (Personal, Verkäufer, Polizei), deren Weg in den nächsten Punkten durch die
+Öffnung führt oder die im Durchgang stehen, halten die Tür kurz auf (`door.hold`, 1,1 s Nachlauf, nicht gespeichert). Der Laborant holt
+Zutaten aus der Halle und der Verkäufer Ware aus dem Labor weiterhin nur bei offener Tür (Schalterstellung).
+Test: `node crate/tools/labdoor-test.mjs` → `LABDOOR OK`.

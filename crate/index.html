@@ -242,6 +242,8 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 20px; background: var
 .cross.on i:nth-child(1) { transform: translateY(5px); } .cross.on i:nth-child(2) { transform: translateY(-5px); } .cross.on i:nth-child(3) { transform: translateX(5px); } .cross.on i:nth-child(4) { transform: translateX(-5px); }
 .cross.on.grab i:nth-child(1), .cross.on.grab i:nth-child(2) { width: 3px; } .cross.on.grab i:nth-child(3), .cross.on.grab i:nth-child(4) { height: 3px; }
 .h-prompt { position: absolute; left: 50%; top: calc(50% + 34px); transform: translateX(-50%); }
+.h-prompt.low { top: auto; bottom: 22px; opacity: .85; }   /* Waffe im Anschlag: Mitte frei */
+.h-prompt.low .pr-t { font-size: .85em; }
 .pr { min-width: 220px; max-width: 480px; padding: 7px 14px 9px; background: rgba(15,17,19,.8); border-top: 2px solid var(--hz); text-align: center; box-shadow: 0 6px 20px rgba(0,0,0,.3); animation: prIn .18s ease-out; }
 @keyframes prIn { from { opacity: 0; transform: translateY(4px); } }
 .pr-t { font: 700 19px/1.15 var(--cond); text-transform: uppercase; letter-spacing: .03em; color: #fff; }
@@ -258,9 +260,8 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 20px; background: var
 .h-hand.idle { opacity: .62; border-color: var(--line2); }
 .hd-n { display: flex; align-items: center; gap: 8px; } .hd-n b { font: 700 18px var(--cond); text-transform: uppercase; letter-spacing: .03em; } .hd-n.dim b { color: var(--muted); font-size: 15px; }
 .hd-n .ic { color: var(--hz); }
-.hd-n.off { opacity: .55; } .hd-n.off b { font-size: 15px; } .hd-n.off .hd-c { font-size: 17px; }
-.hd-side { font: 700 11px var(--cond); color: #17181a; background: var(--hz); padding: 1px 5px; letter-spacing: .08em; } .hd-n.off .hd-side { background: #5d646a; color: #e6e6e2; }
-.hd-sw { display: flex; align-items: center; gap: 6px; margin-top: 4px; font: 600 12px var(--cond); color: var(--muted); letter-spacing: .05em; text-transform: uppercase; } .hd-sw em { font-style: normal; }
+.hd-gat { display: flex; align-items: baseline; gap: 8px; margin-top: 4px; font: 600 12px var(--cond); color: var(--muted); letter-spacing: .05em; text-transform: uppercase; } .hd-gat em { font-style: normal; }
+.hd-gat b { font: 20px var(--stencil); color: var(--hz); letter-spacing: .04em; } .hd-gat.full b { color: var(--tan); }
 .hd-c { font: 22px var(--stencil); color: var(--hz); }
 .hd-s { font-size: 13px; color: var(--muted); }
 .hd-cap { display: flex; gap: 2px; align-items: center; margin-top: 6px; }
@@ -492,6 +493,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 20px; background: var
 .stf.work .dot { background: var(--green); box-shadow: 0 0 6px var(--green); animation: blink 1.4s infinite; } .stf.work .stf-st b { color: var(--green); }
 .stf.pause .dot { background: var(--hz); } .stf.pause .stf-st b { color: var(--hz); }
 .stf.strike .dot { background: var(--red); } .stf.strike .stf-st { background: rgba(217,83,59,.14); } .stf.strike .stf-st b { color: var(--red); }
+.stf-rule { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; font: 600 14px var(--cond); letter-spacing: .02em; color: #d7dade; }
 .stf-m footer { display: flex; align-items: flex-end; gap: 10px; margin-top: 9px; } .stf-m footer .btn { margin-left: auto; }
 .stf-c { display: flex; gap: 16px; } .stf-c small { display: block; font: 700 10.5px var(--cond); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
 .stf-c b { font: 700 18px var(--cond); color: var(--hz); } .stf-c span + span b { color: var(--text); } .stf-c b.neg { color: var(--red); }
@@ -728,6 +730,6 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 20px; background: var
 </head><body>
 <canvas id="c"></canvas>
 <div id="ui"></div>
-<script>window.__CC_BUILD = '20261202b';   // Versionskennung für Modelle/Lightmaps (assets/*.glb?v=…): bei neuen GLBs hochzählen, sonst hält der Browser alte Dateien</script>
+<script>window.__CC_BUILD = '20261202m';   // Versionskennung für Modelle/Lightmaps (assets/*.glb?v=…): bei neuen GLBs hochzählen, sonst hält der Browser alte Dateien</script>
 <script type="module" src="js/main.js"></script>
 </body></html>

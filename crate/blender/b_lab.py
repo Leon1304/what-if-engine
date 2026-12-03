@@ -2,11 +2,11 @@
 # Lage: Anbau an der freien WESTSEITE von Halle 2 (außen x −48,30…−36,76, y −4,30…4,30; Halle-2-Westwand außen x −36,72…−36,76).
 #   Zugang: Geheimtür in der Westwand von Halle 2 (innen x −36,30), getarnt als Werkzeug-Lochwand (Teil `door`, Drehgelenk x −36,17 / y 0,42,
 #   Achse z, open −1,5 = schwenkt in die Halle). Dahinter Wandöffnung y 0,55…1,75, z 0…2,2 (muss in hall2.glb ausgeschnitten werden, siehe Bericht),
-#   kurzer Gang/Schleuse (x −38,85…−36,76: Schutzanzüge, Spinde, Waschbecken, Regal), Streifenvorhang, Laborraum x −48,05…−39,00, y −4,05…4,05.
+#   kurzer Gang/Schleuse (x −38,85…−36,76: Schutzanzüge/Masken/Stiefel – hazmat_corner(), Spinde, Waschbecken, Regal), Streifenvorhang, Laborraum x −48,05…−39,00, y −4,05…4,05.
 #   Pultdach (3,36 m an der Hallenwand → 3,02 m Traufe West) unter den Fensterbänken der Halle 2 (3,44 m).
 # Inhalt: Folie/Latten an den Wänden, Epoxidboden mit Ablauf, Fliesen hinter dem Reaktor, Abzugshaube mit Rohr durchs Dach, Lüftungsrohre,
 #   Grow-Lichtleisten, Leuchtstoffröhren, Kabelpritschen + Steckdosen, Verteilerkasten, Planen, Fantasie-Gefahrstoffschilder, zugeschweißte Hintertür.
-# Marken: spot_lab_door, spot_growbox_1..2, spot_dryrack, spot_reactor, spot_press, spot_packtable, spot_stash, spot_lab_rack_1..2,
+# Marken: spot_lab_door, spot_lab_switch_h/_g (Türschalter Halle/Gang), spot_growbox_1..2, spot_dryrack, spot_reactor, spot_press, spot_packtable, spot_stash, spot_lab_rack_1..2,
 #   light_lab_1..6, nav_lab_0..12 (Prop links; nav_lab_0 ↔ nav_h2_4 in hall2.glb), col-Quader lab.col_<n>.
 # Labor 2.0 (Leon 02.12.2026): Anbau West (Teil `wing`, Prop show_if z_lab2: Betonsteinwände, dunkle Folie, LED-Leisten, Arbeitsinsel,
 #   Spots spot_extractor/_shroom/_mixer, spot_lab_rack_3..4, Lampen light_lab2_1..4 mit need z_lab2, nav_lab_13..22 Zone z_lab2) durch die
@@ -42,8 +42,31 @@ PAL.update({
     'labr_tarp_g':  ('#55663a', .75, 0),
     'labr_strip':   ('#cfe3e1', .15, 0),     # PVC-Streifenvorhang
     'labr_ply':     ('#c39a63', .8, 0),
-    'labr_suit':    ('#ebe6d4', .8, 0),      # Schutzanzug
-    'labr_boot':    ('#e3b51f', .6, 0),
+    'labr_suit':    ('#ecebe3', .85, 0),     # Einweg-Overall (Vlies, weiß)
+    'labr_suit_d':  ('#cdc9bb', .85, 0),     #   Gummizüge, Leiste
+    'labr_suit_in': ('#6f6c63', .92, 0),     #   Kapuze innen
+    'labr_suit_o':  ('#e0711d', .6, 0),      # Chemikalienschutz-Overall (orange)
+    'labr_suit_od': ('#ad5218', .62, 0),     #   abgeklebte Nähte, Gummizüge
+    'labr_suit_oi': ('#5e3417', .85, 0),     #   Kapuze innen
+    'labr_nitrile_b': ('#4b5bd0', .42, 0),   # Nitrilhandschuhe
+    'labr_nitrile_g': ('#2f7d4a', .45, 0),
+    'labr_tape':    ('#a3a9ae', .38, .35),   # Gewebeband silber
+    'labr_tape_y':  ('#e8c62a', .45, 0),     # Chemie-Klebeband gelb
+    'labr_masking': ('#e4d8aa', .9, 0),      # Malerkrepp (Namensband)
+    'labr_grime':   ('#c6bfab', .95, 0),     # Staub/Schmutz auf weißem Vlies
+    'labr_grime_o': ('#a4521f', .8, 0),      # Schmutz auf Orange
+    'labr_splash':  ('#cdb53c', .4, 0),      # Chemikalienspritzer (getrocknet)
+    'labr_mud':     ('#4a3d2e', .9, 0),      # Dreck an den Stiefeln
+    'labr_mask':    ('#2b2f33', .62, 0),     # Masken-Gummi
+    'labr_visor':   ('#6d8e9b', .05, .2),    # Sichtscheibe (getönt, glänzend)
+    'labr_filter':  ('#3a3f45', .5, 0),      # Filterpatrone
+    'labr_filt_b':  ('#8b5a2b', .55, 0),     #   Farbring A (braun)
+    'labr_filt_m':  ('#d23c96', .5, 0),      #   Farbring P3 (magenta)
+    'labr_gbox':    ('#3f6fd2', .7, 0),      # Handschuhbox
+    'labr_gbox_v':  ('#7b52c7', .7, 0),
+    'labr_bag':     ('#bfd6e2', .25, 0),     # Folienbeutel (Ersatz-Overalls)
+    'labr_boot':    ('#e3b51f', .55, 0),     # Gummistiefel gelb
+    'labr_boot_g':  ('#3d5a3c', .5, 0),      # Gummistiefel grün
     'labr_tube':    ('#eef7ff', .4, 0),      # Leuchtstoffröhre
     'labr_tar':     ('#2b2d2f', .9, 0),      # Dachpappe
     'labr_locker':  ('#6f8a93', .5, .4),
@@ -204,6 +227,464 @@ def floor_tape(K, name, at, rz, pr, m=.1, w=.05):
     for (a0, a1, b0, b1) in ((x0, x1, y0, y0 + w), (x0, x1, y1 - w, y1), (x0, x0 + w, y0 + w, y1 - w), (x1 - w, x1, y0 + w, y1 - w)):
         K(BX(a0, a1, b0, b1, z - .0004, z), 'hazard_y')
     for (xx, yy) in ((x0, y0), (x1 - .12, y0), (x0, y1 - w), (x1 - .12, y1 - w)): K(BX(xx, xx + .12, yy, yy + w, z, z + .0003), 'hazard_k')
+
+# ---------------------------------------------------------------- Schleuse: Einweg-Schutzanzüge, Vollmasken, Gummistiefel, Wandspender
+# An der Trennwand (Gangseite, Wandfläche x = XP1), alles innerhalb des Kollisionsquaders x XP1…XP1+0,42 / y 2,10…3,45 (Spender: y 1,69…2,04).
+# Stoff, Masken und Stiefel sind Flächen-Funktionen (Winkel/Höhe → Punkt): Ringe, Leisten, Etiketten, Klebeband und Flecken liegen auf
+# derselben Fläche wie der Stoff (keine schwebenden Aufkleber).
+def _st(a, b, x):
+    t = max(0.0, min(1.0, (x - a) / (b - a))); return t * t * (3 - 2 * t)
+
+def _tab(T, h):
+    """Stückweise lineare Tabelle [(h, wert), …]."""
+    if h <= T[0][0]: return T[0][1]
+    for (h0, a), (h1, b) in zip(T, T[1:]):
+        if h <= h1: return a + (b - a) * (h - h0) / (h1 - h0)
+    return T[-1][1]
+
+def _se(t, e): return math.copysign(abs(t) ** (2 / e), t)          # Superellipse (e > 2: kantiger)
+
+def fsheet(F, us, vs, cap0=False, cap1=False):
+    """Fläche F(u, v) → Vector als Loft: Ringe über u (geschlossen), Folge über v."""
+    return loft([[F(u, v) for u in us] for v in vs], cap0, cap1)
+
+def fnormal(F, C, u, v, e=1e-3):
+    p = F(u, v); n = (F(u + e, v) - F(u - e, v)).cross(F(u, v + e) - F(u, v - e))
+    if n.length < 1e-12: n = p - C(u, v)
+    n.normalize()
+    return -n if n.dot(p - C(u, v)) < 0 else n
+
+def _orient(bm, n):
+    for f in bm.faces:
+        f.normal_update()
+        if f.normal.dot(n) < 0: f.normal_flip()
+    return bm
+
+SNAP = {}                                                       # Fläche F → BVH ihres gebauten Meshes (Aufkleber liegen auf den Sehnen)
+def snap_to(bm, *Fs):
+    from mathutils.bvhtree import BVHTree
+    t = BVHTree.FromBMesh(bm.copy())
+    for F in Fs: SNAP[F] = t
+    return bm
+
+def fsurf(F, C, u, v, off):
+    """Punkt der Fläche F + off entlang der Normale; mit SNAP[F] auf das tatsächliche (facettierte) Mesh gelegt."""
+    p = F(u, v); n = fnormal(F, C, u, v); b = SNAP.get(F)
+    if b:
+        hit = b.ray_cast(p + n * .02, -n, .045)
+        if hit[0] is not None: p = hit[0]
+    return p + n * off
+
+def fdecal(F, C, u0, v0, du, dv, seed, off=.0025, n=7, rmin=.5):
+    """Unregelmäßiger Fleck auf der Fläche F (C(u, v) = Punkt innen, gibt die Außenseite an), Größe du × dv in Flächenkoordinaten."""
+    rnd = random.Random(seed); bm = bmesh.new(); rs = [rnd.uniform(rmin, 1.0) for _ in range(n)]
+    def P(fr, i):
+        a = 2 * PI * i / n; u, v = u0 + du * fr * rs[i] * math.cos(a), v0 + dv * fr * rs[i] * math.sin(a)
+        return bm.verts.new(fsurf(F, C, u, v, off))
+    cn = fnormal(F, C, u0, v0); c = bm.verts.new(fsurf(F, C, u0, v0, off))
+    mid = [P(.5, i) for i in range(n)]; out = [P(1.0, i) for i in range(n)]
+    for i in range(n):
+        j = (i + 1) % n; bm.faces.new((c, mid[i], mid[j])); bm.faces.new((mid[i], out[i], out[j], mid[j]))
+    return _orient(bm, cn)
+
+def fpatch(F, C, u0, u1, v0, v1, nu=2, nv=2, off=.003):
+    """Rechteckiges Stück (Etikett, Klebeband, Gummizug) auf der Fläche F, Außenseite je Feld."""
+    bm = bmesh.new()
+    def P(i, j):
+        u, v = u0 + (u1 - u0) * i / nu, v0 + (v1 - v0) * j / nv; return bm.verts.new(fsurf(F, C, u, v, off))
+    V = [[P(i, j) for j in range(nv + 1)] for i in range(nu + 1)]
+    for i in range(nu):
+        for j in range(nv):
+            f = bm.faces.new((V[i][j], V[i + 1][j], V[i + 1][j + 1], V[i][j + 1])); f.normal_update()
+            if f.normal.dot(fnormal(F, C, u0 + (u1 - u0) * (i + .5) / nu, v0 + (v1 - v0) * (j + .5) / nv)) < 0: f.normal_flip()
+    return bm
+
+def xform(bm, M4):
+    bmesh.ops.transform(bm, matrix=M4, verts=bm.verts); return bm
+
+def ftube(pts, rs, seg=6, cap=True, closed=False):
+    """Wie tube(), aber Radius je Punkt (Liste oder Zahl); closed = geschlossener Ring (Gummizug, Dichtwulst)."""
+    pts = [Vector(p) for p in pts]; rings = []; u = None; n = len(pts)
+    for i, p in enumerate(pts):
+        if closed: t = (pts[(i + 1) % n] - pts[i - 1]).normalized()
+        else: t = (pts[min(i + 1, n - 1)] - pts[max(i - 1, 0)]).normalized()
+        if u is None:
+            ref = Vector((0, 0, 1)) if abs(t.z) < .9 else Vector((1, 0, 0)); u = t.cross(ref).normalized()
+        else: u = (u - t * u.dot(t)).normalized()
+        v = t.cross(u); r = rs[i] if isinstance(rs, (list, tuple)) else rs
+        rings.append([p + (u * math.cos(2 * PI * j / seg) + v * math.sin(2 * PI * j / seg)) * r for j in range(seg)])
+    return loft(rings, cap and not closed, cap and not closed, loop=closed)
+
+def ribbon(pts, w, th, up):
+    """Flacher Riemen (Breite w, Dicke th) entlang pts; up(p) = Richtung der Flächennormale am Punkt."""
+    pts = [Vector(p) for p in pts]; rings = []
+    for i, p in enumerate(pts):
+        t = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized(); n = Vector(up(p)); n = (n - t * n.dot(t)).normalized(); s = t.cross(n)
+        rings.append([p - s * w / 2 - n * th / 2, p + s * w / 2 - n * th / 2, p + s * w / 2 + n * th / 2, p - s * w / 2 + n * th / 2])
+    return loft(rings, True, True)
+
+def crom(P, s):
+    """Catmull-Rom durch die Punkte P (s = 0…1)."""
+    n = len(P) - 1; x = min(max(s, 0.0), 1.0) * n; i = min(int(x), n - 1); t = x - i
+    p0, p1, p2, p3 = P[max(i - 1, 0)], P[i], P[i + 1], P[min(i + 2, n)]
+    return .5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t)
+
+def ann(r0, r1, z0, z1, seg=16, c=(0, 0)):
+    """Ring mit Loch (Klebebandrolle, Dichtring), Achse z."""
+    return loft([circ(r1, z0, seg, *c), circ(r1, z1, seg, *c), circ(r0, z1, seg, *c), circ(r0, z0, seg, *c)], loop=True)
+
+def hz_suit(g, yc, T, chem, seed, name_tag=None):
+    """Einweg-Overall an der Kapuzenschlaufe (Haken-Unterkante bei XP1 + .083 / T + .026). chem: orange Chemikalienschutz mit
+    abgeklebten Nähten, sonst weißer Einweg-Overall (Typ 5/6). Rumpf, Kapuze, Ärmel, Beine als Flächen mit echten Falten."""
+    S, Sd, Si = ('labr_suit_o', 'labr_suit_od', 'labr_suit_oi') if chem else ('labr_suit', 'labr_suit_d', 'labr_suit_in')
+    GR = 'labr_grime_o' if chem else 'labr_grime'
+    GL, TP = ('labr_nitrile_g', 'labr_tape_y') if chem else ('labr_nitrile_b', 'labr_tape')
+    ph = seed * 1.7; rnd = random.Random(seed)
+    def Wp(u, v, z): return Vector((XP1 + u, yc + v, z))
+    # ---------- Rumpf (h = Abstand unter der Kapuzenspitze)
+    TW = [(.25, .07), (.29, .098), (.33, .15), (.37, .178), (.43, .19), (.53, .192), (.63, .186), (.675, .172), (.7, .176), (.76, .184), (.84, .182), (.93, .168)]
+    TD = [(.25, .044), (.33, .05), (.45, .056), (.6, .055), (.68, .05), (.78, .055), (.93, .048)]
+    def tuc(h): return _tab(TD, h) + .034 + .014 * _st(.45, .93, h)
+    QUIET = [(-.095, .47, .075, .06)] + ([(.1, .5, .06, .03)] if name_tag else [])          # Etikett/Namensband: dort glatt
+    FOLDS = [(-.02, -.34, .026, .013, .3, .9), (.025, .3, .028, .014, .3, .88), (-.06, -.12, .02, .009, .4, .93), (.07, .1, .022, .01, .38, .93),
+             (-.15, .03, .028, .012, .36, .9), (.15, -.04, .026, .012, .36, .9), (0.0, .02, .02, -.007, .5, .93), (-.11, .2, .02, .007, .55, .92),
+             (.12, -.25, .018, .007, .62, .93)]
+    def tfold(v, h):
+        d = 0.0
+        for (v0, sl, w, A, h0, h1) in FOLDS:                                           # Hängefalten: laufen vom Hals schräg nach außen
+            env = _st(h0, h0 + .1, h) * (1 - _st(h1 - .08, h1, h))
+            vi = v0 + sl * (h - .3) + .012 * math.sin(h * 9 + v0 * 30 + ph)
+            d += A * env * math.exp(-((v - vi) / w) ** 2)
+        d += .005 * math.exp(-((h - .69) / .022) ** 2) * math.sin(v / .017 * PI + ph)   # Gummizug in der Taille: Kräuselfalten
+        d += .0018 * math.sin(v * 41 + h * 23 + ph) * math.sin(h * 37 - v * 19)
+        for (qv, qh, rv, rh) in QUIET: d *= 1 - math.exp(-(((v - qv) / rv) ** 2 + ((h - qh) / rh) ** 2))
+        return d
+    def torso(a, h):
+        c, s = math.cos(a), math.sin(a); W, D = _tab(TW, h), _tab(TD, h)
+        v = W * _se(s, 2.5); u = tuc(h) + D * _se(c, 2.5)
+        fd = tfold(v, h) * (1.0 if c > 0 else .3)
+        u += fd * math.copysign(abs(c) ** .5, c); v += fd * s * .4
+        hz = h - .085 * max(0.0, 1 - abs(v) / .095) * _st(.84, .93, h)                # Schritt: Mitte höher als die Seiten
+        return Wp(u, v, T - hz)
+    TC = lambda a, h: Wp(tuc(h), 0, T - h)
+    tb = fsheet(torso, [2 * PI * i / 32 for i in range(32)], [.25, .27, .3, .33, .37, .42, .48, .55, .62, .66, .685, .71, .76, .83, .93])
+    def tfront(v, h, F=torso):
+        lo, hi = -PI / 2 + .02, PI / 2 - .02
+        for _ in range(22):
+            m = (lo + hi) / 2
+            if F(m, h).y - yc < v: lo = m
+            else: hi = m
+        return F((lo + hi) / 2, h)
+    FR = lambda v, h: tfront(v, h)                                       # Vorderseite in (v, h)
+    FC = lambda v, h: Wp(tuc(h) - .1, v, T - h)
+    g(snap_to(tb, torso, FR), S)
+    def conform(t, off):                                                 # flachen Text auf die gewölbte Vorderseite legen
+        for vx in t.verts:
+            v_, h_ = vx.co.y - yc, T - vx.co.z; vx.co.x = fsurf(FR, FC, v_, h_, off).x
+        return t
+    # Reißverschluss (Zähne, Schieber, Zuglasche) unter einer Abdeckleiste mit Klebestreifen, oben Kinnlasche
+    zr = []
+    for h in frange(.365, .86, .055):
+        zr.append([fsurf(FR, FC, -.008, h, .001), fsurf(FR, FC, .022, h, .001), fsurf(FR, FC, .022, h, .008), fsurf(FR, FC, -.008, h, .008)])
+    g(loft(zr, True, True), S)
+    g(fpatch(FR, FC, -.006, .006, .29, .4, 1, 2, off=.0016), Sd)                         # Zahnreihe (oben sichtbar)
+    for h in frange(.295, .36, .009): g(fpatch(FR, FC, -.005, .005, h, h + .003, 1, 1, off=.0024), 'lab_steel_d' if chem else Sd)
+    zp = fsurf(FR, FC, -.001, .36, .005)
+    g(B(.008, .012, .02, zp.x, zp.y, zp.z - .006), 'lab_steel_d', bev=(.002, 1)); g(bar(zp + Vector((.006, 0, 0)), zp + Vector((.012, -.003, -.034)), .009, .003, nh=(1, 0, 0)), 'lab_steel_d')
+    g(fpatch(FR, FC, .006, .03, .29, .34, 1, 1, off=.004), Sd)                          # Kinnlasche mit Klebestreifen
+    g(fpatch(FR, FC, .016, .021, .37, .85, 1, 6, off=.0085), Sd)                        # Steppnaht der Leiste
+    # Brust-Etikett (links) mit Aufdruck, rechts ggf. Namensband (Malerkrepp, Edding)
+    lp = FR(-.095, .47)
+    g(fpatch(FR, FC, -.135, -.055, .445, .495, 4, 2, off=.0035), 'labr_white')
+    rows = (('CHEMTEX 4', .016, -.006), ('TYPE 3 · 4 · 5 · 6', .008, .011)) if chem else (('PROTEX 500', .016, -.006), ('CAT III · TYPE 5/6', .008, .011))
+    for body, hh, dz in rows:
+        t = text_bm(body, height=hh, width=.07, font='impact', res=1); R(t, PI / 2, 'Z'); g(conform(move(t, lp + Vector((0, 0, -dz))), .0075), 'lab_ink' if chem else 'labr_marker')
+    if chem:                                                                             # Gefahrstoff-Piktogramm neben dem Etikett
+        g(fpatch(FR, FC, -.05, -.02, .45, .48, 1, 1, off=.003), 'labr_white')
+        pp = fsurf(FR, FC, -.035, .465, .0045); pb = bmesh.new()
+        pb.faces.new([pb.verts.new(pp + Vector((0, dy, dz))) for dy, dz in ((0, -.011), (.011, 0), (0, .011), (-.011, 0))]); g(pb, 'lab_zone_r')
+    if name_tag:
+        g(fpatch(FR, FC, .066, .134, .486, .514, 3, 1, off=.0035), 'labr_masking')
+        t = text_bm(name_tag, height=.02, width=.056, font='marker', res=1); R(t, PI / 2, 'Z'); g(conform(move(t, FR(.1, .5)), .0075), 'lab_ink')
+    # ---------- Kapuze mit Gummizug-Gesichtsöffnung (Öffnung eingedellt, innen dunkel)
+    HW = [(0, .016), (.015, .048), (.04, .082), (.08, .1), (.13, .106), (.18, .102), (.22, .093), (.26, .084), (.3, .08)]
+    HD = [(0, .012), (.015, .03), (.04, .048), (.08, .058), (.13, .062), (.18, .06), (.22, .055), (.26, .05), (.3, .05)]
+    OV = (0.0, .14, .058, .068)
+    def hood_e(v, h): return ((v - OV[0]) / OV[2]) ** 2 + ((h - OV[1]) / OV[3]) ** 2
+    def hood(a, h, dent=True):
+        c, s = math.cos(a), math.sin(a); W, D = _tab(HW, h), _tab(HD, h)
+        v = W * _se(s, 2.3); u = .03 + D + .012 * _st(.05, .2, h) + D * _se(c, 2.3)
+        if c > 0:
+            e = hood_e(v, h)
+            if dent and e < 1: u -= .05 * (1 - e) ** .6 * c
+            u += (.006 * math.exp(-((e - 1) / .22) ** 2) + .0012 * math.sin(a * 7 + h * 30 + ph)) * c
+        return Wp(u, v, T - h)
+    HA = [2 * PI * i / 24 for i in range(24)]
+    HH = [0, .014, .036, .06, .078, .094, .108, .122, .136, .15, .164, .178, .193, .21, .24, .3]
+    hb = fsheet(hood, HA, HH, cap0=True); hi = hb.copy()
+    hfront = lambda v, h: tfront(v, h, F=lambda a, hh: hood(a, hh, dent=False)); HC = lambda v, h: Wp(.03, v, T - h)
+    snap_to(hb, hfront)
+    def inside(f):
+        c = f.calc_center_median(); return c.x - XP1 > .06 and hood_e(c.y - yc, T - c.z) < .93
+    bmesh.ops.delete(hb, geom=[f for f in hb.faces if inside(f)], context='FACES')
+    bmesh.ops.delete(hi, geom=[f for f in hi.faces if not inside(f)], context='FACES')
+    g(hb, S); g(hi, Si)
+    rim = []
+    for i in range(24):
+        p_ = 2 * PI * i / 24; k = 1 + .018 * math.sin(p_ * 9 + ph)
+        v, h = OV[0] + OV[2] * .97 * k * math.cos(p_), OV[1] + OV[3] * .97 * k * math.sin(p_)
+        rim.append(fsurf(hfront, HC, v, h, .003 + .0012 * math.sin(p_ * 9 + 1)))
+    g(ftube(rim, .0072, 4, closed=True), Sd)
+    loop = [(.044, -.002), (.05, .016), (.06, .03), (.072, .036), (.084, .035), (.092, .027), (.089, .015), (.076, .006)]
+    g(ftube([Wp(u, 0, T + z) for u, z in loop], .0032, 4), Sd)                           # Aufhängeschlaufe über dem Haken
+    # ---------- Ärmel (hängen an der Seite, Ellbogenfalten, Gummizug) mit angeklebten Handschuhen
+    for sy in (-1, 1):
+        u0 = tuc(.4)
+        P = [Vector((u0 - .012, sy * .1, .29)), Vector((u0 - .004, sy * .165, .36)), Vector((u0 + .006, sy * .2, .45)), Vector((u0 + .016, sy * .208, .57)),
+             Vector((u0 + .03, sy * .208, .68)), Vector((u0 + .04, sy * .202, .8)), Vector((u0 + .046, sy * .195, .9))]
+        def path(s): q = crom(P, s); return Wp(q.x, q.y, T - q.z)
+        def frame(s):
+            t = (path(min(s + .01, 1)) - path(max(s - .01, 0))).normalized(); nu = Vector((1, 0, 0)); nu = (nu - t * nu.dot(t)).normalized()
+            return t, nu, t.cross(nu)
+        RS = [(0, .03), (.12, .048), (.25, .052), (.55, .048), (.8, .045), (.9, .048), (.95, .036), (1, .034)]
+        def SF(a, s, P=P, path=path, frame=frame):
+            t, nu, nv = frame(s); r = _tab(RS, s)
+            d = (.006 * math.sin(a * 2 + s * 55 + ph + sy) * _st(.38, .5, s) * (1 - _st(.62, .72, s))
+                 + .005 * math.sin(s * 95 + a + ph) * _st(.76, .82, s) * (1 - _st(.9, .93, s)) + .003 * math.sin(3 * a + ph * sy))
+            return path(s) + nu * math.cos(a) * (r * .78 + d) + nv * math.sin(a) * (r + d)
+        SC = lambda a, s, path=path: path(s)
+        g(snap_to(fsheet(SF, [2 * PI * i / 10 for i in range(10)], [0, .06, .12, .19, .27, .36, .44, .5, .56, .62, .69, .77, .83, .88, .92, .95, .975, 1.0]), SF), S)
+        if chem: g(fpatch(SF, SC, -.14, .14, .06, .45, 1, 5, off=.0018), Sd)            # abgeklebte Ärmelnaht
+        if rnd.random() < .8: g(fdecal(SF, SC, .4 * sy, .84, .4, .025, seed + sy * 7, off=.0022, n=9, rmin=.7), GR)
+        # Handschuh: Stulpe über dem Ärmelende, Klebeband-Wicklung, leere Hand mit hängenden Fingern
+        t, nu, nv = frame(1.0); o = path(1.0) - t * .0; d = t
+        def L(l, a, b): return o + d * l + nu * a + nv * b
+        cuff = [[L(l, ra * math.cos(2 * PI * j / 12), rb * math.sin(2 * PI * j / 12)) for j in range(12)]
+                for (l, ra, rb) in ((-.07, .044, .05), (-.04, .043, .048), (-.005, .038, .043), (.03, .031, .036))]
+        g(loft(cuff), GL)
+        tape = [[L(l, ra * math.cos(2 * PI * j / 14), rb * math.sin(2 * PI * j / 14)) for j in range(14)]
+                for (l, ra, rb) in ((-.064, .044, .05), (-.062, .0465, .0525), (-.03, .0455, .0505), (-.028, .043, .048))]
+        g(loft(tape, loop=False), TP)
+        ta = .9 + .4 * sy; tb_ = bmesh.new()                                             # umgeschlagenes Bandende
+        q0, q1 = L(-.062, .047 * math.cos(ta), .053 * math.sin(ta)), L(-.03, .046 * math.cos(ta), .051 * math.sin(ta))
+        out_ = (nu * math.cos(ta) + nv * math.sin(ta)).normalized()
+        tb_.faces.new([tb_.verts.new(p) for p in (q0, q1, q1 + out_ * .016 + d * .006, q0 + out_ * .018 - d * .004)]); g(tb_, TP)
+        palm = []
+        for (l, wa, tb) in ((.025, .036, .03), (.06, .044, .016), (.092, .046, .013), (.112, .041, .011)):
+            palm.append([L(l, wa * _se(math.cos(2 * PI * j / 12), 2.6), tb * _se(math.sin(2 * PI * j / 12), 2.6)) for j in range(12)])
+        g(loft(palm, False, True), GL)
+        for k_, (a_, ln) in enumerate(((-.03, .06), (-.01, .072), (.01, .076), (.03, .066))):
+            cu_ = (.006 + .004 * rnd.random()) * -sy; sp = a_ * .25
+            g(ftube([L(.106, a_, 0), L(.106 + ln * .5, a_ + sp, cu_ * .5), L(.106 + ln, a_ + sp * 1.6, cu_ * 1.6)], [.0098, .0092, .0078], 5), GL)
+        g(ftube([L(.035, .038, 0), L(.06, .055, -sy * .004), L(.085, .06, -sy * .01)], [.011, .0098, .0085], 5), GL)
+    # ---------- Beine (Ziehharmonika über dem Gummizug, Kniefalten), Gummizug-Bündchen, Gebrauchsspuren
+    LW = [(.8, .095), (.9, .09), (.95, .087), (1.1, .076), (1.25, .068), (1.36, .065), (1.41, .067), (1.45, .057), (1.47, .043), (1.5, .04)]
+    for sy in (-1, 1):
+        def LF(a, h, sy=sy):
+            c, s = math.cos(a), math.sin(a); W = _tab(LW, h); D = W * (.66 + .14 * (1 - _st(.8, 1.0, h)))
+            vc = sy * (.094 - .012 * _st(.8, 1.5, h)); uc_ = tuc(.88) + .012 * math.exp(-((h - 1.12) / .12) ** 2) - .006 * _st(1.2, 1.5, h)
+            d = (.0065 * math.exp(-((a - .35 * sy) / .4) ** 2) * _st(.82, .95, h) * (1 - _st(1.0, 1.15, h))
+                 + .005 * math.sin(2 * a + h * 55 + ph + sy) * math.exp(-((h - 1.12) / .07) ** 2)
+                 + .006 * math.sin(h * 2 * PI / .03 + a * 1.5 + ph) * _st(1.28, 1.36, h) * (1 - _st(1.42, 1.45, h))
+                 + .0015 * math.sin(a * 5 + h * 31 + ph))
+            return Wp(uc_ + (D + d) * _se(c, 2.3), vc + (W + d) * _se(s, 2.3), T - h)
+        LC = lambda a, h, sy=sy: Wp(tuc(.88), sy * .09, T - h)
+        g(snap_to(fsheet(LF, [2 * PI * i / 12 for i in range(12)], [.8, .87, .95, 1.03, 1.09, 1.14, 1.2, 1.27, 1.32, 1.36, 1.39, 1.42, 1.45, 1.47, 1.49, 1.5], cap1=True), LF), S)
+        g(fpatch(LF, LC, 0, 2 * PI, 1.462, 1.492, 12, 1, off=.0018), Sd)                   # Gummizug am Knöchel
+        if chem: g(fpatch(LF, LC, PI / 2 * sy - .12, PI / 2 * sy + .12, .82, 1.44, 1, 6, off=.0018), Sd)   # abgeklebte Seitennaht
+        for i in range(2):                                                               # Schmutz unten, Knie
+            g(fdecal(LF, LC, rnd.uniform(-1.0, 1.0), rnd.uniform(1.33, 1.42), .3, .022, seed * 10 + i + sy, off=.0024, n=9, rmin=.7), GR)
+        g(fdecal(LF, LC, .1 * sy, 1.13, .38, .03, seed * 3 + sy, off=.0026, n=9, rmin=.7), GR)
+        if not chem and sy > 0:                                                          # geflickter Riss am Knie (Gewebeband über Kreuz)
+            g(fpatch(LF, LC, -.5, .35, 1.085, 1.11, 3, 1, off=.0032), 'labr_tape')
+            g(fpatch(LF, LC, -.2, .05, 1.06, 1.14, 1, 2, off=.0038), 'labr_tape')
+        if chem and sy < 0:                                                              # Chemikalienspritzer (Lauf nach unten)
+            g(fdecal(LF, LC, .25, 1.02, .14, .07, 77, off=.0026, rmin=.3), 'labr_splash')
+    if chem: g(fdecal(torso, TC, .3, .6, .1, .045, seed + 99, off=.003, rmin=.3), 'labr_splash')
+
+def hz_filter(K, band='labr_filt_m', band2='labr_filt_b'):
+    """Filterpatrone (Gewinde-Rundfilter) entlang +z ab z = 0: Rillen, Farbringe, Lochgitter vorn. K = Liste (bm, Material)."""
+    prof = [(0, .036), (.004, .045), (.009, .045), (.011, .042), (.013, .045), (.034, .045), (.04, .037)]
+    K.append((loft([circ(r, z, 12) for z, r in prof], True, False), 'labr_filter'))
+    K.append((loft([circ(.0458, .016, 12), circ(.0458, .022, 12)]), band))                # Farbringe (Filterklasse)
+    K.append((loft([circ(.0458, .025, 12), circ(.0458, .03, 12)]), band2))
+    K.append((loft([circ(.037, .04, 12), circ(.031, .037, 12), circ(.011, .037, 12)], False, True), 'labr_filter'))
+    hb = bmesh.new()                                                                     # Lochgitter
+    for i in range(8):
+        a = 2 * PI * i / 8; c = Vector((math.cos(a) * .022, math.sin(a) * .022, .0372)); s = .0035
+        hb.faces.new([hb.verts.new(c + Vector(dv)) for dv in ((-s, -s, 0), (s, -s, 0), (s, s, 0), (-s, s, 0))])
+    K.append((hb, 'labr_mask'))
+
+def hz_mask(hang_local, gdir, filt=('labr_filt_m', 'labr_filt_b')):
+    """Atemschutz-Vollmaske, lokal: Mitte im Ursprung, Blick +y, oben +z. hang_local = Punkt der Kopfbänderung (Spinne),
+    gdir = Schwerkraft in lokalen Achsen (für den Durchhang der Riemen). Gibt [(bm, Material)] in lokalen Koordinaten."""
+    K = []
+    def oval(rx, rz, y, zc=0.0, n=20):
+        return [Vector((rx * math.cos(2 * PI * i / n) * (1 - .16 * max(0, -math.sin(2 * PI * i / n))), y, zc + rz * math.sin(2 * PI * i / n))) for i in range(n)]
+    body = [oval(.097, .128, -.085), oval(.104, .135, -.079), oval(.1, .131, -.058), oval(.091, .121, -.024), oval(.083, .11, -.008)]
+    K.append((loft(body, True, True), 'labr_mask'))
+    K.append((ftube(oval(.101, .133, -.082), .005, 4, closed=True), 'labr_mask'))        # Dichtwulst
+    vz = .03
+    def shield(rx, rz, y, n=20):                                                         # Panorama-Scheibe: breit, oben runder, unten flacher
+        return [Vector((rx * math.cos(2 * PI * i / n), y, vz + rz * math.sin(2 * PI * i / n) * (1 if math.sin(2 * PI * i / n) > 0 else .72))) for i in range(n)]
+    K.append((loft([shield(.084, .074, -.006), shield(.078, .068, .01), shield(.058, .049, .021), shield(.024, .02, .027)], False, True), 'labr_visor'))
+    K.append((ftube(shield(.087, .077, -.004), .0072, 4, closed=True), 'frame_dark'))     # Klemmrahmen
+    for sx in (-1, 1): K.append((CY(.008, .014, (sx * .09, -.003, vz), 'Y', seg=8), 'lab_steel_d'))
+    K.append((B(.026, .014, .012, 0, -.004, vz - .064), 'frame_dark'))
+    # Ausatemventil/Sprechmembran unten vorn
+    K.append((CY(.032, .03, (0, .006, -.078), 'Y', seg=12), 'frame_dark'))
+    K.append((CY(.027, .004, (0, .022, -.078), 'Y', seg=12), 'labr_mask'))
+    for dz in (-.012, 0, .012): K.append((B(.04, .004, .004, 0, .024, -.08 + dz), 'frame_dark'))
+    # Filteranschlüsse links/rechts mit Rundfiltern
+    for sx in (-1, 1):
+        ax = Vector((sx * .62, .62, -.42)).normalized(); base = Vector((sx * .058, -.002, -.06))
+        rot = Vector((0, 0, 1)).rotation_difference(ax).to_matrix().to_4x4()
+        K.append((xform(CY(.024, .022, (0, 0, .011), seg=10), Matrix.Translation(base) @ rot), 'frame_dark'))
+        FK = []; hz_filter(FK, *filt)
+        for bm, m in FK: K.append((xform(bm, Matrix.Translation(base + ax * .018) @ rot), m))
+    # Kopfbänderung: 5 Riemen von den Schnallen zur Spinne
+    H = Vector(hang_local); gd = Vector(gdir).normalized()
+    for ang in (90, 30, 150, -35, -145):
+        a = math.radians(ang); p0 = Vector((math.cos(a) * .1 * (1 - .16 * max(0, -math.sin(a))), -.088, math.sin(a) * .13))
+        K.append((B(.018, .008, .014, p0.x, p0.y - .002, p0.z - .007), 'lab_steel_d'))
+        pts = [p0.lerp(H, i / 3) + gd * .02 * math.sin(PI * i / 3) for i in range(4)]
+        K.append((ribbon(pts, .016, .003, lambda p: (p - Vector((0, .02, 0))).normalized()), 'labr_mask'))
+    sp = bmesh.new(); sp.faces.new([sp.verts.new(H + Vector((math.cos(2 * PI * i / 5) * .022, -.002, math.sin(2 * PI * i / 5) * .022))) for i in range(5)])
+    K.append((sp, 'labr_mask'))
+    return K
+
+def boot_pt(th, z):
+    """Gummistiefel: Punkt des Umrisses in Höhe z (th = 0 zeigt zur Spitze +x; Ursprung = Ferse hinten unten)."""
+    c, s = math.cos(th), math.sin(th); f = (1 + c) / 2
+    wy = .046 + .012 * _st(-.3, .6, c)
+    F = Vector((.15 + .15 * _se(c, 2.4), wy * _se(s, 2.2), 0))
+    gr = 1 + .13 * _st(.16, .36, z)
+    S = Vector((.082 + .063 * gr * c, .057 * gr * s, 0))
+    p = F.lerp(S, _st(.018 + .04 * f, .1 + .13 * f ** 1.4, z)); return Vector((p.x, p.y, z))
+
+def hz_boot(mat, band='rubber', tread=False, seed=0, n=16):
+    """Gummistiefel mit Laufsohle (Profil am Rand, optional unten), Rand, Fersensporn, Schaftband, Zuglasche, hohlem Schaft."""
+    K = []; rnd = random.Random(seed)
+    def ring(z, off=0.0, src=None, zig=0.0):
+        P = [boot_pt(2 * PI * i / n, src if src is not None else z) for i in range(n)]; out = []
+        for i in range(n):
+            tg = P[(i + 1) % n] - P[i - 1]; nn = Vector((tg.y, -tg.x, 0)).normalized()
+            if nn.dot(P[i] - Vector((.13, 0, P[i].z))) < 0: nn = -nn
+            o = off - (zig if i % 2 else 0); out.append(Vector((P[i].x + nn.x * o, P[i].y + nn.y * o, z)))
+        return out
+    K.append((loft([ring(0, -.004, .015), ring(.006, 0, .015), ring(.014, 0, .015, zig=.0045), ring(.026, .005, .015),
+                    ring(.036, .005, .02), ring(.041, -.002, .03)], True, False), 'rubber'))
+    up = [ring(z) for z in (.036, .055, .08, .105, .135, .165, .2, .25, .3, .34)]
+    up += [ring(.349, .004), ring(.357, .002), ring(.359, -.004), ring(.352, -.008), ring(.29, -.008)]
+    BF = lambda th, z: boot_pt(th, z); BC = lambda th, z: Vector((.12, 0, z))
+    K.append((snap_to(loft(up, False, True), BF), mat))
+    K.append((loft([ring(.311, .0012), ring(.315, .003), ring(.337, .003), ring(.341, .0012)]), band))
+    bp = boot_pt(PI, .33)
+    K.append((ftube([bp + Vector((.002, 0, -.012)), bp + Vector((-.012, 0, .002)), bp + Vector((-.012, 0, .03)), bp + Vector((.003, 0, .042))], .0045, 4), band))
+    K.append((B(.03, .05, .022, .006, 0, .036), 'rubber', ))
+    K.append((fdecal(BF, BC, PI / 2 + .25, .245, .3, .022, seed, off=.0015, n=8, rmin=.95), 'labr_white'))
+    for i in range(3):
+        K.append((fdecal(BF, BC, rnd.uniform(-2.6, 2.6), rnd.uniform(.05, .11), .35, .025, seed * 7 + i, off=.0015, n=7, rmin=.35), 'labr_mud'))
+    if tread:                                                                            # Profil unter der Sohle (nur am umgekippten Stiefel sichtbar)
+        for x in frange(.02, .285, .03):
+            if .11 < x < .165: continue
+            w = boot_pt(PI / 2, .015).y * (.75 if x < .1 else .85)
+            for sy in (-1, 1):
+                K.append((bar((x, sy * w, -.0035), (x + .014, 0, -.0035), .011, .007, nh=(0, 0, 1)), 'rubber'))
+    return K
+
+def hazmat_corner(g):
+    """Schleuse: Garderobenleiste mit Doppelhaken, 2 Schutzanzüge, Vollmaske am Haken, Ablage mit Maske/Handschuhen/Klebeband/Anzug-
+    Packungen, 4 Gummistiefel (einer umgekippt), Wandhalter mit Handschuhboxen und Überschuh-Spender."""
+    X = XP1
+    def put(K, M4):
+        for bm, m in K: g(xform(bm, M4), m)
+    # Garderobenleiste (Hartholz, 4 Senkkopfschrauben) mit Hakenrosetten
+    g(BX(X, X + .022, 2.12, 3.42, 1.94, 2.04), 'wood', bev=(.004, 1))
+    for yy in (2.16, 2.55, 2.93, 3.38):
+        for zz in (1.962, 2.018):
+            g(CY(.0062, .003, (X + .0235, yy, zz), 'X', seg=6), 'steel_grey'); g(BX(X + .0245, X + .0255, yy - .005, yy + .005, zz - .0007, zz + .0007), 'frame_dark')
+    def hook(yy, double=True):
+        g(BX(X + .022, X + .026, yy - .014, yy + .014, 1.958, 2.032), 'lab_steel_d', bev=(.0015, 1))
+        for zz in (1.966, 2.024): g(CY(.0038, .002, (X + .027, yy, zz), 'X', seg=6), 'steel_grey')
+        lo = [(.026, 1.997), (.05, 1.983), (.07, 1.967), (.085, 1.966), (.093, 1.978), (.094, 1.995)]
+        g(ftube([Vector((X + u, yy, z)) for u, z in lo], .0055, 5), 'lab_steel_d'); g(CY(.0072, .008, (X + .094, yy, 1.997), seg=6), 'lab_steel_d')
+        if double:
+            up = [(.026, 2.008), (.04, 2.018), (.05, 2.032), (.053, 2.046)]
+            g(ftube([Vector((X + u, yy, z)) for u, z in up], .005, 5), 'lab_steel_d'); g(CY(.0068, .007, (X + .053, yy, 2.048), seg=6), 'lab_steel_d')
+    SA, MA, SB = 2.36, 2.725, 3.09
+    for yy in (SA, SB): hook(yy)
+    hook(MA, double=False)
+    hz_suit(g, SA, 1.94, False, 3, name_tag='MIKE')
+    hz_suit(g, SB, 1.94, True, 8)
+    # Vollmaske am mittleren Haken: hängt an der Spinde der Kopfbänderung, Blick leicht nach unten (Schwerpunkt unter dem Haken)
+    Hl = Vector((0, -.075, .2)); Hw = Vector((X + .08, MA, 1.972)); tilt = math.atan2(.075 - .01, .22)
+    probe = [v.co.copy() for bm, m in hz_mask(Hl, (0, 0, -1)) for v in bm.verts]
+    while tilt > -.8:                                                                    # liegt sie an der Wand an, kippt das Kinn nach vorn
+        Rm = Matrix.Rotation(tilt, 4, 'Y') @ Matrix.Rotation(-PI / 2, 4, 'Z'); Mm = Matrix.Translation(Hw - Rm @ Hl) @ Rm
+        if min((Mm @ p_).x for p_ in probe) > X + .004: break
+        tilt -= .03
+    put(hz_mask(Hl, Rm.to_3x3().inverted() @ Vector((0, 0, -1))), Mm)
+    # Ablage darüber (3 Winkel), darauf zweite Maske, Handschuhboxen, Klebeband, Ersatzfilter, verpackte Overalls
+    ZS = 2.24
+    g(BX(X, X + .25, 2.12, 3.42, ZS, ZS + .022), 'labr_ply', bev=(.003, 1)); g(BX(X + .246, X + .252, 2.12, 3.42, ZS - .012, ZS + .022), 'labr_batten', bev=(.002, 1))
+    for yy in (2.2, 2.77, 3.34):
+        g(BX(X, X + .004, yy - .015, yy + .015, ZS - .17, ZS), 'steel_grey'); g(BX(X, X + .2, yy - .015, yy + .015, ZS - .004, ZS), 'steel_grey')
+        g(bar((X + .004, yy, ZS - .15), (X + .17, yy, ZS - .006), .022, .004, nh=(0, 1, 0)), 'steel_grey')
+        for zz in (ZS - .14, ZS - .05): g(CY(.0045, .003, (X + .0055, yy, zz), 'X', seg=6), 'frame_dark')
+    Rs = Matrix.Rotation(-.42, 4, 'Y') @ Matrix.Rotation(-PI / 2 - .25, 4, 'Z')        # zweite Maske: sitzt, Blick schräg nach oben
+    Hs = Vector((0, -.12, -.06)); KS = hz_mask(Hs, Rs.to_3x3().inverted() @ Vector((0, 0, -1)), ('labr_filt_b', 'hazard_y'))
+    vs_ = [Rs @ v.co for bm, m in KS for v in bm.verts]
+    lo_ = Vector((min(v.x for v in vs_), 0, min(v.z for v in vs_)))
+    put(KS, Matrix.Translation(Vector((X + .012 - lo_.x, 3.05, ZS + .022 - lo_.z))) @ Rs)
+    for i, (y0, m) in enumerate(((2.15, 'labr_gbox'), (2.16, 'labr_gbox_v'))):            # Handschuhboxen (gestapelt)
+        z0 = ZS + .022 + i * .066; rz = (-.06, .08)[i]
+        bx_ = B(.125, .24, .065, 0, 0, 0); R(bx_, rz); g(move(bx_, (X + .1, y0 + .14, z0)), m, bev=(.004, 1))
+        ob = disc(.03, 0, 10, squash=2.2); R(ob, rz); g(move(ob, (X + .1, y0 + .14, z0 + .0655)), 'lab_ink')
+        tf = bmesh.new(); bmesh.ops.create_icosphere(tf, subdivisions=1, radius=.03); jitter(tf, .012, seed=i + 3)
+        for v in tf.verts: v.co.z = abs(v.co.z) * 1.3; v.co.y *= 1.6
+        R(tf, rz); g(move(tf, (X + .1, y0 + .14, z0 + .062)), ('labr_nitrile_b', 'labr_nitrile_g')[i])
+        t = text_bm('NITRILE · ' + 'ML'[i], height=.02, width=.2, font='impact', res=1); R(t, PI / 2, 'Z'); g(move(t, (X + .1626 + .0005, y0 + .14, z0 + .033)), 'labr_white')
+    g(ann(.03, .052, ZS + .022, ZS + .07, 16, (X + .1, 2.6)), 'labr_tape'); g(ann(.027, .03, ZS + .022, ZS + .07, 12, (X + .1, 2.6)), 'cardboard')
+    tb2 = bmesh.new(); tb2.faces.new([tb2.verts.new(v) for v in ((X + .152, 2.59, ZS + .07), (X + .152, 2.61, ZS + .07), (X + .168, 2.612, ZS + .03), (X + .168, 2.592, ZS + .03))]); g(tb2, 'labr_tape')
+    FK = []; hz_filter(FK, 'labr_filt_m', 'labr_filt_b')                                # Ersatzfilter liegend
+    put(FK, Matrix.Translation((X + .12, 2.79, ZS + .022 + .046)) @ Matrix.Rotation(-PI / 2, 4, 'X') @ Matrix.Rotation(.4, 4, 'Z'))
+    for i in range(2):                                                                   # verpackte Overalls (Folienbeutel mit Etikett)
+        z0 = ZS + .022 + i * .042; bg = B(.2, .19, .04, 0, 0, 0); R(bg, (.05, -.09)[i]); g(move(bg, (X + .12, 3.31, z0)), 'labr_bag', bev=(.012, 2))
+        g(BX(X + .2205, X + .2215, 3.26, 3.36, z0 + .008, z0 + .032), 'labr_white')
+        t = text_bm('COVERALL ' + ('L', 'XL')[i], height=.011, width=.09, font='impact', res=1); R(t, PI / 2, 'Z'); g(move(t, (X + .222, 3.31, z0 + .02)), 'lab_ink')
+    # Gummistiefel: Paar gelb (unter Anzug A), grün stehend + grün umgekippt (Sohle zum Gang)
+    for (yy, rz, mat, band, sd) in ((2.235, -.1, 'labr_boot', 'rubber', 1), (2.49, .07, 'labr_boot', 'rubber', 2), (2.95, .04, 'labr_boot_g', 'labr_boot', 3)):
+        put(hz_boot(mat, band, seed=sd), Matrix.Translation((X + .045, yy, 0)) @ Matrix.Rotation(rz, 4, 'Z'))
+    Rb = Matrix(((0, 0, -1), (1, 0, 0), (0, -1, 0))).to_4x4()
+    put(hz_boot('labr_boot_g', 'labr_boot', tread=True, seed=4), Matrix.Translation((X + .398, 3.115, .066)) @ Matrix.Rotation(-.06, 4, 'X') @ Rb)
+    # Wandhalter mit zwei Handschuhboxen + Überschuh-Spender (links neben den Anzügen, über Hüfthöhe)
+    YH0, YH1 = 1.71, 2.01
+    g(BX(X, X + .006, YH0, YH1, 1.1, 1.4), 'lab_steel', bev=(.002, 1))
+    g(BX(X, X + .08, YH0, YH1, 1.1, 1.108), 'lab_steel', bev=(.002, 1))
+    for zz in (1.16, 1.3):
+        g(ftube([(X + .006, YH0 + .004, zz), (X + .078, YH0 + .004, zz), (X + .078, YH1 - .004, zz), (X + .006, YH1 - .004, zz)], .0025, 4), 'lab_steel')
+    for yy in (YH0 + .025, YH1 - .025):
+        for zz in (1.13, 1.38): g(CY(.004, .003, (X + .0075, yy, zz), 'X', seg=6), 'frame_dark')
+    for i, (m, gm) in enumerate((('labr_gbox', 'labr_nitrile_b'), ('labr_gbox_v', 'labr_nitrile_b'))):
+        yc_ = YH0 + .077 + i * .146
+        g(BX(X + .008, X + .072, yc_ - .062, yc_ + .062, 1.108, 1.348), m, bev=(.004, 1))
+        ob = disc(.022, 0, 10, squash=2.4); R(ob, PI / 2, 'Y'); g(move(ob, (X + .0725, yc_, 1.29)), 'lab_ink')
+        tf = bmesh.new(); bmesh.ops.create_icosphere(tf, subdivisions=1, radius=.024); jitter(tf, .01, seed=i + 7)
+        for v in tf.verts: v.co.x = abs(v.co.x) * 1.4; v.co.z = v.co.z * 1.5 - .01
+        g(move(tf, (X + .072, yc_, 1.28)), gm)
+        g(BX(X + .0721, X + .0726, yc_ - .05, yc_ + .05, 1.15, 1.2), 'labr_white')
+        t = text_bm('NITRILE ' + 'ML'[i], height=.016, width=.09, font='impact', res=1); R(t, PI / 2, 'Z'); g(move(t, (X + .0729, yc_, 1.175)), 'lab_ink')
+    YD0, YD1, ZD0, ZD1 = 1.73, 1.99, .8, 1.06                                            # Überschuh-Spender
+    g(BX(X, X + .14, YD0, YD1, ZD0, ZD1), 'labr_white', bev=(.008, 2))
+    g(BX(X + .14, X + .143, YD0 + .04, YD1 - .04, ZD0 + .09, ZD1 - .03), 'frame_dark'); g(BX(X + .135, X + .1435, YD0 + .05, YD1 - .05, ZD0 + .1, ZD1 - .04), 'lab_blue')
+    g(BX(X + .1435, X + .145, YD0 + .05, YD1 - .05, ZD0 + .1, ZD1 - .04), 'glass')
+    g(BX(X + .14, X + .1425, YD0 + .05, YD1 - .05, ZD0 + .03, ZD0 + .06), 'lab_ink')
+    sh_ = bmesh.new(); bmesh.ops.create_icosphere(sh_, subdivisions=1, radius=.045); jitter(sh_, .008, seed=12)
+    for v in sh_.verts: v.co.x = max(v.co.x, -.01) * .5; v.co.z *= .35
+    g(move(sh_, (X + .143, (YD0 + YD1) / 2 + .02, ZD0 + .04)), 'lab_blue')
+    t = text_bm('OVERSHOES', height=.022, width=.2, font='impact', res=1); R(t, PI / 2, 'Z'); g(move(t, (X + .1415, (YD0 + YD1) / 2, ZD1 - .018)), 'lab_ink')
+    for yy in (YD0 + .02, YD1 - .02): g(CY(.005, .003, (X + .1415, yy, ZD1 - .02), 'X', seg=6), 'steel_grey')
 
 # ================================================================ Bau
 def build():
@@ -434,7 +915,7 @@ def build():
     sign_plate(eq, (-44.6, YSI + .02, 2.0), '+y', .4, .44, [('MASK ON', .07), ('AT ALL TIMES', .04)], hz='drop', hzfill='lab_blue')
     sign_plate(eq, (-46.3, YNI - .03, 2.28), '-y', .5, .16, [('GROW ZONE · UV', .06)], 'labr_white')
     sign_plate(eq, (XP0 - .01, -.1, 2.05), '-x', .42, .3, [('NO OPEN FLAME', .06), ('NO PHONES', .05)], hz='star', hzfill='lab_zone_r')
-    sign_plate(eq, (XP1 + .01, 2.15, 1.85), '+x', .5, .32, [('SEALED AREA', .07), ('SUIT · MASK · GLOVES', .04)], hz='spiral', hzfill='hazard_y')
+    sign_plate(eq, (XP1 + .01, 1.86, 1.71), '+x', .4, .37, [('SEALED AREA', .06), (' ', .034), ('SUIT · MASK · GLOVES', .034)], hz='spiral', hzfill='hazard_y')
     EXT = Vector((XP0 - .08, .3, .0))                                           # Feuerlöscher an der Trennwand
     eq(CY(.075, .5, EXT + Vector((0, 0, .55)), seg=12), 'lab_zone_r', bev=(.008, 1)); eq(CY(.03, .08, EXT + Vector((0, 0, .84)), seg=8), 'frame_dark')
     eq(tube([EXT + Vector((0, 0, .86)), EXT + Vector((-.05, -.08, .8)), EXT + Vector((-.06, -.08, .4))], .01, 4), 'rubber')
@@ -515,22 +996,8 @@ def build():
         g(BX(x0 + .38, x0 + .41, YNI - .5, YNI - .485, .9, 1.05), 'steel_grey'); g(BX(x0 + .12, x0 + .3, YNI - .487, YNI - .484, 1.35, 1.43), 'labr_white')
     g(BX(-38.47, -36.97, YNI - .5, YNI - .02, 0, .1), 'frame_dark')
     g(BX(-38.47, -36.97, YNI - .5, YNI - .02, 1.9, 1.93), 'labr_locker')
-    # Schutzanzüge + Masken an Haken (Trennwand, Gangseite, nördlich der Öffnung)
-    for i, yy in enumerate((2.45, 3.05)):
-        hk = Vector((XP1 + .03, yy, 1.85)); g(rod(hk, hk + Vector((.08, 0, .05)), .008, 5), 'steel_grey')
-        bd = loft([ring_pts(.08, 1.85, 8, hk.x + .12, yy, sq=1.6), ring_pts(.18, 1.6, 8, hk.x + .12, yy, sq=1.4), ring_pts(.17, 1.05, 8, hk.x + .13, yy, sq=1.3),
-                   ring_pts(.16, .85, 8, hk.x + .14, yy, sq=1.2)], True, False)
-        g(bd, 'labr_suit')
-        for sy in (-1, 1):
-            g(tube([(hk.x + .14, yy + sy * .09, .9), (hk.x + .15, yy + sy * .1, .55), (hk.x + .14, yy + sy * .1, .25)], .065, 7), 'labr_suit')
-            g(tube([(hk.x + .12, yy + sy * .22, 1.6), (hk.x + .14, yy + sy * .26, 1.3), (hk.x + .16, yy + sy * .24, 1.05)], .05, 7), 'labr_suit')
-            g(CY(.055, .05, (hk.x + .16, yy + sy * .24, 1.02), seg=8), 'labr_boot')
-        g(BX(hk.x + .1, hk.x + .14, yy - .01, yy + .01, 1.0, 1.75), 'labr_boot')                          # Reißverschluss
-        mc = Vector((hk.x + .18, yy, 1.95)); g(CY(.09, .1, mc, 'X', seg=12), 'lab_ink', bev=(.01, 1))
-        for sy in (-1, 1): g(CY(.045, .06, mc + Vector((.05, sy * .05, -.04)), 'X', seg=10), 'lab_zone_r' if i else 'lab_blue')
-        g(CY(.045, .02, mc + Vector((.06, 0, .03)), 'X', seg=10), 'labr_strip')
-    for i, yy in enumerate((2.3, 2.6, 2.95, 3.25)):                                                         # Stiefel
-        g(B(.28, .12, .3, XP1 + .2, yy, 0), 'labr_boot', bev=(.03, 2)); g(B(.12, .12, .1, XP1 + .27, yy, 0), 'labr_boot', bev=(.03, 2))
+    # Schutzanzüge, Vollmasken, Ablage, Gummistiefel, Handschuh-/Überschuh-Spender (Trennwand, Gangseite, nördlich der Öffnung)
+    hazmat_corner(g)
     # Edelstahl-Waschbecken mit Seife und Papierspender (Trennwand Gangseite, südlich)
     SK = (XP1, -1.6, -.6)
     g(BX(SK[0], SK[0] + .55, SK[1], SK[2], .8, .9), 'lab_steel', bev=(.01, 2))
@@ -802,7 +1269,8 @@ def build():
     cx(XWO, XE, YSO, YNO, CEIL, CEIL + .1)
     cx(HX0, HX1, HY0, HY1, HZ0, CEIL)
     cx(-38.47, -36.97, YNI - .5, YNI, 0, 1.93)                                 # Spinde
-    cx(XP1, XP1 + .42, 2.1, 3.45, .0, 2.05)                                    # Anzüge + Stiefel
+    cx(XP1, XP1 + .42, 2.1, 3.45, .0, 2.55)                                    # Anzüge, Stiefel, Ablage
+    cx(XP1, XP1 + .15, 1.69, 2.04, .78, 1.41)                                  # Handschuh-/Überschuh-Spender
     cx(SK[0], SK[0] + .55, SK[1], SK[2], 0, .9)                                # Waschbecken
     cx(-38.6, -37.05, YSI, YSI + .55, 0, 1.81)                                 # Regal
     cx(XE - .045, HWI + .02, DY0, DY0 + .032, 0, DH); cx(XE - .045, HWI + .02, DY1 - .032, DY1, 0, DH); cx(XE - .045, HWI + .02, DY0, DY1, DH - .032, 2.6)
@@ -818,6 +1286,11 @@ def build():
     for name, at, rz, pr in SPOTS: mark(name, at, lab, rz, **pr)
     mark('spot_lab_door', (XF + .02, HINGE.y + DOOR_W / 2, 0), lab, PI / 2, w=DOOR_W, h=DOOR_H, hinge=json.dumps(list(HINGE)), open=-1.5,
          opening=json.dumps([HWI, XE, DY0, DY1, 0, DH]))
+    # Türschalter der Geheimtür (p_labswitch aus labkit.glb, Ursprung an der Wand, Bedienseite −y): Halle (Innenfläche) und Gang (Außenfläche
+    # der Hallenwand), je auf der Schlossseite 0,42 m neben der Öffnung. lab.js nimmt diese Marken; fehlen sie (lab.glb älter), rechnet es
+    # dieselben Plätze aus dem Prop opening von spot_lab_door.
+    for name, xw, rz in (('spot_lab_switch_h', HWI + .003, PI / 2), ('spot_lab_switch_g', XE - .003, -PI / 2)):
+        mark(name, (xw, DY1 + .42, 1.0), lab, rz, kind='labswitch')
     def b2t(v): return [round(v[0], 3), round(v[2], 3), round(-v[1], 3)]
     for name, at, colr_, power, lp in LIGHTS: mark(name, at, lab, 0.0, color=colr_, power=power, kind='point', **lp)
     mark('spot_lab_idle', (-44.5, 1.35, 0), lab, -PI / 2)                       # Laborant wartet hier (staff.js)
@@ -840,7 +1313,7 @@ def check(lab, C):
     bad = []
     names = {re.sub(r'\.\d\d\d$', '', o.name) for o in _desc(lab)}
     req = ['spot_lab_door', 'spot_growbox_1', 'spot_growbox_2', 'spot_dryrack', 'spot_reactor', 'spot_press', 'spot_packtable', 'spot_stash',
-           'spot_lab_rack_1', 'spot_lab_rack_2', 'lab.door', 'lab.wing', 'lab.backdoor', 'lab.yard', 'spot_lab_idle'] + [n for n, *_ in SPOTS] + [n for n, *_ in NAV] + [n for n, *_ in LIGHTS]
+           'spot_lab_rack_1', 'spot_lab_rack_2', 'lab.door', 'lab.wing', 'lab.backdoor', 'lab.yard', 'spot_lab_idle', 'spot_lab_switch_h', 'spot_lab_switch_g'] + [n for n, *_ in SPOTS] + [n for n, *_ in NAV] + [n for n, *_ in LIGHTS]
     bad += [f'fehlt {n}' for n in req if n not in names]
     bad += [b for b in check_cols([lab])]
     FP = footprints()

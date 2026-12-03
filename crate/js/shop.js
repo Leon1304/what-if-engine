@@ -210,13 +210,15 @@ export class Shop {
   queueSpot(i) { const W = this.app.world.spots; return (i === 0 ? W.spot_shop_window : W['spot_shop_queue_' + i] || W.spot_shop_window).p; }
   spawn(want = null) {
     const app = this.app, eco = app.eco, W = app.world.spots;
-    if (this.customers.filter(c => c.st !== 'leave').length > QMAX) return null;
+    if (!want?.force && this.customers.filter(c => c.st !== 'leave').length > QMAX) return null;   // force: Sonderkunde (events.js) kommt immer
     const roll = want ? { id: ++this.n, want, qty: 1, patience: 60, sens: 1, maxF: 1.5, ...(typeof want === 'object' ? want : {}) } : eco.rollCustomer?.({ stockKinds: this.stockKinds() });
     if (!roll) return null;
     if (typeof roll.want !== 'string') roll.want = roll.want?.want || 'a:a9';
-    const role = 'cust_' + (this.n++ % 6), w = makePerson(app, role, 1.9 + Math.random() * .5);
+    const role = roll.role || 'cust_' + (this.n++ % 6), w = makePerson(app, role, 1.9 + Math.random() * .5);   // roll.role: Sonderfigur (events.js, people.LOOKS)
     const c = { w, ...roll, got: 0, st: 'arrive', pat: roll.patience, pat0: roll.patience, slot: -1, mood: '' };
-    placePerson(app, w, W.spot_shop_spawn.p, 0); this.customers.push(c); this._requeue();
+    placePerson(app, w, W.spot_shop_spawn.p, 0);
+    if (roll.front) this.customers.unshift(c); else this.customers.push(c);   // front: drängelt sich vor (VIP, Rivalen – events.js)
+    this._requeue();
     app.events?.('customer', { want: c.want, qty: c.qty });
     return c;
   }
@@ -245,6 +247,7 @@ export class Shop {
   _leave(c, mood) {
     if (c.st === 'leave') return;
     c.st = 'leave'; c.mood = mood; c.slot = -1;
+    c.onLeave?.(c, mood);   // Sonderkunde (events.js): Ereignis erfährt, dass er geht
     if (mood === 'angry') { this.app.eco.shopMissed?.(); c.w.act = { kind: 'wave', t: 0, dur: 1 }; }
     walk(c.w, this.path(c.w.pos.clone(), this.app.world.spots.spot_shop_spawn.p.clone()));
     this._requeue();
@@ -287,7 +290,7 @@ export class Shop {
     if (K.job?.restock) { this._restockStep(dt); stepPerson(app, w, dt); bubble(w, null); return; }
     if (!K.job && active) {
       const c = this.front();
-      if (c && c.got < c.qty) {
+      if (c && c.got < c.qty && !c.noClerk) {   // noClerk: Sonderkunde (events.js) bedient nur der Spieler
         const its = []; for (const s of this.slots()) for (const it of app.zones.itemsIn(s)) if (it.key === c.want && !it.mods.length && its.length < c.qty - c.got && !this._busy(it)) its.push({ it, s });
         if (its.length) { K.job = { c, its, phase: 'fetch' }; walk(w, [its[0].s.p.clone().addScaledVector(its[0].s.front, .7)]); }
       }
@@ -404,14 +407,14 @@ export class Shop {
       if (c.st !== 'leave') {
         if (w.arrived && c.slot === 0 && c.st !== 'window') { c.st = 'window'; this._camBell(c); }
         else if (w.arrived && c.slot > 0) c.st = 'queue';
-        if (c.st === 'window' || c.st === 'queue') { c.pat -= dt * (c.st === 'queue' ? .6 : 1); face(w, c.st === 'window' ? W.spot_shop_counter.p : this.queueSpot(c.slot - 1), dt); }
+        if (c.st === 'window' || c.st === 'queue') { if (!c.noPat) c.pat -= dt * (c.st === 'queue' ? .6 : 1); face(w, c.st === 'window' ? W.spot_shop_counter.p : this.queueSpot(c.slot - 1), dt); }   // noPat: Geduld führt events.js
         if (c.pat <= 0) { this._leave(c, 'angry'); app.ui?.toast(app.t('shop.toast.left'), 'bad'); }
       } else if (w.arrived) { this._drop(c); continue; }
       // vordere Person in der Schlange nicht überholen
       stepPerson(app, w, dt, me => this.customers.some(o => o !== c && o.st !== 'leave' && c.st !== 'leave' && o.slot >= 0 && o.slot < c.slot && o.w.pos.distanceTo(me.pos) < .9 && _v.set(o.w.pos.x - me.pos.x, 0, o.w.pos.z - me.pos.z).dot(new THREE.Vector3(Math.sin(me.heading), 0, Math.cos(me.heading))) > 0));
       if (w.act?.kind === 'wave' && (w.act.t += dt) > w.act.dur) w.act = null;
       const ic = app.icons?.canvas(c.want);
-      bubble(w, c.st === 'leave' ? (c.mood === 'angry' ? { text: '✗', mood: 'angry' } : { text: '✓' }) : { icon: ic, iconKey: c.want, text: (c.qty - c.got) + '×', bar: c.pat / c.pat0 });
+      bubble(w, c.bub ? c.bub(c) : c.st === 'leave' ? (c.mood === 'angry' ? { text: '✗', mood: 'angry' } : { text: '✓' }) : { icon: ic, iconKey: c.want, text: (c.qty - c.got) + '×', bar: c.pat / c.pat0 });   // c.bub: eigene Blase (events.js)
     }
     this._clerkStep(dt);
   }
@@ -426,7 +429,7 @@ export class Shop {
     const eco = this.app.eco;
     return { open: !!eco?.has('shop'), rate: eco?.customerRate?.({ stockKinds: this.stockKinds() }) ?? 0, stock: this.stockKinds().map(k => ({ key: k, n: this.stockItems().filter(it => kindId(it.key, it.mods) === k).length })),
       slots: this.slots().map(s => ({ id: s.id, label: s.label, n: this.app.zones.itemsIn(s).length })), clerk: !!this.clerk,
-      customers: this.customers.map(c => ({ id: c.id, want: c.want, qty: c.qty, got: c.got, st: c.st, patience: +(c.pat / c.pat0).toFixed(2), mood: c.mood })) };
+      customers: this.customers.map(c => ({ id: c.id, want: c.want, qty: c.qty, got: c.got, st: c.st, patience: +(c.pat / c.pat0).toFixed(2), mood: c.mood, ev: c.ev || null })) };   // ev: Sonderkunde (events.js)
   }
   // Ware, die der Verkäufer gerade trägt, als freie Ware an ihrem alten Platz speichern
   saveItems(list) { return list.map(s => s.s === 'clerk' ? { ...s, s: 'free', ref: null } : s); }

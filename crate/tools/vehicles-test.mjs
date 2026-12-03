@@ -64,7 +64,8 @@ await E(() => {
 await E(() => { __cc.__free = false; const V = __cc.vehicles.V.cart; __behind('cart', V.pos.x, V.pos.z, V.yaw); __cc.vehicles.grab(V); }); await W(200);
 ok(await E(() => __cc.vehicles.push?.kind === 'cart' && __cc.player.slow < 1), 'Sackkarre gegriffen (langsamer)');
 const c0 = await vp('cart');
-await E(() => __walk([[-3, -2.6], [4, -1.2], [8.6, 3.0], [9.9, 3.0]], 20000));
+// Hallen-Umbau Vorschlag A: Parkplatz an den Füllplätzen → Quergang Mitte (Hallen-y 0,6) nach Osten, dann über die Verladezone zum Tor 1
+await E(() => __walk([[-5.0, -0.8], [4.0, -0.8], [7.6, -0.8]], 20000));
 const c1 = await vp('cart');
 ok(Math.hypot(c1[0] - c0[0], c1[2] - c0[2]) > 10 && __cc_check_push(await E(() => !!__cc.vehicles.push)), `Karre geschoben: ${c0.map(v => v.toFixed(1)).slice(0, 3)} → ${c1.map(v => v.toFixed(1)).slice(0, 3)}`);
 const cartR = await E(async () => {
@@ -82,7 +83,7 @@ ok(cartR.n === 2, 'Karre beladen: ' + cartR.res.join(', '));
 await near('cart', 1.8, 1.7, 2.4, .8); await shot('04-cart-loaded'); await E(() => { __cc.__free = false; });
 await E(() => { __cc.player.pitch = -.25; }); await W(300); await shot('05-cart-pov', true);
 // zum Lkw 1 (Tor z = 6)
-await E(() => __walk([[11.4, 5.4], [13.5, 6.0], [15.6, 6.0]], 12000));
+await E(() => __walk([[8.9, 1.0], [9.2, 3.2], [10.4, 4.7], [11.4, 5.6], [13.5, 6.0], [15.6, 6.0]], 20000));
 const atTruck = await E(() => { const V = __cc.vehicles.V.cart, T = __cc.stations.trucks[0]; return { x: V.pos.x, push: !!__cc.vehicles.push, d: V.pos.distanceTo(T.obj.position) }; });
 ok(atTruck.push && atTruck.x > 14.5, `Karre am Lkw (x ${atTruck.x.toFixed(2)}, Abstand ${atTruck.d.toFixed(1)} m)`);
 const unl = await E(async () => {
@@ -102,7 +103,7 @@ const jk = await E(async () => {
   const A = __cc, VH = A.vehicles, V3 = A.camera.position.constructor;
   // oberste Palette vom Stapel nehmen (E) → frei auf den Boden
   const top = VH.pallets.reduce((a, b) => (b.obj.position.y > a.obj.position.y ? b : a));
-  A.player.spawn(new V3(3.2, 0, 6.4), Math.PI / 2); await __sleep(100);
+  A.player.spawn(new V3(8.0, 0, -2.6), Math.PI / 2); await __sleep(100);   // freie Fläche vor der Bereitstellung (Vorschlag A): Palette landet westlich, Hubwagen kommt von Osten, Stapler später von Westen
   const can = VH.canUnstack(top), un = VH.unstack(top); await __sleep(900);
   const P = top, pc = P.obj.position.clone();
   // Ware auf die Palette

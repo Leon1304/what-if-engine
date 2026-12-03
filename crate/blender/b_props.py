@@ -178,7 +178,7 @@ def colx(parent, x0, x1, y0, y1, z0, z1): return col(parent, x1 - x0, y1 - y0, z
 # ================================================================ p_rack
 def build_rack():
     r = root('p_rack', kind='rack'); k = Kit('rack')
-    UX = [-1.515, -0.505, 0.505, 1.515]; UY = [-0.39, 0.39]; LV = [0.12, 0.88, 1.64]; FX = [-1.01, 0.0, 1.01]
+    UX = [-1.515, 0.0, 1.515]; UY = [-0.39, 0.39]; LV = [0.12, 0.88, 1.64]; FX = [-.7575, .7575]   # Leon 02.12.2026: 2 breite Fächer je Ebene (Gewehre bis 1,1 m passen)
     for x in UX:
         for y in UY:
             k(B(.07, .07, 2.4, x, y, 0), 'steel_blue', bev=(.008, 2))
@@ -194,25 +194,37 @@ def build_rack():
         for i in range(len(zs) - 1):
             y0, y1 = (-.355, .355) if i % 2 == 0 else (.355, -.355)
             k(bar((x, y0, zs[i]), (x, y1, zs[i + 1]), .03, .022, nh=(1, 0, 0)), 'steel_blue')
+    BW = 1.44                                                       # lichte Fachbreite zwischen den Pfosten (1,515 − 2 × 0,035)
     for L in LV:
         for f, bx in enumerate(FX):
             for y in UY:
-                k(B(.94, .05, .11, bx, y, L - .11), 'prop_orange', bev=(.01, 1))
+                k(B(BW, .05, .11, bx, y, L - .11), 'prop_orange', bev=(.01, 1))
                 for sx in (-1, 1):
-                    cx = bx + sx * (.47 - .008)
+                    cx = bx + sx * (BW / 2 - .008)
                     k(B(.016, .062, .15 if L > .2 else .12, cx, y, max(L - .13, 0)), 'steel_grey')
                     if y < 0: k(CY(.007, .008, (cx, y - .035, L - .07), 'Y', seg=6), 'steel_grey')
-            pw = (.94 - .008) / 3
-            for i in range(3):
-                k(B(pw - .004, .73, .025, bx - .94 / 2 + .004 + pw * (i + .5), 0, L - .025), 'wood' if (i + f) % 2 else 'prop_wood2', bev=(.004, 1))
-            for dx in (-.3, .3): k(B(.03, .73, .03, bx + dx, 0, L - .055), 'steel_grey')
+            pw = (BW - .008) / 4
+            for i in range(4):
+                k(B(pw - .004, .73, .025, bx - BW / 2 + .004 + pw * (i + .5), 0, L - .025), 'wood' if (i + f) % 2 else 'prop_wood2', bev=(.004, 1))
+            for dx in (-.48, 0, .48): k(B(.03, .73, .03, bx + dx, 0, L - .055), 'steel_grey')
             # Fach-Etikett mit Strichcode
-            k(B(.15, .004, .055, bx - .3, -.39 - .027, L - .088), 'paper', bev=(.002, 1))
-            k(dots_y([(bx - .35 + i * .012, L - .06) for i in range(9) if i % 3 != 1], -.39 - .0295, .003, .014), 'frame_dark')
-            k(B(.03, .004, .03, bx - .25, -.39 - .028, L - .076), 'sign_y')
-            # Rückwand-Strebe (Absturzsicherung hinten)
-            k(B(.94, .03, .04, bx, .39, L + .28), 'steel_blue', bev=(.004, 1))
-            mark(f'slot_{LV.index(L)}_{f}', (bx, 0, L), r, w=1.0, d=0.75, h=0.62)
+            k(B(.15, .004, .055, bx - .5, -.39 - .027, L - .088), 'paper', bev=(.002, 1))
+            k(dots_y([(bx - .55 + i * .012, L - .06) for i in range(9) if i % 3 != 1], -.39 - .0295, .003, .014), 'frame_dark')
+            k(B(.03, .004, .03, bx - .45, -.39 - .028, L - .076), 'sign_y')
+            # Rückwand-Strebe (Absturzsicherung hinten) und seitliche Fachgitter (Ware bleibt im Fach)
+            k(B(BW, .03, .04, bx, .39, L + .28), 'steel_blue', bev=(.004, 1))
+            for sx in (-1, 1):
+                gx = bx + sx * (BW / 2 - .012)
+                for zz in (L + .12, L + .26): k(B(.012, .7, .012, gx, 0, zz), 'steel_grey', bev=(.003, 1))
+                for yy in (-.3, 0, .3): k(B(.008, .008, .3, gx, yy, L), 'steel_grey')
+            # Fach-Beleuchtung: LED-Profil unter dem nächsten Boden (oben: an einer Quertraverse), Licht-Marke darunter
+            zt = (LV[LV.index(L) + 1] - .11 - .006) if L != LV[-1] else 2.28
+            if L == LV[-1]: k(B(BW, .04, .04, bx, -.34, 2.3), 'steel_blue', bev=(.004, 1))
+            k(B(BW - .14, .036, .02, bx, -.32, zt - .02), 'steel_grey', bev=(.004, 1))
+            k(B(BW - .16, .022, .004, bx, -.32, zt - .024), 'light_warm')
+            for sx in (-1, 1): k(B(.02, .04, .03, bx + sx * (BW / 2 - .08), -.32, zt - .025), 'frame_dark', bev=(.003, 1))
+            mark(f'light_slot_{LV.index(L)}_{f}', (bx, -.18, zt - .06), r, color='#ffe3bd', power=1)
+            mark(f'slot_{LV.index(L)}_{f}', (bx, 0, L), r, w=1.40, d=0.72, h=0.62)
     # Traglast-Schild am linken Rahmen
     k(B(.006, .32, .26, -1.553, 0, 1.25), 'sign_y', bev=(.003, 1))
     k(B(.008, .3, .03, -1.553, 0, 1.47), 'hazard_k')
@@ -222,6 +234,9 @@ def build_rack():
     for L in LV: col(r, 3.1, .85, .11, (0, 0, L - .055))
     for x in UX: col(r, .07, .85, 2.4, (x, 0, 1.2))
     for L in LV: col(r, 3.1, .04, .05, (0, .39, L + .30))
+    for L in LV:                                                      # seitliche Fachgitter
+        for bx in FX:
+            for sx in (-1, 1): col(r, .02, .72, .3, (bx + sx * (1.44 / 2 - .012), 0, L + .15))
     return r
 
 # ================================================================ p_bench
@@ -1179,7 +1194,7 @@ BUILD = [build_rack, build_bench, build_pack, build_desk, build_safe, build_chut
 roots = [b() for b in BUILD]
 
 REQ = {
-    'p_rack': [f'slot_{a}_{b}' for a in range(3) for b in range(3)],
+    'p_rack': [f'slot_{a}_{b}' for a in range(3) for b in range(2)],
     'p_bench': ['m_tray', 'm_vise', 'm_out'], 'p_pack': ['m_case'], 'p_desk': ['p_desk.screen', 'm_screen'],
     'p_safe': ['p_safe.door', 'm_shelf_0', 'm_shelf_1', 'm_shelf_2', 'p_safe.door.col_0'],
     'p_chute': ['p_chute.flap', 'm_drop', 'p_chute.flap.col_0'], 'p_chute_panel': ['p_chute_panel.lever', 'p_chute_panel.lamp', 'm_lever', 'm_lamp', 'm_stand'],

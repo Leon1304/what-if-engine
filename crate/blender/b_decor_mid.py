@@ -651,5 +651,28 @@ def build_neon_in():
     tb = neon_bm('$', .13, .1, 'din', .007); move(tb, (-.62, -.05, zc)); k(P(tb), 'decor_neon_g')
     done(k, 'neon_cash', False, ground=False)
 
+def moved(fn, dx, dy, rz=0.0, pivot=(0.0, 0.0)):
+    """Hallen-Umbau Vorschlag A (02.12.2026): eine Insel unverändert bauen und dann um pivot drehen (rz) und verschieben (dx, dy).
+    Gruppen-Meshes liegen in Weltkoordinaten (Ursprung 0) und werden nachträglich bewegt; Kollision + Prüfquader entstehen gleich an der
+    neuen Stelle (colr/colw werden während des Baus umgelenkt, damit gedrehte Quader nicht als aufgeblähte Hüllen landen)."""
+    g = globals(); colr0, colw0 = g['colr'], g['colw']
+    T = Matrix.Translation((dx + pivot[0], dy + pivot[1], 0)) @ Matrix.Rotation(rz, 4, 'Z') @ Matrix.Translation((-pivot[0], -pivot[1], 0))
+    def colr_t(cx, cy, sx, sy, z0, z1, r=0.0, name=''):
+        c = T @ Vector((cx, cy, 0)); colr0(c.x, c.y, sx, sy, z0, z1, r + rz, name)
+    def colw_t(x0, x1, y0, y1, z0, z1, name=''): colr_t((x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0, z0, z1, 0.0, name)
+    ch0 = set(ROOT.children)
+    g['colr'], g['colw'] = colr_t, colw_t
+    try: fn()
+    finally: g['colr'], g['colw'] = colr0, colw0
+    for o in [o for o in ROOT.children if o not in ch0]:
+        if o.get('col'): continue                                            # schon an der neuen Stelle
+        if o.type == 'MESH' and o.location.length < 1e-6: o.data.transform(T)
+        else: o.matrix_world = T @ o.matrix_world
+
 def build_mid():
-    build_island_a(); build_island_b(); build_island_d(); build_neon_out(); build_neon_in()
+    # Vorschlag A: Insel A (Umschlagplatz) und B (Auto unter Plane) lagen auf den neuen Fußwegen der Halle 1 → Nutz-Insel in Halle 2
+    # (x −33,6…−22,4, y −4,4…2,8, zwischen Hochregal-Gasse und Fußweg zum Labor); Insel D (Werkstattkran) aus der Bereitstellung nach Süden.
+    moved(build_island_a, -29.25, .75)
+    moved(build_island_b, -31.4, -.88, rz=1.117, pivot=(4.0, -2.02))
+    moved(build_island_d, -2.5, -4.3)
+    build_neon_out(); build_neon_in()

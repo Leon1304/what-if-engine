@@ -6,6 +6,7 @@
 #   Labor 2.0: p_extractor (Kessel, Glassäule, Kühler, Kolben; Teil gauge_needle; m_in, m_out, m_steam, m_gauge) · p_shroom (Drahtregal in
 #                Folien-Gewächshaus, 6 Substratblöcke; Teile plant_0..5 mit stage_0..3 = Pilz-Büschel; m_in, m_out, m_water, m_harvest)
 #                p_mixer (Rührkessel, Teil paddle Achse z; m_in, m_out) · Helfer p_sprinkler, p_vacuum, p_analyzer, p_climate (Wandgerät)
+#                p_labswitch (Türschalter der Geheimtür, Wandgerät: Teile lever (Achse x, open), lamp_r, lamp_g; m_lever, m_front)
 #   labgoods.glb Wurzeln lab_<id> für alle Waren aus LABOR.md Abschnitt 1 (Zutaten, Zwischenprodukte, Ware; Prime mit Gold-Etikett)
 # Inhaltsregel: alles erfunden und abstrakt (Fantasienamen, Fantasie-Pflanze mit runden Dreierblättern, keine echten Stoffe/Verfahren).
 # Vorgaben: crate/ASSETS.md (Look, Achsen, props.glb, Physik). Bedienseite −y, Ursprung Mitte unten, col-Quader als Kinder (Prop col = 1).
@@ -1148,6 +1149,130 @@ def build_climate():
     colx(r, -W, W, -D, D, 0, H)
     return r
 
+# ---------------------------------------------------------------- Türschalter der Geheimtür (Leon 02.12.2026)
+PAL.update({
+    'lab_sw_box':   ('#b3b7ad', .55, .15),   # Schaltkasten, pulverbeschichtet lichtgrau
+    'lab_sw_lid':   ('#c3c6bc', .5, .15),
+    'lab_led_r0':   ('#4c1813', .18, 0),     # Leuchtmelder aus (dunkles Glas)
+    'lab_led_g0':   ('#123b1d', .18, 0),
+    'lab_chrome':   ('#dfe3e6', .14, 1.0),
+    'lab_scratch':  ('#d3d6d2', .3, .8),     # Kratzer: blankes Metall
+})
+
+def build_labswitch():
+    """Türschalter (Wandgerät, Ursprung Mitte unten AN DER WAND, Bedienseite −y): Montageplatte mit Warnstreifen und Senkschrauben,
+    Schaltkasten (Deckel mit Dichtfuge, Scharniere, Deckelschrauben, Überfalle mit Vorhängeschloss), Schild, großer Kipphebel
+    (Teil lever, Achse x, Ruhelage unten = zu, open = Winkel bis oben), Leuchtmelder rot/grün (Glas aus; Teile lamp_r/lamp_g = leuchtende
+    Gläser, das Spiel blendet sie ein), Kabelrohr mit Schellen in eine Abzweigdose und zurück in die Wand, Kabelverschraubung unten,
+    Kratzer, Warnaufkleber mit abgelöster Ecke. Marken m_lever (Drehpunkt), m_front (vor dem Hebel, Blickziel)."""
+    r = root('p_labswitch', kind='labswitch'); k = Kit('lsw')
+    PW, PH, PT = .13, .42, .008                                            # Montageplatte: halbe Breite, Höhe, Stärke
+    BW, BY, Z0, Z1 = .088, -.084, .085, .325                               # Kasten: halbe Breite, Vorderkante, unten, oben
+    LY = BY - .007                                                         # Deckel-Vorderfläche
+    mp = BX(-PW, PW, -PT, 0, 0, PH); k(mp, 'steel_grey', bev=(.004, 1))
+    # Warnstreifen unten
+    k(BX(-PW + .008, PW - .008, -PT - .0006, -PT, .012, .05), 'hazard_y')
+    for i in range(6):
+        x = -PW + .012 + i * .04
+        k(plate([(0, 0), (.016, 0), (.034, .036), (.018, .036)], (x, -PT - .0012, .013), (1, 0, 0), (0, 0, 1), (0, -1, 0), 0), 'hazard_k')
+    # Senkschrauben der Platte (mit Schlitz)
+    for x, z in ((-PW + .018, .07), (PW - .018, .07), (-PW + .018, PH - .02), (PW - .018, PH - .02)):
+        k(CY(.008, .004, (x, -PT - .001, z), 'Y', seg=10), 'lab_steel_d')
+        k(B(.011, .0012, .0018, x, -PT - .0032, z - .0009), 'lab_ink')
+    # Kasten + Dichtfuge + Deckel (vertiefte Mittelfläche)
+    k(BX(-BW, BW, BY, -PT, Z0, Z1), 'lab_sw_box', bev=(.012, 2))
+    k(BX(-BW + .004, BW - .004, BY - .0015, BY + .002, Z0 + .004, Z1 - .004), 'lab_ink')
+    lid = BX(-BW + .002, BW - .002, LY, BY - .0012, Z0 + .002, Z1 - .002); recess(lid, (0, -1, 0), .012, .002); k(lid, 'lab_sw_lid', bev=(.004, 1))
+    for x, z in ((-BW + .013, Z0 + .013), (BW - .013, Z0 + .013), (-BW + .013, Z1 - .013), (BW - .013, Z1 - .013)):   # Deckelschrauben
+        k(CY(.0055, .004, (x, LY - .0015, z), 'Y', seg=8), 'lab_chrome')
+        k(B(.0075, .001, .0014, x, LY - .0036, z - .0007), 'lab_ink')
+    for z in (Z0 + .04, Z1 - .04):                                          # Scharniere links
+        k(CY(.0065, .045, (-BW - .002, LY + .002, z), seg=8), 'lab_sw_box')
+        k(CY(.0025, .052, (-BW - .002, LY + .002, z), seg=6), 'lab_chrome')
+    # Überfalle + Vorhängeschloss rechts
+    k(BX(BW - .004, BW + .012, LY - .003, LY + .01, .19, .225), 'lab_chrome', bev=(.002, 1))
+    k(BX(BW + .004, BW + .01, LY - .012, LY - .003, .2, .215), 'lab_chrome')
+    k(B(.024, .012, .028, BW + .007, LY - .02, .158), 'brass', bev=(.003, 1))
+    k(torus(.0085, .0022, at=(BW + .007, LY - .02, .19), seg=10, seg2=4, axis='Y'), 'lab_chrome')
+    k(CY(.003, .002, (BW + .007, LY - .0265, .168), 'Y', seg=6), 'lab_ink')
+    # Schild oben
+    k(BX(-.062, .062, LY - .0016, LY, .284, .312), 'lab_ink', bev=(.001, 1))
+    k(move(text_bm('DOOR CONTROL', height=.013, width=.11, font='din'), (0, LY - .0021, .298)), 'paint_w')
+    # Leuchtmelder: Fassung, Chromring, Glas aus (das leuchtende Glas ist je ein Teil)
+    LZ, LX = .255, .042
+    for sx, m_ in ((-1, 'lab_led_r0'), (1, 'lab_led_g0')):
+        x = sx * LX
+        k(CY(.016, .006, (x, LY - .003, LZ), 'Y', seg=14), 'lab_cast', bev=(.002, 1))
+        k(torus(.0145, .0028, at=(x, LY - .0065, LZ), seg=14, seg2=4, axis='Y'), 'lab_chrome')
+        gl = dome(.012, seg=12, rings=4, h=.008); R(gl, PI / 2, 'X'); k(move(gl, (x, LY - .006, LZ)), m_)
+        t = text_bm('CLOSED' if sx < 0 else 'OPEN', height=.0075, width=.04, font='din'); k(move(t, (x, LY - .0011, LZ - .025)), 'lab_ink')
+    # Hebel-Schild (gelb) mit Pfeilen
+    HZ = .165
+    k(BX(-.045, .045, LY - .0018, LY - .0004, HZ - .068, HZ + .052), 'hazard_y', bev=(.001, 1))
+    k(move(text_bm('OPEN', height=.011, width=.05, font='impact'), (0, LY - .0022, HZ + .038)), 'lab_ink')
+    k(move(text_bm('CLOSE', height=.011, width=.05, font='impact'), (0, LY - .0022, HZ - .055)), 'lab_ink')
+    for sz in (1, -1):
+        zz = HZ + sz * .022
+        k(plate([(-.008, 0), (.008, 0), (0, .009 * sz)], (-.032, LY - .0022, zz), (1, 0, 0), (0, 0, 1), (0, -1, 0), 0), 'lab_ink')
+        k(plate([(-.008, 0), (.008, 0), (0, .009 * sz)], (.032, LY - .0022, zz), (1, 0, 0), (0, 0, 1), (0, -1, 0), 0), 'lab_ink')
+    # Lagerbock des Hebels (fest)
+    k(CY(.022, .012, (0, LY - .008, HZ), 'Y', seg=16), 'lab_cast', bev=(.002, 1))
+    for sx in (-1, 1): k(BX(sx * .016 - .005, sx * .016 + .005, LY - .03, LY - .012, HZ - .014, HZ + .014), 'lab_cast', bev=(.002, 1))
+    # Griffspuren/Kratzer rund um den Hebel und am Deckel
+    rnd = random.Random(41)
+    for i in range(9):
+        cx_, cz_ = rnd.uniform(-.06, .06), rnd.uniform(Z0 + .02, Z1 - .06)
+        if abs(cx_) < .05 and HZ - .07 < cz_ < HZ + .06: continue
+        L = rnd.uniform(.008, .022); a = rnd.uniform(0, PI)
+        k(plate([(-L / 2, -.0006), (L / 2, -.0006), (L / 2, .0006), (-L / 2, .0006)], (cx_, LY - .0005, cz_), (math.cos(a), 0, math.sin(a)), (-math.sin(a), 0, math.cos(a)), (0, -1, 0), 0), 'lab_scratch')
+    for i in range(5):
+        a = rnd.uniform(0, 2 * PI); rr = rnd.uniform(.03, .042); L = rnd.uniform(.006, .014)
+        cx_, cz_ = math.cos(a) * rr, HZ + math.sin(a) * rr
+        k(plate([(-L / 2, -.0005), (L / 2, -.0005), (L / 2, .0005), (-L / 2, .0005)], (cx_, LY - .0024, cz_), (-math.sin(a), 0, math.cos(a)), (math.cos(a), 0, math.sin(a)), (0, -1, 0), 0), 'lab_scratch')
+    # Warnaufkleber unten links (Ecke löst sich)
+    SC = Vector((-.058, 0, Z0 + .024)); s_ = .028
+    k(plate([(-s_ / 2, -s_ * .38), (s_ / 2, -s_ * .38), (0, s_ * .5)], (SC.x, LY - .0019, SC.z), (1, 0, 0), (0, 0, 1), (0, -1, 0), 0), 'lab_ink')
+    k(plate([(-s_ * .4, -s_ * .3), (s_ * .4, -s_ * .3), (0, s_ * .4)], (SC.x, LY - .0023, SC.z), (1, 0, 0), (0, 0, 1), (0, -1, 0), 0), 'hazard_y')
+    k(move(text_bm('!', height=.011, font='impact'), (SC.x, LY - .0027, SC.z - .001)), 'lab_ink')
+    k(plate([(0, 0), (.007, 0), (0, .007)], (SC.x + s_ * .5 - .007, LY - .0035, SC.z - s_ * .38), (1, 0, 0), (-.3, -.7, .65), (0, -1, -.4), 0), 'paper')
+    # Kabelverschraubung unten + Kabel zurück in die Wand
+    for x in (-.04, .04):
+        k(CY(.009, .012, (x, (BY - PT) / 2, Z0 - .006), seg=8), 'lab_ink')
+        k(CY(.0065, .006, (x, (BY - PT) / 2, Z0 - .015), seg=8), 'rubber')
+    k(tube([Vector((-.04, (BY - PT) / 2, Z0 - .017)), Vector((-.04, (BY - PT) / 2, .06)), Vector((-.05, -.02, .035)), Vector((-.05, .006, .03))], .0045, 6), 'rubber')
+    # Kabelrohr nach oben mit Schellen → Abzweigdose → Bogen zurück in die Wand
+    CX, CYy, JZ = .045, -.03, .56
+    k(CY(.011, JZ - Z1, (CX, CYy, (Z1 + JZ) / 2), seg=10), 'steel_grey')
+    for z in (Z1 + .07, Z1 + .17):
+        k(BX(CX - .016, CX + .016, CYy - .014, -PT, z - .007, z + .007), 'lab_steel_d', bev=(.002, 1))
+        for sx in (-1, 1): k(CY(.004, .003, (CX + sx * .022, -PT - .0015, z), 'Y', seg=6), 'lab_chrome')
+        k(BX(CX - .026, CX + .026, -PT - .0008, -PT, z - .006, z + .006), 'lab_steel_d')
+    k(BX(CX - .042, CX + .042, -.062, -PT, JZ, JZ + .085), 'lab_sw_box', bev=(.006, 2))
+    jl = BX(CX - .038, CX + .038, -.066, -.062, JZ + .004, JZ + .081); k(jl, 'lab_sw_lid', bev=(.002, 1))
+    for sx in (-1, 1):
+        for zz in (JZ + .012, JZ + .073): k(CY(.004, .003, (CX + sx * .03, -.0675, zz), 'Y', seg=6), 'lab_chrome')
+    k(tube([Vector((CX, -.035, JZ + .085)), Vector((CX, -.035, JZ + .12)), Vector((CX, -.02, JZ + .14)), Vector((CX, .006, JZ + .145))], .011, 8), 'steel_grey')
+    k(CY(.016, .008, (CX, -PT - .002, JZ + .145), 'Y', seg=10), 'lab_steel_d')                          # Wandrosette
+    k.done('p_labswitch.body', r)
+    # Kipphebel (Teil lever): Achse x durch den Lagerbock, gebaut in Ruhelage unten (zu); open = Winkel bis ganz oben
+    PV = Vector((0, LY - .021, HZ)); lv = Kit('lsw_lever'); DOWN = .55
+    lv(CY(.0085, .042, PV, 'X', seg=10), 'lab_chrome')
+    lv(CY(.012, .02, PV, 'X', seg=12), 'lab_cast', bev=(.002, 1))
+    arm = rod(PV, PV + Vector((0, -.085, 0)), .0065, 8); R(arm, DOWN, 'X', cent=PV); lv(arm, 'lab_chrome')
+    kn = CY(.0145, .042, PV + Vector((0, -.1, 0)), 'Y', seg=12); R(kn, DOWN, 'X', cent=PV); lv(kn, 'lab_zone_r', bev=(.004, 1))
+    kc = CY(.011, .004, PV + Vector((0, -.122, 0)), 'Y', seg=12); R(kc, DOWN, 'X', cent=PV); lv(kc, 'lab_ink')
+    lv.done('p_labswitch.lever', r, pivot=tuple(PV), part='lever', axis='x', open=-2 * DOWN)
+    # Leuchtende Gläser (Teile lamp_r / lamp_g)
+    for sx, nm, m_ in ((-1, 'lamp_r', 'lab_led_r'), (1, 'lamp_g', 'lab_led_g')):
+        lk = Kit('lsw_' + nm); gl = dome(.0128, seg=12, rings=4, h=.0088); R(gl, PI / 2, 'X'); lk(move(gl, (sx * LX, LY - .0058, LZ)), m_)
+        lk.done('p_labswitch.' + nm, r, pivot=(sx * LX, LY - .006, LZ), part=nm)
+    mark('m_lever', tuple(PV), r)
+    mark('m_front', (0, -.32, HZ), r)
+    # Kollision: Platte + Kasten, Hebel-Bereich, Kabelrohr/Dose
+    colx(r, -PW, PW, BY - .01, 0, 0, PH); colx(r, -.03, .03, LY - .135, BY - .01, HZ - .09, HZ + .09)
+    colx(r, CX - .045, CX + .045, -.07, 0, PH, JZ + .16)
+    return r
+
 # ================================================================ labgoods
 GOODS = {}
 def good(gid, key, name):
@@ -1567,14 +1692,15 @@ if True:
     allbad = []
     if ONLY in (None, 'kit'):
         kit = [build_growbox(), build_dryrack(), build_reactor(), build_press(), build_packtable(), build_stash(),
-               build_extractor(), build_shroom(), build_mixer(), build_sprinkler(), build_vacuum(), build_analyzer(), build_climate()]
+               build_extractor(), build_shroom(), build_mixer(), build_sprinkler(), build_vacuum(), build_analyzer(), build_climate(), build_labswitch()]
         bpy.context.view_layer.update()
         REQ = {'p_growbox': ['m_harvest'] + [f'p_growbox.plant_{i}' for i in range(4)] + [f'p_growbox.plant_{i}.stage_{s}' for i in range(4) for s in range(4)],
                'p_dryrack': ['m_in', 'm_out'], 'p_reactor': ['m_in', 'm_out', 'm_gauge', 'p_reactor.lid', 'p_reactor.gauge_needle', 'p_reactor.valve'],
                'p_press': ['m_in', 'm_out', 'p_press.ram', 'p_press.lever'], 'p_packtable': ['m_in', 'm_out', 'm_scale'], 'p_stash': ['m_inside', 'p_stash.hatch'],
                'p_extractor': ['m_in', 'm_out', 'm_steam', 'm_gauge', 'p_extractor.gauge_needle'], 'p_mixer': ['m_in', 'm_out', 'p_mixer.paddle'],
-               'p_shroom': ['m_in', 'm_out', 'm_harvest'] + [f'p_shroom.plant_{i}' for i in range(6)] + [f'p_shroom.plant_{i}.stage_{s}' for i in range(6) for s in range(4)]}
-        stat(kit); allbad += check(kit, REQ, 96000)
+               'p_shroom': ['m_in', 'm_out', 'm_harvest'] + [f'p_shroom.plant_{i}' for i in range(6)] + [f'p_shroom.plant_{i}.stage_{s}' for i in range(6) for s in range(4)],
+               'p_labswitch': ['m_lever', 'm_front', 'p_labswitch.lever', 'p_labswitch.lamp_r', 'p_labswitch.lamp_g']}
+        stat(kit); allbad += check(kit, REQ, 100000)   # + p_labswitch (≈ 4 100)
         finish(kit, lambda r: .3)
         export_lib(kit, 'labkit')
     if ONLY in (None, 'goods'):
@@ -1653,6 +1779,7 @@ if True:
             for n, xx in (('p_sprinkler', -1.5), ('p_vacuum', -.6), ('p_analyzer', .35), ('p_climate', 1.35)): byname[n].location = (xx, 0, 1.4 if n == 'p_climate' else 0)
             preview('lab-helpers', (0, -3.6, 1.6), (0, 0, .8), lens=32, res=(1400, 800))
             for n in ('p_sprinkler', 'p_vacuum', 'p_analyzer', 'p_climate'): byname[n].location = (0, 0, 0)
+            show('p_labswitch', (.32, -.75, .42), (0, -.05, .22), 'lab-switch', 40)
             hide_all(kit, [])
         if ONLY in (None, 'goods'):
             if ONLY is None: pass

@@ -32,28 +32,28 @@
    "maps": {
     "sky": {
      "file": "gi/hall_sky.jpg",
-     "scale": 0.74435,
-     "bytes": 242078
+     "scale": 0.74413,
+     "bytes": 239338
     },
     "sun": {
      "file": "gi/hall_sun.jpg",
-     "scale": 0.41389,
-     "bytes": 266869
+     "scale": 0.41224,
+     "bytes": 263214
     },
     "lamp": {
      "file": "gi/hall_lamp.jpg",
-     "scale": 0.64343,
-     "bytes": 388105
+     "scale": 0.94304,
+     "bytes": 378657
     },
     "night": {
      "file": "gi/hall_night.jpg",
-     "scale": 0.096965,
-     "bytes": 272114
+     "scale": 0.11233,
+     "bytes": 260616
     },
     "ny": {
      "file": "gi/hall_ny.png",
      "scale": 1,
-     "bytes": 12266
+     "bytes": 12625
     }
    },
    "gain": {}
@@ -63,23 +63,23 @@
    "maps": {
     "sky": {
      "file": "gi/hall2_sky.jpg",
-     "scale": 0.4894,
-     "bytes": 284767
+     "scale": 0.48499,
+     "bytes": 284496
     },
     "sun": {
      "file": "gi/hall2_sun.jpg",
-     "scale": 0.40083,
-     "bytes": 339267
+     "scale": 0.40095,
+     "bytes": 339104
     },
     "lamp": {
      "file": "gi/hall2_lamp.jpg",
-     "scale": 1.6719,
-     "bytes": 328730
+     "scale": 1.7725,
+     "bytes": 315841
     },
     "ny": {
      "file": "gi/hall2_ny.png",
      "scale": 1,
-     "bytes": 10799
+     "bytes": 12146
     }
    },
    "gain": {}
@@ -89,18 +89,18 @@
    "maps": {
     "sky": {
      "file": "gi/lab_sky.jpg",
-     "scale": 0.73299,
-     "bytes": 86415
+     "scale": 0.7329,
+     "bytes": 86416
     },
     "sun": {
      "file": "gi/lab_sun.jpg",
-     "scale": 0.38162,
-     "bytes": 88093
+     "scale": 0.38122,
+     "bytes": 88237
     },
     "lamp": {
      "file": "gi/lab_lamp.jpg",
-     "scale": 3.276,
-     "bytes": 98574
+     "scale": 3.2752,
+     "bytes": 98676
     },
     "ny": {
      "file": "gi/lab_ny.png",

@@ -57,7 +57,7 @@ export class Police {
   // beschlagnahmbar: Labor-Ware/Zwischenprodukt, frei oder an der Wand, nicht im Versteck, nicht im (geschlossenen) Labor
   contraband() {
     const app = this.app, lab = app.lab, labOpen = !!lab?.doorOpen?.();
-    return [...app.items.map.values()].filter(it => (it.state === 'free' || it.state === 'display') && drugKey(it.key)
+    return [...app.items.map.values()].filter(it => (it.state === 'free' || it.state === 'display') && (drugKey(it.key) || app.randomEvents?.isHot?.(it))   // isHot: heiße Ware vom Schwarzhändler (events.js)
       && !lab?.inStash?.(it.pose.p) && !(lab?.inLab?.(it.pose.p) && !labOpen));
   }
   // Wegpunkte: Haufen (6 m) der Funde, dazu Laden und – bei offener Tür – das Labor

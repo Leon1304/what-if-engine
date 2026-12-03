@@ -83,7 +83,7 @@ export class Items {
   remodel(it, mods) {
     const state = it.state, p = it.pose.p.clone(), q = it.pose.q.clone(), ref = it.ref;
     this._clear(it); it.K = kind(it.key, mods); it.mods = it.K.mods;
-    if (state === 'free') this.free(it, p, q); else if (state === 'mount' || state === 'display') this.fixed(it, p, q, state, ref); else it.state = state;
+    if (state === 'free') this.free(it, p, q); else if (state === 'mount' || state === 'display' || state === 'bench') this.fixed(it, p, q, state, ref); else it.state = state;
   }
   _write(it) { _m.compose(it.pose.p, it.pose.q, _s); this.setMatrix(it, _m); }
   // Pro Bild: wache Körper → Matrizen
@@ -106,7 +106,7 @@ export class Items {
   // ---------- Speichern ----------
   save() {
     return [...this.map.values()].filter(it => it.state !== 'gone').map(it => ({
-      id: it.id, key: it.key, mods: it.mods, s: it.state, ref: it.ref, ...(it.state === 'hand' && it.side ? { h: it.side } : {}),   // h: linke Hand (interact.hands)
+      id: it.id, key: it.key, mods: it.mods, s: it.state, ref: it.ref,
       p: it.pose.p.toArray().map(v => +v.toFixed(4)), q: it.pose.q.toArray().map(v => +v.toFixed(5)),
     }));
   }

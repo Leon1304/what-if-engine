@@ -43,7 +43,7 @@ if (nav) ok(nav.bad === 0 && nav.path, 'Laufwege frei, Weg Spawn → Pult: ' + J
 // ---------- Lieferung ohne Band ----------
 await E(() => { const o = __cc.eco.offers()[0]; __cc.acceptOffer(o.id); __cc.order({ 'k:kestrel': 2, 'w:vexp9': 2, 'a:a9': 3, 'm:reddot': 2 }); });
 await E(() => { for (let i = 0; i < 240; i++) __cc.eco.update(.05).forEach(ev => ev.type === 'delivery' && __cc.stations.queueDelivery(ev.order)); });
-const N9 = await E(async () => 2 * (await import('./js/data.js')).partsOf('kestrel').length + 7);   // Bausätze kommen als Einzelteile
+const N9 = 9;   // seit 02.12.2026 kommt ein Bausatz als EIN Stück (Teilesatz-Tablett 'k:<wid>')
 const n0 = await E(() => __cc.stations.chuteQueue.length); ok(n0 === N9, 'Lieferung wartet im Schacht: ' + n0);
 await E(() => __stand());
 const blink = await E(async () => { const seen = new Set(); for (let i = 0; i < 16; i++) { seen.add(__cc.stations.panelState().lamp.g); await new Promise(r => setTimeout(r, 70)); } return [...seen]; });

@@ -1,4 +1,4 @@
-// Bildprüfung der eigenen Hände (hands.js): leer, Karton/Stapel, kleine Ware, Pistole, Gewehr, zwei Pistolen, Kiste tragen,
+// Bildprüfung der eigenen Hände (hands.js): leer, Karton/Stapel, kleine Ware, Pistole, Gewehr, Waffen-Bündel (2…8 gleiche Waffen), Kiste tragen,
 // Hebel am Schaltpult, Laptop, Ansehen-Modus, dicht vor der Wand (darf nie durchstechen). Prüft nebenbei Fehler und Grundlagen.
 //   node crate/tools/hands-shots.mjs [ausgabeordner] [--only=name,name]   → Bilder nach work/crate-hands/, endet mit HANDS OK
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { chromium } from 'playwright';
@@ -21,8 +21,8 @@ await page.waitForFunction(() => window.__cc?.ui?.mode === 'menu', null, { timeo
 await E(() => {
   const A = __cc; A.settings.intro = false; A.newGame(); A.ui.play(); A.pause(false); delete A.settings.intro; A.light?.setTime?.(.45);
   document.getElementById('ui').style.visibility = 'hidden';
-  window.__give = (key, n = 1, mods = []) => { const ia = A.interact; for (const it of ia.hand) A.items.remove(it); ia.hand = []; for (let i = 0; i < n; i++) { const it = A.items.create(key, mods); A.items.stash(it, 'hand'); ia.hand.push(it); } ia.viewKind = '-'; ia._view(); };
-  window.__empty = () => { const ia = A.interact; for (const it of ia.hand) A.items.remove(it); ia.hand = []; ia.viewKind = '-'; ia._view(); };
+  window.__give = (key, n = 1, mods = []) => { const ia = A.interact; for (const it of ia.allHand()) A.items.remove(it); ia.hand = []; for (let i = 0; i < n; i++) { const it = A.items.create(key, mods); A.items.stash(it, 'hand'); ia.hand.push(it); } ia.viewKind = '-'; ia._view(); };
+  window.__empty = () => { const ia = A.interact; for (const it of ia.allHand()) A.items.remove(it); ia.hand = []; ia.viewKind = '-'; ia._view(); };
   // Spieler an Punkt p (Füße), Blick auf Punkt t
   window.__at = (p, t) => { const P = A.player, V = A.camera.position.constructor; P.spawn(new V(...p), Math.atan2(-(t[0] - p[0]), -(t[2] - p[2]))); P.pitch = Math.atan2(t[1] - (p[1] + P.eye), Math.hypot(t[0] - p[0], t[2] - p[2])); P.sync(0); };
 });
@@ -38,7 +38,19 @@ await shot('kit', () => __give('k:kestrel', 1));
 await shot('small', () => __give('m:reddot', 1));
 await shot('pistol', () => __give('w:vexp9', 1, ['rmr']));
 await shot('rifle', () => __give('w:kestrel', 1, ['reddot', 'vgrip']));
+await shot('falcon-visier-laser', () => __give('w:falcon', 1, ['holo', 'laser', 'comp', 'vgrip', 'extmag']));   // linke Seite + Oberseite zur Kamera: alle Aufsätze sichtbar
+await shot('falcon-visier-lampe', () => __give('w:falcon', 1, ['reddot', 'light']));
+await shot('pistol-lampe', () => __give('w:vexp9', 1, ['rmr', 'combo_p', 'comp_p']));
 await shot('pistols', () => __give('w:duke45', 2));
+// Waffen-Bündel (gleiche Waffen zwischen beiden Händen): 4 und 8 Pistolen, 6 MPs, 3 und 5 Gewehre, 5 Flinten; 6 Munitionsschachteln, 2 Tabletts
+await shot('bundle-pistols4', () => __give('w:duke45', 4));
+await shot('bundle-pistols8', () => __give('w:vexp9', 8));
+await shot('bundle-smg6', () => __give('w:hornet', 6));
+await shot('bundle-rifles3', () => __give('w:kestrel', 3));
+await shot('bundle-rifles5', () => __give('w:falcon', 5, ['reddot']));
+await shot('bundle-shotguns5', () => __give('w:brute', 5));
+await shot('carton6', () => __give('a:a9', 6));
+await shot('kit2', () => __give('k:kestrel', 2));
 // Kiste tragen: Auftrag annehmen, Kiste versiegeln, aufnehmen
 if (want('case')) {
   await E(() => { __empty(); const A = __cc; A.acceptOffer(A.eco.offers()[0].id); const C = A.cases.all()[0]; C.sealed = true; C.want = 0; A.cases._rebody?.(C);

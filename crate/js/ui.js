@@ -2,7 +2,7 @@
 // Schnittstelle (main.js): new UI(app) · bootProgress(p) · ready() · update(dt) · toast(text, kind) · openLaptop() · fatal(err) · play() · mode
 // mode: 'boot' | 'menu' | 'play' | 'laptop' | 'pause'. Kein Pointer Lock (headless) → bleibt im Spiel; nur ein verlorener Lock (Esc) öffnet die Pause.
 // Laptop: app.events('laptop', { open: true|false, d3 }) beim Öffnen/Schließen; d3 = Oberfläche liegt auf dem Büro-Bildschirm (laptop3d.js), sonst flach.
-import { WEAPONS, MODS, AMMO, MOD_IDS, CLASSES, REGIONS, REGION_IDS, HOME, UPGRADES, LEVELS, kindOf, fitsMod,
+import { WEAPONS, MODS, AMMO, MOD_IDS, CLASSES, REGIONS, REGION_IDS, HOME, UPGRADES, LEVELS, kindOf, fitsMod, slotLabel, modSlotLabel,
   UPGRADE_CATS, STAFF, STAFF_IDS, CLIENTS, CLIENT_IDS, BULK, INSURE_PREMIUM, INSURE_REFUND, LAB_RECIPES, PRIME_Q, HEAT, SHOP, DAY, dayAt, dayStartAt } from './data.js';
 import * as SAVE from './save.js';
 import { itemName, lineName } from './interact.js';
@@ -22,7 +22,7 @@ const lvlOf = xp => { let l = 0; while (l < LEVELS.length && xp >= LEVELS[l]) l+
 const cid3 = n => '#' + String(n).padStart(3, '0');
 const $ = (root, sel) => root.querySelector(sel);
 const DIST_MAX = Math.max(...Object.values(REGIONS).map(r => r.dist));      // Regler „max. Entfernung“ am Anschlag = alle
-const CAT_IC = { hall: 'hall', carry: 'dolly', tools: 'drill', auto: 'robot', fleet: 'truck', lab: 'flask', shop: 'store' };
+const CAT_IC = { hall: 'hall', carry: 'dolly', tools: 'drill', auto: 'robot', fleet: 'truck', lab: 'flask', shop: 'store', sec: 'lock' };
 const ROLE_COL = { stocker: '#f2701c', fitter: '#2f5fa8', packer: '#8a8f96', trucker: '#b8322a', clerk: '#c0398a' };
 // lab-ui: Labor-Stationen je Ausbau [Ausbau, Stationsart, Spot] und Symbole
 const LAB_UPS = [['growbox1', 'growbox', 'spot_growbox_1'], ['growbox2', 'growbox', 'spot_growbox_2'], ['dryrack', 'dryrack'], ['reactor', 'reactor'], ['press', 'press'], ['packtable', 'packtable'], ['stash', 'stash'],
@@ -221,6 +221,7 @@ export class UI {
   async act(a, ds, btn) {
     const app = this.app, t = app.t;
     if (a !== 'tab' && a !== 'cat' && a !== 'sel') app.audio?.play('ui_click');
+    if (this.extActs?.[a]) { await this.extActs[a](ds, btn); if (this.mode === 'laptop') this.renderLaptop(); return; }   // Knöpfe anderer Module (ev_board.js)
     switch (a) {
       // Menü
       case 'continue': { const s = SAVE.last() && app.hasSave(SAVE.last()) ? SAVE.last() : 'auto'; if (app.load(s)) this.play(); else this.toast(t('load.fail'), 'bad'); break; }
@@ -299,7 +300,7 @@ export class UI {
       case 'dispatch': {
         const r = await app.dispatchTruck(+ds.i);
         if (r.ok) { this.toast(t('toast.dispatched', { n: r.n }), 'good'); app.events('dispatched', { via: 'laptop' }); }
-        else { this.toast(this.err(r.err), 'bad'); app.audio?.play('deny'); }
+        else { const k = 'toast.dispatch.' + r.err, s = r.err && t(k, r); this.toast(s && s !== k ? s : this.err(r.err), 'bad'); app.audio?.play('deny'); }   // Holzkisten/Unordnung: genaue Meldung
         this.renderLaptop(); break;
       }
       case 'upgrade': {
@@ -554,6 +555,7 @@ export class UI {
     const row = (k, label, min, max, step) => `<label class="set-row"><span>${esc(label)}</span><input type="range" data-set="${k}" min="${min}" max="${max}" step="${step}" value="${s[k]}" style="--p:${((s[k] - min) / (max - min) * 100).toFixed(1)}%"><output>${this.setFmt(k, +s[k])}</output></label>`;
     const seg = (act, cur, opts) => `<div class="seg">${opts.map(([v, l]) => `<button class="${cur === v ? 'on' : ''}" data-act="${act}" data-v="${v}">${esc(l)}</button>`).join('')}</div>`;
     return `<div class="set-grp"><h4>${esc(t('set.control'))}</h4>${row('sens', t('set.sens'), .2, 3, .05)}${row('fov', t('set.fov'), 60, 100, 1)}</div>
+      ${this.app.hints?.settingsHtml?.() || ''}
       <div class="set-grp"><h4>${esc(t('set.audio'))}</h4>${row('vol', t('set.sfx'), 0, 1, .01)}${row('music', t('set.music'), 0, 1, .01)}</div>
       <div class="set-grp"><h4>${esc(t('set.gfx'))}</h4><div class="set-row"><span>${esc(t('set.quality'))}</span>${seg('quality', s.quality, [['low', t('set.low')], ['mid', t('set.mid')], ['high', t('set.high')]])}</div>
         <p class="pg-note">${esc(t('set.qualityHint'))}</p></div>
@@ -563,7 +565,7 @@ export class UI {
   }
   pageManual() {
     const t = this.app.t;
-    const keys = [['W A S D', 'man.k.move'], ['Shift', 'man.k.run'], ['Space', 'man.k.jump'], ['LMB', 'man.k.lmb'], ['RMB', 'man.k.rmb'], ['E', 'man.k.e'], ['F', 'man.k.f'], ['V', 'man.k.v'],
+    const keys = [['W A S D', 'man.k.move'], ['Shift', 'man.k.run'], ['Space', 'man.k.jump'], ['C', 'man.k.c'], ['LMB', 'man.k.lmb'], ['RMB', 'man.k.rmb'], ['E', 'man.k.e'], ['F', 'man.k.f'], ['V', 'man.k.v'], ['H', 'man.k.h'], ['N', 'man.k.n'],   /* H: Taschenlampe (Hallen-Ereignisse, ev_hall.js) */
       ['G', 'man.k.g'], ['Q', 'man.k.q'], ['T', 'man.k.t'], ['Tab', 'man.k.tab'], ['Esc', 'man.k.esc']];
     const steps = ['man.s1', 'man.s2', 'man.s3', 'man.s4', 'man.s5', 'man.s6', 'man.s7'];
     const tips = ['man.t1', 'man.t2', 'man.t3', 'man.t4', 'man.t5', 'man.t6'];
@@ -612,19 +614,17 @@ export class UI {
         + (P.list?.length ? `<ul class="pr-l">${P.list.slice(0, 8).map(x => `<li class="${x.startsWith('✕') ? 'bad' : ''}">${esc(x.replace(/^✕ /, ''))}</li>`).join('')}${P.list.length > 8 ? `<li class="more">+${P.list.length - 8}</li>` : ''}</ul>` : '')
         + (P.keys.length ? `<div class="pr-k">${P.keys.map(([k, x]) => `<span>${cap(k)}<em>${esc(x)}</em></span>`).join('')}</div>` : '') + '</div>';
     }
-    this.setHtml('.h-prompt', html);
+    this.setHtml('.h-prompt', html); this.$('.h-prompt')?.classList.toggle('low', !!P.low);   // low: Waffe im Anschlag → Tafel unten
     // Hand
     const hand = I.hand, cap0 = eco.handCap(), w = Math.round(I.handWeight() * 10) / 10;   // Einzelteile wiegen Bruchteile
     let hh;
     if (I.carry) { const c = eco.contract(I.carry.cid); hh = `<div class="hd-n">${ic('crate')}<b>${esc(t('hud.case', { n: String(I.carry.cid).padStart(3, '0') }))}</b></div><div class="hd-s">${esc(c ? t('client.' + c.client) : '')}</div>`; }
     else if (a.tote?.carry) hh = `<div class="hd-n">${ic('crate')}<b>${esc(t('tote.carry'))}</b></div><div class="hd-s">${esc(t('tote.n', { n: a.tote.carry.load.length }))}</div>`;
-    else if (I.handCount ? I.handCount() : hand.length) {   // je Hand eine Zeile (aktive Hand hell, Seite R/L); gleiche Ware mit verschiedenen Mods: Grundname + „gemischte Mods“
-      const hs = I.hands || [hand], act = I.act || 0, row = (h, s) => {
-        const mixed = h.some(x => kindId(x.key, x.mods) !== kindId(h[0].key, h[0].mods));
-        return `<div class="hd-n${s === act ? ' on' : ' off'}">${hs.length > 1 ? `<span class="hd-side">${esc(t(s ? 'hud.handL' : 'hud.handR'))}</span>` : ''}<span class="hd-c">${h.length}×</span><b>${esc(mixed ? itemName(t, { key: h[0].key, mods: [] }) + ' ' + t('hud.mixedMods') : itemName(t, h[0]))}</b></div>`;
-      };
-      hh = [act, 1 - act].filter(s => hs[s]?.length).map(s => row(hs[s], s)).join('');
-      if (hs.length > 1 && hs[0].length && hs[1].length) hh += `<div class="hd-sw">${cap('X')}<em>${esc(t('hud.switchHand'))}</em></div>`;
+    else if (hand.length) {   // ein Stapel zwischen den Händen; gleiche Ware mit verschiedenen Mods: Grundname + „gemischte Mods“
+      const mixed = hand.some(x => kindId(x.key, x.mods) !== kindId(hand[0].key, hand[0].mods));
+      hh = `<div class="hd-n"><span class="hd-c">${hand.length}×</span><b>${esc(mixed ? itemName(t, { key: hand[0].key, mods: [] }) + ' ' + t('hud.mixedMods') : itemName(t, hand[0]))}</b></div>`;
+      const g = I.gatherHud?.();   // LMB gehalten: Sammel-Zähler „3 / 8“
+      if (g) hh += `<div class="hd-gat${g.n >= g.max ? ' full' : ''}"><em>${esc(t('hud.gather'))}</em><b>${g.n} / ${g.max}</b></div>`;
     }
     else hh = `<div class="hd-n dim"><b>${esc(t('hud.handEmpty'))}</b></div>`;
     hh += `<div class="hd-cap" title="${esc(t('hud.handCap'))}">${Array.from({ length: cap0 }, (_, i) => `<i class="${i < w ? 'f' : ''}"></i>`).join('')}<span>${w}/${cap0}</span></div>`;
@@ -727,7 +727,7 @@ export class UI {
     const crew = this.crew().map(w => `<div class="sc staff ${w.st}"><b style="--c:${w.col}">${this.portrait(w.role, 'mini')}</b><span>${esc(w.name)} · ${esc(w.st === 'strike' ? t('staff.role.' + w.role) : w.task)}</span><em>${esc(t('ui2.stf.st.' + w.st))}</em></div>`);
     const ords = S.orders.map(o => `<div class="sc order"><b>${ic('crate')}</b><span>${esc(t('hud.delivery'))}</span><em>${clock(o.at - S.time)}</em></div>`);
     const q = a.stations.chuteQueue.length;
-    if (q) ords.push(`<div class="sc chute"><b>${ic('down')}</b><span>${esc(t('hud.inChute'))}</span><em>${q}</em></div>`);
+    if (q) ords.push(`<div class="sc chute"><b>${ic('down')}</b><span>${esc(t(a.stations.padFull ? 'hud.padFull' : 'hud.inChute'))}</span><em>${q}</em></div>`);
     let html = '';
     if (card) html += `<h5>${esc(t('oc.head'))}</h5>${card}`;
     if (rows.length) html += `<h5>${esc(t(card ? 'oc.more' : 'hud.contracts'))}</h5>${rows.join('')}`;
@@ -742,7 +742,7 @@ export class UI {
   // Laptop
   // =====================================================================
   renderLaptop() {
-    const t = this.app.t, eco = this.app.eco, tabs = [['contracts', 'doc'], ['shop', 'cart'], ['fleet', 'map'], ['upgrades', 'wrench'], ['staff', 'user'], ['software', 'chip'], ['lab', 'flask'], ['store', 'store'], ['books', 'book']];
+    const t = this.app.t, eco = this.app.eco, tabs = [['contracts', 'doc'], ['shop', 'cart'], ['fleet', 'map'], ['upgrades', 'wrench'], ['staff', 'user'], ['software', 'chip'], ['lab', 'flask'], ['store', 'store'], ['books', 'book'], ...(this.extTabs || []).map(x => [x.id, x.icon])];   // extTabs: Reiter anderer Module (ev_board.js: Pinnwand)
     const tt = this.tut.tab();
     this.$('.lt-tabs').innerHTML = tabs.map(([id, icn]) => {
       let badge = '';
@@ -754,6 +754,7 @@ export class UI {
       if (id === 'lab' && eco.has('z_lab')) { const n = (this.app.lab?.state?.().stations || []).filter(x => x.phase === 'ready' || x.careOpen).length; if (n) badge = `<sup class="hot">${n}</sup>`; }
       if (id === 'store' && eco.has('shop')) { const n = (this.app.shop?.state?.().customers || []).filter(c => c.st === 'window' || c.st === 'queue').length; if (n) badge = `<sup>${n}</sup>`; }
       if (id === 'books' && eco.heat?.() >= HEAT.warn) badge = `<sup class="bad">${ic('flame')}</sup>`;
+      const xt = this.extTabs?.find(x => x.id === id); if (xt?.badge) badge = xt.badge();
       const dim = (id === 'lab' && !eco.has('z_lab')) || (id === 'store' && !eco.has('shop'));
       return `<button class="${this.tab === id ? 'on' : ''}${tt === id && this.tab !== id ? ' hint' : ''}${dim ? ' dim' : ''}" data-act="tab" data-tab="${id}" title="${esc(t('lt.tab.' + id))}">${ic(icn)}<span>${esc(t('lt.tab.' + id))}</span>${badge}</button>`;
     }).join('');
@@ -768,6 +769,7 @@ export class UI {
     else if (this.tab === 'software') body.innerHTML = this.tabSoftware();
     else if (this.tab === 'lab') body.innerHTML = this.tabLab();
     else if (this.tab === 'store') body.innerHTML = this.tabStore();
+    else if (this.extTabs?.some(x => x.id === this.tab)) body.innerHTML = this.extTabs.find(x => x.id === this.tab).render();
     else body.innerHTML = this.tabBooks();
     body.scrollTop = y; this.ltTab = this.tab;              // Scrollstand bleibt beim Neuzeichnen
     this.ltSig = this.sig(); this.tour.render();
@@ -787,7 +789,7 @@ export class UI {
     const s = this.sig(), body = this.$('.lt-body'), act = document.activeElement;
     // Regler/Auswahl in Bedienung → nicht neu zeichnen
     const busy = act && body.contains(act) && (act.tagName === 'SELECT' || (act.tagName === 'INPUT' && act.type === 'range'));
-    if (!busy && (this.tab === 'fleet' || this.tab === 'lab' || this.tab === 'store' || (s !== this.ltSig && this.tab !== 'shop'))) { this.renderLaptop(); return; }
+    if (!busy && (this.tab === 'fleet' || this.tab === 'lab' || this.tab === 'store' || this.extTabs?.some(x => x.live && x.id === this.tab) || (s !== this.ltSig && this.tab !== 'shop'))) { this.renderLaptop(); return; }
     this.renderLtStat();
     const S = this.app.eco.S;
     for (const el of this.el.querySelectorAll('[data-exp]')) el.textContent = clock(+el.dataset.exp - S.time);
@@ -834,7 +836,7 @@ export class UI {
 
   // ---------- b) Großhandel ----------
   tabShop() {
-    const t = this.app.t, eco = this.app.eco, cats = [['w', 'lt.cat.w'], ['k', 'lt.cat.k'], ['m', 'lt.cat.m'], ['a', 'lt.cat.a'], ['i', 'lt.cat.i']];
+    const t = this.app.t, eco = this.app.eco, cats = [['w', 'lt.cat.w'], ['k', 'lt.cat.k'], ['m', 'lt.cat.m'], ['a', 'lt.cat.a'], ['g', 'lt.cat.g'], ['v', 'lt.cat.v'], ['c', 'lt.cat.c'], ['i', 'lt.cat.i']];   // g/v/c: Magazine, Westen, Putzzeug (defense)
     // lab-ui: Labor-Bedarf vom Schattenlieferanten (gesperrt ohne Laborraum)
     const sup = this.shopCat !== 'i' ? '' : eco.has('z_lab') ? `<div class="supbar">${ic('flask')}<b>${esc(t('lu.supplier'))}</b><span>${esc(t('lu.supplierD'))}</span></div>`
       : `<div class="warnbar">${ic('lock')}<span><b>${esc(t('lu.supplier'))}</b> · ${esc(t('lu.supplierLock'))}</span><button class="btn ghost sm" data-act="gotoTab" data-tab="upgrades" data-c="lab">${ic('wrench')}${esc(t('lu.toUp'))}</button></div>`;
@@ -848,8 +850,11 @@ export class UI {
   itemSub(key) {
     const t = this.app.t, k = kindOf(key);
     if (k.t === 'w' || k.t === 'k') return `${t('cls.' + k.cls)} · ${AMMO[WEAPONS[k.id].ammo].name}`;
-    if (k.t === 'm') return `${t('mslot.' + MODS[k.id].slot)} · ${MODS[k.id].fits.map(c => t('cls.' + c)).join(', ')}`;
+    if (k.t === 'm') return `${t('mslot.' + modSlotLabel(k.id))} · ${MODS[k.id].fits.map(c => t('cls.' + c)).join(', ')}`;
     if (k.lab) { const st = this.labUse(key); return t('lu.sub.' + k.t) + (st.length ? ' · ' + st.map(x => t('lab.st.' + x)).join(', ') : ''); }
+    if (k.t === 'g') return t('lt.magSub', { n: k.cap, cal: AMMO[k.cal].name });   // defense
+    if (k.t === 'v') return t('lt.vestSub', { n: k.ap });
+    if (k.t === 'c') return t('lt.cleanSub');
     return t('lt.ammoBox');
   }
   // Stationen, die eine Labor-Ware verbrauchen (Zutat/Zwischenprodukt) bzw. herstellen (Ware: Packtisch)
@@ -907,13 +912,13 @@ export class UI {
     const k = kindOf(key), rows = [];
     if (k.t === 'w' || k.t === 'k') {
       const W = WEAPONS[k.id];
-      rows.push([t('lt.i.cls'), t('cls.' + W.cls)], [t('lt.i.cal'), AMMO[W.ammo].name], [t('lt.i.mounts'), W.mounts.length ? W.mounts.map(s => t('mslot.' + s)).join(', ') : '—']);
+      rows.push([t('lt.i.cls'), t('cls.' + W.cls)], [t('lt.i.cal'), AMMO[W.ammo].name], [t('lt.i.mounts'), W.mounts.length ? W.mounts.map(s => t('mslot.' + slotLabel(s, W.cls))).join(', ') : '—']);
       rows.push([t('lt.i.full'), money(W.buy)], [t('lt.i.kit'), `${money(W.kit)} <em class="good">−${Math.round((1 - W.kit / W.buy) * 100)} %</em>`]);
       const mods = MOD_IDS.filter(m => fitsMod(k.id, m));
       rows.push([t('lt.i.mods'), mods.length ? mods.map(m => `<em class="chip">${esc(t('mod.' + m))}</em>`).join('') : '—']);
     } else if (k.t === 'm') {
       const M = MODS[k.id], ws = Object.keys(WEAPONS).filter(w => fitsMod(w, k.id));
-      rows.push([t('lt.i.slot'), t('mslot.' + M.slot)], [t('lt.i.fits'), ws.map(w => `<em class="chip">${esc(WEAPONS[w].name)}</em>`).join('')], [t('lt.i.price'), money(M.buy)]);
+      rows.push([t('lt.i.slot'), t('mslot.' + modSlotLabel(k.id))], [t('lt.i.fits'), ws.map(w => `<em class="chip">${esc(WEAPONS[w].name)}</em>`).join('')], [t('lt.i.price'), money(M.buy)]);
     } else if (k.lab) {
       const use = this.labUse(key);
       if (k.t === 'd') rows.push([t('lu.i.sell'), money(k.sell)], [t('lu.i.from'), t('lab.st.packtable')]);
@@ -1150,6 +1155,7 @@ export class UI {
         <div class="stf-m"><header><b>${esc(name)}</b>${on && W[0] ? `<small>${esc(W[0].name)}</small>` : ''}</header>
           <p>${esc(t('ui2.stf.d.' + s.role))}</p>
           <div class="stf-st" data-stst="${s.role}">${this.staffStatus(s.role, on, W[0], strike)}</div>
+          ${s.role === 'fitter' ? (o => `<div class="stf-rule"><span>${esc(t('ui2.stf.ordersOnly'))}</span><button class="tgl${o ? ' on' : ''}" data-act="rule" data-rule="fitter" data-k="orders"><i></i><span>${esc(t(o ? 'ui2.sw.on' : 'ui2.sw.off'))}</span></button></div>`)(eco.rules().fitter?.orders !== false) : ''}
           <footer><div class="stf-c"><span><small>${esc(t('ui2.stf.hireCost'))}</small><b class="${!on && !afford && !s.locked ? 'neg' : ''}">${money(s.hire)}</b></span><span><small>${esc(t('ui2.stf.wage'))}</small><b>${esc(t('ui2.stf.perMin', { n: money(s.wage) }))}</b></span></div>${btn}</footer></div></article>`;
     }).join('');
     return `<h3>${esc(t('lt.tab.staff'))}<small>${esc(t('ui2.stf.sub'))}</small></h3>${strike ? `<div class="warnbar bad">${ic('warn')}${esc(t('ui2.stf.strikeBar'))}</div>` : ''}

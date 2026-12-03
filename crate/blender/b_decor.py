@@ -411,7 +411,7 @@ def build_sofa():
     return o
 
 # ================================================================ 3) Holzkisten an der Nordwand (x −9,7…−8,4) + Ölfässer/Feuer in der Nordostecke
-CX_, CY_ = -31.4, 7.0          # Halle 2: unter der Galerie (Deck 2,75 m), zwischen Galeriestützen und Käfig
+CX_, CY_ = -31.9, 1.0          # Halle 2: Nutz-Insel am Fußweg zum Labor (Vorschlag A; vorher unter der Galerie)
 def build_crates():
     k = Kit('crates')
     wood_crate(k, CX_, CY_, 0, 1.2, .72, .7, rz=0, label='MACHINE PARTS', label2='THIS SIDE UP', seed=1)
@@ -430,7 +430,7 @@ def build_crates():
     colw(CX_ + 1.15, CX_ + 1.98, CY_ + .8, CY_ + 1.45, 0, .34, 'Müllsäcke')
     return o
 
-FX_, FY_ = -25.3, 6.0          # Halle 2: freie Fläche südlich der Galerie-Treppe
+FX_, FY_ = -24.1, -1.6         # Halle 2: Ostende der Nutz-Insel (Vorschlag A; vorher südlich der Galerie-Treppe = jetzt Fahrweg/Kistenlager)
 def build_ne():
     k = Kit('ne')
     fx, fy = FX_, FY_
@@ -454,8 +454,8 @@ def build_ne():
 # ================================================================ 4) Pausenecke: Bier-Neon, Radio-Regal, Wanduhr, Pizza + Müllsack
 def build_break():
     k = Kit('break')
-    # Neon „BEER“ auf schwarzer Platte (Westwand, y −3,3…−1,9)
-    s0, z0 = -2.93, 1.8; d0 = front('W', s0, z0, .56, .27)
+    # Neon „BEER“ auf schwarzer Platte (Westwand, y −3,5…−2,4, z 2,1…2,6)
+    s0, z0 = -2.93, 2.38; d0 = front('W', s0, z0, .56, .27)          # über dem Whiteboard der Hallen-Ereignisse (spot_whiteboard, z 1,0…1,8)
     bd = BX(-.54, .54, -.03, 0, z0 - .25, z0 + .25); recess(bd, (0, -1, 0), .03, .008); k(onwall(bd, 'W', s0, d0), 'decor_board', bev=(.01, 2))
     tb = text_bm('BEER', height=.18, width=.6, font='marker', extrude=.012, bevel_d=.004); move(tb, (-.12, -.05, z0 + .05)); k(onwall(tb, 'W', s0, d0), 'neon')
     tb = text_bm('COLD  ·  OPEN 24/7', height=.05, width=.7, font='din', extrude=.006, bevel_d=.002); move(tb, (0, -.05, z0 - .16)); k(onwall(tb, 'W', s0, d0), 'decor_neon_b')
@@ -943,7 +943,7 @@ if '--nopreview' not in ARGS:
     V = [('decor-lounge', (-6.6, -3.0, 1.7), (-9.4, -6.3, .9), 26), ('decor-lounge-2', (-9.0, -9.0, 1.6), (-9.6, -5.0, 1.0), 24),
          ('decor-sofa', (-5.3, -7.2, 1.65), (-5.33, -10.6, 1.3), 30), ('decor-break', (-12.2, -.6, 1.7), (-15.9, -2.6, 1.6), 30),
          ('decor-showroom', (-5.0, -5.2, 2.0), (-5.3, -10.9, 2.4), 30), ('decor-workshop', (8.0, -6.0, 1.9), (9.0, -10.9, 2.3), 30),
-         ('decor-h2-camp', (-21.6, 2.8, 1.75), (-25.8, 6.6, .8), 28), ('decor-h2-crates', (-27.4, 4.0, 1.55), (-31.0, 7.6, .7), 28), ('decor-office', (-12.3, -5.6, 1.6), (-12.2, -10.9, 1.8), 30),
+         ('decor-h2-camp', (-21.0, 1.6, 1.75), (-24.6, -1.8, .8), 28), ('decor-h2-crates', (-27.6, 3.3, 1.55), (-31.4, .4, .7), 28), ('decor-office', (-12.3, -5.6, 1.6), (-12.2, -10.9, 1.8), 30),
          ('decor-pinboard', (.3, -7.8, 1.65), (.1, -10.9, 1.6), 30), ('decor-hall', (12.5, 7.5, 5.5), (-4.0, -4.0, 1.2), 22),
          ('decor-hall-2', (-14.5, 9.8, 2.2), (2.0, -4.0, 2.4), 22),
          ('decor-mid-a', (.6, .9, 1.75), (-2.6, -2.8, .5), 26), ('decor-mid-b', (1.0, -4.6, 1.7), (4.0, -2.0, .6), 26),

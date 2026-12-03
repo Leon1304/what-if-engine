@@ -33,7 +33,8 @@ export function pack(keys, area = CRATE_IN, sizes = null) {
     out.forEach((o, i) => { const f = FP(i), hx = (o.ry ? f.fz : f.fx) / 2, hz = (o.ry ? f.fx : f.fz) / 2; x0 = Math.min(x0, o.x - hx); x1 = Math.max(x1, o.x + hx); z1 = Math.max(z1, o.z + hz); });
     const dx = -(x0 + x1) / 2, dz = Math.max(0, area.d / 2 - .04 - z1);
     for (const o of out) { o.x += dx; o.z += dz; }
-  }
+  } else if (area.front) for (const o of out) if (!o.over) o.z = -o.z;   // Regalfach: Reihen von vorn nach hinten (Ware gut sichtbar)
+
   return { poses: out, top: y + layH };
 }
 export const fits = (keys, area = CRATE_IN) => pack(keys, area).top <= area.h + .02;

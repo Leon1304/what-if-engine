@@ -1,5 +1,5 @@
 // Eigene Hände in der Ich-Sicht: zwei Arme in Lederjacke mit taktischen Handschuhen (hands.glb, crate/blender/b_hands.py),
-// halten die Ware sichtbar (Stapel mit beiden Händen, Waffe am Pistolengriff, Kiste an der Kante), greifen, legen ab, werfen,
+// halten die Ware sichtbar (Stapel mit beiden Händen, Waffen quer mit linker Seite und Visier zur Kamera, Kiste an der Kante), greifen, legen ab, werfen,
 // ziehen den Hebel, öffnen Deckel, schrauben an der Werkbank, tippen am Laptop, packen im Labor.
 // Zeichnung: eigene Projektion (HFOV, unabhängig von der Sichtfeld-Einstellung) und gestauchte Tiefe → Hände und gehaltene Ware
 //   liegen immer vor der Welt (Tiefe auf 3–26 cm vor der Linse gestaucht; Wände sind wegen der Spielerkapsel ≥ 32 cm weg → nie
@@ -11,7 +11,7 @@
 //   · fpify(obj) · inspecting · enter() · exit() · debug (Tests: {pose, t} erzwingt eine Pose)
 import * as THREE from 'three';
 import * as A from './assets.js';
-import { kindOf, WEAPONS, MODS, valueOf } from './data.js';
+import { kindOf, WEAPONS, MODS, valueOf, slotLabel } from './data.js';
 import { itemName } from './interact.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -200,12 +200,12 @@ export class Hands {
     if (!meshes?.length) { this.hold = null; return true; }
     for (const m of meshes) fpify(m);
     const sz = K.size, bb = K.bbox, n = meshes.length;
-    if (k.t === 'w') {
-      const long = sz.x > .5 && n === 1;
-      this.hold = { mode: 'gun', K, n, long, meshes };
-      // Pistole rechts vorn; lange Waffe schräg vor dem Körper (Mündung nach links vorn, leicht gesenkt)
-      if (long) { const m = meshes[0]; m.quaternion.setFromEuler(new THREE.Euler(0, Math.PI / 2 + .34, -.07, 'YXZ')); m.position.copy(RIFLE); }
-      else meshes.forEach((m, i) => { m.rotation.set(0, Math.PI / 2 + (i ? -.05 : .05), 0); m.position.copy(i ? GUN_L : GUN_R); });
+    if (k.t === 'w' && n === 1 && this.app.defense?.aims?.()) return this._aim(meshes[0], K);   // Anschlag (defense.js)
+    if (k.t === 'w' && n > 1) return this._bundle(meshes, K, n);
+    if (k.t === 'w') {   // eine Waffe: quer vor dem Körper, linke Seite (Laser, Lampe) und Oberseite (Visier) zur Kamera, beide Hände darunter
+      const long = sz.x > .5, m = meshes[0];
+      m.quaternion.copy(crossQ(long, 0)); m.position.copy(long ? crossL(sz.x) : CROSS_S).sub(bbCenter(bb).applyQuaternion(m.quaternion));
+      this.hold = { mode: 'gun', K, n, long, meshes, under: this._underAt(m, K, long) };
       return true;
     }
     const small = n === 1 && Math.max(sz.x, sz.y, sz.z) < .3;
@@ -216,13 +216,44 @@ export class Hands {
     if (small) return true;   // Lage folgt der Hand (frame)
     // hohe Stapel: nur so viele zeigen, wie unter die Bildmitte passen (Anzahl steht im HUD)
     const nv = Math.max(1, Math.min(n, Math.floor(.34 / Math.max(h, .01))));
-    const base = v3(0, long ? -.26 : -.285 - Math.min(.06, (nv - 1) * h * .3), long ? -.3 - d / 2 : -.5);
-    this.hold.base = base; this.hold.zc = long ? d / 2 - .24 : d * .18;
+    const base = v3(0, long ? -.26 - (nv - 1) * (h + .004) : -.285 - Math.min(.06, (nv - 1) * h * .3), long ? -.3 - d / 2 : -.5);
+    this.hold.base = base; this.hold.nv = nv; this.hold.zc = long ? d / 2 - .24 : d * .18;
     meshes.forEach((m, i) => {
       m.visible = m.userData.nv = i < nv;
       m.quaternion.copy(R);
       m.position.copy(base).add(v3(-(bb.min.x + bb.max.x) / 2, -bb.min.y + i * (h + .004), -(bb.min.z + bb.max.z) / 2).applyQuaternion(R));
     });
+    return true;
+  }
+  // Waffen-Bündel (Leon 02.12.2026: ein Stapel zwischen beiden Händen, gleiche Waffen):
+  //   Alle Waffen zeigen die linke Seite (Laser, Lampe; +z im Modell) bzw. die Oberseite (Visier) zur Kamera → Mündung rechts.
+  //   lange Waffen stehen hochkant quer vor dem Körper wie eine einzelne, dicht hintereinander (weg von der Kamera, die hinteren tiefer gesetzt, damit die Oberkante unter der Bildmitte bleibt);
+  //     beide Hände tragen die vorderste von unten (linke hinter dem Griff, rechte am Handschutz).
+  //   kurze Waffen liegen flach übereinander (linke Seite oben, Mündung rechts, Griffe zum Körper), beide Hände halten den Stapel seitlich.
+  //   Sichtbar höchstens VIEW_L bzw. so viele, dass die Oberkante unter der Bildmitte bleibt (Anzahl steht im HUD).
+  _bundle(meshes, K, n) {
+    const sz = K.size, bb = K.bbox, long = sz.x > .5, ctr = bbCenter(bb);
+    if (long) {
+      const nv = Math.min(n, 4), th = sz.z + .008;
+      meshes.forEach((m, i) => {
+        m.visible = m.userData.nv = i < nv;
+        m.quaternion.copy(crossQ(true, i));
+        m.position.copy(crossL(sz.x)).add(v3(.012 * i, -.032 * i, 0)).addScaledVector(Z.clone().applyQuaternion(m.quaternion), -i * th).sub(ctr.clone().applyQuaternion(m.quaternion));
+      });
+      this.hold = { mode: 'bundle', K, n, long, meshes, under: this._underAt(meshes[0], K, true) };
+      return true;
+    }
+    const th = sz.z + .005, nv = Math.max(2, Math.min(n, Math.floor(.15 / th) + 1));
+    const Rt = new THREE.Quaternion().setFromAxisAngle(X, .55), up = Y.clone().applyQuaternion(Rt);
+    const Q0 = Rt.clone().multiply(_q.setFromAxisAngle(Y, -.12)).multiply(_q2.setFromAxisAngle(X, -Math.PI / 2));   // flach, linke Seite oben, Mündung rechts, Griff zum Körper
+    meshes.forEach((m, i) => {
+      m.visible = m.userData.nv = i < nv;
+      const Q = Q0.clone().multiply(_q.setFromAxisAngle(Z, i ? (i % 2 ? .06 : -.05) : 0));   // leicht gegeneinander verdreht
+      m.quaternion.copy(Q); m.position.copy(BUNDLE_S).addScaledVector(up, i * th).sub(ctr.clone().applyQuaternion(Q));
+    });
+    // Griffstellen: an beiden Enden des Stapels (Griffstück links, Mündung rechts), etwa auf halber Höhe der sichtbaren Lage
+    const ax = X.clone().applyQuaternion(Q0), half = sz.x / 2 + .004, mid = BUNDLE_S.clone().addScaledVector(up, Math.min(.05, (nv - 1) * th * .4));
+    this.hold = { mode: 'bundle', K, n, long, meshes, up, ax, ends: [mid.clone().addScaledVector(ax, -half), mid.clone().addScaledVector(ax, half)] };
     return true;
   }
   // ---------- Ansehen ----------
@@ -262,9 +293,9 @@ export class Hands {
     if (k.t === 'w') {
       const W = WEAPONS[k.id], mods = it.mods || [];
       rows.push(`<div style="color:#9aa1a8;margin-top:10px;font-size:14px;letter-spacing:.08em;text-transform:uppercase">${esc(t('insp.mods'))}</div>`);
-      rows.push(mods.length ? mods.map(m => `<div>• ${esc(t('mod.' + m))} <span style="color:#9aa1a8">(${esc(t('mslot.' + MODS[m].slot))})</span></div>`).join('') : `<div style="color:#9aa1a8">${esc(t('insp.noMods'))}</div>`);
+      rows.push(mods.length ? mods.map(m => `<div>• ${esc(t('mod.' + m))} <span style="color:#9aa1a8">(${esc(t('mslot.' + slotLabel(MODS[m].slot, W.cls)))})</span></div>`).join('') : `<div style="color:#9aa1a8">${esc(t('insp.noMods'))}</div>`);
       const free = W.mounts.filter(s => !mods.some(m => MODS[m]?.slot === s));
-      if (free.length) rows.push(`<div style="color:#9aa1a8;font-size:15px;margin-top:4px">${esc(t('insp.free', { name: free.map(s => t('mslot.' + s)).join(', ') }))}</div>`);
+      if (free.length) rows.push(`<div style="color:#9aa1a8;font-size:15px;margin-top:4px">${esc(t('insp.free', { name: free.map(s => t('mslot.' + slotLabel(s, W.cls))).join(', ') }))}</div>`);
     }
     const val = valueOf(it.key, it.mods || []), n = ia.hand.length;
     el.innerHTML = `<div style="color:#e7b21e;font-size:13px;letter-spacing:.14em;text-transform:uppercase">${esc(cat)}</div>`
@@ -371,19 +402,19 @@ export class Hands {
     if (lab && (lab.S.prog !== this.labProg)) { this.labProg = lab.S.prog; this.labT = t; }
     if (lab && t - (this.labT ?? -9) < .25) return this._named('pack', t);
     const panel = this._panelPose(); if (panel) return panel;
-    if (H?.mode === 'gun') {
-      const r = this._gripPose(H.meshes[0], H.K, 0);
-      if (H.n > 1) return [r, mirror(this._gripPose(H.meshes[1], H.K, 1, true))];
-      if (H.long) return [r, this._supportPose(H.meshes[0], H.K)];
-      const l = pose(v3(-.24, -.52, -.28), v3(.3, -1, 0), v3(0, .35, -1), C.relax); return [r, l];
+    if (H?.mode === 'aim') return this._aimPose(H);   // Anschlag: rechte Hand am Griff, linke stützt (defense.js)
+    if (H?.mode === 'gun' || H?.mode === 'bundle' && H.long) return this._cradle(H);   // von unten getragen (Mündung rechts)
+    if (H?.mode === 'bundle') {
+      // kurze Waffen: Handflächen seitlich an den Enden des Stapels (nach innen), Finger nach vorn/unten wie beim Karton
+      return [0, 1].map(i => { const s = i ? -1 : 1, n = H.ax.clone().multiplyScalar(s).addScaledVector(H.up, -.25), f = v3(s * .12, -.2, -1); return anchor(H.ends[i], n, f, PALM, C.hold); });
     }
     if (H?.mode === 'small') { const r = pose(v3(.13, -.255, -.37), v3(-.22, 1, .18), v3(-.42, .05, -1), C.cradle); const l = pose(v3(-.24, -.52, -.28), v3(.3, -1, 0), v3(0, .35, -1), C.relax); return [r, l]; }
     if (H?.mode === 'stack') {
-      const R = H.Rs, b = H.base, hw = H.w / 2, hh = Math.min(.06, H.h * .5), zc = H.zc;
+      const R = H.Rs, b = H.base, hw = H.w / 2, hh = Math.min(.1, Math.max(H.h * .5, ((H.nv || 1) - 1) * H.h * .45)), zc = H.zc;   // höhere Stapel: Hände weiter oben (sichtbar)
       const out = [];
       for (const s of [1, -1]) {
         // lange Kartons: Hände greifen die oberen Längskanten (sonst verdeckt der Karton sie); sonst seitlich am unteren Teil
-        const at = b.clone().add(v3(s * (hw + .004), H.long ? H.h - .02 : hh, zc).applyQuaternion(R));
+        const at = b.clone().add(v3(s * (hw + .004), H.long ? (H.nv || 1) * (H.h + .004) - .024 : hh, zc).applyQuaternion(R));   // lange Kartons: Oberkante des obersten
         const n = v3(-s, H.long ? -.75 : -.25, 0).applyQuaternion(R), f = v3(s * .12, -.2, -1).applyQuaternion(R);
         out.push(anchor(at, n, f, PALM, H.long ? C.hook : C.hold));
       }
@@ -391,20 +422,51 @@ export class Hands {
     }
     return this._named('idle', t);
   }
-  // Rechte Hand am Pistolengriff (Waffenwurzel = Griffpunkt)
-  // left: linke Hand an der zweiten Waffe → als rechte Hand an der gespiegelten Lage rechnen (Aufrufer spiegelt zurück)
-  _gripPose(m, K, i, left = false) {
-    const q = m.quaternion;
-    const g = v3(-.012, -.034, 0).applyQuaternion(q).add(m.position);
-    const n = v3(0, 0, left ? 1 : -1).applyQuaternion(q), f = v3(.8, -.6, 0).applyQuaternion(q);
-    if (left) { g.x = -g.x; n.x = -n.x; f.x = -f.x; }
-    return anchor(g, n, f, FIST, C.gun);
+  // Tragestellen unter der (vordersten) Waffe, Modellkoordinaten: linke Hand hinter dem Griff (Gehäuse/Schaft), rechte am Handschutz
+  // bzw. vorn unter dem Lauf; Unterkante per Strahl von unten gemessen (Griff und Magazin bleiben frei)
+  _underAt(m, K, long) {
+    const bb = K.bbox, xs = long ? [Math.max(bb.min.x * .3, -.13), Math.min(bb.max.x * .5, .34)] : [Math.max(bb.min.x * .5, -.035), bb.max.x * .62];
+    const rc = new THREE.Raycaster(), inv = new THREE.Matrix4(); m.updateMatrixWorld(true); inv.copy(m.matrixWorld).invert();
+    return xs.map(x => {
+      let y = bb.min.y * .3;
+      for (const dz of [0, .006, -.006]) {
+        const o = v3(x, bb.min.y - .05, dz).applyMatrix4(m.matrixWorld), d = v3(0, 1, 0).transformDirection(m.matrixWorld);
+        rc.set(o, d); rc.far = bb.max.y - bb.min.y + .1;
+        const h = rc.intersectObject(m, true)[0]; if (h) { y = h.point.clone().applyMatrix4(inv).y; break; }
+      }
+      return v3(x, y, (bb.min.z + bb.max.z) / 2);
+    });
   }
-  // Linke Hand unter dem Handschutz (lange Waffen)
-  _supportPose(m, K) {
-    const bb = K.bbox, q = m.quaternion, x = Math.min(bb.max.x * .48, .36), g = v3(x, .03, 0).applyQuaternion(q).add(m.position);
-    const n = v3(0, 1, -.25).applyQuaternion(q), f = v3(.42, .05, .9).applyQuaternion(q);
-    return anchor(g, n, f, v3(0, -.04, -.06), C.cradle);
+  _cradle(H) {
+    const m = H.meshes[0], q = m.quaternion, U = H.under;
+    return [1, 0].map(i => {   // [rechte, linke]
+      const g = U[i].clone().applyQuaternion(q).add(m.position), s = i ? 1 : -1;
+      const n = v3(0, 1, -.15).applyQuaternion(q), f = v3(s * .3, .1, -1).applyQuaternion(q);   // Handfläche nach oben, Finger von der Kamera weg
+      return anchor(g, n, f, v3(0, -.03, -.055), C.cradle);
+    });
+  }
+  // ---------- Anschlag (Verteidigung, defense.js; Leon 02.12.2026) ----------
+  // Gezogene Waffe: Mündung (+x Modell) nach vorn, Griffpunkt (Ursprung) rechts unten; Visierlinie (Oberkante) parallel zur Blickachse.
+  // hold.ads = Verschiebung, die die Visierlinie in die Bildmitte bringt (defense.frame mischt sie beim Zielen dazu, ebenso Rückstoß/Nachladen).
+  _aim(m, K) {
+    const bb = K.bbox, long = K.size.x > .5, Q = new THREE.Quaternion().setFromAxisAngle(Y, Math.PI / 2);
+    const P = long ? AIM_L : AIM_S, sight = bb.max.y - (K.size.y > .2 ? .028 : .012), zc = 0;   // Waffen sind um z = 0 gebaut (Aufsätze seitlich verschieben die Mitte nicht)
+    m.quaternion.copy(Q); m.position.copy(P);
+    const s0 = v3(bb.min.x * .5, sight, zc).applyQuaternion(Q).add(P);   // ein Punkt der Visierlinie (Kamerakoordinaten)
+    this.hold = { mode: 'aim', K, n: 1, long, meshes: [m], ads: v3(-s0.x, -s0.y, long ? .06 : .05), muzzle: v3(bb.max.x, sight - .02, zc).applyQuaternion(Q).add(P) };
+    return true;
+  }
+  _aimPose(H) {
+    const m = H.meshes[0], q = m.quaternion, bb = H.K.bbox;
+    const g = v3(-.012, -.034, 0).applyQuaternion(q).add(m.position);   // rechte Hand: Faust um den Griff (Ursprung = Griffpunkt)
+    const r = anchor(g, v3(0, 0, -1).applyQuaternion(q), v3(.8, -.6, 0).applyQuaternion(q), FIST, C.gun);
+    if (H.long) {   // linke Hand unter dem Handschutz
+      const x = Math.min(bb.max.x * .48, .36), gl = v3(x, Math.max(bb.min.y * .25, -.03), 0).applyQuaternion(q).add(m.position);
+      return [r, anchor(gl, v3(0, 1, -.25).applyQuaternion(q), v3(.42, .05, .9).applyQuaternion(q), v3(0, -.04, -.06), C.cradle)];
+    }
+    // Pistole beidhändig: linke Hand umfasst die rechte von links unten
+    const gl = g.clone().add(v3(-.03, -.022, .012));
+    return [r, anchor(gl, v3(1, .35, 0), v3(.1, -.5, -1), FIST, C.gun)];
   }
   // Schaltpult: rechte Hand greift den echten Hebelknauf, solange er sich bewegt
   _panelPose() {
@@ -462,7 +524,7 @@ export class Hands {
     for (const e of this.ev) {
       const x = (t - e.t0) / e.dur; if (x < 0 || x >= 1) continue;
       const k = bell(x), right = i === 0, H = this.hold;
-      const both = H?.mode === 'stack' || this.app.interact?.carry;
+      const both = H?.mode === 'stack' || H?.mode === 'bundle' || H?.mode === 'gun' || this.app.interact?.carry;
       if (!right && !both && e.k !== 'lid') continue;
       if (e.k === 'pick' || e.k === 'put') {
         const d = e.dir ? e.dir.clone().sub(out.P) : v3(0, -.1, -1); const len = d.length(); d.normalize();
@@ -495,4 +557,10 @@ export class Hands {
     return out;
   }
 }
-const GUN_R = v3(.14, -.19, -.5), GUN_L = v3(-.14, -.19, -.5), RIFLE = v3(.15, -.235, -.42);   // weiter vorn: beide Hände (Griff + Handschutz) im Bild
+const AIM_S = v3(.13, -.16, -.36), AIM_L = v3(.14, -.17, -.24);   // Anschlag aus der Hüfte: Griffpunkt Pistole / Langwaffe (defense.js)
+const CROSS_S = v3(.02, -.2, -.42), BUNDLE_S = v3(0, -.235, -.47);   // Mitte der getragenen Waffe (lang/kurz), Waffenstapel flach
+// Mitte einer quer getragenen Langwaffe: längere weiter weg und etwas nach rechts (Schaft bleibt im Bild, Hände sichtbar)
+const crossL = L => v3(.05 + (L - .85) * .15, -.235, -.4 - .3 * L);
+// quer getragene Waffe: Mündung rechts und etwas von der Kamera weg, Oberseite zur Kamera gekippt → linke Seite + Visier sichtbar
+function crossQ(long, i) { return new THREE.Quaternion().setFromAxisAngle(X, (long ? .34 : .42) + i * .03).multiply(_q.setFromAxisAngle(Y, (long ? .34 : .3) + i * .02)); }
+const bbCenter = bb => v3((bb.min.x + bb.max.x) / 2, (bb.min.y + bb.max.y) / 2, (bb.min.z + bb.max.z) / 2);

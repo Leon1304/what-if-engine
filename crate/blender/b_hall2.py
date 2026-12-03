@@ -16,7 +16,8 @@ _SRC = open(_HALL).read()
 exec(compile(_SRC[:_SRC.index('# @@ENDE_HILFEN')], _HALL, 'exec'))      # Palette, add/ACC, bx/beam/tube, Text, sheet, segs, AO-Bake
 Z_LINE, Z_HAZ, Z_TXT = .002, .0025, .003                                       # (Standardwerte der übernommenen Funktionen)
 _REUSE = {'WP', 'onw', 'wadd', 'col', 'colw', 'colbm', 'colr', 'wave', 'bricks', 'window', 'grid_bm', 'yline', 'hazard', 'rect_lines',
-          'arrow', 'plate_text', 'sign', 'extinguisher', 'drum', 'pallet', 'pallet_stack', 'ibeam', 'fixture'}
+          'arrow', 'plate_text', 'sign', 'extinguisher', 'drum', 'pallet', 'pallet_stack', 'ibeam', 'fixture',
+          'zebra', 'walk_line', 'dashed', 'bollard', 'chips_cyl', 'chips_box'}
 for _n in ast.parse(_SRC).body:                                                # gleiche Bauteile wie in der Halle (Fenster, Ziegel, Schilder …)
     if isinstance(_n, ast.FunctionDef) and _n.name in _REUSE:
         exec(compile(ast.Module(body=[_n], type_ignores=[]), _HALL, 'exec'))
@@ -29,9 +30,9 @@ CX2 = (X_E + X_W) / 2; LNS = (X_E - X_W) / 2
 HY = 11.0
 BRI, BRO = -0.06, 0.36
 RIDGE, EAVE = 7.4, 6.2
-ALPHA = math.atan2(RIDGE - EAVE, HY)
+ROOF_A = math.atan2(RIDGE - EAVE, HY)
 def zr(t): return RIDGE - (RIDGE - EAVE) * abs(t) / HY
-def rn(side): return Vector((0, side * math.sin(ALPHA), math.cos(ALPHA)))
+def rn(side): return Vector((0, side * math.sin(ROOF_A), math.cos(ROOF_A)))
 def RP(x, side, t, n=0.0): return Vector((x, side * t, zr(t) + .16)) + rn(side) * n
 ROT = {'N': 0.0, 'S': pi, 'W': pi / 2}
 OFF = {'N': (CX2, HY), 'S': (CX2, -HY), 'W': (X_W, 0.0)}
@@ -47,7 +48,17 @@ ANX_Y0, ANX_Y1, ANX_H = 5.7, 10.7, 3.2                                     # Dur
 ANX_C = (ANX_Y0 + ANX_Y1) / 2
 LAB_Y0, LAB_Y1, LAB_H = .45, 1.55, 2.2                                     # Öffnung zur Geheimtür des Labors (lab.glb, Westanbau)
 COLS = []; LIGHTS = []
-GAL = set()                                                                  # Namen der Galerie-Kollisionsquader
+GAL = set()                                                                  # Namen der Kollisionsquader des Kistenlagers (Gruppe 'cs', Ausbau cratestore)
+ALPHA['hall_pvc'] = .5                                                       # PVC-Streifenvorhang (durchscheinend)
+rd = random.Random(77)
+# Vorschlag A (Leon 02.12.2026): Galerie + Treppe entfallen → Kistenlager (Bodenplätze für Holzkisten, Ausbau cratestore), gerader Fahrweg
+# vom Durchbruch, Querweg zu Bereitstellung/Ladestation/Hochregal-Gasse, Stapler-Parkplatz an der Ladestation, Streifenvorhang am Durchbruch,
+# Fußweg zum Labor. Deko-/Nutz-Insel (x −33,6…−23,4, y −4,4…2,8) kommt aus decor.glb (b_decor_mid.py).
+DRV_Y0, DRV_Y1 = 6.1, 9.2                    # Fahrweg Ost–West
+QW_X0, QW_X1 = -22.4, -19.3                  # Querweg Nord–Süd
+CRATE_W = [(-32.6 + i * 1.45 + .725, 10.1) for i in range(9)]               # Waffenkisten: 9 Bodenplätze an der Nordwand, Front nach Süden
+CRATE_A = [(-34.4 + i * 1.45 + .725, 5.35) for i in range(8)]               # Munitionskisten: 8 Bodenplätze südlich des Fahrwegs, Front nach Norden
+CS_W, CS_D = 1.35, 1.3
 
 def build():
     global G
@@ -58,7 +69,7 @@ def build():
             s = sx(w, xc); OPEN[w].append((s - 1.4, s + 1.4, 3.5, 5.3, 'hwin'))
     for yc in (-8.25, -2.75, 2.75, 8.25): OPEN['W'].append((yc - 1.3, yc + 1.3, 3.5, 5.3, 'hwin'))
     OPEN['W'].append((LAB_Y0, LAB_Y1, 0.0, LAB_H, 'lab'))
-    d0, d1 = srng('S', -18.1, -17.1); OPEN['S'].append((d0, d1, 0.0, 2.15, 'exit'))
+    d0, d1 = srng('S', -21.4, -20.4); OPEN['S'].append((d0, d1, 0.0, 2.15, 'exit'))
     for w in OPEN: OPEN[w].sort()
     COLPOS = {'N': [-5.0, 0.0, 5.0], 'S': [-5.0, 0.0, 5.0], 'W': [-5.5, 0.0, 5.5]}
     globals().update(OPEN=OPEN, COLPOS=COLPOS)
@@ -116,7 +127,7 @@ def build():
         for s in (-.75, .75): wadd('shell', 'hall_frame', 'W', bx(s - .04, s + .04, d0, d1, 6.45, 7.15), (.008, 1))
         for i in range(4): wadd('shell', 'frame_dark', 'W', bx(-.71, .71, d0 + .01, d1 - .01, 6.56 + i * .13, 6.59 + i * .13))
     # Notausgang Südwand (geschlossen, Deko): Zarge, Blatt mit Panikstange, Schild
-    w = 'S'; s0, s1 = srng('S', -18.1, -17.1)
+    w = 'S'; s0, s1 = srng('S', -21.4, -20.4)
     for b in (bx(s0 - .1, s0, -.12, .42, 0, 2.25), bx(s1, s1 + .1, -.12, .42, 0, 2.25), bx(s0 - .1, s1 + .1, -.12, .42, 2.15, 2.25)):
         wadd('shell', 'hall_frame', w, b, (.012, 1))
     leaf = bx(s0 + .01, s1 - .01, .1, .15, 0, 2.14); recess(leaf, (0, -1, 0), .12, .012); recess(leaf, (0, 1, 0), .12, .012)
@@ -154,10 +165,20 @@ def build():
         rect_lines(-19.3, -17.0, yc - .9, yc + .9, .07)
         floor_text('in', 'paint_w', f'S{i + 1}', .32, -19.0, yc, pi / 2)
     floor_text('in', 'hazard_y', 'STAGING', .42, -20.0, .4, pi / 2, maxw=2.0)
-    rect_lines(-19.4, -16.6, -5.7, -3.5, .08, 'nsw')
-    floor_text('in', 'paint_w', 'CHARGING', .34, -18.3, -4.6, pi / 2, maxw=1.9)
-    # Treppenfuß
-    hazard(-24.5, 9.35, -24.5, 10.75, .22)
+    rect_lines(-18.4, -16.6, -6.6, -2.5, .08, 'nsw')
+    floor_text('in', 'paint_w', 'FORKLIFT', .3, -18.95, -4.55, pi / 2, maxw=2.2)
+    floor_text('in', 'paint_w', 'CHARGING', .26, -17.5, -2.85, 0, maxw=1.4)
+    # Fahrweg vom Durchbruch (gelbe Kanten), Querweg, Zebrastreifen am Fußweg zum Labor, grüne Fußweg-Kanten
+    yline(-34.0, DRV_Y0, QW_X0, DRV_Y0, .1); yline(QW_X1, DRV_Y0, -17.6, DRV_Y0, .1); yline(-32.75, DRV_Y1, -17.6, DRV_Y1, .1)
+    yline(QW_X0, -6.2, QW_X0, 2.85, .1); yline(QW_X0, 4.45, QW_X0, DRV_Y0, .1); yline(QW_X1, -6.35, QW_X1, -2.55, .1)
+    for x in (-26.0, -31.0): arrow(x, 7.15, 0, 1.0); arrow(x, 8.2, pi, 1.0)
+    floor_text('in', 'hazard_y', 'CRATE STORE', .42, -23.6, 7.65, 0, maxw=2.6)
+    zebra(QW_X0 + .05, QW_X1 - .05, 2.95, 4.35, 'y')
+    walk_line(-34.0, 2.9, QW_X0, 2.9); walk_line(-34.0, 4.4, QW_X0, 4.4)
+    walk_line(-36.25, 2.6, -34.0, 2.6); walk_line(-34.0, -.4, -34.0, 2.6)
+    # Poller an den Ecken des Querwegs und am Parkplatz
+    for i, (x, y) in enumerate(((QW_X0 - .05, DRV_Y0 - .12), (QW_X1 + .05, DRV_Y0 - .12), (QW_X1 + .12, -2.75))):
+        bollard('in', x, y, f'h2_{i}', rr=rd)
 
     # ---------------------------------------------------------------- Hallenseite des Durchbruchs (Außenfläche Westwand Halle 1)
     log('Durchbruch, Ausstattung')
@@ -185,7 +206,7 @@ def build():
     plate_text_x('CHARGE', .09, -4.5, 1.7, 'hazard_k')
     col('col_h2_charger', -16.8, -16.36, cy0, cy1, .3, 1.6)
     # Wickelmaschine (Drehteller, Mast, Folienwagen, Bedienpult) mit gewickelter Palette
-    wx, wy = -19.6, -9.65
+    wx, wy = -17.7, 4.15                                                     # Vorschlag A: neben die Bereitstellung (Südostecke = Rohbau Geheimraum)
     add('in', 'steel_grey', cyl(.85, .08, at=(wx, wy, 0), seg=24), (.01, 1))
     add('in', 'hazard_y', cyl(.86, .02, at=(wx, wy, .08), seg=24))
     add('in', 'steel_grey', cyl(.8, .03, at=(wx, wy, .1), seg=24))
@@ -205,14 +226,7 @@ def build():
     col('col_h2_wrap', wx - .9, wx + 1.3, wy - .9, wy + .9, 0, 1.4); col('col_h2_wrapmast', wx + 1.0, wx + 1.18, wy - .64, wy - .46, 0, 2.5)
     # Bereitstellung: Palettenstapel, gewickelte Ladung, Fässer
     random.seed(29)
-    pallet_stack('in', -18.15, -1.6, 5, pi / 2, 'h2_pal_a')
-    pallet('in', -18.15, 2.4, 0, pi / 2)
-    for i in range(2):
-        for j in range(2):
-            add('in', 'case_od' if (i + j) % 2 else 'case_od_l', bx(-18.55 + j * .4, -18.15 + j * .4, 1.8 + i * .6, 2.4 + i * .6, .145, .7), (.012, 1))
-    add('in', 'glass', bx(-18.57, -17.73, 1.79, 3.01, .14, .72))
-    col('col_h2_pal_b', -18.57, -17.73, 1.8, 3.0, 0, .72)
-    drum(-16.85, -7.3, 'hall_drum_b'); drum(-16.88, -6.65, 'hall_drum_g')
+    drum(-16.72, -.3, 'hall_drum_b'); drum(-16.75, .38, 'hall_drum_g')       # Bereitstellung S1–S3 bleibt frei (spot_stage_h2_*)
     extinguisher('S', sx('S', -21.9)); extinguisher('W', -4.6); extinguisher('N', sx('N', -21.9))
     # Erste-Hilfe-Kasten
     w = 'W'; s = -5.6
@@ -256,83 +270,42 @@ def build():
         add('in', m, bx(x - .28, x + .28, y - .22, y + .22, z, z + .48), (.01, 1))
     col('col_h2_cage', cx0, cx1, cy0 - .03, cy1, 0, ch)
 
-    # ---------------------------------------------------------------- Galerie (Gruppe 'gal': Spiel blendet sie bis zum Kauf aus)
-    log('Galerie')
-    def gcol(name, *a): col(name, *a); GAL.add(name)
-    add('gal', 'steel_grey', bx(GX0, GX1, GY0, GY1, ZD - .03, ZD), (.006, 1))
-    x = GX0 + 1.25
-    while x < GX1 - .2:
-        add('gal', 'frame_dark', bx(x - .006, x + .006, GY0 + .05, GY1, ZD, ZD + .003)); x += 1.25
-    for x in (GX0 + .1, (GX0 + GX1) / 2, GX1 - .1):
-        for y in (GY0 + .1, GY1 - .1): add('gal', 'steel_grey', cyl(.012, .006, at=(x, y, ZD), seg=6))
-    # Randträger (I-Profil), Querträger, Wandauflager
-    for z0, z1, y0, y1 in ((ZD - .45, ZD - .42, GY0, GY0 + .16), (ZD - .06, ZD - .03, GY0, GY0 + .16), (ZD - .42, ZD - .06, GY0 + .07, GY0 + .09)):
-        add('gal', 'steel_blue', bx(GX0, GX1, y0, y1, z0, z1), (.004, 1))
-    for z0, z1, x0, x1 in ((ZD - .45, ZD - .42, GX1 - .16, GX1), (ZD - .06, ZD - .03, GX1 - .16, GX1), (ZD - .42, ZD - .06, GX1 - .09, GX1 - .07)):
-        add('gal', 'steel_blue', bx(x0, x1, GY0 + .16, GY1, z0, z1), (.004, 1))
-    x = GX0 + .9
-    while x < GX1 - .3:
-        add('gal', 'steel_blue', bx(x - .04, x + .04, GY0 + .16, GY1, ZD - .25, ZD - .03), (.004, 1)); x += 1.0
-    add('gal', 'steel_blue', bx(GX0, GX1 - .16, GY1 - .1, GY1, ZD - .25, ZD - .03), (.004, 1))
-    add('gal', 'steel_blue', bx(GX0, GX0 + .1, GY0 + .16, GY1, ZD - .25, ZD - .03), (.004, 1))
-    k = 0; x = GX0
-    while x < GX1 - 1e-6:                                                  # Warnanstrich an der Stirnseite
-        e = min(x + .3, GX1); add('gal', 'hazard_y' if k % 2 == 0 else 'hazard_k', bx(x, e, GY0 - .006, GY0, ZD - .45, ZD - .03)); x = e; k += 1
-    # Stützen (HEB 180) mit Fuß- und Kopfplatte, Ankern, Rammschutz
-    for cxx in (GX1 - .12, -32.36):
-        cyy = GY0 + .12
-        for dy in (-.09, .09): add('gal', 'steel_blue', bx(cxx - .09, cxx + .09, cyy + dy - .007, cyy + dy + .007, .03, ZD - .45), (.003, 1))
-        add('gal', 'steel_blue', bx(cxx - .006, cxx + .006, cyy - .085, cyy + .085, .03, ZD - .45))
-        add('gal', 'steel_grey', bx(cxx - .16, cxx + .16, cyy - .16, cyy + .16, 0, .03), (.004, 1))
-        add('gal', 'steel_grey', bx(cxx - .12, cxx + .12, cyy - .12, cyy + .12, ZD - .47, ZD - .45))
-        for qx in (-.12, .12):
-            for qy in (-.12, .12): add('gal', 'steel_grey', cyl(.014, .04, at=(cxx + qx, cyy + qy, .03), seg=6))
-        for z0, z1, m in ((0, .25, 'hazard_y'), (.25, .5, 'hazard_k'), (.5, .75, 'hazard_y'), (.75, 1.0, 'hazard_k')):
-            add('gal', m, bx(cxx - .13, cxx + .13, cyy - .13, cyy + .13, z0 + .03, z1 + .03))
-        gcol(f'col_h2_gcol_{int(-cxx * 10)}', cxx - .16, cxx + .16, cyy - .16, cyy + .16, 0, ZD - .45)
-    # Geländer (gelb): Pfosten, Handlauf 1,1 m, Knieleiste, Fußleiste
-    def rail(p0, p1, name):
-        p0, p1 = Vector((p0[0], p0[1], 0)), Vector((p1[0], p1[1], 0)); L = (p1 - p0).length; d = (p1 - p0) / L; n = max(1, math.ceil(L / 1.35))
-        for i in range(n + 1):
-            p = p0 + d * (L * i / n)
-            add('gal', 'sign_y', bx(p.x - .025, p.x + .025, p.y - .025, p.y + .025, ZD, ZD + 1.1), (.008, 1))
-            add('gal', 'steel_grey', bx(p.x - .05, p.x + .05, p.y - .05, p.y + .05, ZD, ZD + .012))
-        for z, r in ((1.08, .024), (.55, .016)):
-            add('gal', 'sign_y', tube(p0 + Vector((0, 0, ZD + z)), p1 + Vector((0, 0, ZD + z)), r, 8))
-        add('gal', 'hazard_y', bx(min(p0.x, p1.x) - .006, max(p0.x, p1.x) + .006, min(p0.y, p1.y) - .006, max(p0.y, p1.y) + .006, ZD, ZD + .15))
-        lo = Vector((min(p0.x, p1.x), min(p0.y, p1.y))); hi = Vector((max(p0.x, p1.x), max(p0.y, p1.y)))
-        gcol(f'col_h2_{name}', lo.x - .04, hi.x + .04, lo.y - .04, hi.y + .04, ZD, ZD + 1.12)
-    YST0, YST1 = 9.4, 10.7                                                   # Treppe (lichte Breite 1,3 m)
-    rail((GX0 + .03, GY0 + .03), (GX1 - .03, GY0 + .03), 'grail_s')
-    rail((GX1 - .03, GY0 + .03), (GX1 - .03, YST0 - .05), 'grail_e')
-    # Galerie-Deck als begehbarer Kollisionsquader
-    gcol('col_h2_gdeck', GX0, GX1, GY0, GY1, ZD - .45, ZD)
-    # Treppe: 13 Steigungen à 0,246 m, Auftritt 0,28 m, gerade an der Nordwand, steigt nach Westen
-    NST = 13; HST = ZD / NST; GST = .28; XB = GX1 + (NST - 1) * GST          # Antritt (unterste Setzstufe) x = −24,94
-    for k in range(1, NST):
-        x0, x1 = XB - k * GST, XB - (k - 1) * GST
-        tb = bx(x0, x1 + .01, YST0, YST1, k * HST - .04, k * HST); add('gal', 'steel_grey', tb, (.006, 1))
-        add('gal', 'hazard_y', bx(x1 - .04, x1 + .012, YST0 + .02, YST1 - .02, k * HST - .043, k * HST + .002))
-        for j in range(1, 6): add('gal', 'frame_dark', bx(x0 + .02, x1 - .05, YST0 + j * 1.3 / 6 - .006, YST0 + j * 1.3 / 6 + .006, k * HST + .0, k * HST + .003))
-    def nose(z): return Vector((XB + GST - z * GST / HST, 0, z))                  # Linie durch die Stufenvorderkanten
-    sl = (nose(ZD) - nose(0)).normalized(); nup = Vector((-sl.z, 0, sl.x)) if sl.x < 0 else Vector((sl.z, 0, -sl.x))
-    if nup.z < 0: nup = -nup
-    for y in (YST0 - .04, YST1 + .04):
-        a, b = nose(0) + Vector((0, y, 0)), nose(ZD) + Vector((0, y, 0))
-        add('gal', 'steel_blue', beam(a - nup * .1, b - nup * .1, .07, .3, nup), (.006, 1))
-        for k in (1, 6, 12):
-            px = XB - (k - .5) * GST; pz = k * HST
-            add('gal', 'sign_y', bx(px - .025, px + .025, y - .025, y + .025, pz, pz + 1.0), (.008, 1))
-        for zz, r in ((1.0, .024), (.5, .016)):
-            add('gal', 'sign_y', tube(a + Vector((0, 0, zz)) - sl * .25, b + Vector((0, 0, zz)), r, 8))
-        colbm(f'col_h2_srail_{int(y * 10)}', beam(a + nup * .55, b + nup * .55, .06, 1.1, nup)); GAL.add(f'col_h2_srail_{int(y * 10)}')
-    ramp = beam(nose(0) + Vector((0, (YST0 + YST1) / 2, 0)) - nup * .15, nose(ZD) + Vector((0, (YST0 + YST1) / 2, 0)) - nup * .15, YST1 - YST0, .3, nup)
-    colbm('col_h2_stair', ramp); GAL.add('col_h2_stair')
-    sign('gal', (-32.3, GY0 - .022, ZD - .24), 0.0, 1.3, .3, 'yellow', ('MAX LOAD 500 KG/M2',))
-    floor_text('gal', 'hazard_y', 'MEZZANINE', .45, -32.3, 8.4, 0, z=ZD + .004, maxw=3.0)
-    # Unterseitenleuchte
-    add('gal', 'hall_frame', bx(-33.05, -31.55, 8.25, 8.55, ZD - .37, ZD - .25), (.01, 1))
-    add('gal', 'light_warm', bx(-33.0, -31.6, 8.29, 8.51, ZD - .376, ZD - .37))
+    # ---------------------------------------------------------------- Kistenlager (Gruppe 'cs' = Teil cratestore: Spiel zeigt es erst nach dem Kauf)
+    log('Kistenlager, Vorhang')
+    def cs_place(x, y, n, front, word):
+        """Bodenplatz für eine Holzkiste: gelber Rahmen mit Eckwinkeln, Nummer, Radstopp-Leiste an der Rückseite (Wand bzw. Fußweg)."""
+        x0, x1, y0, y1 = x - CS_W / 2, x + CS_W / 2, y - CS_D / 2, y + CS_D / 2
+        for a_ in ((x0, x1, y0, y0 + .06), (x0, x1, y1 - .06, y1), (x0, x0 + .06, y0, y1), (x1 - .06, x1, y0, y1)): add('cs', 'hazard_y', fquad(*a_, Z_LINE))
+        for cx_, cy_, sx_, sy_ in ((x0, y0, 1, 1), (x1, y0, -1, 1), (x0, y1, 1, -1), (x1, y1, -1, -1)):
+            add('cs', 'paint_w', fquad(min(cx_, cx_ + sx_ * .22), max(cx_, cx_ + sx_ * .22), min(cy_, cy_ + sy_ * .05), max(cy_, cy_ + sy_ * .05), Z_TXT))
+        floor_text('cs', 'paint_w', f'{word}{n}', .2, x, y + front * (CS_D / 2 - .2), 0 if front < 0 else pi, z=Z_TXT)
+        yb = y - front * (CS_D / 2 - .06)                                         # Radstopp hinten (gelb-schwarz, abgerundet, verschraubt)
+        add('cs', 'hazard_y', bx(x - .5, x + .5, yb - .05, yb + .05, 0, .09), (.02, 2))
+        for k_ in range(4): add('cs', 'hazard_k', bx(x - .5 + k_ * .25 + .06, x - .5 + k_ * .25 + .16, yb - .052, yb + .052, .02, .088))
+        for dx_ in (-.38, .38): add('cs', 'steel_grey', cyl(.018, .01, at=(x + dx_, yb, .09), seg=6))
+        if rd.random() < .5: add('cs', 'hall_oil', fquad(x + rd.uniform(-.4, .1), x + rd.uniform(.15, .45), y - .2, y + rd.uniform(-.05, .2), .0018))
+    for i, (x, y) in enumerate(CRATE_W, 1): cs_place(x, y, i, -1, 'W')
+    for i, (x, y) in enumerate(CRATE_A, 1): cs_place(x, y, i, 1, 'A')
+    floor_text('cs', 'hazard_y', 'WEAPON CRATES · 2 HIGH', .26, -26.0, 9.36, 0, maxw=4.0)
+    floor_text('cs', 'hazard_y', 'AMMO CRATES · 2 HIGH', .26, -28.6, 4.58, 0, maxw=4.0)
+    # Wandschild an der Nordwand + Pfostenschild am Fußweg, Wandleuchte (light_h2_8, Ausbau cratestore)
+    for x_ in (-29.0, -22.5):
+        sign('cs', (x_, 10.9, 2.55), pi, 1.4, .42, 'yellow', ('CRATE STORE', 'MAX 2 HIGH'))
+    for x_ in (-30.0, -24.5):
+        add('cs', 'steel_grey', bx(x_ - .09, x_ + .09, 4.5, 4.68, 0, .012), (.003, 1)); add('cs', 'frame_dark', bx(x_ - .03, x_ + .03, 4.56, 4.62, .012, 1.9), (.005, 1))
+        sign('cs', (x_, 4.545, 1.62), 0, .72, .46, 'yellow', ('AMMO CRATES', 'STACK MAX 2'))
+        col(f'col_h2_cssign_{int(-x_)}', x_ - .05, x_ + .05, 4.54, 4.64, 0, 1.92); GAL.add(f'col_h2_cssign_{int(-x_)}')
+    add('cs', 'hall_frame', bx(-26.6, -25.4, 10.78, 10.94, 3.55, 3.7), (.01, 1)); add('cs', 'light_warm', bx(-26.55, -25.45, 10.7, 10.78, 3.56, 3.6))
+    # PVC-Streifenvorhang am Durchbruch (Hallen-2-Seite, ohne Kollision): Laufschiene, überlappende Streifen, untere Kanten leicht versetzt
+    xr = X_E - .12
+    add('in', 'steel_grey', bx(xr - .05, xr + .05, ANX_Y0 + .02, ANX_Y1 - .02, ANX_H - .02, ANX_H + .08), (.006, 1))
+    for yy in (ANX_Y0 + .15, ANX_C, ANX_Y1 - .15): add('in', 'frame_dark', bx(xr - .02, X_E, yy - .03, yy + .03, ANX_H + .02, ANX_H + .06))
+    y = ANX_Y0 + .06; k_ = 0
+    while y < ANX_Y1 - .1:
+        e = min(y + .3, ANX_Y1 - .06); dz = rd.uniform(0, .04); dx = (k_ % 2) * .012
+        add('in', 'hall_pvc', bx(xr - .006 - dx, xr - dx, y, e + .04, .05 + dz, ANX_H - .02))
+        add('in', 'steel_grey', bx(xr - .03, xr + .01, y + .05, e - .05, ANX_H - .06, ANX_H - .01))
+        y = e; k_ += 1
 
     # ---------------------------------------------------------------- Dach
     log('Dach')
@@ -342,7 +315,7 @@ def build():
         for side in (-1, 1):
             ibeam((x, 0, zr(0)), (x, side * 10.96, zr(10.96)), .45, .2, rn(side))
             if x in TRX2:
-                yb = side * 9.3; zb = zr(9.3) - .45 / math.cos(ALPHA)
+                yb = side * 9.3; zb = zr(9.3) - .45 / math.cos(ROOF_A)
                 add(G, 'steel_blue', beam((x, side * 10.88, EAVE - 1.25), (x, yb, zb), .1, .1, up=(1, 0, 0)), (.005, 1))
         add(G, 'steel_blue', bx(x - .11, x + .11, -.35, .35, zr(0) - .5, zr(0) - .02), (.005, 1))
     PT = [.3, 2.35, 4.4, 6.45, 8.5, 10.55]
@@ -382,7 +355,7 @@ def build():
     for i, (x, y, z, ln) in enumerate(((-24.5, -7.9, 5.65, 3.0), (-30.5, -7.9, 5.65, 3.0), (-20.0, 1.0, 5.8, 1.5), (-27.0, 1.5, 5.8, 1.5),
                                        (-33.5, 1.5, 5.8, 1.5), (-19.5, ANX_C, 5.8, 1.5), (-32.3, 8.4, 5.75, 1.5)), 1):
         fixture(x, y, z, 'x', ln); LIGHTS.append((f'light_h2_{i}', (x, y, z - .1), '#ffe2a8', 900 if ln < 2 else 700, 'point', None, None))
-    LIGHTS.append(('light_h2_8', (-32.3, 8.4, ZD - .42), '#ffe9c0', 160, 'point', None, 'gallery'))
+    LIGHTS.append(('light_h2_8', (-26.0, 10.6, 3.45), '#ffe9c0', 260, 'point', None, 'cratestore'))      # Wandleuchte Kistenlager
     for side, nm in ((-1, 's'), (1, 'n')):
         colbm(f'col_h2_roof_{nm}', beam(RP(X_W - .5, side, 5.81, .12), RP(X_E, side, 5.81, .12), 11.85, .2, rn(side)))
 
@@ -391,17 +364,18 @@ def build():
 HRACKS = []
 for x in (-23.5, -26.5, -29.5, -32.5):
     HRACKS += [(x, -5.65, 0.0), (x, -10.15, pi)]
-NAV2 = [  # key, (x, y, z), station, zone
-    ('E0', (-17.4, ANX_C, 0), 'hall2', 'hall2'), ('E1', (-20.6, 3.5, 0), None, 'hall2'), ('E2', (-20.6, -7.9, 0), None, 'hall2'),
-    ('C', (-27.0, 1.5, 0), None, 'hall2'), ('CW', (-34.6, 1.5, 0), None, 'hall2'), ('AW', (-35.0, -7.9, 0), None, 'hall2'),
-    ('SF', (-24.1, 10.05, 0), None, 'gallery'), ('G0', (-29.0, 10.05, ZD), None, 'gallery'), ('G1', (-32.3, 8.4, ZD), 'gallery', 'gallery'),
+NAV2 = [  # key, (x, y, z), station, zone   (Nummern bleiben: nav_h2_4 = CW ist der Anschluss des Labors, lab.glb)
+    ('E0', (-17.4, ANX_C, 0), 'hall2', 'hall2'), ('E1', (-20.85, 7.65, 0), None, 'hall2'), ('E2', (-21.2, -7.9, 0), None, 'hall2'),
+    ('C', (-27.0, 3.65, 0), None, 'hall2'), ('CW', (-34.6, 1.5, 0), None, 'hall2'), ('AW', (-35.0, -7.9, 0), None, 'hall2'),
+    ('SF', (-24.1, 7.65, 0), None, 'hall2'), ('G0', (-29.0, 7.65, 0), None, 'hall2'), ('G1', (-32.3, 7.65, 0), 'cratestore', 'hall2'),
 ]
 for i, x in enumerate((-23.5, -26.5, -29.5, -32.5)):
     NAV2.append((f'AI{i}', (x, -7.9, 0), None, 'hall2'))
 for n, (x, y, rz) in enumerate(HRACKS, 1):
     NAV2.append((f'H{n}', (x, -6.95 if rz == 0 else -8.85, 0), f'hrack_{n}', 'hall2'))
-EDGES2 = 'E0-E1 E1-E2 E1-C C-CW CW-AW E2-AI0 AI0-AI1 AI1-AI2 AI2-AI3 AI3-AW E0-SF SF-G0 G0-G1'.split()
+EDGES2 = 'E0-E1 E1-QX QX-E2 QX-C C-LW LW-CW CW-AW E2-AI0 AI0-AI1 AI1-AI2 AI2-AI3 AI3-AW E1-SF SF-G0 G0-G1'.split()
 for n in range(1, 9): EDGES2.append(f'AI{(n - 1) // 2}-H{n}')
+NAV2 += [('QX', (-20.85, 3.65, 0), None, 'hall2'), ('LW', (-34.6, 3.65, 0), None, 'hall2')]      # Querweg × Fußweg Labor, Ecke zum Labor
 NAVN2 = {k: f'nav_h2_{i}' for i, (k, *_r) in enumerate(NAV2)}
 
 if not ONLY_CHECK:
@@ -409,12 +383,12 @@ if not ONLY_CHECK:
     # ---------------------------------------------------------------- Objekte
     log('Objekte')
     hall2 = root('hall2', kind='hall2', size=json.dumps([20, 22]), floor=0.0, upgrade='hall2')
-    galg = bpy.data.objects.new('h2_gallery', None); bpy.context.scene.collection.objects.link(galg); galg.parent = hall2
-    galg['upgrade'] = 'gallery'; galg['w'] = GX1 - GX0; galg['d'] = GY1 - GY0; galg['h'] = ZD
+    galg = bpy.data.objects.new('h2_cratestore', None); bpy.context.scene.collection.objects.link(galg); galg.parent = hall2
+    galg['upgrade'] = 'cratestore'; galg['part'] = 'cratestore'; galg['axis'] = 'z'
     OBJ = {}
     for (grp, mat), bm in ACC.items():
         me = bpy.data.meshes.new(f'hall2_{grp}_{mat}'); bm.to_mesh(me); bm.free(); me.materials.append(M(mat))
-        o = bpy.data.objects.new(me.name, me); bpy.context.scene.collection.objects.link(o); o.parent = galg if grp == 'gal' else hall2
+        o = bpy.data.objects.new(me.name, me); bpy.context.scene.collection.objects.link(o); o.parent = galg if grp == 'cs' else hall2
         OBJ[(grp, mat)] = o
     ACC.clear()
     tris = {}
@@ -425,9 +399,9 @@ if not ONLY_CHECK:
         for o in OBJ.values(): white_ao(o)
     else:
         log('AO-Bake …')
-        gal_objs = [o for (g, m), o in OBJ.items() if g == 'gal']
-        for o in gal_objs: o.hide_render = True                              # Halle ohne Galerie backen (sie ist ein Ausbau)
-        bake_all([o for (g, m), o in OBJ.items() if m not in glassy and g != 'gal'], dist=1.5)
+        gal_objs = [o for (g, m), o in OBJ.items() if g == 'cs']
+        for o in gal_objs: o.hide_render = True                              # Halle ohne Kistenlager backen (es ist ein Ausbau)
+        bake_all([o for (g, m), o in OBJ.items() if m not in glassy and g != 'cs' and m != 'hall_pvc'], dist=1.5)
         for o in OBJ.values(): o.hide_render = False
         # Galerie mit sichtbarer Halle (bake_all blendet nur OBJ-Objekte außerhalb der Liste aus → hier OBJ kurz leeren)
         _keep = dict(OBJ); OBJ.clear()
@@ -459,8 +433,12 @@ if not ONLY_CHECK:
     log(len(COLS), 'col-Quader')
     for n, (x, y, rz) in enumerate(HRACKS, 1):
         mark(f'spot_hrack_{n}', (x, y, 0), hall2, rz, w=2.8, d=1.1, h=5.2)
-    mark('spot_gallery', ((GX0 + GX1) / 2, (GY0 + GY1) / 2, ZD), hall2, 0.0, w=GX1 - GX0, d=GY1 - GY0, h=ZD,
-         stair=json.dumps([[-24.66, 10.05, 0], [GX1, 10.05, ZD]]))
+    # Kistenlager: Bodenplätze (Marke = Kistenmitte, lokale −y = Vorderseite/Gabeltaschen zum Fahrweg), je 2 Kisten übereinander
+    for i, (x, y) in enumerate(CRATE_W, 1): mark(f'spot_crate_w_{i}', (x, y, 0), hall2, 0.0, stack=2, w=CS_W, d=CS_D, kind='w', upgrade='cratestore')
+    for i, (x, y) in enumerate(CRATE_A, 1): mark(f'spot_crate_a_{i}', (x, y, 0), hall2, pi, stack=2, w=CS_W, d=CS_D, kind='a', upgrade='cratestore')
+    mark('spot_cratestore', (-26.0, 7.65, 0), hall2, 0.0, w=14.0, d=6.0, upgrade='cratestore')
+    mark('spot_forklift_h2', (-17.5, -4.45, 0), hall2, pi / 2, foot=json.dumps([3.9, 1.2]))      # Stapler-Parkplatz an der Ladestation (mit Halle 2)
+    for i, yc in enumerate((-1.6, .4, 2.4), 1): mark(f'spot_stage_h2_{i}', (-18.15, yc, 0), hall2, pi / 2, pallet=1)
     def b2t(v): return [round(v[0], 3), round(v[2], 3), round(-v[1], 3)]
     for name, at, colr_, power, kind, aim, upg in LIGHTS:
         pr = dict(color=colr_, power=power, kind=kind)
@@ -514,7 +492,7 @@ for o in ALLO:
     if o.type == 'MESH' and o.get('col'):
         B = obb(o); zs = [(o.matrix_world @ v.co).z for v in o.data.vertices]
         c, ax, h = B; ex = [sum(abs(ax[k][i]) * h[k] for k in range(3)) for i in range(3)]
-        CB.append(dict(name=o.name, B=B, z0=min(zs), z1=max(zs), walk=bool(o.get('walk')), annex=o.get('of') == 'annex_wall',
+        CB.append(dict(name=o.name, B=B, z0=min(zs), z1=max(zs), walk=bool(o.get('walk')), annex=o.get('of') in ('annex_wall', 'door_yard'),
                        gal=o.parent is not None and o.parent.name == 'h2_gallery', lo=(c.x - ex[0], c.y - ex[1]), hi=(c.x + ex[0], c.y + ex[1])))
 MK = {o.name: o for o in ALLO if o.type == 'EMPTY'}
 NODES = {}
@@ -524,7 +502,9 @@ for n, o in MK.items():
 ERR = []; WARN = []
 # 1) Pflicht-Marken aus AUSBAU.md
 need = ['annex_wall', 'spot_sorter', 'spot_assembler', 'spot_modbot', 'spot_server', 'spot_air', 'spot_cart', 'spot_jack', 'spot_forklift',
-        'spot_pallets', 'spot_gallery', 'spot_belt_0', 'spot_belt_1'] + [f'spot_staff_{i}' for i in range(1, 5)] + [f'spot_hrack_{i}' for i in range(1, 9)]
+        'spot_pallets', 'spot_belt_0', 'spot_belt_1', 'spot_fill_w', 'spot_fill_a', 'spot_returns', 'spot_jig', 'spot_recycle', 'spot_forklift_h2',
+        'spot_crate_w_1', 'spot_crate_w_9', 'spot_crate_a_1', 'spot_crate_a_8', 'spot_stage_1', 'spot_stage_h2_1', 'spot_vault', 'spot_vault_door',
+        'spot_door_yard', 'spot_dumpster', 'hall.door_yard'] + [f'spot_packbot_{i}' for i in (1, 2, 3)] + [f'spot_staff_{i}' for i in range(1, 5)] + [f'spot_hrack_{i}' for i in range(1, 9)]
 need += [f'spot_loader_{b}_0' for b in (1, 2, 3)] + [f'spot_loader_{b}_1' for b in (1, 2, 3)]
 names = {o.name for o in ALLO}
 for n in need:
@@ -574,7 +554,8 @@ FENCE = []
 for n, o in MK.items():
     if n.startswith('zone_'):
         at = o.matrix_world.translation; rz = o.matrix_world.to_euler().z; d = Vector((math.cos(rz), math.sin(rz), 0))
-        FENCE.append(dict(name=n, zone=o['zone'], a=at - d * 1.2, b=at + d * 1.2, rz=rz, at=at))
+        hl = float(o.get('len', 2.4)) / 2                    # Feldlänge (Prop len, Standard 2,4 m)
+        FENCE.append(dict(name=n, zone=o['zone'], a=at - d * hl, b=at + d * hl, rz=rz, at=at, hl=hl))
 def seg_x(p, q, a, b):                                    # schneiden sich die Strecken p–q und a–b (2D)?
     def cr(o, u, v): return (u.x - o.x) * (v.y - o.y) - (u.y - o.y) * (v.x - o.x)
     d1, d2, d3, d4 = cr(a, b, p), cr(a, b, q), cr(p, q, a), cr(p, q, b)
@@ -608,7 +589,8 @@ for n, d in NODES.items():
                 dd = pdist(Vector((p.x, p.y, 0)), F['B'])
                 if dd < R_FOOT: ERR.append(f'Kante {n}–{l} durch Platz {F["name"]} ({dd:.2f} m)'); break
         minc.append((worst[0], n, l, worst[1]))
-        if worst[0] < R_COL: ERR.append(f'Kante {n}–{l} zu nah an {worst[1]} ({worst[0]:.2f} m)')
+        thr = .42 if {d['station'], NODES[l]['station']} & {'vault', 'vault_door', 'door_yard'} else R_COL   # Durchgang durch 1-m-Tür
+        if worst[0] < thr: ERR.append(f'Kante {n}–{l} zu nah an {worst[1]} ({worst[0]:.2f} m)')
         if abs(a3.z) < .5 and abs(b3.z) < .5:
             for F in FENCE:
                 if seg_x(a3.to_2d(), b3.to_2d(), F['a'].to_2d(), F['b'].to_2d()) and F['zone'] not in zones:
@@ -651,7 +633,7 @@ for C in CB:
 def fences(mask, skip=()):
     for F in FENCE:
         if F['zone'] in skip: continue
-        d = (F['b'] - F['a']).normalized(); rast(mask, F['at'], [Vector((d.x, d.y, 0)), Vector((-d.y, d.x, 0))], [1.2, .05], RP_)
+        d = (F['b'] - F['a']).normalized(); rast(mask, F['at'], [Vector((d.x, d.y, 0)), Vector((-d.y, d.x, 0))], [F['hl'], .05], RP_)
 def feet(mask, which):
     for F in FOOT:
         if which(F['name']): c, ax, h = F['B']; rast(mask, c, ax, h, RP_)

@@ -24,7 +24,7 @@ const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', CHUNK = 15000, TIMEOUT = 10
 export const LOOK_COL = ['#8b9098', '#5d5450', '#2f5fc0', '#a3242e', '#c8822e', '#6aa2dc'];
 // Simulations-Module, die beim Gast ruhen: alles, was die Welt verändert, rechnet der Host (Ergebnis kommt über coopsync.js)
 const GUEST_SKIP = new Set(['vehicles', 'automation', 'staff', 'lab', 'shop', 'police', 'tote']);
-const GUEST_KEYS = new Set(['KeyE', 'KeyG', 'KeyQ', 'KeyF', 'KeyT', 'KeyL', 'KeyX']);
+const GUEST_KEYS = new Set(['KeyE', 'KeyG', 'KeyQ', 'KeyF', 'KeyT', 'KeyL']);
 const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const newCode = () => Array.from({ length: 5 }, () => CODE_ABC[Math.floor(Math.random() * CODE_ABC.length)]).join('');
@@ -136,6 +136,8 @@ export class Coop {
       else if (name === 'deliveryReady') this._toAll({ t: 'tk', k: 'toast.delivery', kind: 'info', s: 'bell' });
       else if (name === 'paid') this._toAll({ t: 'tk', k: 'toast.paid', v: { n: Math.round(d?.pay || 0) }, kind: 'money', s: 'cash' });
       else if (name === 'levelUp') this._toAll({ t: 'tk', k: 'toast.level', v: { n: d?.level }, kind: 'level', s: 'level' });
+      // Ausbau sofort an die Gäste (Wirtschaft + neue Fahrzeuge/Stationen in einer Nachricht, nicht erst mit dem nächsten Wirtschafts-Takt)
+      else if (name === 'upgrade' && [...this.players.values()].some(P => P.name)) this.sync.hostTick(0, true);
     });
     addEventListener('pagehide', () => { if (this.active) this.leave('quiet'); });
     this.badge = document.createElement('div'); this.badge.id = 'coopBadge'; this.badge.hidden = true;
@@ -311,12 +313,14 @@ export class Coop {
     else if (m.t === 'rpcR') this.sync.rpcReply(m);
     else if (m.t === 'toast') a.ui?.toast(m.text, m.kind || '');
     else if (m.t === 'tk') { a.ui?.toast(a.t(m.k, m.v || {}), m.kind || ''); if (m.s) a.audio?.play(m.s); }
+    else if (m.t === 'ft') a.firstTime?.(String(m.id), m.v || undefined);   // Erstmals-Hinweis zur eigenen Aktion (firsttime.js)
     else if (m.t === 'sfx') a.audio?.play(m.name, m.vol != null ? { vol: m.vol } : undefined);
     else if (m.t === 'lt') { if (m.tab && a.ui) a.ui.tab = m.tab; a.ui?.openLaptop(); }
     else if (m.t === 's') { const S = a.eco?.S; if (S) { S.time = m.time; S.money = m.money; S.xp = m.xp; } }
     else if (m.t === 'tp') { a.player.spawn(new THREE.Vector3().fromArray(m.p), +m.y || a.player.yaw); }
     else if (m.t === 'world') { const me = this._myPose(); this.sync.resetGuest(); a.applySnapshot(m.snap); this.sync.patchEco(); this.sync.hideLocal(); this.sync.kinAll(); a.player.spawn(new THREE.Vector3().fromArray(me.p), me.y); a.ui?.toast(a.t('coop.t.world'), 'info'); }
     else if (m.t === 'end') this.leave(m.kick ? 'kicked' : 'hostLeft');
+    else if (m.t === 'dx') a.events('coopDefense', m);   // Verteidigung (defense.js): Einbrecher, Treffer, Lebenspunkte, Blut – Spiegel vom Host
   }
   _enter(m) {
     const a = this.app;

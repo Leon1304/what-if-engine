@@ -337,7 +337,7 @@ export class Light {
     for (const L of world.lights) scene.remove(L);
     world.lights.length = 0;
     const add = L => { scene.add(L); world.lights.push(L); if (L.target) scene.add(L.target); return L; };
-    const sp = world.spots, want = ['light_hall_1', 'light_hall_2', 'light_hall_3', 'light_hall_4', 'light_hall_5', 'light_hall_6', 'light_pad', 'light_racks', 'light_pack', 'light_office'];
+    const sp = world.spots, want = ['light_hall_1', 'light_hall_2', 'light_hall_3', 'light_hall_4', 'light_hall_5', 'light_hall_6', 'light_pad', 'light_racks', 'light_pack', 'light_office', 'light_office_2', 'light_door_aisle'];   // light_door_aisle: Gang zur Hoftür
     for (const n of want) {
       const s = sp[n]; if (!s) continue;
       const col = new THREE.Color(s.ud?.color || '#ffd9a0').lerp(new THREE.Color('#ffb36a'), .25);

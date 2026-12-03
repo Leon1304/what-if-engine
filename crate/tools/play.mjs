@@ -17,11 +17,11 @@ const errs = [];
 page.on('pageerror', e => { errs.push(e.message); console.log('  PAGE ERROR: ' + e.message + '\n' + (e.stack || '').split('\n').slice(0, 5).join('\n')); });
 page.on('console', m => { if (/^(VOR|NACH) /.test(m.text())) console.log('  ' + m.text()); if (m.type() === 'error' && !/fonts\.g|favicon|status of 404/.test(m.text())) { errs.push(m.text()); console.log('  console error: ' + m.text()); } });
 const E = (f, a) => page.evaluate(f, a), W = ms => page.waitForTimeout(ms);
-const shot = async n => { await page.screenshot({ path: path.join(out, n + '.png') }); console.log('  📷 ' + path.join(out, n + '.png')); };
+const shot = async n => { await page.screenshot({ path: path.join(out, n + '.png'), timeout: 120000 }); console.log('  📷 ' + path.join(out, n + '.png')); };   // Zeitlimit: unter Last (parallele Chromium-Läufe) warten Schriften länger
 
 await page.goto(`http://localhost:${srv.address().port}/index.html`);
 await page.waitForFunction(() => window.__cc?.ui?.mode === 'menu', null, { timeout: 120000 });
-await E(async () => { const D = await import('./js/data.js'); window.__NPW = Object.fromEntries(Object.keys(D.WEAPONS).map(w => [w, D.partsOf(w).length])); });
+await E(async () => { const D = await import('./js/data.js'); window.__NPW = Object.fromEntries(Object.keys(D.WEAPONS).map(w => [w, D.partsOf(w).length])); window.__buyable = k => !!D.kindOf(k).buyable; });
 await E(() => {
   const A = __cc; A.newGame(); A.ui.play(); A.pause(false);
   A.eco.S.money = 3e6; A.eco.S.xp = 99999;
@@ -30,7 +30,7 @@ await E(() => {
   for (const s of A.eco.staff()) for (let i = s.n; i < s.max; i++) A.eco.hire(s.role);
   A.refresh();
   // Etiketten: gängige Ware je Fach
-  const kinds = ['a:a9', 'a:a762', 'a:a556', 'a:a12', 'a:a45', 'p:kestrel', 'p:hornet', 'w:vexp9', 'w:duke45', 'w:brute', 'm:reddot', 'm:supp_r', 'm:comp', 'm:light', 'w:kestrel', 'w:falcon', 'm:vgrip', 'm:laser'];
+  const kinds = ['a:a9', 'a:a762', 'a:a556', 'a:a12', 'a:a45', 'k:kestrel', 'k:hornet', 'w:vexp9', 'w:duke45', 'w:brute', 'm:reddot', 'm:supp_r', 'm:comp', 'm:light', 'w:kestrel', 'w:falcon', 'm:vgrip', 'm:laser'];
   A.zones.slots().forEach((s, i) => { if (i < kinds.length) A.zones.labelSlot(s.id, kinds[i]); });
   A.eco.setRule('autoDispatch', { on: true, wait: 20 });
   A.eco.setRule('reorder', { 'k:kestrel': 4, 'w:vexp9': 4, 'a:a9': 6, 'a:a762': 4, 'm:reddot': 4, 'a:a12': 4, 'w:brute': 2, 'k:hornet': 2 });
@@ -38,7 +38,7 @@ await E(() => {
   A.eco.setRule('insure', true);
   // Warenbilanz: Atome zählen, Zu-/Abgänge mitschreiben
   // Einzelteile zählen anteilig (ein Satz = ein Atom wie früher der Bausatz; __NPW aus data.partsOf, vorher gesetzt)
-  const U = k => k.startsWith('p:') ? 1 / window.__NPW[k.slice(2).split('.')[0]] : 1;
+  const U = k => k.startsWith('e:') ? 0 : k.startsWith('p:') ? 1 / window.__NPW[k.slice(2).split('.')[0]] : 1;   // Leergut entsteht beim Bauen (kein Warenatom)
   window.__atoms = (onlyWorld = false) => { let n = 0;   // onlyWorld: Kisten auf fahrenden Lkw nicht zählen (werden nicht gespeichert)
     for (const it of A.items.map.values()) if (it.state !== 'gone') n += U(it.key) + (it.mods?.length || 0);
     for (const b of A.stations.benches) if (b.parts) n += b.parts.have.length / window.__NPW[b.parts.wid];
@@ -55,7 +55,8 @@ await E(() => {
   // wie ein Spieler: jede Spielminute den Bedarf offener Aufträge bestellen (Bausätze statt Komplettwaffen, Mods einzeln)
   window.__buyNeeds = () => {
     const stock = A.automation?._stockAll?.() || {}, cart = {};
-    const add = (k, n) => { const have = stock[k] || 0, need = n - have; if (need > 0) { cart[k] = (cart[k] || 0) + need; stock[k] = have + need; } else stock[k] = have - n; };
+    const add = (k, n) => { if (!__buyable(k)) return;   // Laborware ('d:') und Teile-/Zwischenprodukte gibt es nicht im Großhandel – stellt das Labor her (sonst lehnt order() den ganzen Korb ab)
+      const have = stock[k] || 0, need = n - have; if (need > 0) { cart[k] = (cart[k] || 0) + need; stock[k] = have + need; } else stock[k] = have - n; };
     for (const c of A.eco.contracts()) {
       if (c.status !== 'open') continue;
       const C = A.cases.ofContract(c.id), inCase = C ? A.cases.itemsIn(C).map(it => ({ key: it.key, mods: it.mods })) : [];

@@ -1,5 +1,5 @@
-// Versteckter Knopf hinter dem Büro-Schreibtisch: von vorn/von weitem nicht anvisierbar, von hinten mit Blick nach unten schon;
-// Drücken → +100 000 $ (einmal je Sperrzeit), Logbuch „secret“, Bild der Nahansicht.
+// Versteckter Knopf unter der Tischplatte des Büro-Schreibtischs: im Stehen von nirgends anvisierbar, nur kniend (C halten) schräg von vorn;
+// Drücken → +100 000 $ (einmal je Sperrzeit) und Erfahrung (500 beim ersten Fund), Logbuch „secret“, Bild der Nahansicht.
 //   node crate/tools/secret-test.mjs [ausgabeordner]   → endet mit SECRET OK
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { chromium } from 'playwright';
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -18,23 +18,32 @@ await page.goto(`http://localhost:${srv.address().port}/index.html`);
 await page.waitForFunction(() => window.__cc?.ui?.mode === 'menu', null, { timeout: 120000 });
 await E(() => { const A = __cc; A.settings.intro = false; A.newGame(); A.ui.play(); A.pause(false); });
 await W(800);
-// Spieler an p stellen und auf den Knopf blicken (oder auf q)
-const look = (p, q) => E(([p, q]) => { const A = __cc, V = A.camera.position.constructor, P = A.player;
-  const b = q ? new V(...q) : A.secret.obj.getWorldPosition(new V()); P.spawn(new V(p[0], 0, p[2]), Math.atan2(-(b.x - p[0]), -(b.z - p[2])));
-  P.update(0); const e = A.camera.getWorldPosition(new V()); P.pitch = Math.atan2(b.y - e.y, Math.hypot(b.x - e.x, b.z - e.z)); P.update(0); A.camera.updateMatrixWorld(true);
-  const ia = A.interact; ia.aim(); return { hit: A.secret._hit(ia), title: ia.prompt().title }; }, [p, q]);
-const b = await E(() => __cc.secret.obj.getWorldPosition(new (__cc.camera.position.constructor)()).toArray());
-ok(Math.abs(b[2] - 7.23) < .05 && b[1] < .2, 'Knopf unten an der Rückseite des Schreibtischs: ' + b.map(v => v.toFixed(2)));
-const front = await look([-13.4, 0, 10]); ok(!front.hit, 'von vorn (durch den Schreibtisch) nicht anvisierbar');
-const far = await look([-13.4, 0, 3.2]); ok(!far.hit, 'von weiter als Armlänge nicht anvisierbar');
-const back = await look([-13.4, 0, 6.2]); ok(back.hit && /button|Knopf/.test(back.title), 'von hinten, Blick nach unten: ' + back.title);
-await W(300); await snap('01-hinter-dem-schreibtisch');
-const r = await E(async () => { const A = __cc, m0 = A.eco.S.money; A.interact.use(); const m1 = A.eco.S.money; A.interact.use(); const m2 = A.eco.S.money;
-  await new Promise(r => setTimeout(r, 900)); A.interact.aim(); A.interact.primary(); return { d1: m1 - m0, d2: m2 - m1, d3: A.eco.S.money - m2, log: A.eco.S.log.at(-1)?.why }; });
+// Spieler an p (Schreibtisch-lokal) stellen, Augenhöhe eye, auf den Knopf blicken
+const look = (p, eye = 1.62) => E(([p, eye]) => { const A = __cc, V = A.camera.position.constructor, P = A.player, desk = A.stations.desk.obj;
+  const w = desk.localToWorld(new V(...p)), b = A.secret._pose().c; P.spawn(new V(w.x, 0, w.z), 0); P.eye = eye;
+  P.yaw = Math.atan2(-(b.x - w.x), -(b.z - w.z)); P.pitch = Math.atan2(b.y - eye, Math.hypot(b.x - w.x, b.z - w.z)); P.sync(0); A.camera.updateMatrixWorld(true);
+  const ia = A.interact; ia.aim(); return { hit: A.secret._hit(ia), title: ia.prompt().title }; }, [p, eye]);
+const b = await E(() => { const A = __cc, V = A.camera.position.constructor, c = A.secret._pose().c, desk = A.stations.desk.obj; return { w: c.toArray(), l: desk.worldToLocal(c.clone()).toArray() }; });
+ok(b.l[1] > .6 && b.l[1] < .72, 'Knopf unter der Tischplatte (Höhe ' + b.l[1].toFixed(2) + ' m im Tisch, Welt ' + b.w.map(v => v.toFixed(2)) + ')');
+// im Stehen: von vorn, von hinten, von der Seite, von weit weg nicht anvisierbar
+const stand = [];
+for (const p of [[-.45, 0, 1.0], [-.45, 0, -.9], [.9, 0, .2], [-1.6, 0, .4], [-.45, 0, 3.0], [-.2, 0, .75]]) stand.push((await look(p)).hit);
+ok(stand.every(h => !h), 'im Stehen von vorn/hinten/seitlich/weit nicht anvisierbar ' + JSON.stringify(stand));
+// kniend (C halten) schräg von vorn: anvisierbar
+await E(async () => { __cc.player.keys.KeyC = true; await new Promise(r => setTimeout(r, 900)); });
+const eye = await E(() => __cc.player.eye);
+const kn = await look([-.6, 0, 1.35], eye);
+ok(eye < .7 && kn.hit && /button|Knopf/.test(kn.title), `kniend (Augenhöhe ${eye.toFixed(2)} m) sichtbar: ` + kn.title);
+await W(300); await snap('01-kniend-unter-dem-tisch');
+const r = await E(async () => { const A = __cc, m0 = A.eco.S.money, x0 = A.eco.S.xp; A.interact.use(); const m1 = A.eco.S.money, x1 = A.eco.S.xp; A.interact.use(); const m2 = A.eco.S.money;
+  await new Promise(r => setTimeout(r, 900)); A.interact.aim(); A.interact.primary(); return { d1: m1 - m0, xp: x1 - x0, d2: m2 - m1, d3: A.eco.S.money - m2, xp2: A.eco.S.xp - x1, log: A.eco.S.log.at(-1)?.why, btn: A.eco.S.vault?.btn }; });
 ok(r.d1 === 100000 && r.d2 === 0 && r.d3 === 100000 && r.log === 'secret', 'Drücken: +100 000 $, Sperre gegen Doppeldruck, auch per Linksklick ' + JSON.stringify(r));
+ok(r.xp === 500 && r.xp2 === 0 && r.btn, 'Erfahrung: +500 EP beim ersten Fund, danach nicht gleich wieder');
 await W(100); await snap('02-gedrueckt');
 // Nahansicht
-await E(() => { const A = __cc; document.getElementById('ui').style.visibility = 'hidden'; }); await look([-13.4, 0, 6.75]); await W(400); await snap('03-nah');
+await E(() => { document.getElementById('ui').style.visibility = 'hidden'; }); await look([-.5, 0, .85], eye); await W(400); await snap('03-nah');
+await E(() => { document.getElementById('ui').style.visibility = ''; __cc.player.keys.KeyC = false; }); await W(700);
+ok(await E(() => __cc.player.eye) > 1.55, 'C losgelassen: wieder Stehhöhe');
 // nach Neuem Spiel/Laden weiter da (genau einmal)
 await E(() => { __cc.save('3'); __cc.load('3'); __cc.newGame(); });
 const n = await E(() => { let k = 0; __cc.scene.traverse(o => { if (o.name === 'secret_button') k++; }); return k; });

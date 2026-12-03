@@ -8,6 +8,8 @@
 #   f_clerk   Verkäufer: rotes Hemd (Ärmel hochgekrempelt), Steppweste, Bistroschürze, Brille, Schnurrbart
 #   f_cop_0/1 Polizei: Uniformhemd, Schirmmütze, Schutzweste (schwarz bzw. Warngelb) mit POLICE-Schriftzug, Funkgerät,
 #             Einsatzgürtel mit Taschen – KEINE Waffe
+#   f_burglar_0..2  Einbrecher (Verteidigung, js/burglars.js): Sturmhaube mit Augenschlitz, dunkle Kleidung, Handschuhe –
+#             0 schwarzer Hoodie + Cargohose · 1 olivgrüne Bomberjacke + dunkle Jeans · 2 dunkelblaue Trainingsjacke (kräftig)
 #   v_police  Streifenwagen (Limousine schwarz/weiß, Lichtbalken als Teil `lightbar` mit Glow blau/rot, Räder wheel_0..3, Front +x)
 #
 #   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python crate/blender/b_people.py [-- --nopreview]
@@ -83,6 +85,22 @@ PAL.update({
     'pol_tail':      ('#b4161b', .25, 0),
     'pol_amber':     ('#f08a1c', .3, 0),
     'pol_head':      ('#f2ecd8', .1, 0),
+    # Einbrecher
+    'bg_mask':       ('#16171a', .95, 0),      # Sturmhaube (Strick)
+    'bg_mask_d':     ('#0e0f11', .95, 0),      # Rippenbund, Nähte
+    'bg_glove':      ('#1a1b1d', .55, 0),      # Handschuhe (Kunstleder)
+    'bg_glove_d':    ('#2c2e31', .7, 0),       # Knöchelpolster
+    'bg_black':      ('#1d1f23', .9, 0),       # Hoodie schwarz
+    'bg_black_d':    ('#131417', .9, 0),
+    'bg_olive':      ('#363d2b', .7, 0),       # Bomberjacke (Nylon)
+    'bg_olive_d':    ('#262b1e', .7, 0),
+    'bg_orange':     ('#c4611c', .7, 0),       # Innenfutter Bomber (Akzent)
+    'bg_navy':       ('#1b2233', .6, 0),       # Trainingsjacke
+    'bg_navy_d':     ('#121827', .6, 0),
+    'bg_cargo':      ('#2a2c2a', .88, 0),      # dunkle Cargohose
+    'bg_cargo_d':    ('#1c1e1c', .88, 0),
+    'bg_denim':      ('#252a33', .86, 0),      # dunkle Jeans
+    'bg_denim_d':    ('#1a1e25', .86, 0),
 })
 EMIT['pol_glow_b'] = 3.0; EMIT['pol_glow_r'] = 3.0
 
@@ -173,6 +191,15 @@ FIGS = {
     'f_cop_1':  dict(role='cop', label='Officer', outfit='cop', body='fem', skin='staff_skin_c', hair='staff_hair_bk', style='bun', vest='ppl_vest_y',
                      top='ppl_cop', top_d='ppl_cop_d', sleeve=.004, pants='ppl_cop_d', pants_d='ppl_vest_k', waist='duty',
                      shoe='boot', shoe_mat='staff_boot', sole='staff_sole', hand='bare', cuff='ppl_cop', brow=(-.003, .003), nose=.92, beard=None),
+    'f_burglar_0': dict(role='burglar', label='Burglar', outfit='burglar', var=0, body='avg', skin='staff_skin_b', hair='bg_mask', style='buzz', mask=True, glove='bg_glove',
+                     top='bg_black', top_d='bg_black_d', sleeve=.008, pants='bg_cargo', pants_d='bg_cargo_d', waist='belt',
+                     shoe='boot', shoe_mat='staff_boot', sole='staff_sole', hand='bare', cuff='bg_black_d', brow=(.0, -.002), nose=1.02, beard=None),
+    'f_burglar_1': dict(role='burglar', label='Burglar', outfit='burglar', var=1, body='broad', skin='staff_skin_a', hair='bg_mask', style='buzz', mask=True, glove='bg_glove',
+                     top='bg_olive', top_d='bg_olive_d', sleeve=.01, pants='bg_denim', pants_d='bg_denim_d', waist='belt',
+                     shoe='sneaker', shoe_mat='staff_boot', sole='staff_sole', stripe='bg_black_d', hand='bare', cuff='bg_olive_d', brow=(.002, .0), nose=1.1, beard=None),
+    'f_burglar_2': dict(role='burglar', label='Burglar', outfit='burglar', var=2, body='heavy', skin='staff_skin_d', hair='bg_mask', style='buzz', mask=True, glove='bg_glove',
+                     top='bg_navy', top_d='bg_navy_d', sleeve=.008, pants='bg_cargo', pants_d='bg_cargo_d', waist='elastic',
+                     shoe='sneaker', shoe_mat='bg_black', sole='staff_sole', stripe='bg_navy_d', hand='bare', cuff='bg_navy_d', brow=(-.002, .002), nose=.96, beard=None),
 }
 JACKET_SKIRT = {   # Saum über der Hose (am Becken): Material, z unten, z oben, Abstand, Lücke vorn (rad), Bund
     'hoodie': ('top', .915, 1.06, .017, 0.0, ('top_d', .915, .955)),
@@ -182,6 +209,7 @@ JACKET_SKIRT = {   # Saum über der Hose (am Becken): Material, z unten, z oben,
     'work': ('top', .89, 1.06, .022, .03, ('top_d', .89, .93)),
     'denim': ('top', .985, 1.06, .02, .03, ('top_d', .985, 1.03)),
     'clerk': ('ppl_puffer', .97, 1.06, .024, .03, ('ppl_puffer_d', .97, 1.0)),
+    'burglar': ('top', .93, 1.06, .019, .02, ('top_d', .93, .965)),
 }
 
 def M_(F, k): return F[k] if k in F else k
@@ -294,6 +322,30 @@ def build_torso(f, F, hips, B):
         stand_collar(K, T, td, .017, 1.41, 1.50, .55)
         K(patch(T, -PI / 2, 3 * PI / 2, 22, 1.0, 1.04, 2, .016, closed=True), td)                           # Bund
         K(onsurf(T, 1.02, -PI / 2 + .9, .022, rb(.04, .008, .03)), 'gun_steel', bev=(.003, 1))
+    if o == 'burglar':
+        v = F.get('var', 0)
+        zipper(K, T, 1.0, 1.44, .006, 'latch' if v != 2 else 'staff_white')
+        stand_collar(K, T, td, .016, 1.40, 1.49, .3)
+        for s in (1, -1):                                                                                    # Brusttaschen mit Patte + Zipper
+            K(patch(T, -PI / 2 + s * .32 - .2, -PI / 2 + s * .32 + .2, 4, 1.24, 1.33, 2, .009, lip=.004), td)
+            K(patch(T, -PI / 2 + s * .32 - .21, -PI / 2 + s * .32 + .21, 3, 1.315, 1.345, 2, .013, lip=.003), td)
+            K(onsurf(T, 1.3, -PI / 2 + s * .32, .016, rb(.008, .004, .02)), 'latch', bev=(.002, 1))
+        if v == 1:                                                                                           # Bomber: Rippbund, Ärmeltasche, Futter am Kragen
+            K(patch(T, -PI / 2, 3 * PI / 2, 14, .97, 1.03, 2, .02, closed=True), td)
+            K(patch(T, -PI / 2 - .12, -PI / 2 + .12, 2, 1.44, 1.47, 2, .016, lip=.003), 'bg_orange')
+        else:
+            K(patch(T, -PI / 2, 3 * PI / 2, 14, .99, 1.03, 2, .017, closed=True), td)
+        if v == 2:
+            for s in (1, -1): K(patch(T, s * 1.25 - .03, s * 1.25 + .03, 2, 1.0, 1.42, 3, .012, lip=.003), 'staff_white')   # Seitenstreifen der Trainingsjacke
+        st = [T.ps(1.40, -PI / 2 + .55, .02), T.ps(1.28, -PI / 2 + .1, .03), T.ps(1.16, -PI / 2 - .45, .03), T.ps(1.06, -PI / 2 - .62, .026), T.ps(.99, -PI / 2 - .6, .03)]
+        K(sweep(st, [(.026, .004)] * len(st), n=4, ref=(0, -1, .3)), 'rubber')                                # Gurt der Beutetasche (Brust schräg)
+        st = [T.ps(1.40, -PI / 2 + .55, .02), T.ps(1.37, PI / 2 - .6, .022), T.ps(1.22, PI / 2 + .1, .022), T.ps(1.06, PI - .35, .02), T.ps(.99, PI - .1, .03)]
+        K(sweep(st, [(.026, .004)] * len(st), n=4, ref=(0, 1, .3)), 'rubber')
+        K(onsurf(T, 1.30, -PI / 2 + .3, .032, rb(.034, .01, .05)), 'latch', bev=(.003, 1))                     # Gurtschnalle
+        K(onsurf(T, 1.18, PI / 2, .07, rb(.24, .12, .26)), 'rubber', bev=(.016, 1))                             # Rucksack für die Beute
+        K(onsurf(T, 1.25, PI / 2, .135, rb(.2, .012, .1)), 'bg_black_d', bev=(.006, 1))                        # Außentasche
+        K(onsurf(T, 1.31, PI / 2, .135, rb(.19, .006, .006)), 'latch')                                         # Reißverschluss
+        for s in (1, -1): K(sweep([T.ps(1.42, PI / 2 + s * .5, .02), T.ps(1.32, PI / 2 + s * .55, .06), T.ps(1.12, PI / 2 + s * .55, .07)], [(.03, .006)] * 3, n=4, ref=(0, 1, 0)), 'rubber')
     if o == 'track':
         zipper(K, T, 1.0, 1.44, .006, 'staff_white')
         stand_collar(K, T, td, .015, 1.40, 1.50, .25)
@@ -406,6 +458,27 @@ def glasses(K, frame, lens, dark=False):
         K(sweep([HEAD.ps(1.648, -PI / 2 + s * .66, .018 if dark else .016), ea + Vector((s * .012, -.02, 0)), ea + Vector((s * .012, .012, -.008))], [.003] * 3, n=4), frame)
     K(sweep([HEAD.ps(1.652, -PI / 2 + u * .14, .026 if dark else .024) for u in (-1, 0, 1)], [.003] * 3, n=4), frame)
 
+def balaclava(K, F):
+    """Sturmhaube: ganzer Kopf + Hals im Strick, vorn ein Augenschlitz (z 1.624…1.668), Wölbungen über Nase, Mund, Ohren; Rippenbund am Hals."""
+    m, md, off = 'bg_mask', 'bg_mask_d', .011
+    K(patch(NECKP, -PI / 2, 3 * PI / 2, 8, 1.41, 1.53, 2, off + .004, closed=True), m)                                     # Hals
+    K(patch(NECKP, -PI / 2, 3 * PI / 2, 8, 1.41, 1.44, 2, off + .008, closed=True), md)                                    # Rippenbund
+    K(patch(HEAD, -PI / 2, 3 * PI / 2, 12, 1.505, 1.624, 3, off, closed=True), m)                                         # unten bis unter die Augen
+    K(patch(HEAD, -PI / 2 + .66, 3 * PI / 2 - .66, 12, 1.62, 1.672, 2, off), m)                                          # seitlich/hinten auf Augenhöhe
+    K(patch(HEAD, -PI / 2, 3 * PI / 2, 14, 1.668, 1.783, 3, off, closed=True, pole=HEAD_TOP), m)                           # oben (Kappe)
+    for z in (1.622, 1.67):                                                                                              # Schlitzkanten (gesäumt)
+        K(sweep([HEAD.ps(z, -PI / 2 + u * .66, off + .002) for u in (-1, -.5, 0, .5, 1)], [.0045] * 5, n=4), md)
+    K(ell(HEAD.ps(1.607, -PI / 2, .006), (.017, .016, .024), 6, 4, Matrix.Rotation(.25, 4, 'X')), m)                     # Nase
+    K(ell(HEAD.ps(1.566, -PI / 2, .004), (.026, .008, .011), 6, 3), m)                                                     # Mund
+    for k in range(3): K(cy(.0035, .004, HEAD.ps(1.566, -PI / 2 + (k - 1) * .09, off + .004), seg=6, m=Matrix.Rotation(PI / 2, 4, 'X')), md)   # Atemlöcher
+    for s in (1, -1):
+        ea = HEAD.pt(1.632, 0 if s > 0 else PI)
+        K(ell(ea + Vector((s * .012, .004, 0)), (.016, .03, .04), 6, 4, Matrix.Rotation(-.12, 4, 'X')), m)                 # Ohren unter dem Strick
+    for k in range(3):                                                                                                   # Strickrippen am Hinterkopf
+        t = PI / 2 + (k - 1) * .35
+        K(sweep([HEAD.ps(z, t, off + .002) for z in (1.53, 1.6, 1.68, 1.74)], [.0022] * 4, n=3), md)
+    return HEAD_TOP + off
+
 def build_head(f, F, torso):
     K = Part(f, 'head', NECK, torso); skin = F['skin']; hair = F['hair']; st = F['style']; o = F['outfit']
     K(solid(NECKP, [1.40, 1.47, 1.53, 1.60], 8, 1.395, 1.605), skin)
@@ -416,6 +489,7 @@ def build_head(f, F, torso):
         e = HEAD.ps(1.645, te, -.0015)
         K(ell(e, (.0125, .009, .0165), 8, 4, m), 'staff_eye')
         K(ell(e + (m @ Vector((-s * .0035, -.0085, .0055))), (.0036, .002, .0036), 5, 3), 'staff_eye_w')
+        if F.get('mask'): continue                                                                         # unter der Sturmhaube: keine Brauen/Ohren
         bs, bt = F['brow']
         pts = [HEAD.ps(1.681 + .0045 * (1 - u * u) + bt * u + bs, -PI / 2 + s * (.40 + u * .16), .003) for u in (-1, -.35, .35, 1)]
         K(sweep(pts, [(.0045, .0035), (.0062, .004), (.0058, .004), (.004, .003)], n=5, ref=(0, 0, 1)), hair if st != 'bald' else 'staff_hair_bk')
@@ -423,12 +497,13 @@ def build_head(f, F, torso):
         K(ell(ea + Vector((s * .004, .004, 0)), (.012, .024, .034), 6, 4, Matrix.Rotation(-.12, 4, 'X')), skin)
         if f in ('f_cust_1', 'f_cust_2'): K(ell(ea + Vector((s * .008, -.004, -.034)), (.0045, .0045, .0045), 5, 3), 'gold')
     ns = F['nose']
-    K(ell(HEAD.ps(1.613, -PI / 2, .002), (.0145 * ns, .02, .026 * ns), 8, 5, Matrix.Rotation(.25, 4, 'X')), skin)
-    K(ell(HEAD.ps(1.598, -PI / 2, .014 * ns), (.0135 * ns, .012, .0115), 6, 4), skin)
-    K(sweep([HEAD.ps(1.566 + .004 * u * u, -PI / 2 + u * .22, .001) for u in (-1, -.5, 0, .5, 1)], [.0028, .0034, .0036, .0034, .0028], n=6), 'staff_lip')
+    if not F.get('mask'): K(ell(HEAD.ps(1.613, -PI / 2, .002), (.0145 * ns, .02, .026 * ns), 8, 5, Matrix.Rotation(.25, 4, 'X')), skin)
+    if not F.get('mask'): K(ell(HEAD.ps(1.598, -PI / 2, .014 * ns), (.0135 * ns, .012, .0115), 6, 4), skin)
+    if not F.get('mask'): K(sweep([HEAD.ps(1.566 + .004 * u * u, -PI / 2 + u * .22, .001) for u in (-1, -.5, 0, .5, 1)], [.0028, .0034, .0036, .0034, .0028], n=6), 'staff_lip')
     top_z = HEAD_TOP
     # Frisur
-    if st == 'bald':
+    if F.get('mask'): top_z = balaclava(K, F)
+    elif st == 'bald':
         K(patch(HEAD, PI / 2 - 1.75, PI / 2 + 1.75, 12, ftab([(0, 1.578), (1.5, 1.6), (PI, 1.62)]), ftab([(0, 1.6), (1.5, 1.63), (PI, 1.645)]), 2, .004), hair)
         top_z = HEAD_TOP + .002
     else:
@@ -436,7 +511,7 @@ def build_head(f, F, torso):
         covered = o in ('hoodie', 'denim', 'cop')                                                          # unter Kapuze/Mütze: einfache Kappe
         K(patch(HEAD, -PI / 2, 3 * PI / 2, 12 if covered else 16, ftab(HL[st]), 1.783, 2 if covered or st == 'buzz' else 4, hoff, closed=True, pole=HEAD_TOP, lip=.007), hair)
         top_z = HEAD_TOP + hoff
-    if st == 'slick':                                                                                      # zurückgekämmt, Tolle
+    if st == 'slick' and not F.get('mask'):                                                                # zurückgekämmt, Tolle
         K(ell(Vector((0, -.035, 1.775)), (.07, .07, .028), 8, 4, Matrix.Rotation(.3, 4, 'X')), hair)
         for k in range(5): K(sweep([HEAD.ps(1.73, -PI / 2 + (k - 2) * .3, .03), HEAD.ps(1.765, -PI / 2 + (k - 2) * .25 + PI * .25, .03), HEAD.ps(1.72, PI / 2 + (k - 2) * .2, .025)], [.006, .005, .003], n=4), hair)
         top_z = HEAD_TOP + .028
@@ -449,7 +524,7 @@ def build_head(f, F, torso):
     if st == 'bun':
         K(ell(Vector((0, .1, 1.66)), (.04, .036, .038), 6, 4), hair)
         K(torus(.028, .006, at=(0, .075, 1.665), seg=6, seg2=3, axis='Y'), 'ppl_cop_d')
-    if st == 'crop' and o != 'hoodie':
+    if st == 'crop' and o != 'hoodie' and not F.get('mask'):
         K(ell(Vector((.01, -.055, 1.768)), (.05, .036, .014), 6, 4, Matrix.Rotation(-.35, 4, 'X')), hair)
     # Bart
     b = F['beard']
@@ -549,7 +624,11 @@ def build_forearm(f, F, arm, s, B):
             for k in range(3): S(cy(.0045, .004, (.03 + e, -.012 + k * .011, -.225), seg=6, m=Matrix.Rotation(PI / 2, 4, 'Y')), 'ppl_suit_d')
     if o == 'track':
         for dt in (-.16, 0, .16): S(patch(Fo, dt - .045, dt + .045, 2, -.19, .03, 3, e + .003, lip=.003), 'staff_white')
-    hand(S, skin, False)
+    if F.get('glove'):   # Handschuhe: Stulpe über dem Bündchen, Knöchelpolster
+        hand(S, F['glove'], True)
+        S(solid(Prof([(-.262, .034, .033, .033, 0, 0), (-.236, .037, .036, .036, 0, 0), (-.222, .035, .034, .034, 0, 0)]), [-.262, -.236, -.222], 8, off=e + .002), F['glove'])
+        S(rb(.012, .056, .02, (-.03, -.002, -.322)), 'bg_glove_d', bev=(.004, 1))
+    else: hand(S, skin, False)
     if s > 0 and o == 'suit':   # Armbanduhr links (gold)
         S(torus(.033, .0045, at=(0, 0, -.212), seg=8, seg2=3, axis='Z'), 'gold' if o == 'suit' else 'staff_radio')
         S(cy(.012, .007, (.034, 0, -.212), seg=8, m=Matrix.Rotation(PI / 2, 4, 'Y')), 'gold' if o == 'suit' else 'gun_steel')
@@ -564,13 +643,13 @@ def build_leg(f, F, hips, s, B):
     Th = B['THIGH']; sfx = 'l' if s > 0 else 'r'; pv = HIP if s > 0 else mx(HIP)
     K = Part(f, 'leg_' + sfx, pv, hips); S = Side(K, s); o = F['outfit']
     S(solid(Th, THIGH_Z, 8, .44, .995), F['pants'])
-    if o == 'work':                                                                                        # Cargotaschen
+    if o == 'work' or (o == 'burglar' and F.get('var') != 1):                                            # Cargotaschen
         S(onsurf(Th, .69, 0, .012, rb(.12, .024, .14)), F['pants'], bev=(.006, 1))
         S(onsurf(Th, .75, 0, .024, rb(.125, .012, .04)), F['pants_d'], bev=(.004, 1))
         S(onsurf(Th, .75, 0, .032, cy(.006, .004, seg=6, m=Matrix.Rotation(PI / 2, 4, 'X'))), 'latch')
     if o == 'track':
         for dt in (-.13, 0, .13): S(patch(Th, dt - .035, dt + .035, 2, .48, .95, 3, .003, lip=.003), 'staff_white')
-    if o in ('leather', 'denim', 'clerk'):
+    if o in ('leather', 'denim', 'clerk') or (o == 'burglar' and F.get('var') == 1):
         S(patch(Th, -.03, .03, 2, .48, .86, 4, .002, lip=.003), F['pants_d'])
     if o == 'suit':
         S(patch(Th, -PI / 2 - .025, -PI / 2 + .025, 2, .48, .9, 4, .002, lip=.003), F['pants_d'])            # Bügelfalte
@@ -640,6 +719,7 @@ def build_shin(f, F, leg, s, B):
     if o == 'suit': S(patch(P, -PI / 2 - .025, -PI / 2 + .025, 2, zs[0] + .02, .53, 4, .002, lip=.003), F['pants_d'])
     if o == 'cop': S(patch(P, -.035, .035, 2, zs[0] + .02, .53, 4, .003, lip=.003), 'ppl_vest_k')
     if o == 'work': S(patch(P, -PI / 2 - .8, -PI / 2 + .8, 6, .43, .53, 3, .005, lip=.004), F['pants_d'])
+    if o == 'burglar' and F.get('var') != 1: S(patch(P, -PI / 2 - .8, -PI / 2 + .8, 4, .43, .53, 2, .005, lip=.004), F['pants_d'])   # Knieschoner-Polster
     shoe(S, F, low)
     return K
 
@@ -955,12 +1035,13 @@ if '--tris' in ARGS:
 export_lib(roots, 'people')
 
 # ---------------------------------------------------------------- Vorschau (nach export_lib)
-if '--nopreview' not in ARGS:
+if '--nopreview' not in ARGS and '--burglars' not in ARGS:
     for o in bpy.data.objects:
         if o.get('col'): o.hide_render = True
     names = list(FIGS)
     def place(xs, y=0.0):
-        for f, x in zip(names, xs):
+        for i, f in enumerate(names):
+            x = xs[i] if i < len(xs) else None
             if x is None:
                 for o in _desc(FIG[f][0]): o.hide_render = True
             else:
@@ -987,4 +1068,16 @@ if '--nopreview' not in ARGS:
     preview('people-police', (5.2, -5.0, 2.3), (0, 0, .7), lens=38, res=(1400, 900), sun=(.9, .2, .8))
     preview('people-police-back', (-5.0, 4.6, 2.6), (0, 0, .7), lens=38, res=(1400, 900), sun=(.9, .2, 2.4))
     preview('people-police-side', (0, -7.5, 1.0), (0, 0, .8), lens=40, res=(1400, 700), sun=(.9, .2, .3))
+if '--burglars' in ARGS:   # nur die Einbrecher ansehen (schnell): vorn, Gesichter, hinten
+    for o in bpy.data.objects:
+        if o.get('col'): o.hide_render = True
+    for f in FIGS:
+        if not f.startswith('f_burglar'):
+            for o in _desc(FIG[f][0]): o.hide_render = True
+    for o in _desc(POL): o.hide_render = True
+    for i, f in enumerate(['f_burglar_0', 'f_burglar_1', 'f_burglar_2']): FIG[f][0].location = (-.8 + .8 * i, 0, 0)
+    bpy.context.view_layer.update()
+    preview('burglars-front', (0, -4.2, 1.1), (0, 0, .95), lens=40, res=(1400, 900))
+    preview('burglars-faces', (0, -2.4, 1.66), (0, 0, 1.64), lens=55, res=(1400, 600))
+    preview('burglars-back', (1.2, 4.0, 1.5), (0, 0, .95), lens=40, res=(1400, 900), sun=(.9, .2, 2.6))
 print('DONE', 'CHECK OK' if ok else 'CHECK FEHLER')

@@ -81,12 +81,13 @@ ok(h2s.open && h2s.grp, 'Halle 2 sichtbar');
 if (h2s.annex) ok(!h2s.annex.vis && h2s.annex.cols, 'Anbauwand offen (aufgerollt, Kollision aus)'); else console.log('  (hall.glb ohne Teil annex_wall – Wand-Animation nicht geprüft)');
 const hr = await E(() => { const a = __cc.buyUpgrade('hrack1'), b = __cc.buyUpgrade('hrack2'); const H = __cc.world.byType.hrack || []; return { ok: a.ok && b.ok, n: H.length, slots: __cc.zones.slots().filter(s => s.kind === 'hrack').length }; });
 ok(hr.ok && hr.n === 2 && hr.slots === 16, `Hochregale aufgestellt: ${hr.n}, Palettenplätze ${hr.slots}`);
-const gal = await E(async () => { const sp = __cc.world.spots.spot_gallery, V = __cc.camera.position.constructor, Q = __cc.camera.quaternion.constructor;
-  const floor = () => sp ? __cc.phys.inBox(new V(sp.p.x, sp.p.y - .05, sp.p.z), new V(.3, .04, .3), new Q(), (0xffff << 16) | 1).length : -1;
-  const before = floor(); const r = __cc.buyUpgrade('gallery'); await new Promise(res => setTimeout(res, 300));
-  return { ok: r.ok, has: !!__cc.zones.h2?.gal, vis: !!__cc.zones.h2?.gal?.obj.visible, before, after: floor() }; });
-if (gal.has) ok(gal.before === 0 && gal.after > 0, `Galerie-Boden begehbar erst nach Kauf (${gal.before} → ${gal.after})`);
-ok(gal.ok && (!gal.has || gal.vis), 'Galerie gekauft' + (gal.has ? ' und sichtbar' : ' (kein Galerie-Teil im GLB)'));
+// Kistenlager Halle 2 (Vorschlag A, ersetzt die Galerie): Teil cratestore unsichtbar bis zum Kauf, dann sichtbar, Leuchte an, 17 Bodenplätze
+const gal = await E(async () => { const H = __cc.zones.h2, vis0 = !!H?.gal?.obj.visible; const r = __cc.buyUpgrade('cratestore'); await new Promise(res => setTimeout(res, 300));
+  const S = __cc.world.spots, n = Object.keys(S).filter(k => /^spot_crate_[wa]_\d+$/.test(k)).length;
+  return { ok: r.ok, has: !!H?.gal, vis0, vis: !!H?.gal?.obj.visible, n, gal: !!S.spot_gallery, lamp: (H?.lights || []).some(L => L.userData.up === 'gallery' && L.visible) }; });
+ok(gal.ok && gal.has && !gal.vis0 && gal.vis, 'Kistenlager gekauft: Teil erst danach sichtbar');
+ok(gal.n === 17 && !gal.gal, `Kistenlager: ${gal.n} Bodenplätze, keine Galerie mehr`);
+ok(gal.lamp, 'Kistenlager-Leuchte an');
 
 // ---------- 4. Etiketten: Taste L (Hook) mit Ware in der Hand, leere Hand entfernt ----------
 const lab = await E(() => {
@@ -139,7 +140,7 @@ const sv = await E(() => {
   const a = snap(); __cc.save('zt'); __cc.newGame(); const n = snap(); __cc.load('zt'); const b = snap(); return { a, n, b };
 });
 ok(JSON.stringify(sv.a) === JSON.stringify(sv.b), 'Speichern/Laden: alles wie vorher ' + JSON.stringify(sv.b));
-ok(sv.n.hr === 0 && sv.n.plaques === 13 && !sv.n.h2 && sv.n.fences.split(',').length === 6 && sv.n.tools === 0, 'neues Spiel dazwischen: Zäune zurück, Anbau zu, keine Hochregale/Werkzeuge, nur Start-Etiketten');
+ok(sv.n.hr === 0 && sv.n.plaques === 11 && !sv.n.h2 && sv.n.fences.split(',').length === 6 && sv.n.tools === 0, 'neues Spiel dazwischen: Zäune zurück, Anbau zu, keine Hochregale/Werkzeuge, nur Start-Etiketten');
 const old = await E(() => { const S = JSON.parse(JSON.stringify(__cc.eco.S)); S.v = 1; delete S.labels; S.upgrades = { rack3: true, carry1: true };
   localStorage.setItem('crate.save.old', JSON.stringify({ v: 1, eco: S, items: [], cases: [], st: null })); return true; });
 const ol = await E(() => { const r = __cc.app?.load ? null : null; void r; try { return { ok: __cc.load('old'), fences: [...__cc.zones.fences.keys()].sort().join(','), racks: __cc.stations.racks.length }; } catch (e) { return { err: e.message }; } });

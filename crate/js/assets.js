@@ -7,9 +7,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';   // GLBs sind mit EXT_meshopt_compression gepackt (tools/compress.mjs)
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { kindOf, MODS, WEAPONS, KIT, setWeaponParts } from './data.js';
+import { kindOf, MODS, WEAPONS, setWeaponParts } from './data.js';
 
-const FILES = ['hall', 'props', 'weapons', 'mods', 'auto', 'hall2', 'vehicles', 'staff', 'bench', 'decor', 'lab', 'labkit', 'labgoods', 'shop', 'people', 'traffic', 'hands'];   // bench/decor/lab*/shop/people/traffic/hands dürfen (noch) fehlen
+const FILES = ['hall', 'props', 'weapons', 'mods', 'auto', 'hall2', 'vehicles', 'staff', 'bench', 'decor', 'lab', 'labkit', 'labgoods', 'shop', 'people', 'traffic', 'hands', 'woodcrate', 'recycle', 'vault', 'events', 'events_hall', 'defense'];   // bench/decor/lab*/shop/people/traffic/hands dürfen (noch) fehlen · defense: Magazine, Westen, Putzzeug, Müllcontainer, Waschbecken, Gürtel (b_defense.py)
 const roots = new Map();          // Name → Object3D (Wurzel aus dem GLB)
 const mats = new Map();           // Palettenname → gemeinsames Material
 const kinds = new Map();          // 'w:falcon|reddot,supp_r' → Darstellung
@@ -186,7 +186,7 @@ export function bodyGroup(name) {
 }
 
 // ---------- Ware ----------
-const FALLBACK = { w: 0x2a2c2f, k: 0xb98a55, m: 0x1d1f21, a: 0x4f5a3a };
+const FALLBACK = { w: 0x2a2c2f, k: 0xb98a55, m: 0x1d1f21, a: 0x4f5a3a, g: 0x26282b, v: 0x4a5236, c: 0x2f6fb0 };
 export const kindId = (key, mods = []) => mods.length ? key + '|' + [...mods].sort().join(',') : key;
 // Fach-Etikett/Sortierung: alle Einzelteile einer Waffe gehören in ein Fach ('p:<wid>'), sonst wie kindId
 export const slotKind = (key, mods = []) => key.startsWith('p:') ? 'p:' + key.slice(2).split('.')[0] : kindId(key, mods);
@@ -194,14 +194,17 @@ export const slotKind = (key, mods = []) => key.startsWith('p:') ? 'p:' + key.sl
 export function kind(key, mods = []) {
   const id = kindId(key, mods); if (kinds.has(id)) return kinds.get(id);
   const k = kindOf(key), groups = new Map(); let boxes = [], mk = {}, rootName;
-  if (k.t === 'w') rootName = 'w_' + k.id; else if (k.t === 'p') rootName = 'w_' + k.wid; else if (k.t === 'k') rootName = KIT && WEAPONS[k.id].L > .7 ? 'kit_box_long' : 'kit_box';
-  else if (k.t === 'm') rootName = 'mod_' + k.id; else if (k.lab) rootName = labRoot(k); else rootName = 'ammo_' + k.id;
+  if (k.t === 'w') rootName = 'w_' + k.id; else if (k.t === 'p') rootName = 'w_' + k.wid; else if (k.t === 'k') rootName = 'kit_' + k.tray; else if (k.t === 'e') rootName = 'kit_' + k.id;
+  else if (k.t === 'm') rootName = 'mod_' + k.id; else if (k.t === 'g') rootName = 'mag_' + k.id; else if (k.t === 'v') rootName = 'vest_' + k.id; else if (k.t === 'c') rootName = 'clean_' + k.id; else if (k.ev) rootName = k.t + '_' + k.id;   /* Ereignis-Ware (events_hall.glb: x_rubberchicken, t_bucket) */ else if (k.lab) rootName = labRoot(k); else rootName = 'ammo_' + k.id;
   const r = roots.get(rootName);
   if (r) {
     mk = marks(r);
     const swapMag = k.t === 'w' && mods.some(m => MODS[m].slot === 'mag');
+    // fest montierte Mündung (Feuerdämpfer/Bremse, Mesh mit userData.mdev unter dem Lauf) weicht jedem Mündungsaufsatz; m_muzzle sitzt am Laufende
+    const noDev = k.t === 'w' && mods.some(m => MODS[m].slot === 'muzzle');
+    const skipW = (swapMag || noDev) ? (p => (swapMag && p.userData?.part === 'mag') || (noDev && isDev(p))) : null;
     if (k.t === 'p') { const node = r.children.find(c => c.userData?.part === k.part && !isCol(c)); if (node) collect(node, r, groups); }   // nur dieses Teil (Lage wie in der Waffe)
-    else collect(r, r, groups, swapMag ? (p => p.userData?.part === 'mag') : null);
+    else collect(r, r, groups, skipW);
     if (k.t === 'w') {
       // Bauteil-Quader als Kollisionsform (Bounding Box je Teil)
       r.updateMatrixWorld(true);
@@ -210,12 +213,12 @@ export function kind(key, mods = []) {
         if (o === r || isCol(o) || isMark(o)) return;
         if (!o.userData?.part || (swapMag && o.userData.part === 'mag')) return;
         const bb = new THREE.Box3(); o.updateMatrixWorld(true);
-        o.traverse(m => { if (m.isMesh) { m.geometry.computeBoundingBox(); bb.union(m.geometry.boundingBox.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld))); } });
+        o.traverse(m => { if (m.isMesh && !isCol(m) && !(noDev && devBelow(m, o))) { m.geometry.computeBoundingBox(); bb.union(m.geometry.boundingBox.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld))); } });
         if (!bb.isEmpty()) boxFrom(bb, boxes);
       });
       // Mods an die Marken setzen
       for (const mid of mods) {
-        const mr = roots.get('mod_' + mid), slot = MODS[mid].slot, at = mk['m_' + slot]; if (!mr || !at) continue;
+        const slot = MODS[mid].slot, at = mk['m_' + slot], mr = modRoot(mid, at); if (!mr || !at) continue;
         const holder = new THREE.Object3D(); holder.position.copy(at.p); holder.quaternion.copy(at.q); holder.updateMatrixWorld(true);
         const mm = new THREE.Matrix4().copy(holder.matrix).multiply(new THREE.Matrix4().copy(mr.matrixWorld).invert());
         const sub = collect(mr, mr);
@@ -232,11 +235,48 @@ export function kind(key, mods = []) {
     if (k.lab) labFallback(k, groups);
     else { const box = new THREE.BoxGeometry(k.L, k.H, k.D); const g = toFloat(box); groups.set(flatMat('fallback_' + k.t, FALLBACK[k.t]), [g]); }
   }
+  if ((k.t === 'k' || k.t === 'e') && mk.m_label) trayLabel(k, mk.m_label, groups);   // Etikett oben auf dem Deckel
   const parts = merged(groups);
   const bb = new THREE.Box3(); for (const p of parts) { p.geometry.computeBoundingBox(); bb.union(p.geometry.boundingBox); }
   if (!boxes.length) boxFrom(bb, boxes);
   const K = { id, key, mods: [...mods].sort(), parts, boxes, bbox: bb, size: bb.getSize(new THREE.Vector3()), center: bb.getCenter(new THREE.Vector3()), marks: mk, t: k.t, info: k };
   kinds.set(id, K); return K;
+}
+// Modell eines Aufsatzes an einer Halterung: Marken-Prop var wählt eine Variante (m_mag der Viper: var = 'long' → mod_extmag_p_long), sonst mod_<id>
+export const modRoot = (mid, at) => (at?.ud?.var && roots.get('mod_' + mid + '_' + at.ud.var)) || roots.get('mod_' + mid);
+// fest montierte Mündung einer Waffe (b_weapons.py: Mesh w_<id>.mdev als Kind des Laufs)
+export const isDev = o => !!o.userData?.mdev;
+const devBelow = (m, top) => { for (let p = m; p && p !== top; p = p.parent) if (isDev(p)) return true; return false; };
+// Tablett-Etikett (Teilesatz: Waffenname + Klasse; Leergut: gelb-schwarz „EMPTY · RETURN“) als Canvas-Textur auf dem Deckel
+const _labelMats = new Map();
+export function trayLabelMat(k) {
+  const key = k.t === 'e' ? 'e' : k.id; if (_labelMats.has(key)) return _labelMats.get(key);
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 300; const g = cv.getContext('2d');
+  if (k.t === 'e') {
+    g.fillStyle = '#f2c230'; g.fillRect(0, 0, 512, 300);
+    g.save(); g.beginPath(); g.rect(0, 0, 512, 300); g.clip(); g.fillStyle = '#1d1d1f';
+    for (let x = -300; x < 600; x += 70) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 35, 0); g.lineTo(x + 35 - 60, 60); g.lineTo(x - 60, 60); g.fill(); g.beginPath(); g.moveTo(x, 240); g.lineTo(x + 35, 240); g.lineTo(x + 35 - 60, 300); g.lineTo(x - 60, 300); g.fill(); }
+    g.restore(); g.fillStyle = '#1d1d1f'; g.textAlign = 'center'; g.font = 'bold 84px Impact, "Arial Narrow", sans-serif'; g.fillText('EMPTY', 256, 160);
+    g.font = 'bold 40px Impact, "Arial Narrow", sans-serif'; g.fillText('RETURN  ·  LEERGUT', 256, 214);
+  } else {
+    const w = WEAPONS[k.id];
+    g.fillStyle = '#efe9dc'; g.fillRect(0, 0, 512, 300); g.fillStyle = '#1d1d1f'; g.fillRect(0, 0, 512, 70);
+    g.fillStyle = '#e2862a'; g.fillRect(0, 70, 512, 10);
+    g.fillStyle = '#efe9dc'; g.textAlign = 'left'; g.font = 'bold 46px Impact, "Arial Narrow", sans-serif'; g.fillText('C&C  PARTS KIT', 22, 52);
+    g.fillStyle = '#1d1d1f'; let fs = 92; g.font = `bold ${fs}px Impact, "Arial Narrow", sans-serif`;
+    while (g.measureText(w.name.toUpperCase()).width > 470 && fs > 40) { fs -= 4; g.font = `bold ${fs}px Impact, "Arial Narrow", sans-serif`; }
+    g.fillText(w.name.toUpperCase(), 22, 178);
+    g.font = '600 34px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillStyle = '#4a4a4a'; g.fillText(w.cls.toUpperCase() + '  ·  ' + (w.ammo || '').toUpperCase(), 22, 232);
+    for (let i = 0; i < 34; i++) { g.fillStyle = '#1d1d1f'; g.fillRect(300 + i * 6, 250, i % 3 ? 2 : 4, 34); }
+  }
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const m = new THREE.MeshStandardMaterial({ map: tex, roughness: .75, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2 }); m.name = 'tray_label_' + key;
+  _labelMats.set(key, m); return m;
+}
+function trayLabel(k, at, groups) {
+  const w = +(at.ud?.w || .24), d = +(at.ud?.d || .14), geo = new THREE.PlaneGeometry(w, d);
+  geo.rotateX(-Math.PI / 2); geo.translate(at.p.x, at.p.y + .0008, at.p.z);
+  const g = toFloat(geo), m = trayLabelMat(k); if (!groups.has(m)) groups.set(m, []); groups.get(m).push(g);
 }
 // Labor-Waren (i:/b:/d:, labgoods.glb): Wurzel lab_<t>_<id> bzw. lab_<id> (Zutaten/Zwischenprodukte), Ware auch lab_d_<id>
 function labRoot(k) {
@@ -261,12 +301,16 @@ function boxFrom(bb, out) {
   out.push({ c: c.toArray(), h: [Math.max(.006, s.x / 2), Math.max(.006, s.y / 2), Math.max(.006, s.z / 2)], q: [0, 0, 0, 1] });
 }
 // Waffen-Bauteile einzeln (für die Montage-Animation an der Werkbank): [{part, parts:[{geometry, material}], offset}]
+// Lauf mit fest montierter Mündung: zusätzlich body (ohne) und dev (nur die Mündung) – die Werkbank blendet dev aus, sobald ein Mündungsaufsatz anfliegt
 export function weaponParts(wid) {
   const r = roots.get('w_' + wid); if (!r) return [];
   const out = [];
   for (const c of r.children) {
     if (!c.userData?.part || isCol(c)) continue;
-    const groups = collect(c, r); out.push({ part: c.userData.part, parts: merged(groups) });
+    const groups = collect(c, r), P = { part: c.userData.part, parts: merged(groups), body: null, dev: null };
+    const dg = new Map(); c.traverse(o => { if (o !== c && isDev(o)) collect(o, r, dg); });
+    if (dg.size) { P.dev = merged(dg); P.body = merged(collect(c, r, new Map(), isDev)); }
+    out.push(P);
   }
   const order = ['receiver', 'barrel', 'handguard', 'stock', 'grip', 'sight', 'mag', 'extra'];
   return out.sort((a, b) => order.indexOf(a.part) - order.indexOf(b.part));

@@ -34,7 +34,7 @@ const toBox = (b, m) => { const c = new THREE.Vector3().fromArray(b.c).applyMatr
 // Quader für Abfragen: etwas kleiner, Boden ausgespart (y ≥ 5 cm), k = Anteil am Hub (Gabel 1, Innenmast 0,5)
 const qbox = (b, k = 0) => ({ c: new THREE.Vector3().fromArray(b.c), h: new THREE.Vector3(Math.max(.01, b.h[0] - .03), Math.max(.01, b.h[1] - .01), Math.max(.01, b.h[2] - .03)), q: new THREE.Quaternion().fromArray(b.q), k });
 // Rapier-Körper der gekoppelten Dinge: Ware (it.body), Kiste (C.body), Palette (P.body)
-const entOf = o => o?.K ? (o.state === 'free' && o.body ? { kind: 'item', ref: o } : null) : o?.type === 'case' ? (o.C.body && !o.C.carried ? { kind: 'case', ref: o.C } : null) : o?.type === 'pallet' ? (o.P.body ? { kind: 'pallet', ref: o.P } : null) : null;
+const entOf = o => o?.K ? (o.state === 'free' && o.body ? { kind: 'item', ref: o } : null) : o?.type === 'case' ? (o.C.body && !o.C.carried ? { kind: 'case', ref: o.C } : null) : o?.type === 'pallet' ? (o.P.body ? { kind: 'pallet', ref: o.P } : null) : o?.type === 'wcrate' ? (o.W.body && o.W.truck == null ? { kind: 'wcrate', ref: o.W } : null) : null;
 
 // ---------- Modelle (vehicles.glb; verschachtelte Teile wie carriage/mast2 unter mast werden nachgebaut) ----------
 function buildModel(name, from, to) {
@@ -105,6 +105,21 @@ export class Vehicles {
     const s = this.app.world.spots[name];
     return s ? { p: s.p.clone(), yaw: yawOf(s.q) + alpha, q: s.q.clone(), ud: s.ud || {} } : { p: new THREE.Vector3(def[0], def[1], def[2]), yaw: def[3], q: new THREE.Quaternion().setFromAxisAngle(UP, def[3]), ud: null };
   }
+  // Parkplatz: Stapler mit Halle 2 an der Ladestation dort (Marke spot_forklift_h2), sonst Marke aus SPEC
+  _home(kind) { return kind === 'forklift' && this.app.eco?.has?.('hall2') && this.app.world.spots.spot_forklift_h2 ? 'spot_forklift_h2' : SPEC[kind].spot; }
+  // Spielstand-Umbau (main.js hallMigrate): Fahrzeug, das in neuer Hallen-Geometrie steht, zurück auf seinen Parkplatz. → Anzahl
+  relocate(blocked) {
+    let n = 0;
+    for (const V of Object.values(this.V)) {
+      if (this.drive === V || V.carry) continue;
+      const ax = [new THREE.Vector3(Math.cos(V.yaw), 0, -Math.sin(V.yaw)), new THREE.Vector3(Math.sin(V.yaw), 0, Math.cos(V.yaw))];
+      const pts = [V.pos.clone().setY(.5), ...ax.flatMap(a => [-1, 1].map(t => V.pos.clone().addScaledVector(a, t).setY(.5)))];
+      if (!pts.some(blocked)) continue;
+      const sp = this._spot(this._home(V.kind), V.S.def, V.M.alpha);
+      V.pos.copy(sp.p); V.yaw = sp.yaw; V.h = 0; V.lift = V.liftT = 0; this._apply(V, true); this._animate(V, 0); V.parked = sp.p.clone(); V.parkYaw = V.yaw; n++;
+    }
+    return n;
+  }
   _make(kind) {
     const S = SPEC[kind], M = buildModel(S.model, S.from, S.to);
     const V = { kind, S, M, obj: new THREE.Group(), tiltG: new THREE.Group(), inner: new THREE.Group(), carrier: new THREE.Object3D(), pos: new THREE.Vector3(), yaw: 0,
@@ -135,7 +150,7 @@ export class Vehicles {
     if (kind === 'jack') V.lboxes = (M.partBoxes.forks || []).map(b => qbox(b, 1));
     if (kind === 'forklift') V.lboxes = [...(M.partBoxes.carriage || []).map(b => qbox(b, 1)), ...(M.partBoxes.mast2 || []).map(b => qbox(b, V.ratio))];
     if (kind === 'forklift') this._beacon(V);
-    const sp = this._spot(S.spot, S.def, M.alpha); V.pos.copy(sp.p); V.yaw = sp.yaw;
+    const sp = this._spot(this._home(kind), S.def, M.alpha); V.pos.copy(sp.p); V.yaw = sp.yaw;
     this.app.scene.add(V.obj); this._rebody(V); this._apply(V, true); this._animate(V, 0);
     V.parked = sp.p.clone(); V.parkYaw = V.yaw;
     return V;
@@ -264,10 +279,11 @@ export class Vehicles {
     };
     for (const P of this.pallets) if (P.body && !this._coupled(P)) test(P.obj, 'pallet', P);
     if (V.kind === 'forklift') for (const C of this.app.cases.all()) if (C.body && !C.carried && C.state === 'world' && !this._coupled(C)) test(C.obj, 'case', C);
+    for (const W of this.app.woodcrate?.list || []) if (W.body && W.truck == null && !this._coupled(W) && this.app.woodcrate.forkOk(V, W)) test(W.obj, 'wcrate', W);   // Holzkisten: Gabel in den Taschen
     return out;
   }
   _coupled(ref) { for (const V of Object.values(this.V)) if (V.carry?.list.some(e => e.ref === ref)) return V; return null; }
-  _size(e) { return e.kind === 'pallet' ? PAL.size : this.app.cases._template().size; }
+  _size(e) { return e.kind === 'pallet' ? PAL.size : e.kind === 'wcrate' ? this.app.woodcrate.size(e.ref) : this.app.cases._template().size; }
   // alles in der Säule über einer Palette/Kiste (bis zum nächsten Regalboden darüber)
   _column(e) {
     const o = e.ref.obj, sz = this._size(e), top = _v.copy(UP).multiplyScalar(sz.y + .02).applyQuaternion(o.quaternion).add(o.position);
@@ -280,6 +296,7 @@ export class Vehicles {
     const roots = this.onForks(V); if (!roots.length) return false;
     const all = new Map(); for (const r of roots) all.set(r.ref, r);
     for (let pass = 0; pass < 2; pass++) for (const e of [...all.values()]) if (e.kind !== 'item') for (const ow of this._column(e)) { const x = entOf(ow); if (x && !all.has(x.ref) && !this._coupled(x.ref)) all.set(x.ref, x); }
+    for (const e of [...all.values()]) if (e.kind === 'wcrate') for (const it of this.app.woodcrate.itemsIn(e.ref)) { const x = entOf(it); if (x && !all.has(it) && !this._coupled(it)) all.set(it, x); }   // Ware in der Holzkiste fährt mit
     V.obj.updateMatrixWorld(true);
     const inv = new THREE.Matrix4().copy(V.carrier.matrixWorld).invert(), K = this.R.RigidBodyType.KinematicPositionBased, list = [];
     for (const e of all.values()) {

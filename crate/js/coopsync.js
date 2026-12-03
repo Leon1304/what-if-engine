@@ -2,10 +2,11 @@
 //   Host → Gäste  w {e, i, ir, c, cr, st, h, f}  (10×/s nur Geändertes): e = Wirtschaft (eco.S ohne Uhr, ≤ 2×/s), i/ir = Ware (geändert/weg),
 //                 c/cr = Auftragskisten, st = Schacht/Hebel/Werkbank, h = Hände aller Spieler, f = Figuren (Personal, Kundschaft, Polizei)
 //                 v = Fahrzeuge (Lage, Gabel, wer schiebt/fährt, Ladung der Sackkarre), pl/pi = Paletten (geändert/alle Ids),
-//                 tt = Sammelkisten (Lage oder Träger + Inhalt), lb = Labor (Tür, Stationen, Minispiel, Qualität)
+//                 tt = Sammelkisten (Lage oder Träger + Inhalt), lb = Labor (Tür, Stationen, Minispiel, Qualität), wc = Holzkisten (woodcrate.coopState)
 //                 tk {k, v, kind} = Meldung als Textschlüssel (Lieferung, bezahlt …) · toast/sfx = Rückmeldung zur eigenen Aktion · lt = Laptop öffnen
 //                 tp {p, y} = Gast versetzen (aus dem Stapler gestiegen)
-//   Gast → Host   a {a, o, d, p, y, code, mt}: Aktion (primary, secondary, use, throw, pour, put1, unmod, tidy, key) mit Blickstrahl und Standort;
+//   Gast → Host   a {a, o, d, p, y, code, mt}: Aktion (primary, lhold, secondary, use, throw, pour, put1, unmod, tidy, key) mit Blickstrahl und Standort;
+//                 lhold = LMB gehalten (alle 0,2 s): Host sammelt gleiche Ware nach (interact.holdStep; Sammel-Zustand je Gast P.gather/P.holdMode);
 //                 der Host führt sie mit den Händen dieses Gasts aus (Spieler-Tausch: Hand, Kiste, Lage, Strahl, Fahrzeug, Sammelkiste – danach zurück);
 //                 mt = Minispiel-Zeit beim Gast (Presse: gewertet wird, was er gesehen hat) · a {a:'hold', on, spot}: Packtisch (E halten)
 //                 p {…, k} (coop.js): Tasten beim Staplerfahren (Bitmaske KEYS)
@@ -15,6 +16,7 @@
 // rechnet der Host für alle (Gast schiebt/fährt mit seiner Lage bzw. seinen Tasten); der Gast sieht seinen Stapler aus dem eigenen Sitz.
 import * as THREE from 'three';
 import { kind } from './assets.js';
+import { MODS } from './data.js';
 import { G } from './physics.js';
 import { makePerson, placePerson, removePerson } from './people.js';
 
@@ -29,7 +31,7 @@ const objPose = obj => poseOf({ p: obj.position, q: obj.quaternion });
 export const KEYS = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyR', 'KeyF', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 export const keyBits = k => KEYS.reduce((b, c, i) => b | (k[c] ? 1 << i : 0), 0);
 export const fromBits = b => Object.fromEntries(KEYS.map((c, i) => [c, !!(b & (1 << i))]));
-const newSent = () => ({ i: new Map(), c: new Map(), v: new Map(), pl: new Map(), tt: new Map(), e: '', st: '', h: '', pi: '', lb: '' });
+const newSent = () => ({ i: new Map(), c: new Map(), v: new Map(), pl: new Map(), tt: new Map(), e: '', st: '', h: '', pi: '', lb: '', wc: '' });
 
 export class Sync {
   constructor(coop) {
@@ -40,6 +42,9 @@ export class Sync {
     this.puppets = new Map();     // Gast: Figuren-Id → Puppe
     this.vmv = new Map(); this.pmv = new Map(); this.tmv = new Map();   // Gast: Fahrzeug/Palette/Sammelkiste → Ziel-Lage
     this.toteIds = new Set();     // Gast: Ware in getragenen Sammelkisten (Lage rechnet der Gast selbst aus der Kiste)
+    this.pend = new Map();        // Gast: Zeilen für Fahrzeuge/Sammelkisten, die es hier noch nicht gibt ('v:kind' / 't:i' → Zeile).
+                                  // Der Host schickt nur Änderungen und Fahrzeuge (10×/s) vor der Wirtschaft (2×/s): nach einem Ausbau kommt die Lage,
+                                  // bevor der Gast das Fahrzeug aufgestellt hat – ohne Vormerken stünde es beim Gast am Parkplatz, bis es sich bewegt.
     this.rpcN = 0; this.rpcWait = new Map();
   }
 
@@ -59,7 +64,7 @@ export class Sync {
     const seen = new Set(), ich = [];
     for (const it of a.items.map.values()) {
       if (it.state === 'gone') continue; seen.add(it.id);
-      const vis = it.slot >= 0 || it.state === 'free' || it.state === 'mount' || it.state === 'display' || it.state === 'auto';
+      const vis = it.slot >= 0 || it.state === 'free' || it.state === 'mount' || it.state === 'display' || it.state === 'bench' || it.state === 'auto';
       const row = [it.id, it.key, it.mods.join(','), it.state, it.ref ? JSON.stringify(it.ref) : '', ...(vis ? poseOf(it.pose) : [])];
       const sig = row.join('|'); if (this.sent.i.get(it.id) !== sig) { this.sent.i.set(it.id, sig); ich.push(row); }
     }
@@ -77,15 +82,16 @@ export class Sync {
     const cr = []; for (const id of this.sent.c.keys()) if (!cseen.has(id)) { cr.push(id); this.sent.c.delete(id); }
     if (cch.length) m.c = cch; if (cr.length) m.cr = cr;
     // Schacht, Hebel, Werkbänke
-    const S = a.stations, st = { q: S.chuteQueue.map(d => d.key), dr: S.dropping ? 1 : 0, au: S.chuteAuto ? 1 : 0, lh: r3(S.lever?.hold || 0),
-      b: S.benches.map(b => b.asm ? [b.asm.wid, b.asm.step] : b.parts?.have.length ? { p: b.parts.wid, h: b.parts.have.slice() } : 0) };
+    const S = a.stations, st = { q: S.chuteQueue.map(d => d.key), dr: S.dropping ? 1 : 0, fw: S.flapWant ? 1 : 0, pf: S.padFull ? 1 : 0, au: S.chuteAuto ? 1 : 0, lh: r3(S.lever?.hold || 0),
+      b: S.benches.map(b => b.asm ? [b.asm.wid, b.asm.step, (b.asm.mods || []).join('+')] : b.parts?.have.length ? { p: b.parts.wid, h: b.parts.have.slice() } : 0),
+      bc: S.benches.map(b => b.cur ? [b.cur.wid, b.cur.used ? 1 : 0] : 0) };   // offenes Tablett auf der Platte
     const sts = JSON.stringify(st); if (sts !== this.sent.st) { this.sent.st = sts; m.st = st; }
     // Fahrzeuge, Paletten, Sammelkisten, Labor
     this._hostWorld(m);
     // Hände aller Spieler: {id: [Ware-Ids, Kisten-Id]}
-    const hv = (list, C, act) => [list.map(it => it.id), C?.id ?? -1, list.map(it => it.side ? 1 : 0), act ? 1 : 0];   // beide Hände: Ids, Kiste, Seite je Teil, aktive Hand
-    const h = { 0: hv(a.interact.allHand(), a.interact.carry, a.interact.act) };
-    for (const P of this.coop.players.values()) if (P.name) h[P.id] = hv(P.hand || [], P.carry, P.act);
+    const hv = (list, C) => [list.map(it => it.id), C?.id ?? -1];   // Stapel zwischen den Händen: Ids, Kiste
+    const h = { 0: hv(a.interact.allHand(), a.interact.carry) };
+    for (const P of this.coop.players.values()) if (P.name) h[P.id] = hv(P.hand || [], P.carry);
     const hs = JSON.stringify(h); if (hs !== this.sent.h) { this.sent.h = hs; m.h = h; }
     // Figuren (bewegen sich ständig → immer)
     m.f = this.figs();
@@ -112,7 +118,8 @@ export class Sync {
       }
       if (tt.length) m.tt = tt;
     }
-    if (lab?.st.length || lab?.door.open) { const ls = JSON.stringify(lab.coopState()); if (ls !== this.sent.lb) { this.sent.lb = ls; m.lb = JSON.parse(ls); } }
+    if (lab?.st.length || lab?.door.open || lab?.door.hold || this.sent.lb) { const ls = JSON.stringify(lab.coopState()); if (ls !== this.sent.lb) { this.sent.lb = ls; m.lb = JSON.parse(ls); } }
+    if (a.woodcrate) { const wc = a.woodcrate.coopState(), ws = JSON.stringify(wc); if (ws !== this.sent.wc) { this.sent.wc = ws; m.wc = wc; } }   // Holzkisten (Lage, Deckel, Lkw)
   }
   carrier(C) {
     if (C.onCart) return -2;   // auf der Sackkarre (Ladung kommt mit dem Fahrzeug)
@@ -125,13 +132,14 @@ export class Sync {
     const a = this.app, out = [], add = w => {
       if (!w?.obj?.parent || !w.obj.visible) return;
       let id = this.figIds.get(w); if (!id) this.figIds.set(w, id = this.figN++);
-      const act = w.act, keys = (w.carry || []).map(x => x.key).join(',');
+      const act = w.act, keys = (w.carry || []).map(x => x.key + (x.mods?.length ? '|' + x.mods.join('+') : '')).join(',');   // Aufsätze mitschicken (Gast zeigt sonst die nackte Waffe)
       out.push([id, w.role, r3(w.pos.x), r3(w.obj.position.y), r3(w.pos.z), r3(w.heading), r3(w.dist || 0), act?.kind || '', r3(act?.t || 0), act?.h ?? 1, w.sit ? r3(w.sit.k) : 0, w.sit ? r3(w.sit.seat) : 0, keys, w.case ? 1 : 0]);
     };
     for (const w of a.staff?.workers || []) add(w);
     for (const c of a.shop?.customers || []) add(c.w);
     if (a.shop?.clerk) add(a.shop.clerk.w);
     for (const w of a.police?.R?.cops || []) add(w);
+    for (const w of a.randomEvents?.figs?.() || []) add(w);   // Figuren der Zufallsereignisse (Schwarzhändler am Lieferwagen – events.js)
     return out;
   }
   // für einen neuen Gast: alles als „geändert“ (welcome enthält den Spielstand; das hier gleicht Hände/Kisten/Stationen sofort ab)
@@ -163,7 +171,8 @@ export class Sync {
       ia.origin = o; ia.dir = d;
       const hit = a.phys.ray(o, d, REACH + .6, RAY); ia.target = hit && hit.toi <= REACH ? hit : null; ia.far = hit;
       switch (m.a) {
-        case 'primary': ia.primary(); break;
+        case 'primary': ia.primary(true); break;   // Mausdruck des Gasts (legt die Umgebung fürs Sammeln fest)
+        case 'lhold': ia.holdStep(); break;         // LMB gehalten: Sammeln bzw. Wiederholen (alle 0,2 s vom Gast)
         case 'secondary': ia.secondary(); break;
         case 'use': ia.use(); break;
         case 'throw': ia.throwOne(); break;
@@ -173,7 +182,7 @@ export class Sync {
         case 'tidy': ia.tidy(); break;
         case 'key': {   // wie der Tastendruck beim Host selbst: erst Erweiterungen, dann Grundaktionen
           const c = String(m.code || ''); if (!/^(Key[A-Z]|Space)$/.test(c) || ia._hook('key', c)) break;
-          if (c === 'KeyE') ia.use(); else if (c === 'KeyG') ia.throwOne(); else if (c === 'KeyQ') { P.pour = ia.hand.length; P.pourT = 0; } else if (c === 'KeyF') ia.unmod(); else if (c === 'KeyT') ia.tidy(); else if (c === 'KeyX') ia.switchHand();
+          if (c === 'KeyE') ia.use(); else if (c === 'KeyG') ia.throwOne(); else if (c === 'KeyQ') { P.pour = ia.hand.length; P.pourT = 0; } else if (c === 'KeyF') ia.unmod(); else if (c === 'KeyT') ia.tidy();
           break;
         }
       }
@@ -212,26 +221,25 @@ export class Sync {
   // quiet: Schritt je Bild (Fahrzeug) – Hände bleiben, wie sie sind
   asActor(P, fn, quiet = false) {
     const a = this.app, ia = a.interact, pl = a.player, ui = a.ui, au = a.audio, veh = a.vehicles, tote = a.tote;
-    const keep = { hands: ia.hands, act: ia.act, carry: ia.carry, target: ia.target, far: ia.far, origin: ia.origin, dir: ia.dir, pos: pl.pos, yaw: pl.yaw, slow: pl.slow, viewKind: ia.viewKind,
+    const keep = { hand: ia.hand, carry: ia.carry, gather: ia.gather, holdMode: ia.holdMode, target: ia.target, far: ia.far, origin: ia.origin, dir: ia.dir, pos: pl.pos, yaw: pl.yaw, slow: pl.slow, viewKind: ia.viewKind,
       push: veh?.push, drive: veh?.drive, tcarry: tote?.carry, tAt: tote?.actAt };
     const mine = (V, mode) => Object.values(veh.V).find(V => V.by === P.id && V.mode === mode) || null;
-    if (!quiet) { ia.hand = P.hand || []; if (P.act === 0 || P.act === 1) { if (ia.hands[P.act].length || !ia.hands[1 - P.act].length) ia.act = P.act; } }
-    else ia.hands = [[], []];
-    ia.carry = P.carry || null; pl.pos = P.tgt.p.clone(); pl.yaw = P.tgt.y; pl.slow = P.slow || 1;
+    ia.hand = quiet ? [] : P.hand || [];
+    ia.carry = P.carry || null; ia.gather = P.gather || null; ia.holdMode = P.holdMode || null; pl.pos = P.tgt.p.clone(); pl.yaw = P.tgt.y; pl.slow = P.slow || 1;
     if (veh) { veh.push = mine(null, 'push'); veh.drive = mine(null, 'drive'); }
     if (tote) { tote.carry = tote.list.find(T => T.by === P.id) || null; tote.actAt = P.toteAt ?? -9; }
     ia._view = () => {}; if (a.hands) a.hands._event = () => {};
     if (ui) { ui.toast = (text, kind) => this.coop._send(P.id, { t: 'toast', text: String(text), kind }); ui.openLaptop = () => this.coop._send(P.id, { t: 'lt', tab: ui.tab }); }
     if (au) au.play = (name, o) => { this.coop._send(P.id, { t: 'sfx', name, vol: o?.vol }); };
     this.coop.acting = P;
-    try { fn(); }
+    try { this.app.remoteActor = P; fn(); }
     catch (e) { console.error('[coop act]', e); }
-    finally {
-      if (!quiet) { P.hand = ia.allHand(); P.act = ia.act; } P.carry = ia.carry; P.slow = pl.slow;
+    finally { this.app.remoteActor = null;
+      if (!quiet) P.hand = ia.allHand(); P.carry = ia.carry; P.slow = pl.slow; P.gather = ia.gather; P.holdMode = ia.holdMode;
       if (tote) P.toteAt = tote.actAt;
       // getragene Kiste hängt an der Figur des Gasts, nicht an der Host-Kamera
       if (P.carry && P.carry.obj.parent === a.camera) { a.camera.remove(P.carry.obj); this.hold(P.w, P.carry); }
-      Object.assign(ia, { hands: keep.hands, act: keep.act, carry: keep.carry, target: keep.target, far: keep.far, origin: keep.origin, dir: keep.dir, viewKind: keep.viewKind });
+      ia.hand = keep.hand; Object.assign(ia, { carry: keep.carry, gather: keep.gather, holdMode: keep.holdMode, target: keep.target, far: keep.far, origin: keep.origin, dir: keep.dir, viewKind: keep.viewKind });
       pl.pos = keep.pos; pl.yaw = keep.yaw; pl.slow = keep.slow;
       if (veh) { veh.push = keep.push; veh.drive = keep.drive; }
       if (tote) { tote.carry = tote.list.find(T => T.by === 0) || null; tote.actAt = keep.tAt; }
@@ -273,6 +281,7 @@ export class Sync {
       hire: role => { const r = eco.hire(String(role)); if (r.ok) { a.refresh(); a.events('hire', { role }); } return r; },
       fire: role => { const r = eco.fire(String(role)); if (r.ok) { a.refresh(); a.events('fire', { role }); } return r; },
       setRule: (n, v) => eco.setRule(String(n), v),
+      evAct: (n, x) => (a.evAct ? a.evAct(String(n), x) : { ok: false }),   // Hallen-Ereignisse: Knöpfe der Pinnwand (ev_board.js)
       setShopPrice: (k, f) => { const r = eco.setShopPrice(String(k), +f); if (r?.ok) a.events('shopPrice', { key: k, f: r.f }); return r; },
     };
     let r = { ok: false, err: 'x' };
@@ -290,19 +299,24 @@ export class Sync {
     if (m.e) {
       const up0 = JSON.stringify([a.eco.S.upgrades, a.eco.S.staff, a.eco.S.hired]), time = a.eco.S.time;
       a.eco.S = Object.assign(m.e, { time });
-      if (JSON.stringify([a.eco.S.upgrades, a.eco.S.staff, a.eco.S.hired]) !== up0) { a.refresh(); this.hideLocal(); this.kinAll(); }
+      if (JSON.stringify([a.eco.S.upgrades, a.eco.S.staff, a.eco.S.hired]) !== up0) {
+        a.refresh(); this.hideLocal(); this.kinAll();
+        if (this.lastLb && !m.lb) a.lab?.coopApply(this.lastLb);   // Labor-Stand kam vor dem Ausbau (Stationen gab es noch nicht)
+      }
     }
     if (m.st) this.applyStations(m.st);
-    if (m.tt) for (const row of m.tt) this.applyTote(row);
+    if (m.tt) for (const row of m.tt) if (!this.applyTote(row)) this.pend.set('t:' + row[0], row);
     if (m.i) for (const row of m.i) this.applyItem(row);
     if (m.ir) for (const id of m.ir) { const it = a.items.map.get(id); if (it) { this.mv.delete(it); a.items.remove(it); } }
     if (m.pl) for (const row of m.pl) this.applyPallet(row);
     if (m.pi) this.prunePallets(m.pi);
-    if (m.v) for (const row of m.v) this.applyVehicle(row);
-    if (m.lb) a.lab?.coopApply(m.lb);
+    if (m.v) for (const row of m.v) if (!this.applyVehicle(row)) this.pend.set('v:' + row[0], row);
+    this.retryPending();
+    if (m.lb) { this.lastLb = m.lb; a.lab?.coopApply(m.lb); }
+    if (m.wc) a.woodcrate?.coopApply(m.wc);
     if (m.c) for (const row of m.c) this.applyCase(row);
     if (m.cr) for (const id of m.cr) { const C = a.cases.list.get(id); if (C) { this.cmv.delete(C); if (a.interact.carry === C) a.interact.carry = null; a.cases.remove(C); } }
-    if (m.i || m.ir) this.rehang();
+    if (m.i || m.ir) { this.rehang(); this.app.stations.rebind?.(); }
     if (m.h) { this.hands = m.h; this.applyHands(); } else if (m.c || m.i) this.applyHands();
     if (m.f) this.applyFigs(m.f);
   }
@@ -313,6 +327,7 @@ export class Sync {
     for (const C of a.cases.all()) if (C.body) this.kin(C.body);
     for (const P of a.vehicles?.pallets || []) if (P.body) this.kin(P.body);
     for (const T of a.tote?.list || []) if (T.body && T.by == null) this.kin(T.body);
+    a.woodcrate?.kinAll();
   }
   kin(body) { if (body) body.setBodyType(this.app.phys.R.RigidBodyType.KinematicPositionBased, true); }
   applyItem(row) {
@@ -325,7 +340,7 @@ export class Sync {
     if (s === 'free') {
       if (it.state !== 'free' || !it.body) { I.free(it, p || it.pose.p.clone(), q || it.pose.q.clone()); this.kin(it.body); this.mv.delete(it); }
       else if (p) this.mv.set(it, { p, q });
-    } else if (s === 'mount' || s === 'display') {
+    } else if (s === 'mount' || s === 'display' || s === 'bench') {
       if (it.state !== s || JSON.stringify(it.ref) !== ref || (p && it.pose.p.distanceTo(p) > .002)) I.fixed(it, p || it.pose.p.clone(), q || it.pose.q.clone(), s, R);
       this.mv.delete(it);
     } else if (pose) {   // sichtbar ohne Physik (Förderband, Greifer, getragene Sammelkiste …)
@@ -357,8 +372,15 @@ export class Sync {
   }
   unattach(C) { if (C.obj.parent !== this.app.scene) { C.obj.parent?.remove(C.obj); this.app.scene.add(C.obj); } }
   // ---------- Gast: Fahrzeuge, Paletten, Sammelkisten ----------
+  // vorgemerkte Zeilen anwenden, sobald es das Fahrzeug/die Sammelkiste gibt (nach dem Ausbau); neuere Zeilen ersetzen ältere
+  retryPending() {
+    for (const [k, row] of [...this.pend]) {
+      if (k[0] === 'v' ? this.applyVehicle(row) : this.applyTote(row)) this.pend.delete(k);
+    }
+  }
   applyVehicle(row) {
-    const a = this.app, veh = a.vehicles, [kind, x, y, z, yaw, h, lift, tilt, handle, steer, roll, by, mode, load, liftT, loaded, v] = row, V = veh?.V[kind]; if (!V) return;
+    const a = this.app, veh = a.vehicles, [kind, x, y, z, yaw, h, lift, tilt, handle, steer, roll, by, mode, load, liftT, loaded, v] = row, V = veh?.V[kind]; if (!V) return false;
+    this.pend.delete('v:' + kind);
     const T = this.vmv.get(V) || {}; T.p = new THREE.Vector3(x, y, z); T.yaw = yaw; T.h = h; T.lift = lift; this.vmv.set(V, T);
     V.tilt = tilt; V.handle = handle; V.steer = steer; V.roll = roll; V.liftT = liftT; V.loaded = !!loaded; V.v = v;
     V.by = by < 0 ? null : by; V.mode = mode === 1 ? 'push' : mode === 2 ? 'drive' : null;
@@ -371,6 +393,7 @@ export class Sync {
       });
       veh._rebody(V); veh._apply(V, true);
     }
+    return true;
   }
   applyPallet(row) {
     const veh = this.app.vehicles; if (!veh) return;
@@ -392,8 +415,9 @@ export class Sync {
     for (const P of [...veh.pallets]) if (!keep.has(P.id)) { veh._removePallet(P); veh.pallets.splice(veh.pallets.indexOf(P), 1); this.pmv.delete(P); }
   }
   applyTote(row) {
-    const a = this.app, tote = a.tote; if (!tote) return;
-    const [i, by, tilt] = row, load = JSON.parse(row[row.length - 1] || '[]'), T = tote.list.find(x => x.i === i); if (!T) return;
+    const a = this.app, tote = a.tote; if (!tote) return false;
+    const [i, by, tilt] = row, load = JSON.parse(row[row.length - 1] || '[]'), T = tote.list.find(x => x.i === i); if (!T) return false;
+    this.pend.delete('t:' + i);
     if (by < 0) {
       const pose = row.slice(3, 10), p = new THREE.Vector3(pose[0], pose[1], pose[2]), q = new THREE.Quaternion(pose[3], pose[4], pose[5], pose[6]);
       if (T.by != null) {   // abgestellt
@@ -412,17 +436,24 @@ export class Sync {
       T.load = load.map(r => ({ it: a.items.map.get(r[0]), lp: new THREE.Vector3(r[1], r[2], r[3]), lq: new THREE.Quaternion(r[4], r[5], r[6], r[7]) })).filter(e => e.it);
     }
     this.toteIds = new Set(tote.list.flatMap(X => X.by != null ? X.load.map(e => e.it.id) : []));
+    return true;
   }
   applyStations(st) {
     const S = this.app.stations;
-    S.chuteQueue = (st.q || []).map(key => ({ key, mods: [] })); S.dropping = !!st.dr; S.chuteAuto = !!st.au;
+    S.chuteQueue = (st.q || []).map(key => ({ key, mods: [] })); S.dropping = !!st.dr; S.flapWant = st.fw == null ? S.dropping : !!st.fw; S.padFull = !!st.pf; S.chuteAuto = !!st.au;
     if (S.lever) { if (st.lh > S.lever.hold + .05) S.lever.hold = st.lh; S.lever.act = null; }
+    (st.bc || []).forEach((c, i) => {   // offenes Tablett (nur Bild; Fächer/Schale/Leergut sind Ware mit Zustand 'bench')
+      const b = S.benches[i]; if (!b) return;
+      if (!c) { if (b.cur && !b.cur.used) S._closeCur(b); return; }
+      if (!b.cur || b.cur.wid !== c[0]) S.openTray(b, c[0], null, true);
+      if (c[1] && !b.cur.used) { b.cur.used = true; b.cur.vis.parts.visible = false; }
+    });
     (st.b || []).forEach((bd, i) => {
       const b = S.benches[i]; if (!b) return;
       const pk = bd && !Array.isArray(bd) ? bd.p + ':' + bd.h.join(',') : '';   // Einzelteile auf der Ablage
       if (pk !== (b.partsSig || '')) { b.partsSig = pk; S._clearPartsVis(b); b.parts = pk ? { wid: bd.p, have: bd.h.slice() } : null; if (b.parts) S._partsVis(b); }
       if (!Array.isArray(bd)) { if (b.asm) S.finishKit(b); b.doneWid = null; return; }
-      const [wid, step] = bd;
+      const [wid, step, mods] = bd; b.hostMods = mods ? mods.split('+') : null;   // Aufsätze, die der Host gerade anbaut (Montage-Animation beim Gast)
       if (b.asm && b.asm.wid !== wid) S.finishKit(b);
       if (!b.asm && b.doneWid !== wid) { S.startKit(b, wid); if (b.asm) b.asm.auto = false; }
       while (b.asm && b.asm.step < step) S.stepKit(b);
@@ -434,9 +465,8 @@ export class Sync {
     // eigene Hände
     const mine = H[this.coop.myId]; if (mine) {
       const ia = a.interact, hand = items(mine[0]), C = mine[1] >= 0 ? a.cases.list.get(mine[1]) : null;
-      const sd = mine[2] || [], ah = mine[3] ? 1 : 0, all = (mine[0] || []).map((id, k) => [a.items.map.get(id), sd[k]]).filter(x => x[0]);
-      const hk = all.map(([it, s]) => it.id + (s ? 'L' : '')).join(',') + '|' + ah;
-      if (hk !== this.myHand) { this.myHand = hk; for (const [it, s] of all) it.side = s ? 1 : 0; ia.hand = hand; if (ia.hands[ah].length || !ia.hands[1 - ah].length) ia.act = ah; ia.viewKind = null; ia._view(); }
+      const hk = hand.map(it => it.id).join(',');
+      if (hk !== this.myHand) { this.myHand = hk; ia.hand = hand; ia.viewKind = null; ia._view(); }
       if (C !== ia.carry) {
         const old = ia.carry; ia.carry = C;
         if (C) { this.cmv.delete(C); if (C.body) { a.phys.removeBody(C.body); C.body = null; } C.carried = true; C.obj.parent?.remove(C.obj); a.camera.add(C.obj); C.obj.position.set(0, -.72, -1.05); C.obj.quaternion.identity(); a.player.slow = .72; a.events('carry'); }
@@ -460,7 +490,7 @@ export class Sync {
       if (!w || w.role !== role) { if (w) removePerson(w); w = makePerson(a, role); placePerson(a, w, new THREE.Vector3(x, y, z), hd); w.obj.position.y = y; w.tgt = { p: new THREE.Vector3(x, y, z), h: hd, dist }; this.puppets.set(id, w); }
       w.tgt.p.set(x, y, z); w.tgt.h = hd; w.tgt.dist = dist;
       w.act = ak ? { kind: ak, t: at, dur: .3, h: ah } : null; w.sit = sk ? { k: sk, seat: ss } : null; w.case = cs ? {} : null;
-      if (keys !== w.carryKeys) { w.carryKeys = keys; w.carry = keys ? keys.split(',').map(k => ({ key: k, K: kind(k, []) })) : []; a.staff?._carryView(w); }
+      if (keys !== w.carryKeys) { w.carryKeys = keys; w.carry = keys ? keys.split(',').map(s => { const [k, m] = s.split('|'), mods = m ? m.split('+') : []; return { key: k, mods, K: kind(k, mods) }; }) : []; a.staff?._carryView(w); }
     }
     for (const [id, w] of this.puppets) if (!seen.has(id)) { removePerson(w); this.puppets.delete(id); }
   }
@@ -469,7 +499,7 @@ export class Sync {
     const a = this.app, off = w => { if (w?.obj) w.obj.visible = false; };
     for (const w of a.staff?.workers || []) off(w);
     for (const c of a.shop?.customers || []) off(c.w);
-    off(a.shop?.clerk?.w); for (const w of a.police?.R?.cops || []) off(w);
+    off(a.shop?.clerk?.w); for (const w of a.police?.R?.cops || []) off(w); for (const w of a.randomEvents?.figs?.() || []) off(w);   // events.js
   }
   // pro Bild beim Gast: Ware/Kisten/Puppen weich nachführen, Uhr weiterlaufen lassen
   guestFrame(dt) {
@@ -546,9 +576,10 @@ export class Sync {
   patchGuest() {
     const a = this.app, S = a.stations, K = a.cases;
     if (this.patched) return; this.patched = true;
-    S._updateChute = dt => { const want = S.dropping ? 1 : 0; S.flap += (want - S.flap) * Math.min(1, dt * 6); const fl = S.chute?.parts?.flap; if (fl) fl.quaternion.copy(fl.userData.rest).multiply(_q.setFromAxisAngle(new THREE.Vector3(1, 0, 0), -S.flap * 1.2)); };
+    S._updateChute = dt => { const want = S.flapWant ? 1 : 0; S.flap += (want - S.flap) * Math.min(1, dt * 6); const fl = S.chute?.parts?.flap; if (fl) fl.quaternion.copy(fl.userData.rest).multiply(_q.setFromAxisAngle(new THREE.Vector3(1, 0, 0), -S.flap * (S._chuteFrame?.()?.open ?? 1.2))); };   // Klappe wie beim Host (fw), Ware kommt vom Host
     S.releaseChute = () => false;
     S.finishKit = b => { if (b.asm?.grp) a.scene.remove(b.asm.grp); b.doneWid = b.asm?.wid; b.asm = null; };   // fertige Waffe kommt als Ware vom Host
+    S._retireCur = b => S._closeCur(b); S._nextTray = () => false; S._planMods = b => { if (!b.asm || b.asm.mods) return; b.asm.mods = []; for (const mid of b.hostMods || []) if (MODS[mid]) S._modStep(b, mid, null); };   // Leergut und Nachrücken macht der Host; Aufsätze nur als Animation
     K._autoTidy = () => {};
     if (a.vehicles) a.vehicles._defaultPallets = () => {};   // Paletten kommen vom Host
     // Laptop: verändernde Aufrufe gehen als Anfrage an den Host (ui.js wartet mit await auf die Antwort)
@@ -568,19 +599,19 @@ export class Sync {
   unpatchGuest() {
     if (!this.patched) return; this.patched = false;
     const a = this.app, S = a.stations, K = a.cases;
-    delete S._updateChute; delete S.releaseChute; delete S.finishKit; delete K._autoTidy; if (a.vehicles) delete a.vehicles._defaultPallets;
+    delete S._updateChute; delete S.releaseChute; delete S.finishKit; delete S._retireCur; delete S._nextTray; delete S._planMods; delete K._autoTidy; if (a.vehicles) delete a.vehicles._defaultPallets;
     // eigener Stapler/Karre/Sammelkiste: loslassen (die Welt bleibt als Kopie stehen)
     const veh = a.vehicles, pl = a.player;
     if (veh?.drive) { veh.drive = null; pl.ride = null; a.phys.pCol.setEnabled(true); pl.spawn(pl.pos.clone(), pl.yaw); }
     if (veh) { veh.push = null; for (const V of Object.values(veh.V)) { V.by = null; V.mode = null; } }
     if (a.interact) a.interact.view.visible = true; pl.slow = 1;
-    this.vmv.clear(); this.pmv.clear(); this.tmv.clear(); this.toteIds.clear(); this.holdSent = null;
+    this.vmv.clear(); this.pmv.clear(); this.tmv.clear(); this.toteIds.clear(); this.pend.clear(); this.holdSent = null;
     Object.assign(a, this.saved || {});
     for (const w of this.puppets.values()) removePerson(w); this.puppets.clear(); this.mv.clear(); this.cmv.clear(); this.hands = null; this.myHand = null;
     for (const [, r] of this.rpcWait) r({ ok: false, err: 'x' }); this.rpcWait.clear();
   }
   // Gast: neue Welt (Beitritt, Host lädt anderen Stand) – alte Fahrzeuge/Paletten/Kisten sind weg
-  resetGuest() { this.mv.clear(); this.cmv.clear(); this.vmv.clear(); this.pmv.clear(); this.tmv.clear(); this.toteIds.clear(); this.hands = null; this.myHand = null; }
+  resetGuest() { this.pend.clear(); this.lastLb = null; this.mv.clear(); this.cmv.clear(); this.vmv.clear(); this.pmv.clear(); this.tmv.clear(); this.toteIds.clear(); this.hands = null; this.myHand = null; }
   // Gast: Koop-Kopie – der gespiegelte Stand als eigener Spielstand (Ware/Kisten der anderen liegen vor ihnen, man selbst behält, was man hält)
   copySnapshot() {
     const a = this.app; let d;

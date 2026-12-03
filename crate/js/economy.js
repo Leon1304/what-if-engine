@@ -22,7 +22,7 @@ import {
   WEAPONS, MODS, ALL_KEYS, kindOf, valueOf, fitsMod, footprint,
   REGIONS, CLIENTS, CLIENT_IDS, LEVELS, UPGRADES, UPGRADE_IDS, needsOf, STAFF, STAFF_IDS,
   TRUCK_EVENTS, INSURE_PREMIUM, INSURE_REFUND, TURBO_FACTOR, FAIL_XP, BULK,
-  START_MONEY, HAND_CAP, DELIVERY_DELAY, TRUCK_FUEL, OFFER_COUNT, OFFER_REFRESH, OFFER_LIFE, CRATE_IN, SAVE_VERSION,
+  START_MONEY, HAND_CAP, bundleMax, DELIVERY_DELAY, TRUCK_FUEL, OFFER_COUNT, OFFER_REFRESH, OFFER_LIFE, CRATE_IN, SAVE_VERSION,
   WARES, WARE_IDS, BATCHES, LAB_RECIPES, LAB_YIELD, PRIME_Q, LAB_HELP, SHOP, HEAT, RENT, POWER, COST_EVERY, todAt, hourAt, dayAt,
 } from './data.js';
 import { fits, expand } from './layout.js';
@@ -33,7 +33,7 @@ const EXTRA_STOP = 10;         // s je weiterem Ziel
 const MAX_LINES = 4;
 const LOG_MAX = 50;
 const FLOW_WIN = 300;          // s: Fenster für perMinute()
-const RULES0 = () => ({ autoDispatch: { on: false, wait: 60 }, reorder: {}, accept: { on: false, minPay: 0, maxDist: 999, clients: [] }, insure: false });
+const RULES0 = () => ({ autoDispatch: { on: false, wait: 60 }, reorder: {}, accept: { on: false, minPay: 0, maxDist: 999, clients: [] }, insure: false, fitter: { orders: true } });   // fitter.orders: Monteur baut nur für offene Aufträge
 const STATS0 = () => ({ earned: 0, spent: 0, delivered: 0, contracts: 0, built: 0, modded: 0, ordered: 0, wages: 0, lost: 0, refunds: 0,
   rent: 0, power: 0, shopSales: 0, shopRevenue: 0, shopMissed: 0, shopRefused: 0, drugsSold: 0, labBatches: 0, bribes: 0, fines: 0, raids: 0, seized: 0 });
 const SHOP0 = () => ({ prices: {}, streetRep: SHOP.rep0, sales: 0, revenue: 0, n: 0 });
@@ -124,7 +124,7 @@ export class Economy {
     for (const k of ['rent', 'power']) S.costs[k] = Number(S.costs[k]) || 0;
     if (!Number.isFinite(S.costs.at)) S.costs.at = costsAt(Number(S.time) || 0);
     const R = RULES0(), r = S.rules || {};
-    S.rules = { autoDispatch: { ...R.autoDispatch, ...(r.autoDispatch || {}) }, reorder: { ...(r.reorder || {}) }, accept: { ...R.accept, ...(r.accept || {}) }, insure: !!r.insure };
+    S.rules = { autoDispatch: { ...R.autoDispatch, ...(r.autoDispatch || {}) }, reorder: { ...(r.reorder || {}) }, accept: { ...R.accept, ...(r.accept || {}) }, insure: !!r.insure, fitter: { ...R.fitter, ...(r.fitter || {}) } };
     if (v0 < 2) for (const id of Object.keys(S.upgrades)) for (const g of V1_GRANTS[id] || []) S.upgrades[g] = true;
     for (const t of S.trucks) { t.delay = t.delay || 0; if (t.ev === undefined) t.ev = null; t.insured = t.insured || 0; }
     const ids = [...S.orders, ...S.offers, ...S.active].map(o => o.id).filter(Number.isFinite);
@@ -164,7 +164,9 @@ export class Economy {
   // ---------- Ausbauten ----------
   has(id) { return !!this.S.upgrades[id]; }
   zone(id) { return this.has(id) || this.has('z_' + id); }                 // zone('racks') == zone('z_racks'); hall2 ebenso
-  handCap() { return HAND_CAP[['carry1', 'carry2', 'carry3'].filter(u => this.has(u)).length]; }
+  carryLvl() { return ['carry1', 'carry2', 'carry3'].filter(u => this.has(u)).length; }
+  handCap() { return HAND_CAP[this.carryLvl()]; }
+  bundleMax(cls) { return bundleMax(cls, this.carryLvl()); }   // Waffen-Bündel je Hand (data.js BUNDLE_*)
   deliveryDelay() { return DELIVERY_DELAY[this.has('express') ? 1 : 0]; }
   truckCap() { return this.has('heavytruck') ? 6 : this.has('bigtruck') ? 4 : 2; }
   truckKind() { return this.has('heavytruck') ? 'heavy' : this.has('armor') ? 'armor' : 'std'; }   // Modell; Panzerung zählt immer (armored)
@@ -240,6 +242,7 @@ export class Economy {
       if (name === 'reorder' && value === null) { R.reorder = {}; return { ok: true, rule: R.reorder }; }
       return { ok: false, err: R[name] === undefined ? 'unknown' : 'value' };
     }
+    if (name === 'fitter') { if ('orders' in value) R.fitter.orders = !!value.orders; return { ok: true, rule: R.fitter }; }   // ohne Software, gilt immer
     if (name === 'autoDispatch') {
       if ('on' in value) R.autoDispatch.on = !!value.on;
       if ('wait' in value) { const w = num(value.wait, 0, 600); if (w === null) return { ok: false, err: 'value' }; R.autoDispatch.wait = w; }
@@ -328,6 +331,13 @@ export class Economy {
     if (!this.canAfford(n)) return false;
     this.S.money -= n; this.S.stats.spent += n; this._log(-n, why);
     return true;
+  }
+  // Erfahrung ohne Auftrag (Fundsachen: Geheimtür, versteckter Knopf) → Level-Ereignisse wie bei Lieferungen
+  gainXp(n) {
+    if (!(n > 0)) return [];
+    const l0 = this.level(); this.S.xp += Math.round(n); const ev = [];
+    for (let l = l0 + 1; l <= this.level(); l++) ev.push({ type: 'levelUp', level: l });
+    return ev;
   }
   earn(n, why = '') {
     if (!Number.isFinite(n) || n < 0) return false;
@@ -514,11 +524,11 @@ export class Economy {
   shopSellable(key) {
     if (!isKey(key)) return false;
     const k = kindOf(key);
-    return k.t === 'd' || k.t === 'a' || (k.t === 'w' && SHOP_CLS.includes(k.cls));
+    return k.t === 'd' || k.t === 'a' || k.t === 'x' || (k.t === 'w' && SHOP_CLS.includes(k.cls));   // x: Gummihühner (Fehllieferung) als Gag-Ware
   }
   // Arten, die Kundschaft gerade verlangen kann (freigeschaltet)
-  shopKinds() { return ALL_KEYS.filter(k => this.shopSellable(k) && this.unlocked(k)); }
-  shopBase(key) { const k = kindOf(key); return k.t === 'd' ? k.sell : valueOf(key); }
+  shopKinds() { return ALL_KEYS.filter(k => k[0] !== 'x' && this.shopSellable(k) && this.unlocked(k)); }   // x nur, wenn im Regal (eigene kleine Nachfrage)
+  shopBase(key) { const k = kindOf(key); return k.t === 'd' || k.ev ? k.sell : valueOf(key); }
   shopFactor(key) { const f = this.S.shop.prices[key]; return Number.isFinite(f) ? f : 1; }
   shopPrice(key) { return this.shopSellable(key) ? Math.round(this.shopBase(key) * this.shopFactor(key)) : NaN; }
   setShopPrice(key, f) {

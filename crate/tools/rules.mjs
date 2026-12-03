@@ -178,10 +178,11 @@ const xpFor = lvl => LEVELS[lvl - 1];
 // ---------- Ausbauten ----------
 {
   const SPEC = ['z_racks', 'rack3', 'rack4', 'rack5', 'rack6', 'z_workshop', 'bench2', 'z_dock2', 'pack2', 'truck2', 'z_dock3', 'pack3', 'truck3', 'z_showroom', 'wall2', 'neon',
-    'z_range', 'range', 'hall2', ...[1, 2, 3, 4, 5, 6, 7, 8].map(i => 'hrack' + i), 'gallery', 'carry1', 'carry2', 'carry3', 'cart', 'jack', 'forklift', 'express', 'driver', 'air', 'modjig',
+    'z_range', 'range', 'hall2', ...[1, 2, 3, 4, 5, 6, 7, 8].map(i => 'hrack' + i), 'cratestore', 'carry1', 'carry2', 'carry3', 'cart', 'jack', 'forklift', 'express', 'driver', 'air', 'modjig',
     'belt', 'sorter', 'assembler', 'modbot', 'packbot', 'loader', 'sw_dispatch', 'sw_reorder', 'sw_accept', 'bigtruck', 'heavytruck', 'turbo', 'armor', 'insurance',
     'z_lab', 'growbox1', 'growbox2', 'dryrack', 'packtable', 'stash', 'reactor', 'press', 'z_lab2', 'extractor', 'shroom', 'mixer', 'sprinkler', 'vacuum', 'analyzer', 'climate',
-    'lawyer', 'shop', 'shop_neon', 'shop_case', 'shop_cam'];
+    'lawyer', 'shop', 'shop_neon', 'shop_case', 'shop_cam', 'shop_uv', 'pnet',   // shop_uv: Geldprüfgerät (EVENTS.md) · pnet: Taubenschutz-Netz (EVENTS-HALL.md)
+    'alarm', 'cams', 'gates', 'burg_ins'];   // Sicherheit gegen Einbrecher (defense.js/burglars.js)
   ok(SPEC.every(id => UPGRADES[id]) && UPGRADE_IDS.length === SPEC.length, 'Alle Ausbauten aus AUSBAU.md + LABOR.md vorhanden (' + UPGRADE_IDS.length + ')');
   const LAB_SPEC = { z_lab: [20000, 5], growbox1: [3000, 5], growbox2: [3000, 5], dryrack: [1500, 5], reactor: [12000, 5], press: [8000, 5], packtable: [2000, 5], stash: [6000, 5], lawyer: [8000, 5],
     shop: [15000, 3], shop_neon: [1200, 3], shop_case: [3500, 4], shop_cam: [2500, 4] };
@@ -372,6 +373,9 @@ function rollUntil(e, id, kind) {
 {
   const e = new Economy(Economy.fresh(61));
   ok(e.setRule('bogus', {}).err === 'unknown' && e.setRule('autoDispatch', 5).err === 'value', 'setRule: Fehlerfälle');
+  // Monteur nur für Aufträge: Standard an, ohne Software umschaltbar; alter Spielstand ohne Regel → an
+  ok(e.rules().fitter.orders === true && e.setRule('fitter', { orders: false }).ok && e.rules().fitter.orders === false, 'Regel fitter.orders: Standard an, umschaltbar');
+  { const old = Economy.fresh(62); delete old.rules.fitter; ok(new Economy(old).rules().fitter.orders === true, 'alter Spielstand ohne fitter-Regel: nur für Aufträge'); }
   ok(e.setRule('autoDispatch', { on: true, wait: 30 }).ok && e.rules().autoDispatch.wait === 30 && !e.shouldDispatch(1, 40), 'autoDispatch ohne sw_dispatch wirkungslos');
   e.S.upgrades.sw_dispatch = true;
   ok(e.shouldDispatch(1, 40) && !e.shouldDispatch(1, 10) && e.shouldDispatch(e.truckCap(), 0) && !e.shouldDispatch(0, 999), 'shouldDispatch: voll oder Wartezeit');
@@ -430,9 +434,31 @@ function rollUntil(e, id, kind) {
   old.v = 1; old.xp = xpFor(4);
   old.upgrades = { rack3: true, rack4: true, carry1: true, carry2: true, pack2: true, truck2: true, neon: true, express: true };
   const m = new Economy(clone(old));
-  ok(m.S.v === SAVE_VERSION && SAVE_VERSION === 3, 'v1 → v3');
+  ok(m.S.v === SAVE_VERSION && SAVE_VERSION === 6, 'v1 → v6');
+  { const { remapRackLabels, migrate } = await import('../js/save.js');
+    const r = remapRackLabels({ 'rack_1:slot_0_0': 'a:a9', 'rack_1:slot_0_1': 'a:a45', 'rack_1:slot_0_2': 'a:a762', 'rack_2:slot_1_1': 'w:kestrel', 'shop:shop_slot_3': 'd:ice_p' });
+    ok(r['rack_1:slot_0_0'] === 'a:a9' && r['rack_1:slot_0_1'] === 'a:a762' && !Object.values(r).includes('a:a45') && r['rack_2:slot_1_0'] === 'w:kestrel' && r['shop:shop_slot_3'] === 'd:ice_p' && !Object.keys(r).some(k => /slot_\d_2$/.test(k)), 'Regal-Etiketten 3 → 2 Fächer');
+    const mg = migrate({ v: 3, eco: { labels: { 'rack_1:slot_2_2': 'm:comp' } } });
+    ok(mg.v === 6 && mg.rackMig === 1 && mg.eco.labels['rack_1:slot_2_1'] === 'm:comp', 'migrate v3 → v6 (Regale neu einräumen)');
+    // v5: Hallen-Umbau Vorschlag A – Galerie → Kistenlager Halle 2 (ohne Erstattung), Ware/Fahrzeuge nach dem Laden umsetzen
+    const m5 = migrate({ v: 4, eco: { money: 1234, upgrades: { hall2: true, gallery: true, z_racks: true } } });
+    ok(m5.v === 6 && m5.hallMig === 1 && m5.eco.upgrades.cratestore === true && !('gallery' in m5.eco.upgrades) && m5.eco.money === 1234 && m5.eco.upgrades.hall2, 'migrate v4 → v5: Galerie → Kistenlager, kein Geld zurück');
+    const m6 = migrate({ v: 4, eco: { upgrades: { hall2: true } } });
+    ok(m6.v === 6 && m6.hallMig === 1 && !m6.eco.upgrades.cratestore, 'migrate v4 → v5 ohne Galerie: kein Kistenlager geschenkt');
+    // v6: eigene Pistolen-Aufsätze – alte Laser/Lampe/Kompensator/Langmagazin an Pistolen werden zu …_p, alter MP-Schalldämpfer supp_p → supp_s
+    const m7 = migrate({ v: 5, eco: { labels: { 'rack_1:slot_0_0': 'w:vexp9|comp,laser', 'shop:shop_slot_1': 'k:hornet|supp_p', 'rack_2:slot_0_0': 'm:laser' } },
+      items: [{ key: 'w:duke45', mods: ['light', 'extmag'] }, { key: 'w:falcon', mods: ['laser', 'comp'] }, { key: 'w:hornet', mods: ['supp_p'] }, { key: 'm:laser' }],
+      orders: [{ wid: 'viper', mods: ['extmag', 'comp'] }], stock: { 'w:vexp9|light': 2 } });
+    ok(m7.v === 6 && m7.eco.labels['rack_1:slot_0_0'] === 'w:vexp9|comp_p,laser_p' && m7.eco.labels['shop:shop_slot_1'] === 'k:hornet|supp_s' && m7.eco.labels['rack_2:slot_0_0'] === 'm:laser'
+      && m7.items[0].mods.join() === 'extmag_p,light_p' && m7.items[1].mods.join() === 'laser,comp' && m7.items[2].mods.join() === 'supp_s' && !m7.items[3].mods
+      && m7.orders[0].mods.join() === 'comp_p,extmag_p' && m7.stock['w:vexp9|light_p'] === 2 && !('w:vexp9|light' in m7.stock), 'migrate v5 → v6: Pistolen-Aufsätze …_p, MP-Schalldämpfer supp_s, lose Aufsätze bleiben ' + JSON.stringify(m7));
+    { const { MODS, WEAPONS, fitsMod } = await import('../js/data.js'), bad = [];
+      for (const [wid, w] of Object.entries(WEAPONS)) for (const [mid, m] of Object.entries(MODS)) if (fitsMod(wid, mid) && m.fits.includes('pistol') !== (w.cls === 'pistol')) bad.push(wid + '+' + mid);
+      ok(!bad.length, 'Pistolen nehmen nur Pistolen-Aufsätze, Langwaffen keine ' + bad.join(' ')); }
+    const e5 = new Economy(clone({ ...m5.eco, v: 4 }));
+    ok(e5.has('cratestore') && !e5.has('gallery') && UPGRADES.cratestore?.need === 'hall2' && !UPGRADES.gallery, 'Kistenlager-Ausbau ersetzt die Galerie'); }
   ok(m.has('z_racks') && m.has('z_dock2') && m.has('z_showroom') && !m.has('z_workshop') && !m.has('z_dock3') && m.rackCount() === 4 && m.handCap() === 16, 'v1: Zonen ergänzt, Tragen nicht schlechter');
-  ok(m.S.trucks.length === 2 && m.S.trucks[0].delay === 0 && m.S.trucks[0].ev === null && JSON.stringify(m.rules()) === JSON.stringify({ autoDispatch: { on: false, wait: 60 }, reorder: {}, accept: { on: false, minPay: 0, maxDist: 999, clients: [] }, insure: false }), 'v1: Lkw/Regeln aufgefüllt');
+  ok(m.S.trucks.length === 2 && m.S.trucks[0].delay === 0 && m.S.trucks[0].ev === null && JSON.stringify(m.rules()) === JSON.stringify({ autoDispatch: { on: false, wait: 60 }, reorder: {}, accept: { on: false, minPay: 0, maxDist: 999, clients: [] }, insure: false, fitter: { orders: true } }), 'v1: Lkw/Regeln aufgefüllt');
   ok(JSON.stringify(m.labels()) === '{}' && m.staff().every(s => s.n === 0) && m.S.stats.wages === 0 && m.perMinute() === 0, 'v1: Etiketten/Personal/Statistik');
   const ev = m.update(400);
   ok(ev.some(x => x.type === 'truckArrived' && x.pay === t.pay) && ev.some(x => x.type === 'truckBack') && Number.isFinite(m.S.money), 'v1: Lkw unterwegs kommt an');
@@ -668,7 +694,7 @@ function rollUntil(e, id, kind) {
   for (const k of ['rent', 'power', 'shopSales', 'shopRevenue', 'shopMissed', 'shopRefused', 'drugsSold', 'labBatches', 'bribes', 'fines', 'raids', 'seized']) delete old.stats[k];
   old.v = 2;
   const m = new Economy(clone(old));
-  ok(m.S.v === 3 && m.heat() === 0 && m.streetRep() === SHOP.rep0 && JSON.stringify(m.S.shop.prices) === '{}' && m.S.stats.rent === 0 && m.S.raid === null, 'v2 lädt: Laden/Hitze/Statistik aufgefüllt');
+  ok(m.S.v === SAVE_VERSION && m.heat() === 0 && m.streetRep() === SHOP.rep0 && JSON.stringify(m.S.shop.prices) === '{}' && m.S.stats.rent === 0 && m.S.raid === null, 'v2 lädt: Laden/Hitze/Statistik aufgefüllt');
   ok(m.S.costs.at > m.S.time && m.S.costs.at % COST_EVERY === 0 && m.has('z_racks') && m.S.money === old.money, 'v2: Kosten ab jetzt, nichts verloren');
   const ev = m.update(COST_EVERY);
   ok(ev.some(x => x.type === 'costs') && Number.isFinite(m.S.money), 'v2: Kosten laufen');
@@ -761,7 +787,7 @@ function script(e) {
 const PLAN_BASE = ['carry1', 'z_racks', 'rack3', 'express', 'driver', 'carry2', 'z_workshop', 'bench2', 'cart', 'z_dock2', 'pack2', 'bigtruck', 'truck2', 'insurance', 'air',
   'carry3', 'modjig', 'jack', 'rack4', 'turbo', 'z_dock3', 'pack3', 'truck3', 'hall2',
   'staff:stocker', 'staff:fitter', 'belt', 'sw_dispatch', 'assembler', 'staff:trucker', 'staff:packer', 'sorter', 'armor', 'forklift', 'loader', 'modbot', 'packbot', 'heavytruck',
-  'hrack1', 'hrack2', 'hrack3', 'hrack4', 'rack5', 'rack6', 'sw_reorder', 'sw_accept', 'gallery', 'z_showroom', 'wall2', 'neon', 'z_range', 'range'];
+  'hrack1', 'hrack2', 'hrack3', 'hrack4', 'rack5', 'rack6', 'sw_reorder', 'sw_accept', 'cratestore', 'z_showroom', 'wall2', 'neon', 'z_range', 'range'];
 const LAB_PLAN = { after: 'staff:fitter', first: ['z_lab', 'packtable', 'dryrack', 'growbox1', 'growbox2', 'shop', 'staff:clerk'], lateAfter: 'sorter', late: ['reactor', 'stash', 'press', 'lawyer', 'shop_neon', 'shop_case'] };
 const PLAN = (() => { const p = [...PLAN_BASE]; p.splice(p.indexOf(LAB_PLAN.after) + 1, 0, ...LAB_PLAN.first); p.splice(p.indexOf(LAB_PLAN.lateAfter) + 1, 0, ...LAB_PLAN.late); return p; })();
 const LABSHOP = new Set([...LAB_PLAN.first, ...LAB_PLAN.late]);

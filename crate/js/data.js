@@ -6,8 +6,8 @@ export const CLASSES = ['pistol', 'smg', 'rifle', 'shotgun', 'precision', 'heavy
 
 export const WEAPONS = {
   // ---------- Pistolen ----------
-  vexp9:     { name: 'Vex P9',        cls: 'pistol',    ammo: 'a9',   L: .19, H: .14, D: .035, buy: 190,  kit: 120,  lvl: 1, mounts: ['optic', 'muzzle', 'side'] },
-  duke45:    { name: 'Duke 45',       cls: 'pistol',    ammo: 'a45',  L: .22, H: .14, D: .035, buy: 240,  kit: 150,  lvl: 1, mounts: ['muzzle', 'side'] },
+  vexp9:     { name: 'Vex P9',        cls: 'pistol',    ammo: 'a9',   L: .19, H: .14, D: .035, buy: 190,  kit: 120,  lvl: 1, mounts: ['optic', 'muzzle', 'side', 'mag'] },
+  duke45:    { name: 'Duke 45',       cls: 'pistol',    ammo: 'a45',  L: .22, H: .14, D: .035, buy: 240,  kit: 150,  lvl: 1, mounts: ['muzzle', 'side', 'mag'] },
   hammer357: { name: 'Hammer .357',   cls: 'pistol',    ammo: 'a357', L: .27, H: .15, D: .045, buy: 310,  kit: 200,  lvl: 2, mounts: ['optic'], nomag: true },
   viper:     { name: 'Viper MP',      cls: 'pistol',    ammo: 'a9',   L: .3,  H: .26, D: .045, buy: 420,  kit: 260,  lvl: 3, mounts: ['optic', 'muzzle', 'side', 'mag'] },
   // ---------- Maschinenpistolen ----------
@@ -33,7 +33,9 @@ export const WEAPONS = {
 };
 export const WEAPON_IDS = Object.keys(WEAPONS);
 
-// Mods: slot = Halterung an der Waffe (Marke m_<slot> im GLB), fits = Waffenklassen
+// Mods: slot = Halterung an der Waffe (Marke m_<slot> im GLB), fits = Waffenklassen, fx = Wirkung im Spiel (laser/light/supp/comp, defense.js, events.js)
+// Pistolen haben eigene, kleinere Aufsätze (…_p, Leon 03.12.2026): Lampe/Laser/Kombi für die Unterschiene (Slot side), Kompensator, Schalldämpfer,
+// Magazinverlängerung. Die Gewehr-Varianten passen nicht mehr an Pistolen; alte Spielstände ziehen um (save.js migrate v6, PISTOL_MOD).
 export const MODS = {
   rmr:       { name: 'Mini-Dot',       slot: 'optic',  fits: ['pistol'],                               buy: 110, lvl: 2 },
   reddot:    { name: 'Red Dot',        slot: 'optic',  fits: ['smg', 'rifle', 'shotgun', 'heavy'],      buy: 140, lvl: 1 },
@@ -41,18 +43,33 @@ export const MODS = {
   scope4:    { name: '4× Scope',       slot: 'optic',  fits: ['rifle', 'precision', 'heavy'],           buy: 260, lvl: 2 },
   scope8:    { name: '8× Scope',       slot: 'optic',  fits: ['rifle', 'precision'],                    buy: 420, lvl: 3 },
   scope12:   { name: '12× Long Scope', slot: 'optic',  fits: ['precision'],                             buy: 640, lvl: 5 },
-  supp_p:    { name: 'Pistol Suppressor', slot: 'muzzle', fits: ['pistol', 'smg'],                      buy: 160, lvl: 2 },
-  supp_r:    { name: 'Rifle Suppressor',  slot: 'muzzle', fits: ['rifle', 'precision', 'heavy'],        buy: 280, lvl: 3 },
-  comp:      { name: 'Compensator',    slot: 'muzzle', fits: ['pistol', 'smg', 'rifle', 'shotgun'],     buy: 90,  lvl: 1 },
-  brake:     { name: 'Muzzle Brake',   slot: 'muzzle', fits: ['rifle', 'precision', 'heavy'],           buy: 120, lvl: 2 },
+  supp_p:    { name: 'Pistol Suppressor', slot: 'muzzle', fits: ['pistol'],                             buy: 160, lvl: 2, fx: ['supp'] },
+  supp_s:    { name: 'SMG Suppressor',    slot: 'muzzle', fits: ['smg'],                                buy: 160, lvl: 2, fx: ['supp'] },
+  supp_r:    { name: 'Rifle Suppressor',  slot: 'muzzle', fits: ['rifle', 'precision', 'heavy'],        buy: 280, lvl: 3, fx: ['supp'] },
+  comp_p:    { name: 'Pistol Compensator', slot: 'muzzle', fits: ['pistol'],                            buy: 90,  lvl: 1, fx: ['comp'] },
+  comp:      { name: 'Compensator',    slot: 'muzzle', fits: ['smg', 'rifle', 'shotgun'],               buy: 90,  lvl: 1, fx: ['comp'] },
+  brake:     { name: 'Muzzle Brake',   slot: 'muzzle', fits: ['rifle', 'precision', 'heavy'],           buy: 120, lvl: 2, fx: ['comp'] },
   vgrip:     { name: 'Vertical Grip',  slot: 'under',  fits: ['smg', 'rifle', 'shotgun'],               buy: 70,  lvl: 1 },
   agrip:     { name: 'Angled Grip',    slot: 'under',  fits: ['smg', 'rifle', 'shotgun'],               buy: 85,  lvl: 2 },
   bipod:     { name: 'Bipod',          slot: 'under',  fits: ['rifle', 'precision'],                    buy: 150, lvl: 2 },
-  laser:     { name: 'Laser Module',   slot: 'side',   fits: ['pistol', 'smg', 'rifle', 'shotgun', 'precision', 'heavy'], buy: 120, lvl: 2 },
-  light:     { name: 'Tac Light',      slot: 'side',   fits: ['pistol', 'smg', 'rifle', 'shotgun', 'precision', 'heavy'], buy: 95,  lvl: 1 },
-  extmag:    { name: 'Extended Mag',   slot: 'mag',    fits: ['pistol', 'smg', 'rifle', 'shotgun', 'precision'], buy: 75, lvl: 2 },
+  light_p:   { name: 'Pistol Light',   slot: 'side',   fits: ['pistol'],                               buy: 95,  lvl: 1, fx: ['light'] },
+  laser_p:   { name: 'Pistol Laser',   slot: 'side',   fits: ['pistol'],                               buy: 120, lvl: 2, fx: ['laser'] },
+  combo_p:   { name: 'Light/Laser Combo', slot: 'side', fits: ['pistol'],                              buy: 165, lvl: 3, fx: ['light', 'laser'] },
+  laser:     { name: 'Laser Module',   slot: 'side',   fits: ['smg', 'rifle', 'shotgun', 'precision', 'heavy'], buy: 120, lvl: 2, fx: ['laser'] },
+  light:     { name: 'Tac Light',      slot: 'side',   fits: ['smg', 'rifle', 'shotgun', 'precision', 'heavy'], buy: 95,  lvl: 1, fx: ['light'] },
+  extmag_p:  { name: 'Extended Pistol Mag', slot: 'mag', fits: ['pistol'],                              buy: 75,  lvl: 2 },
+  extmag:    { name: 'Extended Mag',   slot: 'mag',    fits: ['smg', 'rifle', 'shotgun', 'precision'],  buy: 75,  lvl: 2 },
   drum:      { name: 'Drum Mag',       slot: 'mag',    fits: ['smg', 'rifle', 'shotgun'],               buy: 210, lvl: 4 },
 };
+// Hat eine Aufsatz-Liste eine Wirkung? hasFx(['rmr', 'combo_p'], 'laser') → true
+export const hasFx = (mods, fx) => (mods || []).some(m => MODS[m]?.fx?.includes(fx));
+// Umzug alter Spielstände (v6): Gewehr-Aufsatz an einer Pistole → Pistolen-Variante, alter Pistolen-Schalldämpfer an einer MP → MP-Schalldämpfer
+export const PISTOL_MOD = { laser: 'laser_p', light: 'light_p', comp: 'comp_p', extmag: 'extmag_p' };
+export const SMG_MOD = { supp_p: 'supp_s' };
+// Anzeige der Halterung (i18n-Schlüssel mslot.<…>): an Pistolen ist side die Zubehörschiene (unter dem Rahmen bzw. links an der Viper) → side_p.
+// Für einen Aufsatz ohne Waffe zählt seine Klasse, wenn er nur an eine passt.
+export const slotLabel = (slot, cls) => slot === 'side' && cls === 'pistol' ? 'side_p' : slot;
+export const modSlotLabel = mid => slotLabel(MODS[mid]?.slot, MODS[mid]?.fits.length === 1 ? MODS[mid].fits[0] : null);
 export const MOD_IDS = Object.keys(MODS);
 export const SLOTS = ['optic', 'muzzle', 'under', 'side', 'mag'];
 
@@ -69,8 +86,69 @@ export const AMMO = {
 };
 export const AMMO_IDS = Object.keys(AMMO);
 
+// ---------- Verteidigung (Leon 02.12.2026: Einbrecher, echte Waffen aus dem Lager, Magazine selbst füllen, Westen, Putzen) ----------
+// Magazine 'g:<fam>' je Waffenfamilie (cal = Patronen-Art, cap = Patronen). Neue Magazine kommen leer und werden an einer Munitionsschachtel gefüllt.
+export const MAGS = {
+  p9:   { name: 'P9 Mag 15',      cal: 'a9',   cap: 15,  buy: 28,  lvl: 1, L: .036, H: .135, D: .024, hand: 1 },
+  p45:  { name: 'P45 Mag 10',     cal: 'a45',  cap: 10,  buy: 30,  lvl: 1, L: .036, H: .13,  D: .022, hand: 1 },
+  s9:   { name: 'SMG Mag 30',     cal: 'a9',   cap: 30,  buy: 38,  lvl: 2, L: .04,  H: .23,  D: .025, hand: 1 },
+  s45:  { name: 'SMG Mag 25 .45', cal: 'a45',  cap: 25,  buy: 40,  lvl: 3, L: .042, H: .22,  D: .027, hand: 1 },
+  r556: { name: 'STANAG 30',      cal: 'a556', cap: 30,  buy: 36,  lvl: 2, L: .07,  H: .19,  D: .026, hand: 1 },
+  r762: { name: 'Banana Mag 30',  cal: 'a762', cap: 30,  buy: 42,  lvl: 1, L: .085, H: .21,  D: .03,  hand: 1 },
+  d762: { name: 'DMR Mag 10',     cal: 'a762', cap: 10,  buy: 48,  lvl: 3, L: .06,  H: .11,  D: .03,  hand: 1 },
+  x50:  { name: '.50 Mag 5',      cal: 'a50',  cap: 5,   buy: 90,  lvl: 6, L: .08,  H: .12,  D: .036, hand: 1 },
+  sg12: { name: 'Shotgun Box Mag 8', cal: 'a12', cap: 8, buy: 55,  lvl: 3, L: .08,  H: .17,  D: .04,  hand: 1 },
+  b556: { name: 'Belt Box 100',   cal: 'a556', cap: 100, buy: 140, lvl: 5, L: .16,  H: .12,  D: .09,  hand: 2 },
+};
+export const MAG_IDS = Object.keys(MAGS);
+// welche Magazinfamilie eine Waffe nimmt; Waffen ohne Wechselmagazin (Trommel, Röhre, Kipplauf) laden einzeln aus der Schachtel (TUBE = Plätze)
+export const MAG_OF = { vexp9: 'p9', viper: 'p9', duke45: 'p45', hornet: 's9', ratchet: 's9', stinger: 's45', falcon: 'r556', vanguard: 'r556', kestrel: 'r762', sabre: 'r762',
+  marksman: 'd762', longshot: 'd762', reaper: 'x50', riot: 'sg12', anvil: 'b556' };
+export const TUBE = { hammer357: 6, brute: 6, coach: 2, thumper: 4 };
+// Patronen je Munitionsschachtel (leere Schachtel verschwindet)
+export const AMMO_BOX = { a9: 50, a45: 50, a357: 50, a556: 120, a762: 100, a12: 25, a50: 20, a40: 6 };
+// Schusswerte je Klasse: dmg je Treffer (Schrot: je Kugel × pellets), rof = s zwischen Schüssen, auto = Dauerfeuer, spread = Streuung (rad, aus der Hüfte),
+// recoil = Rückstoß (Blick), reload = Nachladen s (Röhre/Trommel: je Patrone), loud = Lärm (Dämpfer × 0,35)
+export const GUN = {
+  pistol:    { dmg: 24, rof: .17, auto: false, spread: .03,  recoil: .55, reload: 1.4, loud: 1 },
+  smg:       { dmg: 17, rof: .075, auto: true, spread: .05,  recoil: .3,  reload: 1.9, loud: .9 },
+  rifle:     { dmg: 30, rof: .1,  auto: true,  spread: .025, recoil: .5,  reload: 2.2, loud: 1.2 },
+  shotgun:   { dmg: 11, rof: .8,  auto: false, spread: .085, recoil: 1.2, reload: .5,  loud: 1.3, pellets: 8 },
+  precision: { dmg: 85, rof: .95, auto: false, spread: .006, recoil: 1.5, reload: 2.6, loud: 1.5 },
+  heavy:     { dmg: 26, rof: .085, auto: true, spread: .06,  recoil: .45, reload: 4.2, loud: 1.4 },
+};
+export const GUN_OVR = { hammer357: { dmg: 45, rof: .4, reload: .45 }, marksman: { rof: .3 }, coach: { rof: .25, reload: .6 }, viper: { auto: true, rof: .07 },
+  thumper: { dmg: 95, rof: 1, spread: .02, reload: .8, splash: 3, pellets: 1 }, reaper: { dmg: 140, rof: 1.3 } };
+export const gunOf = wid => { const W = WEAPONS[wid]; if (!W) return null; return { ...GUN[W.cls], ...(GUN_OVR[wid] || {}), cls: W.cls, ammo: W.ammo, mag: MAG_OF[wid] || null, tube: TUBE[wid] || 0 }; };
+// Kugelsichere Westen 'v:<stufe>': ap = Panzerungspunkte, absorb = Anteil des Schadens, den die Weste nimmt, slow = Gehtempo angezogen
+export const VESTS = {
+  light:  { name: 'Soft Vest IIIA',     ap: 50,  absorb: .7, buy: 650,  lvl: 1, hand: 2, slow: 1,   L: .46, H: .09, D: .36 },
+  medium: { name: 'Plate Carrier III',  ap: 100, absorb: .8, buy: 1400, lvl: 3, hand: 3, slow: .97, L: .48, H: .12, D: .38 },
+  heavy:  { name: 'Heavy Plates IV',    ap: 150, absorb: .9, buy: 2600, lvl: 5, hand: 4, slow: .92, L: .5,  H: .15, D: .4 },
+};
+export const VEST_IDS = Object.keys(VESTS);
+// Putzzeug 'c:<id>' (Blut aufwischen): Wischmopp und Eimer; 1 × je Art von Anfang an in der Putzecke
+export const CLEAN = {
+  mop:    { name: 'Mop',    buy: 35, lvl: 1, hand: 2, L: 1.32, H: .06, D: .3 },
+  bucket: { name: 'Bucket', buy: 25, lvl: 1, hand: 2, L: .36, H: .34, D: .36 },
+};
+export const CLEAN_IDS = Object.keys(CLEAN);
+// Einbruch: frühestens nach minTime s Spielzeit und ab Stufe minLvl, nachts (hours von–bis), Chance je Nacht p = base + Lagerwert/valueDiv + Stufe × lvlP (max maxP),
+// verstärkte Tore × gates. Alarm: warn s Vorwarnung (sonst noise s). n Einbrecher (von–bis), LP hp, fliehen unter flee, treffen mit acc (8 m, sinkt mit Abstand)
+export const BURGLARY = {
+  minTime: 900, minLvl: 2, from: 21.5, to: 4, base: .25, valueDiv: 90000, lvlP: .04, maxP: .7, gates: .5,
+  warnAlarm: 25, warnNoise: 5, n: [2, 4], hp: 100, flee: .3, dmg: [7, 12], acc: .42, rof: [1, 1.6], sight: 16, carry: 4,
+  safeCut: .12, safeCap: 4000, lootCap: 8000, insRefund: .7, insSelf: 300, koLoot: .12,
+  heatBody: 2.5, raidBody: 2500, raidStain: 250, dumpCap: 6, stainRep: .5,
+};
+export const PLAYER_HP = { hp: 100, regenDelay: 6, regen: 4 };
 export const HAND_W = { pistol: 1, smg: 2, rifle: 3, shotgun: 3, precision: 4, heavy: 5 };
-export const KIT = { L: .6, H: .16, D: .32 };          // Bausatz-Karton (eine Waffe in Teilen)
+export const KIT = { L: .58, H: .104, D: .36 };        // Teilesatz-Tablett (eine Waffe in Teilen, Schaumeinlage + Deckel; Leon 02.12.2026)
+export const KIT_LONG = { L: .86, H: .104, D: .42 };   // langes Tablett (Gewehre, Flinten, Präzision, schwer)
+export const trayOf = wid => (WEAPONS[wid]?.L || 0) > .62 ? 'tray_long' : 'tray';   // welches Tablett eine Waffe braucht
+// Leergut: leere Tabletts ('e:tray' / 'e:tray_long') gehen an den Lieferanten zurück (Leergut-Rückgabe) und bringen Pfand
+export const EMPTIES = { tray: { L: .58, H: .104, D: .36, deposit: 15 }, tray_long: { L: .86, H: .104, D: .42, deposit: 25 } };
+export const EMPTY_IDS = Object.keys(EMPTIES);
 
 // ---------- Labor-Waren (LABOR.md; alles erfunden, Herstellung rein abstrakt) ----------
 // i: Zutat (beim „Schattenlieferanten“ bestellbar), b: Zwischenprodukt, d: Ware (Standard / Prime = Goldetikett).
@@ -183,16 +261,27 @@ export function kindOf(key) {
       buy: Math.round(w.kit / n), lvl: w.lvl, cls: w.cls, buyable: false };
   }
   if (t === 'w') { const w = WEAPONS[id]; return { t, id, name: w.name, L: w.L, H: w.H, D: w.D, rest: 'side', hand: HAND_W[w.cls], buy: w.buy, lvl: w.lvl, cls: w.cls, buyable: true }; }
-  if (t === 'k') { const w = WEAPONS[id]; return { t, id, name: w.name, L: KIT.L * (w.L > .7 ? 1.75 : 1), H: KIT.H, D: KIT.D, rest: 'flat', hand: HAND_W[w.cls] + 1, buy: w.kit, lvl: w.lvl, cls: w.cls, buyable: true }; }
+  if (t === 'k') { const w = WEAPONS[id], T = trayOf(id) === 'tray_long' ? KIT_LONG : KIT; return { t, id, name: w.name, L: T.L, H: T.H, D: T.D, rest: 'flat', hand: HAND_W[w.cls] + 1, buy: w.kit, lvl: w.lvl, cls: w.cls, buyable: true, tray: trayOf(id) }; }
+  if (t === 'e') { const x = EMPTIES[id]; return { t, id, name: id, L: x.L, H: x.H, D: x.D, rest: 'flat', hand: 1, buy: 0, deposit: x.deposit, lvl: 1, buyable: false }; }
   if (t === 'm') { const m = MODS[id]; return { t, id, name: m.name, L: .16, H: .08, D: .06, rest: 'flat', hand: 1, buy: m.buy, lvl: m.lvl, slot: m.slot, buyable: true }; }
+  if (t === 'g') { const x = MAGS[id]; return { t, id, name: x.name, L: x.L, H: x.H, D: x.D, rest: 'flat', hand: x.hand, buy: x.buy, lvl: x.lvl, buyable: true, cal: x.cal, cap: x.cap }; }
+  if (t === 'v') { const x = VESTS[id]; return { t, id, name: x.name, L: x.L, H: x.H, D: x.D, rest: 'flat', hand: x.hand, buy: x.buy, lvl: x.lvl, buyable: true, ap: x.ap }; }
+  if (t === 'c') { const x = CLEAN[id]; return { t, id, name: x.name, L: x.L, H: x.H, D: x.D, rest: 'flat', hand: x.hand, buy: x.buy, lvl: x.lvl, buyable: true }; }
   if (t === 'a') { const a = AMMO[id]; return { t, id, name: a.name, L: a.L, H: a.H, D: a.D, rest: 'flat', hand: a.hand, buy: a.buy, lvl: a.lvl, buyable: true }; }
   if (t === 'i') { const x = INGREDIENTS[id]; return { t, id, name: x.name, L: x.L, H: x.H, D: x.D, rest: 'flat', hand: x.hand, buy: x.buy, lvl: x.lvl, buyable: true, lab: true, need: x.need }; }
   if (t === 'b') { const x = BATCHES[id]; return { t, id, name: x.name, L: x.L, H: x.H, D: x.D, rest: 'flat', hand: x.hand, buy: batchCost(id), lvl: x.lvl, buyable: false, lab: true, ware: x.ware, need: x.need }; }
+  if (t === 'x' || t === 't') { const x = EV_GOODS[t + ':' + id]; if (!x) throw new Error('unknown kind ' + key); return { t, id, name: id, L: x.L, H: x.H, D: x.D, rest: 'flat', hand: x.hand, buy: x.buy, sell: x.sell, lvl: 1, buyable: false, ev: true }; }   // Ereignis-Ware (ev_*.js)
   if (t === 'd') { const x = WARES[id]; return { t, id, name: x.name, L: x.L, H: x.H, D: x.D, rest: 'flat', hand: x.hand, buy: wareCost(id), sell: x.sell, lvl: x.lvl, buyable: false, lab: true, prime: !!x.prime, from: x.from, need: x.need }; }
   throw new Error('unknown kind ' + key);
 }
-export const ALL_KEYS = [...WEAPON_IDS.map(i => 'w:' + i), ...WEAPON_IDS.map(i => 'k:' + i), ...MOD_IDS.map(i => 'm:' + i), ...AMMO_IDS.map(i => 'a:' + i),
-  ...INGREDIENT_IDS.map(i => 'i:' + i), ...BATCH_IDS.map(i => 'b:' + i), ...WARE_IDS.map(i => 'd:' + i)];
+// Ereignis-Ware (Hallen-Ereignisse, ev_truck.js/ev_hall.js): x = Fehllieferung (Gummihuhn, im Laden als Gag verkäuflich), t = Werkzeug (Auffangeimer fürs Dachleck)
+export const EV_GOODS = {
+  'x:rubberchicken': { L: .42, H: .1, D: .13, hand: .5, buy: 6, sell: 15 },
+  't:bucket': { L: .31, H: .29, D: .31, hand: 1, buy: 0, sell: 12 },
+};
+export const ALL_KEYS = [...WEAPON_IDS.map(i => 'w:' + i), ...WEAPON_IDS.map(i => 'k:' + i), ...MOD_IDS.map(i => 'm:' + i), ...AMMO_IDS.map(i => 'a:' + i), ...EMPTY_IDS.map(i => 'e:' + i),
+  ...MAG_IDS.map(i => 'g:' + i), ...VEST_IDS.map(i => 'v:' + i), ...CLEAN_IDS.map(i => 'c:' + i),
+  ...INGREDIENT_IDS.map(i => 'i:' + i), ...BATCH_IDS.map(i => 'b:' + i), ...WARE_IDS.map(i => 'd:' + i), ...Object.keys(EV_GOODS)];
 export const fitsMod = (wid, mid) => { const w = WEAPONS[wid], m = MODS[mid]; return !!w && !!m && m.fits.includes(w.cls) && w.mounts.includes(m.slot); };
 
 // Abgelegte Maße: fx (längs), fz (Tiefe), fh (Höhe) nach dem Hinlegen
@@ -202,7 +291,7 @@ export function footprint(key) {
 }
 // Wert für Auftragspreise: Waffe = Kaufpreis × 1,3 + Mods × 1,4; Munition × 1,35; Labor-Ware = Grundverkaufspreis
 export function valueOf(key, mods = []) {
-  const k = kindOf(key), base = k.t === 'd' ? k.sell : Math.round(k.buy * (k.t === 'w' ? 1.3 : 1.35));
+  const k = kindOf(key), base = k.t === 'd' || k.ev ? k.sell : Math.round(k.buy * (k.t === 'w' ? 1.3 : 1.35));
   return base + mods.reduce((s, m) => s + Math.round(MODS[m].buy * 1.4), 0);
 }
 
@@ -244,6 +333,7 @@ export const UPGRADES = {
   // ---------- Halle ----------
   z_racks:    { cat: 'hall',  cost: 1500,  lvl: 1 },
   rack3:      { cat: 'hall',  cost: 700,   lvl: 1, need: 'z_racks' },
+  pnet:       { cat: 'hall',  cost: 2400,  lvl: 2 },   // Taubenschutz-Netz vor den Rolltoren (ev_hall.js: keine Tauben mehr)
   rack4:      { cat: 'hall',  cost: 1100,  lvl: 2, need: ['z_racks', 'rack3'] },
   rack5:      { cat: 'hall',  cost: 1600,  lvl: 3, need: ['z_racks', 'rack4'] },
   rack6:      { cat: 'hall',  cost: 2200,  lvl: 4, need: ['z_racks', 'rack5'] },
@@ -260,7 +350,7 @@ export const UPGRADES = {
   range:      { cat: 'hall',  cost: 2000,  lvl: 3, need: 'z_range' },
   hall2:      { cat: 'hall',  cost: 40000, lvl: 5, need: 'z_racks' },
   hrack1: hr(1), hrack2: hr(2), hrack3: hr(3), hrack4: hr(4), hrack5: hr(5), hrack6: hr(6), hrack7: hr(7), hrack8: hr(8),
-  gallery:    { cat: 'hall',  cost: 12000, lvl: 6, need: 'hall2' },
+  cratestore: { cat: 'hall',  cost: 12000, lvl: 6, need: 'hall2' },   // Kistenlager Halle 2 (Vorschlag A, ersetzt die Galerie): 17 Bodenplätze für Holzkisten
   // ---------- Tragen & Transport ----------
   carry1:     { cat: 'carry', cost: 400,   lvl: 1 },
   carry2:     { cat: 'carry', cost: 1500,  lvl: 2, need: 'carry1' },
@@ -315,9 +405,15 @@ export const UPGRADES = {
   shop_neon:  { cat: 'shop',  cost: 1200,  lvl: 3, need: 'shop' },
   shop_case:  { cat: 'shop',  cost: 3500,  lvl: 4, need: 'shop' },
   shop_cam:   { cat: 'shop',  cost: 2500,  lvl: 4, need: 'shop' },
+  shop_uv:    { cat: 'shop',  cost: 1800,  lvl: 3, need: 'shop' },          // Geldprüfgerät: prüft Scheine an der Kasse selbst (Blüten, events.js / EVENTS.md)
+  // ---------- Sicherheit (Einbrüche, defense) ----------
+  alarm:      { cat: 'sec',   cost: 1800,  lvl: 2 },                     // Alarmanlage: früh gewarnt (Sirene), Personal versteckt sich sofort
+  cams:       { cat: 'sec',   cost: 3500,  lvl: 3, need: 'alarm' },      // Kameras: Einbrecher auf dem Laptop/der Kamerakarte
+  gates:      { cat: 'sec',   cost: 6000,  lvl: 3 },                     // verstärkte Tore: halb so viele Einbrüche, Aufbrechen dauert länger
+  burg_ins:   { cat: 'sec',   cost: 2500,  lvl: 2 },                     // Einbruchversicherung: 70 % der Beute erstattet (300 $ Selbstbehalt)
 };
 export const UPGRADE_IDS = Object.keys(UPGRADES);
-export const UPGRADE_CATS = ['hall', 'carry', 'tools', 'auto', 'fleet', 'lab', 'shop'];
+export const UPGRADE_CATS = ['hall', 'carry', 'tools', 'auto', 'fleet', 'lab', 'shop', 'sec'];
 export const ZONES = ['z_racks', 'z_workshop', 'z_dock2', 'z_dock3', 'z_showroom', 'z_range', 'hall2'];
 export const needsOf = id => { const n = UPGRADES[id]?.need; return n ? (Array.isArray(n) ? n : [n]) : []; };
 
@@ -348,13 +444,27 @@ export const BULK = [{ min: 50, off: .15 }, { min: 20, off: .08 }];
 
 export const START_MONEY = 3500;
 export const HAND_CAP = [6, 8, 12, 16];   // ohne / carry1 / carry2 / carry3
+// Waffen-Bündel (Leon 02.12.2026): gleiche Waffen (gleiche Art, Mods egal) in einer Hand werden gebündelt getragen –
+// die erste belegt HAND_W ihrer Klasse, jede weitere nur BUNDLE_W; je Hand höchstens BUNDLE_MAX (+ BUNDLE_UP je Trage-Ausbau carry1…3).
+// Grundausstattung (6 Plätze): 8 Pistolen, 6 MPs, 5 Gewehre/Flinten, 3 Präzisionsgewehre, 1 schwere Waffe. Andere Ware zählt wie bisher je Stück.
+export const BUNDLE_W = { pistol: .7, smg: .8, rifle: .75, shotgun: .75, precision: 1, heavy: 1.5 };
+export const BUNDLE_MAX = { pistol: 8, smg: 6, rifle: 5, shotgun: 5, precision: 4, heavy: 3 };
+export const BUNDLE_UP = { pistol: 2, smg: 1, rifle: 1, shotgun: 1, precision: 1, heavy: 1 };
+export const bundleMax = (cls, lvl = 0) => (BUNDLE_MAX[cls] || 1) + (BUNDLE_UP[cls] || 0) * lvl;
+// Platz, den eine Hand (Liste von Ware einer Art) belegt: Waffen derselben Art als Bündel, sonst Summe je Stück
+export function handLoad(list) {
+  if (!list?.length) return 0;
+  const k0 = kindOf(list[0].key);
+  if (k0.t === 'w' && list.every(it => it.key === list[0].key)) return k0.hand + (list.length - 1) * (BUNDLE_W[k0.cls] ?? k0.hand);
+  return list.reduce((s, it) => s + kindOf(it.key).hand, 0);
+}
 export const DELIVERY_DELAY = [10, 4];
 export const TRUCK_FUEL = 1.2;
 export const OFFER_COUNT = 4;
 export const OFFER_REFRESH = 25;
 export const OFFER_LIFE = 300;
 export const CRATE_IN = { w: 1.12, d: .62, h: .44 };
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 6;   // 4: Regale 2 Fächer je Ebene · 5: Hallen-Umbau Vorschlag A, Galerie → Kistenlager · 6: eigene Pistolen-Aufsätze (save.js migrate)
 
 // ---------- Tageszeit: voller 24-h-Tag (Leons Optik-Wunsch: echte Nächte mit Laternen/Sternen) ----------
 // Ein Spieltag = period s Spielzeit; der helle Teil (dawn…dusk Uhr) nimmt dayFrac davon ein, die Nacht läuft schneller.
@@ -395,11 +505,12 @@ export const HEAT = {
 // ---------- Laufende Kosten ($ je Spielstunde = 3 600 s Spielzeit; gebucht alle COST_EVERY s) ----------
 export const COST_EVERY = 300;
 export const RENT = {
-  z_racks: 1200, z_workshop: 1800, z_dock2: 3000, z_dock3: 4800, z_showroom: 2400, z_range: 2100, hall2: 30000, gallery: 6000,
+  z_racks: 1200, z_workshop: 1800, z_dock2: 3000, z_dock3: 4800, z_showroom: 2400, z_range: 2100, hall2: 30000, cratestore: 6000,
   z_lab: 6000, shop: 4000, z_lab2: 4500,
 };
 export const POWER = {
   belt: 3000, sorter: 4800, assembler: 6000, modbot: 6000, packbot: 7200, loader: 4800, neon: 600, range: 600,
   growbox1: 1800, growbox2: 1800, dryrack: 600, reactor: 6000, press: 3600, packtable: 300, shop_neon: 600, shop_cam: 300, shop_case: 300,
   extractor: 4200, shroom: 1500, mixer: 1800, sprinkler: 300, vacuum: 300, analyzer: 600, climate: 2400,
+  alarm: 300, cams: 600,
 };

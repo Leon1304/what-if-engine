@@ -16,6 +16,7 @@ const FALLBACK = {
   spot_pegwall_1: [-15.6, 0, 2.5, Math.PI / 2], spot_pegwall_2: [-6, 0, 10.6, Math.PI], spot_range: [2, 0, 7.5, Math.PI / 2], spot_neon: [0, 5.2, -10.8, 0],
 };
 
+export const SLOT_LIGHT = { i: 4, d: 2.1 };   // Fachlicht: Stärke, Reichweite (m)
 export class World {
   constructor(renderer, scene, phys) {
     this.renderer = renderer; this.scene = scene; this.phys = phys;
@@ -52,7 +53,8 @@ export class World {
     if (r) {
       // Teil annex_wall (Wand zu Halle 2) getrennt: eigene Gruppe + eigene col, zones.js öffnet sie nach dem Kauf
       // Teile mit Prop hide_if (z. B. fence_shop): eigene Gruppe + col, verschwinden mit dem Ausbau (syncOptional)
-      const pn = A.partNodes('hall'), an = pn.annex_wall, hid = Object.values(pn).filter(n => n.userData?.hide_if), inA = (an || hid.length) ? (p => p === an || hid.includes(p)) : null;
+      const pn = A.partNodes('hall'), an = pn.annex_wall, dy = pn.door_yard, hid = Object.values(pn).filter(n => n.userData?.hide_if),
+        inA = (an || dy || hid.length) ? (p => p === an || p === dy || hid.includes(p)) : null;   // door_yard: Hoftür, setzt halldoor.js ein
       const grp = A.staticGroup('hall', inA); this.scene.add(grp); this.hall = grp;
       this.phys.addStatic(A.colBoxes(r, r, inA), grp, { type: 'wall' });
       if (an) {
@@ -118,6 +120,12 @@ export class World {
         const g = A.nodeGroup(node), m = new THREE.Matrix4().copy(r.matrixWorld).invert().multiply(node.matrixWorld);
         m.decompose(g.position, g.quaternion, g.scale); obj.add(g); st.parts[pn] = g; g.userData.rest = g.quaternion.clone(); g.userData.restP = g.position.clone();
       }
+    }
+    // Fachlicht (Regale, Leon 02.12.2026): je light_slot_*-Marke ein kleines warmes Punktlicht unter der LED-Leiste.
+    // Viele davon kosten nichts extra: lightpool.js zeigt je Bild nur die nächsten N Lichter (feste Zahl → keine Shader-Neuübersetzung).
+    for (const [mn, m] of Object.entries(st.marks)) {
+      if (!mn.startsWith('light_slot_')) continue;
+      const L = new THREE.PointLight(m.ud?.color || '#ffe3bd', SLOT_LIGHT.i * (+(m.ud?.power) || 1), SLOT_LIGHT.d, 2); L.position.copy(m.p); L.userData.poolBoost = -.6; L.userData.slotLight = 1; obj.add(L); (st.lights ||= []).push(L);
     }
     const boxes = r ? A.colBoxes(r) : this._fallbackBoxes(name);
     st.cols = this.phys.addStatic(boxes.filter(b => b), obj, st);

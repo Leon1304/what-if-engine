@@ -23,6 +23,7 @@ import { Vehicles } from './vehicles.js';
 import { Automation } from './automation.js';
 import { Staff } from './staff.js';
 import { Tote } from './tote.js';
+import { WoodCrate } from './woodcrate.js';   // Holzkisten für Waffen/Munition (Füllplatz, Stapler, Lager, Lkw)
 import { Icons } from './icons.js';
 import { Post, GFX_DEF } from './post.js';
 import { LightPool } from './lightpool.js';
@@ -42,6 +43,27 @@ import { Surface } from './surface.js';
 import { Bulk } from './bulk.js';
 import { Secret } from './secret.js';
 import { Coop } from './coop.js';
+import { Returns } from './returns.js';
+import { HallDoor } from './halldoor.js';
+import { Defense } from './defense.js';
+import { Burglars } from './burglars.js';
+import { Blood } from './blood.js';
+import { Recycle } from './recycle.js';   // Recycling-Station (Schredder) für übrige Teile, Aufsätze, Munition
+import { FirstTime } from './firsttime.js';
+import { Vault } from './vault.js';   // geheimer Waffenraum hinter dem Büro (Bücherregal-Tür, Schränke, Geldlager)
+import { RandomEvents } from './events.js';   // Zufallsereignisse: Planer + Laden & Unterwelt (EVENTS.md)
+// Hallen-Ereignisse (Tauben, Katze, Strom, Dachleck, Lieferungen, Wetter, Personal, Prüfer, Radio, Erfolge): Ablauf-Schicht + Module (EVENTS-HALL.md)
+import './sfx_events.js';
+import { HallRunner } from './ev_runner.js';
+import { Visitors } from './ev_visit.js';
+import { EvHall } from './ev_hall.js';
+import { EvTruck } from './ev_truck.js';
+import { EvWeather } from './ev_weather.js';
+import { EvStaff } from './ev_staff.js';
+import { EvInspect } from './ev_inspect.js';
+import { Radio } from './radio.js';
+import { Achievements } from './achievements.js';
+import { EvBoard } from './ev_board.js';
 
 const app = window.__cc = { t, setLang, getLang, paused: true, time: 0, listeners: [], modules: [], hooks: [] };
 // Erweiterungs-Module (zones, vehicles, automation, staff …): app.use(mod) mit optional
@@ -100,6 +122,7 @@ app.acceptOffer = id => {
   app.audio?.play('ui_ok'); app.events('accept', { contract: r.contract }); return r;
 };
 app.order = cart => { const r = app.eco.order(cart); if (r.ok) { app.audio?.play('cash_out'); app.events('order', r.order); } return r; };
+app.gainXp = n => { if (app.coop?.guest || !app.eco) return; for (const ev of app.eco.gainXp(n)) onEco(ev); };   // Erfahrung für Fundsachen (vault.js, secret.js)
 app.buyUpgrade = id => { const r = app.eco.buyUpgrade(id); if (r.ok) { app.refresh(); app.audio?.play('upgrade'); app.events('upgrade', { id }); } return r; };
 app.dispatchTruck = i => { const T = app.stations.trucks[i]; return T ? app.stations.dispatch(T) : { ok: false }; };
 app.cancelContract = cid => { const C = app.cases.ofContract(cid); if (C && C.sealed) return { ok: false, err: 'sealed' };
@@ -124,8 +147,8 @@ function restore(d) {
   for (const s of d.items || []) {
     const it = app.items.create(s.key, s.mods || [], s.id), p = new THREE.Vector3().fromArray(s.p), q = new THREE.Quaternion().fromArray(s.q);
     if (s.s === 'free') app.items.free(it, p, q, { sleep: true });
-    else if (s.s === 'mount' || s.s === 'display') app.items.fixed(it, p, q, s.s, s.ref);
-    else if (s.s === 'hand') { app.items.stash(it, 'hand'); it.side = s.h || 0; handIds.push(it); }
+    else if (s.s === 'mount' || s.s === 'display' || s.s === 'bench') app.items.fixed(it, p, q, s.s, s.ref);   // bench: Tablett-Fach, Mod-Schale, Leergut (stations.rebind)
+    else if (s.s === 'hand') { app.items.stash(it, 'hand'); handIds.push(it); }
     else app.items.remove(it);
   }
   for (const c of d.cases || []) {
@@ -137,8 +160,38 @@ function restore(d) {
   app.stations.load(d.st);
   for (const m of app.modules) if (m.name) m.load?.(d.mods?.[m.name]);
   app.stations.rehang();   // Waffen an die Haken der Lochwand (alte Stände: Schraubstock → Haken 0)
-  app.interact.hand = handIds; app.interact._view();
+  if (d.rackMig) app.zones?.relayRacks?.();   // alte Stände: Regale hatten 3 Fächer je Ebene → Ware in die 2 neuen Fächer einräumen
+  if (d.trayMig) app.stations.packLooseParts();   // alte Stände: lose Einzelteile → Tabletts
+  if (d.hallMig) hallMigrate();   // alte Stände (v < 5): Hallen-Umbau Vorschlag A → Ware/Kisten/Fahrzeuge von neu belegten Flächen holen
   if (d.player) app.player.spawn(new THREE.Vector3().fromArray(d.player.p), d.player.yaw);
+  app.interact.loadHand(handIds); app.interact._view();   // eine Warenart; alte Stände mit zwei Händen: die zweite Art liegt vor dem Spieler
+}
+// Hallen-Umbau (Vorschlag A, Spielstand v5): lose Ware und Kisten, die jetzt in einer festen Hallen-Kollision (neue Gitter, Regalwände, Poller,
+// Geheimraum-Wände …), im Geheimraum oder auf der entfernten Galerie liegen, wandern auf die Abladefläche; Fahrzeuge dort zurück auf ihren Parkplatz.
+function hallMigrate() {
+  const W = app.world, boxes = [];
+  for (const n of ['hall', 'hall2']) {
+    const r = A.tpl(n); if (!r) continue; r.updateMatrixWorld(true);
+    for (const b of A.colBoxes(r, r, p => p.userData?.part === 'annex_wall' || p.userData?.part === 'door_yard')) {
+      const m = new THREE.Matrix4().compose(new THREE.Vector3().fromArray(b.c), new THREE.Quaternion().fromArray(b.q), new THREE.Vector3(1, 1, 1)).premultiply(r.matrixWorld);
+      boxes.push({ inv: m.clone().invert(), h: b.h });
+    }
+  }
+  const room = (() => { try { const v = W.spots.spot_vault?.ud?.room; return typeof v === 'string' ? JSON.parse(v) : v; } catch (e) { return null; } })();
+  const _l = new THREE.Vector3();
+  const blocked = p => {
+    if (room && p.x > room[0] - .3 && p.x < room[1] && -p.z > room[2] && -p.z < room[3] + .3) return true;          // Geheimraum (Blender-Achsen)
+    if (p.y > 2.6 && p.x < -16.4) return true;                                                                       // ehemalige Galerie in Halle 2
+    for (const B of boxes) { _l.copy(p).applyMatrix4(B.inv); if (Math.abs(_l.x) < B.h[0] + .03 && Math.abs(_l.y) < B.h[1] + .03 && Math.abs(_l.z) < B.h[2] + .03) return true; }
+    return false;
+  };
+  const pad = (W.spots.spot_pad?.p || new THREE.Vector3(-12.3, 0, -2.6)).clone(); let k = 0;
+  const nextPlace = () => { for (;;) { const i = k++, p = pad.clone().add(new THREE.Vector3((i % 5 - 2) * .55, .25 + Math.floor(i / 25) * .3, (Math.floor(i / 5) % 5 - 2) * .55)); if (!blocked(p) || k > 200) return p; } };
+  let n = 0;
+  for (const it of [...app.items.map.values()]) if (it.state === 'free' && blocked(it.pose.p)) { app.items.free(it, nextPlace(), it.pose.q.clone(), { sleep: false }); n++; }
+  for (const C of app.cases.all()) if (!C.carried && C.obj?.parent === app.scene && blocked(C.obj.position.clone().setY(C.obj.position.y + .2))) { C.obj.position.copy(nextPlace()).setY(.3); app.cases._rebody?.(C); n++; }
+  n += app.vehicles?.relocate?.(blocked) || 0;
+  if (n) console.info('[save] Hallen-Umbau: ' + n + ' Teile/Fahrzeuge umgesetzt');
 }
 function clearWorld() {
   // Module zuerst (Fahrzeuge koppeln Lasten ab, Personal legt ab), solange alle Körper noch existieren
@@ -183,19 +236,31 @@ async function boot() {
   app.phys.makePlayer(app.world.spawnPose().p);
   app.player = new Player(camera, app.phys, canvas); app.player.onStep = v => app.audio?.play('step', { vol: v });
   app.interact = new Interact(app);
+  app.use(new HallDoor());   // Personentür zum Lkw-Hof (halldoor.js, automatisch; vor staff: Laufwege sehen die Tür nicht als Wand)
+  app.use(new Returns());   // Leergut-Rückgabe neben dem Schaltpult (returns.js, setzt app.returns; vor staff: Laufwege sehen die Box)
+  app.use(new Recycle());   // Recycling-Station nahe der Werkstatt (recycle.js, setzt app.recycle; vor staff wie die Leergut-Box)
   app.zones = app.use(new Zones()); app.vehicles = app.use(new Vehicles()); app.use(new Bulk()); app.automation = app.use(new Automation()); app.staff = app.use(new Staff()); app.tote = app.use(new Tote());
+  app.woodcrate = app.use(new WoodCrate());   // Holzkisten (nach tote: eigener Haken davor; nach vehicles: Gabeln kennen die Kisten)
   app.icons = new Icons(app);   // Warenbilder (Etiketten, HUD, Laptop)
   app.light = app.use(new Light()); app.gi = app.use(new GI());   // vorberechnetes indirektes Licht (Lightmaps, nach light: liest dessen Tageszeit)
   app.life = app.use(new Life()); app.cine = app.use(new Cine());   // Licht/Atmosphäre, Lebendigkeit, Kamerafahrten
   app.weather = app.use(new Weather());   // Regen (gespeichert), nasse Flächen, kleine Effekte (Funken, Dampf, Atem)
   app.lab = app.use(new Lab()); app.shop = app.use(new Shop()); app.police = app.use(new Police());   // Drogenlabor, Hinterhofladen, Polizei (LABOR.md)
+  app.randomEvents = app.use(new RandomEvents());   // Zufallsereignisse (events.js, EVENTS.md): nach Laden/Polizei, Haken vor dem Laden
   app.hands = app.use(new Hands());   // eigene Hände in der Ich-Sicht, Ansehen-Modus (V)
   app.surface = app.use(new Surface());   // Abnutzung/Decals, Oberflächen-Korn, Bodenspiegelung (nach Halle 2/Labor/Laden: braucht deren Böden)
   app.outdoor = app.use(new Outdoor());   // Tauben im Hof, Straßenverkehr, Passanten, Wind
   app.coop = app.use(new Coop());   // Koop: Raum mit Code, Mitspieler-Figuren (Gast: Welt vom Host, speichert nie)
+  app.blood = app.use(new Blood()); app.burglars = app.use(new Burglars());   // Blut/Putzen, Einbrecher + Container (nach coop: Koop-Spiegel)
+  app.defense = app.use(new Defense());   // Waffen ziehen/schießen, Magazine, Gürtel, Weste, Lebenspunkte (Haken direkt nach coop)
+  app.use(new FirstTime());   // Erstmals-Hinweise: app.firstTime(id) (firsttime.js, crate/TUTORIAL.md)
+  app.vault = app.use(new Vault());   // geheimer Waffenraum (nach police/coop: hängt sich in Razzia und Bestand ein)
   app.secret = app.use(new Secret());   // versteckter Knopf hinter dem Büro-Schreibtisch (vor laptop3d: das setzt zuletzt die Kamera)
   app.batch = app.use(new Batch());   // ruhende Teile je Material/Zelle bündeln (weniger Zeichenaufrufe)
   app.laptop3d = app.use(new Laptop3D()); app.clipboard = app.use(new Clipboard());   // Laptop auf dem Büro-Bildschirm (zuletzt: setzt die Kamera), Auftrags-Klemmbrett
+  // Hallen-Ereignisse: Ablauf-Schicht zuerst (meldet sie beim Planer events.js an, ev_runner.js), dann die Ereignisse
+  app.use(new HallRunner()); app.use(new Visitors()); app.use(new EvHall()); app.evTruck = app.use(new EvTruck()); app.use(new EvWeather()); app.use(new EvStaff());
+  app.use(new EvInspect()); app.use(new Radio()); app.use(new Achievements()); app.use(new EvBoard());
   app.eco = new Economy(); app.refresh();   // auch Module (Bauzäune, Anbauwand …) schon im Menü-Hintergrund
   const sp = app.world.spawnPose(); app.player.spawn(sp.p, sp.yaw);
   app.applySettings(); bar(1);

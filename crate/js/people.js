@@ -11,13 +11,39 @@ const TURN = 7;
 const TINT = { cust_0: 0x3d5a80, cust_1: 0x6b3a2a, cust_2: 0x2e7d4f, cust_3: 0x2b2d31, cust_4: 0xb5651d, cust_5: 0x4a6fa5, clerk: 0x7a1f2b, cop_0: 0x1d2f5c, cop_1: 0x1d2f5c };
 const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 let nextId = 1000;
+// Sonderfiguren (Zufallsereignisse, events.js): Rolle → { base: 'cust_5', tint: { Materialname: 0xRRGGBB }, hide: [Materialname], acc: ['hat_cloche', …] }.
+// makePerson nimmt die Grundfigur base, färbt Kleidung um, blendet Teile aus und hängt Requisiten aus events.glb (acc_*) an die Körperteile.
+// Die Rolle reist im Koop mit den Puppen (coopsync.figs) – der Gast baut dieselbe Figur, weil events.js LOOKS schon beim Import füllt.
+export const LOOKS = {};
+const _tintMats = new Map(), _m4 = new THREE.Matrix4();
+function dress(fig, L) {
+  if (L.tint || L.hide) fig.obj.traverse(o => {
+    if (!o.isMesh) return; const n = o.material?.name;
+    if (L.hide?.includes(n)) { o.visible = false; return; }
+    const hex = L.tint?.[n]; if (hex == null) return;
+    const k = n + '|' + hex; let m = _tintMats.get(k);
+    if (!m) { m = o.material.clone(); m.color.setHex(hex); _tintMats.set(k, m); }
+    o.material = m;
+  });
+  const inner = fig.obj.children[0] || fig.obj; inner.updateMatrixWorld(true);
+  for (const a of L.acc || []) {
+    const r = A.tpl('acc_' + a), g = r && A.staticGroup('acc_' + a); if (!g) continue;
+    const part = fig.parts[r.userData.attach] || fig.parts.torso; if (!part) continue;
+    // Requisit liegt im Figurenraum (Ruhepose) → um die Ruhelage des Körperteils zurückschieben
+    part.updateMatrixWorld(true); _m4.copy(inner.matrixWorld).invert().multiply(part.matrixWorld).invert(); g.applyMatrix4(_m4);
+    g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    part.add(g); (fig.acc ||= {})[a] = g;
+  }
+}
 
-// Neue Figur (nicht in der Szene). role = 'cust_3' | 'clerk' | 'cop_0' …
+// Neue Figur (nicht in der Szene). role = 'cust_3' | 'clerk' | 'cop_0' … | Sonderfigur aus LOOKS
 export function makePerson(app, role, speed = 2.4) {
-  const fig = app.staff._figure(role);
+  const L = LOOKS[role], base = L?.base || role;
+  const fig = app.staff._figure(base);
+  if (L) dress(fig, L);
   if (!fig.model) {   // Ersatzfigur einfärben (eigenes Material je Rolle)
-    fig.obj.traverse(o => { if (o.isMesh && o.material?.name === 'staff_top_' + role) { o.material = o.material.clone(); o.material.color.setHex(TINT[role] ?? 0x777777); } });
-    if (/^cop_/.test(role)) {   // Mütze
+    fig.obj.traverse(o => { if (o.isMesh && o.material?.name === 'staff_top_' + base) { o.material = o.material.clone(); o.material.color.setHex(TINT[base] ?? 0x777777); } });
+    if (/^cop_/.test(base)) {   // Mütze
       const cap = new THREE.Mesh(new THREE.CylinderGeometry(.13, .12, .07, 14), new THREE.MeshStandardMaterial({ color: 0x14204a, roughness: .6 })); cap.position.y = .25; fig.parts.head?.add(cap);
     }
   }

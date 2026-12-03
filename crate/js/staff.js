@@ -52,7 +52,7 @@ export class Staff {
     this.res.clear(); this.slotIn.clear(); this._sync();
     for (const s of d?.w || []) {
       const w = this.workers.find(x => x.role === s.role && x.slot === s.slot); if (!w) continue;
-      if (Array.isArray(s.p) && this.nav.free(_v.set(s.p[0], 0, s.p[1]), .2)) w.pos.set(s.p[0], 0, s.p[1]);
+      if (Array.isArray(s.p) && this.nav.free(_v.set(s.p[0], 0, s.p[1]), .2) && this._reach(_v)) w.pos.set(s.p[0], 0, s.p[1]);   // eingesperrt (z. B. alter Stand neben der Leergut-Box) → am Pausenplatz bleiben
       w.heading = +s.h || 0; w.obj.position.copy(w.pos); w.obj.rotation.y = w.heading;
       // getragene Ware vor der Figur ablegen (nichts geht verloren)
       (s.carry || []).forEach((c, i) => { const it = this.app.items.create(c.key, c.mods || []); this._dropItem(w, it, i); });
@@ -211,6 +211,7 @@ export class Staff {
       T.arm_r[0] = -2.7; T.arm_r[2] = -.35; T.forearm_r[0] = -.25 + .3 * Math.sin(t * 11); T.head[1] = -.2;
     } else if (kind === 'push') {
       const k = Math.min(1, t / .25); T.torso[0] = .25 * k; T.arm_l[0] = T.arm_r[0] = -1.55 * k; T.arm_l[2] = .25; T.arm_r[2] = -.25; T.forearm_l[0] = T.forearm_r[0] = -.1;
+    } else if (this.poses?.[kind]) { this.poses[kind](T, t, w, a);   // Zusatzposen anderer Module (ev_staff.js: nap, cheer, oops)
     } else if (w.case) {
       T.arm_l[0] = T.arm_r[0] = -1.0; T.arm_l[2] = .38; T.arm_r[2] = -.38; T.forearm_l[0] = T.forearm_r[0] = -.55; T.torso[0] = -.06;
     } else if (w.carry.length) {
@@ -428,6 +429,28 @@ export class Staff {
     for (const b of app.stations.benches) { for (const x of app.stations.hung(b)) add(kindId(x.key, x.mods), -1); if (b.asm) add('w:' + b.asm.wid, -1); }
     return need;
   }
+  // Bau-Bedarf je Waffe (wid) für den Monteur (Leon 03.12.2026: nur für offene Aufträge bauen, keine Überproduktion):
+  // offene Auftragsmengen (auch mit Mods) minus fertige Waffen (Lager, Werkbank-Lochwand, getragen, im Auftragskorb), minus schlichte
+  // Waffen derselben Art als Vorrat zum Nachrüsten, minus alles schon in Arbeit: Montage, offenes Tablett, Tabletts in den Fächern,
+  // Teile auf der Ablage, Montageautomat – und Bausätze, die ein anderer Monteur gerade holt (w.buildWid = Reservierung).
+  _buildNeed(w) {
+    const app = this.app, dem = new Map(), add = (wid, n) => dem.set(wid, (dem.get(wid) || 0) + n);
+    for (const [k, n] of this._need()) {
+      if (!k.startsWith('w:') || !n) continue;
+      const wid = k.slice(2).split('|')[0];
+      if (n > 0) add(wid, n); else if (!k.includes('|')) add(wid, n);   // überzählige schlichte Waffe: lässt sich für den Auftrag nachrüsten
+    }
+    for (const b of app.stations.benches) {
+      if (b.cur && !b.cur.used && !b.asm) add(b.cur.wid, -1);
+      for (const it of b.bays || []) if (it?.key?.startsWith('k:')) add(it.key.slice(2), -1);
+      if (b.parts && !b.asm) add(b.parts.wid, -1);
+    }
+    for (const wid of [...dem.keys()]) add(wid, -(app.automation?.asmPending?.(wid) || 0));
+    for (const o of this.workers) if (o !== w && o.buildWid) add(o.buildWid, -1);
+    return dem;
+  }
+  // nur für Aufträge bauen? (Laptop › Personal › Monteur; Standard an)
+  _ordersOnly() { return this.app.eco.rules?.().fitter?.orders !== false; }
   // freie Ware im Fach (nicht reserviert)
   _slotItems(id, k, w) { return (this.app.zones.itemsIn(id) || []).filter(it => kindId(it.key, it.mods) === k && !this._isRes('i' + it.id, w)); }
   _findInSlots(key, mods, w) {
@@ -443,7 +466,7 @@ export class Staff {
   }
   _setJob(w, kind, gen) {
     if (w.job) { try { w.job.return(); } catch (e) { /* egal */ } }
-    this._release(w); w.act = null; w.path = null; w.arrived = false; w.goal = null; w.detour = null;
+    this._release(w); w.buildWid = null; w.act = null; w.path = null; w.arrived = false; w.goal = null; w.detour = null;
     w.job = gen || null; w.jobKind = gen ? kind : null;
     if (kind !== 'strike') this._setBubble(w, w.note === 'noSlot' ? this.app.t('staff.bubble.noSlot') : '');
   }
@@ -454,7 +477,7 @@ export class Staff {
     const dels = (this.app.vehicles?.pallets || []).filter(P => P.del && P.body && !P.truck).map(P => P.obj.position);
     const onDel = it => dels.some(q => Math.abs(it.pose.p.x - q.x) < .75 && Math.abs(it.pose.p.z - q.z) < .75 && it.pose.p.y < 2.2);
     for (const it of this.app.items.map.values()) {
-      if (it.state !== 'free' || this._isRes('i' + it.id, w) || this.app.tote?.holds(it)) continue;   // Sammelkiste gehört dem Spieler
+      if (it.state !== 'free' || this._isRes('i' + it.id, w) || this.app.tote?.holds(it) || this.app.woodcrate?.holds(it)) continue;   // Sammelkiste/Holzkiste gehört dem Spieler
       const onPad = pad && Math.hypot(it.pose.p.x - pad.p.x, it.pose.p.z - pad.p.z) < r && it.pose.p.y < 1.2;
       if ((onPad || this.loose.has(it.id) || onDel(it)) && this._settled(it)) out.push(it);
     }
@@ -539,9 +562,9 @@ export class Staff {
   }
   _planFitter(w) {
     const S = this.app.stations, now = this.app.time;
-    for (const b of S.benches) if (b.asm && !this._isRes('b' + b.idx, w)) { this._res('b' + b.idx, w); return { kind: 'build', gen: this._jobBench(w, b, null) }; }
+    for (const b of S.benches) if ((b.asm || (b.cur && !b.cur.used)) && !this._isRes('b' + b.idx, w)) { this._res('b' + b.idx, w); return { kind: 'build', gen: this._jobBench(w, b, null) }; }   // offenes Tablett: E halten
     for (const b of S.benches) if (b.mounted && !b.asm && !this._isRes('b' + b.idx, w) && !(b.staffCool > now)) { this._res('b' + b.idx, w); return { kind: 'finish', gen: this._jobBench(w, b, null) }; }
-    const b = S.benches.find(x => !x.asm && !x.mounted && !this._isRes('b' + x.idx, w)); if (!b) return null;
+    const b = S.benches.find(x => !x.asm && !x.mounted && (!x.cur || S.freeBay(x) >= 0) && !this._isRes('b' + x.idx, w)); if (!b) return null;   // Platte oder ein Fach frei für ein Tablett
     // Waffe aus dem Regal nachrüsten, wenn ein Auftrag sie mit Mods braucht
     const need = this._need();
     for (const [k, n] of need) {
@@ -557,8 +580,11 @@ export class Staff {
     }
     // Bausatz: aus einem Fach (gebraucht zuerst), notfalls vom Abladeplatz
     // … oder ein vollständiger Satz Einzelteile (Bausätze kommen lose aus dem Schacht); Teile, die schon auf der Ablage liegen, ergänzen
+    // Nur für Aufträge (Standard): nur Waffen mit Bau-Bedarf; Teile, die schon auf der Ablage liegen, werden fertig montiert (Arbeit läuft schon)
+    const only = this._ordersOnly(), dem = only ? this._buildNeed(w) : null, wanted = wid => !only || (dem.get(wid) || 0) > 0 || b.parts?.wid === wid;
+    if (only && !b.parts && ![...dem.values()].some(n => n > 0)) return null;
     let best = null;
-    const consider = (its, s, wid) => { const sc = (need.get('w:' + wid) > 0 ? 0 : 50) + its[0].pose.p.distanceTo(b.st.obj.position); if (!best || sc < best.sc) best = { its, s, sc, wid }; };
+    const consider = (its, s, wid) => { if (!wanted(wid)) return; const sc = (need.get('w:' + wid) > 0 ? 0 : 50) + its[0].pose.p.distanceTo(b.st.obj.position); if (!best || sc < best.sc) best = { its, s, sc, wid }; };
     const free = it => !this._isRes('i' + it.id, w);
     const sets = (its, s) => {
       if (b.parts) { const want = partsOf(b.parts.wid).filter(x => !b.parts.have.includes(x)), got = want.map(x => its.find(it => it.key === partKey(b.parts.wid, x) && free(it))); if (got.every(Boolean)) consider(got, s, b.parts.wid); return; }
@@ -572,12 +598,12 @@ export class Staff {
       for (const it of this._padItems(w)) if (it.key.startsWith('p:')) { all.push(it); where.set(it, null); }
       let its = null;
       if (b.parts) { const got = partsOf(b.parts.wid).filter(x => !b.parts.have.includes(x)).map(x => all.find(it => it.key === partKey(b.parts.wid, x))); if (got.every(Boolean)) its = got; }
-      else { const set = partSets(all)[0]; if (set) its = set.items; }
-      if (its) best = { its, s: null, where, sc: 0 };
+      else { const set = partSets(all).find(x => wanted(x.wid)); if (set) { its = set.items; best = { wid: set.wid }; } }
+      if (its) best = { its, s: null, where, sc: 0, wid: b.parts?.wid || best?.wid };
     }
     if (!best) return null;
     this._res('b' + b.idx, w); for (const it of best.its) this._res('i' + it.id, w);
-    return { kind: 'build', gen: this._jobBench(w, b, { its: best.its, it: best.its[0], slot: best.s, where: best.where, kit: true }) };
+    return { kind: 'build', wid: b.parts ? null : best.wid, gen: this._jobBench(w, b, { its: best.its, it: best.its[0], slot: best.s, where: best.where, kit: true }) };
   }
   _benchStand(b) { return this.nav.approach(b.st.obj.position, _v.set(0, 0, 1).applyQuaternion(b.st.obj.quaternion).clone(), .62, 2.2); }
   *_jobBench(w, b, src) {
@@ -590,28 +616,31 @@ export class Staff {
         for (const [sl, list] of groups) yield* this._collect(w, list, sl);
       } else yield* this._collect(w, src.its || [src.it], src.slot);
       if (!w.carry.length) return;
-      if (!(yield* this._go(w, stand, { face: vise(), ok: () => !b.asm && (src.it.key.startsWith('p:') || !b.mounted) }))) return;
+      const room = () => src.it.key.startsWith('k:') ? !b.cur || S.freeBay(b) >= 0 : !b.asm && (src.it.key.startsWith('p:') || !b.mounted);
+      if (!(yield* this._go(w, stand, { face: vise(), ok: room }))) return;
       const it = w.carry[0];
       yield* this._act(w, 'reach', .3, { h: .95 });
-      if (b.asm || (!it.key.startsWith('p:') && b.mounted)) return;
+      w.buildWid = null;   // Bausatz/Teile liegen gleich an der Werkbank und zählen dort als „in Arbeit“
+      if (!room()) return;
       if (it.key.startsWith('p:')) {   // Teile einzeln auf die Ablage; der letzte startet die Montage
         for (const p of [...w.carry]) { if (!p.key.startsWith('p:')) continue; const r = S.addPart(b, p, true); if (r.ok) { this._fromCarry(w, p); if (r.done) this.app.events?.('kit', { wid: r.wid, staff: true }); } }
         if (!b.asm) return;
       } else {
       this._fromCarry(w, it);
-      if (src.kit) { this.app.items.remove(it); S.startKit(b, it.key.slice(2)); this.app.events?.('kit', { wid: it.key.slice(2), staff: true }); }
+      if (src.kit && it.key.startsWith('k:')) { if (S.addTray(b, it)) this.app.events?.('kit', { wid: it.key.slice(2), staff: true }); else { w.carry.push(it); return; } }
       else S.mount(b, it);
       }
     } else if (!(yield* this._go(w, stand, { face: vise() }))) return;
     // montieren
-    if (b.asm) {
-      w.task = 'build'; w.taskArg = itemName(this.app.t, { key: 'w:' + b.asm.wid, mods: [] });
-      const air = this.app.eco.has('air') ? .5 : 1; let next = STEP_T * air, t = 0;
-      while (b.asm) {
-        if (!w.act || (w.act.kind !== 'screw' && w.act.kind !== 'hammer')) w.act = { kind: b.asm.step % 3 === 2 ? 'hammer' : 'screw', t: 0, dur: 1e9 };
-        yield; w.act.t += w.dt; t += w.dt;
-        if (b.asm && !b.asm.auto && t >= next) { t = 0; next = STEP_T * air; S.stepKit(b); w.act.kind = b.asm.step % 3 === 2 ? 'hammer' : 'screw'; }
-        if (w.pos.distanceTo(stand) > 1.5) break;
+    // Tablett zusammenbauen: der Monteur hält E (b.hold), bis die Waffe an der Lochwand hängt – eine Waffe je Auftrag, danach einräumen
+    if (b.asm || (b.cur && !b.cur.used)) {
+      const wid = (b.asm || b.cur).wid;
+      w.task = 'build'; w.taskArg = itemName(this.app.t, { key: 'w:' + wid, mods: [] });
+      let started = !!b.asm, guard = 0;
+      while (b.asm || (!started && b.cur && !b.cur.used)) {
+        if (!w.act || (w.act.kind !== 'screw' && w.act.kind !== 'hammer')) w.act = { kind: (b.asm?.step || 0) % 3 === 2 ? 'hammer' : 'screw', t: 0, dur: 1e9 };
+        b.hold = .2; yield; w.act.t += w.dt; guard += w.dt; if (b.asm) { started = true; w.act.kind = b.asm.step % 3 === 2 ? 'hammer' : 'screw'; }
+        if (w.pos.distanceTo(stand) > 1.5 || guard > 60) break;
       }
       w.act = null;
     }
@@ -784,7 +813,7 @@ export class Staff {
     for (const s of this._labSlots()) for (const it of Z.itemsIn(s)) { inSlot.add(it.id); if (match(it.key) && !this._isRes('i' + it.id, w)) out.push({ it, slot: s }); }
     const stashOpen = L.byType('stash').some(st => st.S.open);
     for (const it of app.items.map.values()) {
-      if (it.state !== 'free' || inSlot.has(it.id) || !match(it.key) || this._isRes('i' + it.id, w) || app.tote?.holds(it)) continue;
+      if (it.state !== 'free' || inSlot.has(it.id) || !match(it.key) || this._isRes('i' + it.id, w) || app.tote?.holds(it) || app.woodcrate?.holds(it)) continue;
       if (!this._inLab(it.pose.p) || (!stashOpen && L.inStash(it.pose.p)) || !this._settled(it)) continue;
       out.push({ it, slot: null });
     }
@@ -922,16 +951,36 @@ export class Staff {
       if (!out.length) out.push({ p: W.spots.spot_spawn.p.clone().setY(0), q: null });
     }
     const c = out.reduce((a, s) => a.add(s.p), new THREE.Vector3()).multiplyScalar(1 / out.length);
+    // Standplatz muss vom Wegenetz aus erreichbar sein (sonst steckt die Figur dort fest, z. B. wenn ein Möbel – die Leergut-Box neben
+    // dem Schaltpult – die Lücke zwischen Pausentisch und Abladegitter schließt) und der Weg zum Stuhl darf durch keinen anderen Stuhl gehen
+    const reach = p => this._reach(p);
+    const crosses = (s, p) => out.some(o => { if (o === s) return false; const ab = _v.subVectors(s.p, p), t = clamp(o.p.clone().sub(p).dot(ab) / Math.max(1e-6, ab.lengthSq()), 0, 1); return p.clone().addScaledVector(ab, t).distanceTo(o.p) < .3; });
     for (const s of out) {
       s.look = s.f ? s.p.clone().add(s.f) : (s.p.distanceTo(c) < .1 ? s.p.clone().add(new THREE.Vector3(0, 0, 1)) : c.clone());
       // Sitzplatz: von der Seite (weg von der Gruppe) an den Stuhl treten
       if (s.sit) {
         const r = new THREE.Vector3(s.f.z, 0, -s.f.x), out1 = s.p.clone().sub(c).dot(r) >= 0 ? r : r.clone().negate();
-        s.stand = this.nav.approach(s.p, out1, .55, 1.4) || this.nav.approach(s.p, out1.clone().negate(), .55, 1.4) || this.nav.approach(s.p, s.f.clone().negate(), .55, 1.4);
+        s.stand = null;
+        for (const d of [out1, out1.clone().negate(), s.f.clone().negate()]) { const q = this.nav.approach(s.p, d, .55, 1.4); if (q && reach(q) && !crosses(s, q)) { s.stand = q; break; } }
         if (!s.stand) s.sit = null;
       }
     }
+    // kein erreichbarer Stuhl (oder Stehplatz im Möbel/abgeschlossen): nächster erreichbarer freier Platz daneben (nicht auf einem anderen Platz), Blick zum Tisch
+    const taken = p => out.some(o => (o.stand || o.p).distanceTo(p) < .75);
+    const near = p => out.some(o => { const q = o.stand || (o.sit ? null : o.p); if (!q || q.distanceTo(p) > 2.6) return false; const P = this.nav.path(p, q); let L = 0, a = p; for (const b of P || []) { L += a.distanceTo(b); a = b; } return !!P && L < 3; });   // im selben Raum (nicht hinter einer Wand)
+    for (const s of out) {
+      if (s.sit || (this.nav.free(s.p, .26) && reach(s.p))) continue;
+      let best = null;
+      for (let d = .55; d <= 2.2 && !best; d += .25) for (let k = 0; k < 16 && !best; k++) { const a = k / 16 * Math.PI * 2, q = new THREE.Vector3(s.p.x + Math.cos(a) * d, 0, s.p.z + Math.sin(a) * d); if (this.nav.free(q, .26) && !taken(q) && reach(q) && (out.length < 2 || near(q))) best = q; }
+      if (best) { s.p = best; s.stand = null; s.look = c.distanceTo(best) < .1 ? best.clone().add(new THREE.Vector3(0, 0, 1)) : c.clone(); }
+    }
     this.breaks = out;
+  }
+  // Punkt vom Wegenetz aus erreichbar? (Bezug: Spieler-Startplatz bzw. Abladeplatz; ohne Wegenetz: ja)
+  _reach(p) {
+    if (!p) return false; if (!this.nav.grid) return true;
+    if (this._refV !== this.nav.version) { this._refV = this.nav.version; const W0 = this.app.world.spots.spot_spawn || this.app.world.spots.spot_pad; this._ref = W0 ? this.nav.nearFree(new THREE.Vector3(W0.p.x, 0, W0.p.z), .26, 2) : null; }
+    return !this._ref || !!this.nav.path(p, this._ref);
   }
   _breakSpot(w) {
     if (w.role === 'chemist') {   // Laborant wartet im Labor (Marke spot_lab_idle, sonst Raummitte)
@@ -967,7 +1016,7 @@ export class Staff {
         w.planT -= dt;
         if ((!w.job || w.jobKind === 'idle') && w.planT <= 0) {
           w.planT = .5; const j = this._plan(w);
-          if (j) { this._setJob(w, j.kind, j.gen); if (j.kind !== 'putaway') w.note = null; }
+          if (j) { this._setJob(w, j.kind, j.gen); w.buildWid = j.wid || null; if (j.kind !== 'putaway') w.note = null; }
         }
         if (!w.job) this._setJob(w, 'idle', this._jobIdle(w));
       }

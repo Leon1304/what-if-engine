@@ -40,7 +40,7 @@ await W(800);
 // ---------- 1. Start-Etiketten mit Warenbildern ----------
 const lab = await E(() => ({ n: __cc.zones.plaques.size, icons: __cc.icons.cv.size, img: [...__cc.zones.plaques.values()].every(m => m.material.userData.img), url: __cc.icons.get('a:a9').length,
   r1: __cc.eco.labels()['rack_1:slot_0_0'], r2: __cc.eco.labels()['rack_2:slot_0_0'] }));
-ok(lab.n === 13 && lab.img && lab.icons >= 13 && lab.url > 1000, `Start-Etiketten: ${lab.n} Schilder mit Bild (${lab.icons} Warenbilder, DataURL ${lab.url} B), Regal 1 → ${lab.r1}, Regal 2 → ${lab.r2}`);
+ok(lab.n === 11 && lab.img && lab.icons >= 11 && lab.url > 1000, `Start-Etiketten: ${lab.n} Schilder mit Bild (${lab.icons} Warenbilder, DataURL ${lab.url} B), Regal 1 → ${lab.r1}, Regal 2 → ${lab.r2}`);
 const rk = await E(() => { const s = __cc.zones.slot('rack_1:slot_1_1'), f = s.front; return [[s.p.x + f.x * 1.25 + .35, s.p.y + .35, s.p.z + f.z * 1.25], [s.p.x, s.p.y + .05, s.p.z]]; });
 await shot('01-labels-close', ...rk);
 const rk2 = await E(() => { const st = __cc.stations.racks[0].obj, f = new st.position.constructor(0, 0, 1).applyQuaternion(st.quaternion); return [[st.position.x + f.x * 4.2 + 1.2, 1.7, st.position.z + f.z * 4.2], [st.position.x + 1.6, 1.0, st.position.z]]; });
@@ -51,7 +51,7 @@ await E(() => __cc.pause(false));
 const hang = await E(() => {
   const S = __cc.stations, b = S.benches[0], ia = __cc.interact, T = window.__T, p = __cc.world.markWorld(b.st, 'm_vise').p;
   ia.hand = []; const free = (k, m) => { const it = __cc.items.create(k, m); __cc.items.free(it, p.clone().setY(1.3), it.pose.q); return it; };
-  const a = free('w:vexp9', []), c = free('w:vexp9', ['comp']); const tk = [ia.take(a), ia.take(c)];
+  const a = free('w:vexp9', []), c = free('w:vexp9', ['comp_p']); const tk = [ia.take(a), ia.take(c)];
   const mixed = ia.hand.length === 2 && ia.hand[0].mods.length !== ia.hand[1].mods.length;
   const hud = (__cc.ui.updateHud(0), document.querySelector('.h-hand').textContent);
   T.aimAt(b.st, p); ia.secondary(); T.aimAt(b.st, p); ia.secondary();
@@ -64,12 +64,12 @@ const mod = await E(() => {
   const S = __cc.stations, b = S.benches[0], ia = __cc.interact, T = window.__T, [v1, v2, k] = S.hung(b);
   const P = { title: '', sub: '', keys: [] };
   T.give('m:reddot'); T.aimAt(k, k.pose.p); const pr = ia.prompt(); ia.secondary();
-  T.give('m:light'); T.aimAt(v1, v1.pose.p); ia.secondary();
+  T.give('m:light_p'); T.aimAt(v1, v1.pose.p); ia.secondary();
   T.give('m:bipod'); T.aimAt(v2, v2.pose.p); const prBad = ia.prompt(); ia.secondary(); const badHand = ia.hand.length; ia.hand = [];
   void P;
   return { k: k.mods, v1: v1.mods, v2: v2.mods, badHand, sub: pr.sub, keys: pr.keys.map(x => x.join(':')).join(' · '), bad: prBad.keys.map(x => x.join(':')).join(' · '), title: pr.title };
 });
-ok(mod.k.includes('reddot') && mod.v1.includes('light') && mod.badHand === 1 && !mod.v2.includes('bipod'), `Mods an 2 Waffen: Kestrel [${mod.k}], Vex P9 [${mod.v1}]; Zweibein passt nicht (bleibt in der Hand)`);
+ok(mod.k.includes('reddot') && mod.v1.includes('light_p') && mod.badHand === 1 && !mod.v2.includes('bipod'), `Mods an 2 Waffen: Kestrel [${mod.k}], Vex P9 [${mod.v1}]; Zweibein passt nicht (bleibt in der Hand)`);
 ok(/RMB/.test(mod.keys) && mod.sub && /RMB/.test(mod.bad), `Hinweiszeile: „${mod.title}“ – ${mod.sub} – ${mod.keys} | falsch: ${mod.bad}`);
 const un = await E(() => {
   const S = __cc.stations, b = S.benches[0], ia = __cc.interact, T = window.__T, k = S.hung(b)[2];
@@ -80,10 +80,11 @@ const un = await E(() => {
 ok(!un.mods.length && un.dropped === 1 && un.still, 'F: Rotpunkt wieder abgenommen, liegt auf der Ablage; Waffe hängt weiter an Haken ' + un.hang);
 await E(async () => {
   const S = __cc.stations, b = S.benches[0], ia = __cc.interact, T = window.__T, p = __cc.world.markWorld(b.st, 'm_vise').p;
-  T.give('k:duke45'); T.aimAt(b.st, p); ia.secondary();
-  for (let i = 0; i < 10 && b.asm; i++) { S.stepKit(b); await new Promise(r => setTimeout(r, 450)); }
+  T.give('k:duke45'); T.aimAt(b.st, p); ia.secondary();   // Teilesatz-Tablett klappt auf, E halten baut
+  b.hold = 1e9;
 });
-await until(() => !__cc.stations.benches[0].asm, 8000, 'Montage');
+await until(() => { const S = __cc.stations, b = S.benches[0]; return !b.asm && S.hung(b).some(x => x.key === 'w:duke45'); }, 20000, 'Montage');
+await E(() => { __cc.stations.benches[0].hold = 0; });
 const kit = await E(() => { const S = __cc.stations, b = S.benches[0]; return { hung: S.hung(b).map(it => it.key + '@' + it.ref.hang) }; });
 ok(kit.hung.length === 4 && kit.hung.some(x => x.startsWith('w:duke45')), 'Bausatz montiert → hängt automatisch: ' + kit.hung.join(' · '));
 const bv = await E(() => { const b = __cc.stations.benches[0], st = b.st.obj, f = new st.position.constructor(0, 0, 1).applyQuaternion(st.quaternion), m = __cc.world.markWorld(b.st, 'm_vise').p;
@@ -188,7 +189,7 @@ await W(400); await page.screenshot({ path: path.join(out, '08-shop.png') }); co
 ok(await E(() => document.querySelectorAll('.shop-grid .it-img').length > 5), 'Großhandel zeigt gerenderte Warenbilder');
 await E(() => __cc.ui.closeLaptop?.());
 const ng = await E(() => { __cc.newGame(); return { plaques: __cc.zones.plaques.size, hung: __cc.stations.hung(__cc.stations.benches[0]).length, totes: __cc.tote.list.length }; });
-ok(ng.plaques === 13 && ng.hung === 0 && ng.totes >= 1, 'neues Spiel: Start-Etiketten, leere Lochwand, Sammelkiste je Werkbank');
+ok(ng.plaques === 11 && ng.hung === 0 && ng.totes >= 1, 'neues Spiel: Start-Etiketten, leere Lochwand, Sammelkiste je Werkbank');
 
 ok(fails === 0, 'keine Fehler'); console.log(fails ? 'BENCH FAIL' : 'BENCH OK');
 await browser.close(); srv.close(); process.exit(fails ? 1 : 0);

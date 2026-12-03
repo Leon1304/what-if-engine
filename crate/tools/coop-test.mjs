@@ -121,12 +121,28 @@ ok(sv === 'free', 'Spielstand des Hosts: Ware aus Gast-Hand liegt frei (' + sv +
 await aimAt(B, [target.p[0], 0, target.p[2] + .8]); await B.evaluate(() => __cc.interact.secondary()); await resume(B);
 ok(await wait(B, () => __cc.interact.hand.length === 0), 'Gast legt ab');
 ok(await A.evaluate(id => __cc.items.map.get(id).state === 'free', held), 'Host: Ware liegt wieder frei');
-// Zwei Hände: Gast-Aktion lässt beide Hände des Hosts unberührt; der Gast wechselt die Hand mit X
+// Gast sammelt: Klick nimmt 1, LMB gehalten schickt alle 0,2 s 'lhold' an den Host → weitere gleiche Munition von der Abladefläche;
+// nach dem Loslassen keine weitere; der Stapel des Hosts bleibt dabei unberührt
 const hh = await A.evaluate(() => { const A = __cc, I = A.interact, give = k => { const it = A.items.create(k); A.items.free(it, A.player.pos.clone().setY(.4), A.camera.quaternion.clone().identity()); return I.take(it); };
-  give('a:a9'); give('a:a9'); I.switchHand(); give('m:reddot'); return { n: I.handCount(), act: I.act, s0: I.hands[0].length, s1: I.hands[1].length }; });
-await B.evaluate(() => __cc.coop.sync.send('key', 'KeyX')); await new Promise(r => setTimeout(r, 600));
-const hh2 = await A.evaluate(() => { const I = __cc.interact; return { n: I.handCount(), act: I.act, s0: I.hands[0].length, s1: I.hands[1].length }; });
-ok(hh.n === 3 && hh.s0 && hh.s1 && JSON.stringify(hh) === JSON.stringify(hh2), 'Host behält beide Hände bei Gast-Aktion ' + JSON.stringify([hh, hh2]));
+  give('m:reddot'); give('m:reddot'); return I.allHand().map(i => i.key).join(); });
+const gHome = await B.evaluate(() => [__cc.player.pos.toArray(), __cc.player.yaw, __cc.player.pitch]);   // danach zurück (folgende Prüfungen gehen von hier aus)
+const g0 = await A.evaluate(() => { const its = __cc.items.byState('free').filter(i => i.key === 'a:a9'), nb = x => its.filter(y => y.pose.p.distanceTo(x.pose.p) < 2.5).length, it = its.sort((a, b) => nb(b) - nb(a))[0]; return { n: its.length, p: it.K.center.clone().applyQuaternion(it.pose.q).add(it.pose.p).toArray() }; });
+await B.evaluate(p => { const THREE = __cc.player.pos.constructor; __cc.player.spawn(new THREE(p[0] + 1.1, 0, p[2] + .3), 0); }, g0.p); await resume(B); await W(400);
+ok(await aimAt(B, g0.p), 'Gast zielt auf den Munitionshaufen (' + g0.n + ' Schachteln 9 mm frei)');
+await B.evaluate(() => { const I = __cc.interact; I.lmb = true; I.rep = 0; I.lmbN = I.handCount(); I.primary(true); }); await resume(B);
+ok(await wait(B, () => __cc.interact.hand.length >= 1, null, 3000), 'Gast: Klick nimmt das erste Stück');
+const gh = await wait(B, n => __cc.interact.hand.length >= n, Math.min(3, g0.n), 5000);
+const gHud = await B.evaluate(() => { __cc.ui.update(.016); return document.querySelector('.h-hand .hd-gat')?.textContent || ''; });
+await B.evaluate(() => { __cc.interact.lmb = false; });
+await W(500); const gN = await B.evaluate(() => __cc.interact.hand.length); await W(700);
+const gN2 = await B.evaluate(() => __cc.interact.hand.length), gK = await B.evaluate(() => __cc.interact.hand.map(i => i.key));
+ok(gh && gN >= 2 && gN2 === gN && gK.every(k => k === 'a:a9'), `Gast hält LMB: Host sammelt ${gN} Schachteln 9 mm, nach dem Loslassen keine weitere (${gN2}) · HUD „${gHud}“`);
+const hh2 = await A.evaluate(() => __cc.interact.allHand().map(i => i.key).join());
+ok(hh === hh2 && hh === 'm:reddot,m:reddot', 'Host behält seinen Stapel bei Gast-Aktionen ' + JSON.stringify([hh, hh2]));
+await B.evaluate(() => { __cc.player.pitch = -1.1; }); await resume(B); await W(200);
+for (let k = 0; k < gN; k++) { await B.evaluate(() => __cc.coop.sync.send('put1')); await W(150); }
+ok(await wait(B, () => __cc.interact.hand.length === 0, null, 4000), 'Gast legt die gesammelte Munition wieder ab');
+await B.evaluate(([p, y, pi]) => { const V = __cc.player.pos.constructor; __cc.player.spawn(new V(p[0], 0, p[2]), y); __cc.player.pitch = pi; }, gHome); await resume(B); await W(400);
 await A.evaluate(() => { const A = __cc, I = A.interact; for (const it of I.allHand()) A.items.remove(it); I.hand = []; I._view(); });
 
 // Gast am Laptop: Auftrag annehmen und bestellen (Anfrage an den Host)
@@ -148,13 +164,17 @@ await B.evaluate(() => __cc.interact.primary()); await resume(B);
 ok(await wait(B, id => __cc.interact.carry?.id === id, cs.id, 3000), 'Gast trägt die Kiste');
 ok(await A.evaluate(id => { const P = [...__cc.coop.players.values()].find(x => x.name === 'Bea'); return P.carry?.id === id && __cc.interact.carry == null && P.carry.obj.parent === P.w.obj; }, cs.id), 'Host: Kiste an der Gast-Figur');
 await B.evaluate(() => { __cc.player.keys.KeyW = true; }); await W(700); await B.evaluate(() => { __cc.player.keys.KeyW = false; });
-const free = await A.evaluate(g => { const a = __cc, V = a.player.pos.constructor, Q = a.camera.quaternion.constructor;   // freien Platz suchen (Spielregel: nicht auf Ware/in Regale)
+const free = await A.evaluate(g => { const a = __cc, V = a.player.pos.constructor, Q = a.camera.quaternion.constructor; const out = [];   // freien Platz suchen (Spielregel: nicht auf Ware/in Regale)
   for (let i = 0; i < 24; i++) { const ang = i / 24 * Math.PI * 2, r = 1.5 + (i % 3) * .2, p = new V(g[0] + Math.sin(ang) * r, .04, g[2] + Math.cos(ang) * r);
-    const yaw = Math.atan2(g[0] - p.x, g[2] - p.z) + Math.PI, q = new Q().setFromAxisAngle(new V(0, 1, 0), yaw); if (a.cases.fits(p, q)) return [p.x, 0, p.z]; } return null; }, await B.evaluate(() => __cc.player.pos.toArray()));
-ok(!!free, 'freier Platz zum Abstellen gefunden');
-await aimAt(B, free || cs.p);
-await B.evaluate(() => __cc.interact.secondary()); await resume(B);
-ok(await wait(B, () => !__cc.interact.carry, null, 3000), 'Gast stellt die Kiste ab');
+    const yaw = Math.atan2(g[0] - p.x, g[2] - p.z) + Math.PI, q = new Q().setFromAxisAngle(new V(0, 1, 0), yaw); if (a.cases.fits(p, q)) out.push([p.x, 0, p.z]); } return out; }, await B.evaluate(() => __cc.player.pos.toArray()));
+ok(free.length > 0, 'freier Platz zum Abstellen gefunden (' + free.length + ')');
+// Der Host prüft nur den Boden; beim Gast kann Sicht/Reichweite einen Platz ausschließen → nacheinander probieren
+let placed = false;
+for (const f of free.slice(0, 6)) {
+  await aimAt(B, f); await B.evaluate(() => __cc.interact.secondary()); await resume(B);
+  if (await wait(B, () => !__cc.interact.carry, null, 1500)) { placed = true; break; }
+}
+ok(placed, 'Gast stellt die Kiste ab');
 await W(800);
 const cp = await Promise.all([A, B].map(p => p.evaluate(id => __cc.cases.list.get(id)?.obj.position.toArray(), cs.id)));
 ok(cp[0] && cp[1] && dist(cp[0], cp[1]) < .05, `Kiste steht bei beiden an derselben Stelle (${cp[0] && cp[1] ? (dist(cp[0], cp[1]) * 100).toFixed(1) : '?'} cm)`);
@@ -186,7 +206,7 @@ const gid = await B.evaluate(() => __cc.coop.myId);
 // freier Stehplatz um einen Punkt (für den Gast)
 const spotNear = (p, r = 1.6) => A.evaluate(([p, r]) => { const V = __cc.player.pos.constructor; for (let i = 0; i < 32; i++) { const a = i / 32 * Math.PI * 2, rr = r + (i % 4) * .25, q = new V(p[0] + Math.sin(a) * rr, 0, p[2] + Math.cos(a) * rr); if (__cc.coop._free(q)) return q.toArray(); } return null; }, [p, r]);
 const putGuest = (p, yaw = 0) => B.evaluate(([p, y]) => { const THREE = __cc.player.pos.constructor; __cc.player.spawn(new THREE(p[0], 0, p[2]), y); }, [p, yaw]);
-const tgtType = () => B.evaluate(() => { const o = __cc.interact.target?.owner; return o?.type || (o?.K ? 'item' : o ? 'x' : null); });
+const tgtType = () => B.evaluate(() => { const o = __cc.interact.target?.owner; return o?.type === 'vehicle' ? 'vehicle:' + o.V.kind : o?.type || (o?.K ? 'item' : o ? 'x' : null); });   // Fahrzeug mit Art (Karre/Hubwagen/Stapler stehen nah beieinander)
 // Gast so hinstellen, dass er auf ein Ding der Art type zielt (Stehplätze rundum, mehrere Höhen)
 const aimFind = async (p, type, ys = [.3, .6, 1, .15], r0 = 1.1) => {
   for (const r of [r0, r0 + .5, r0 + 1]) for (let i = 0; i < 16; i++) {
@@ -198,14 +218,15 @@ const aimFind = async (p, type, ys = [.3, .6, 1, .15], r0 = 1.1) => {
 };
 await A.evaluate(() => { const a = __cc; a.eco.S.money = Math.max(a.eco.S.money, 1e6); a.eco.S.xp = Math.max(a.eco.S.xp, 1e6);
   for (const u of ['cart', 'jack', 'forklift', 'z_racks', 'hall2', 'z_lab', 'growbox1', 'dryrack', 'packtable', 'stash', 'reactor', 'press']) a.buyUpgrade(u); });
-ok(await wait(B, () => !!__cc.vehicles.V.forklift && !!__cc.vehicles.V.cart && __cc.lab.st.length >= 6, null, 6000), 'Gast hat Fahrzeuge und Labor-Stationen (Ausbau vom Host) ' + JSON.stringify(await Promise.all([A, B].map(p => p.evaluate(() => [Object.keys(__cc.vehicles.V).join(), __cc.lab.st.length, __cc.lab.avail()])))));
+// 12 Ausbauten auf einmal: Halle 2/Labor aufbauen und Shader übersetzen dauert in beiden Tabs (bei paralleler Last) mehrere Sekunden
+ok(await wait(B, () => !!__cc.vehicles.V.forklift && !!__cc.vehicles.V.cart && __cc.lab.st.length >= 6, null, 20000), 'Gast hat Fahrzeuge und Labor-Stationen (Ausbau vom Host) ' + JSON.stringify(await Promise.all([A, B].map(p => p.evaluate(() => [Object.keys(__cc.vehicles.V).join(), __cc.lab.st.length, __cc.lab.avail()])))));
 await W(800);
 const pal = await Promise.all([A, B].map(p => p.evaluate(() => __cc.vehicles.pallets.map(P => P.id + '@' + P.obj.position.toArray().map(v => v.toFixed(2)).join(',')).sort().join(' '))));
 ok(pal[0] && pal[0] === pal[1], 'Paletten bei beiden gleich (' + pal[0].split(' ').length + ')');
 
 // Sackkarre: Gast greift (E), läuft, die Karre fährt beim Host mit
 const cartP = await A.evaluate(() => __cc.vehicles.V.cart.pos.toArray());
-const tt0 = await aimFind(cartP, 'vehicle', [.7, .4, 1]) ? 'vehicle' : await tgtType();
+const tt0 = await aimFind(cartP, 'vehicle:cart', [.7, .4, 1]) ? 'vehicle:cart' : await tgtType();
 await B.evaluate(() => __cc.interact.use()); await resume(B);
 ok(await wait(A, id => __cc.vehicles.V.cart.by === id && __cc.vehicles.V.cart.mode === 'push', gid, 6000), 'Gast schiebt die Sackkarre (Ziel ' + tt0 + ')');
 ok(await wait(B, () => __cc.vehicles.push === __cc.vehicles.V.cart && !__cc.interact.view.visible, null, 6000), 'Gast: Karre in den Händen, Hände ausgeblendet');
@@ -213,14 +234,21 @@ const c0 = await A.evaluate(() => __cc.vehicles.V.cart.pos.toArray());
 await B.evaluate(() => { __cc.player.keys.KeyW = true; }); await W(1100); await B.evaluate(() => { __cc.player.keys.KeyW = false; }); await W(900);
 const c1 = await Promise.all([A, B].map(p => p.evaluate(() => __cc.vehicles.V.cart.pos.toArray())));
 ok(dist(c0, c1[0]) > .4, `Karre fährt beim Host mit (${dist(c0, c1[0]).toFixed(2)} m)`);
-ok(dist(c1[0], c1[1]) < .08, `Karre steht bei beiden gleich (${(dist(c1[0], c1[1]) * 100).toFixed(1)} cm)`);
+// Beim Schieben rechnet der Gast seine Karre selbst voraus (Host korrigiert erst ab 1,2 m, sonst ruckelt sie); stößt sie nur beim Host an, weichen beide etwas ab
+ok(dist(c1[0], c1[1]) < .3, `Karre beim Schieben bei beiden nah beieinander (${(dist(c1[0], c1[1]) * 100).toFixed(1)} cm, Vorhersage des Gasts)`);
+if (dist(c1[0], c1[1]) >= .3) console.log('  KARRE ' + JSON.stringify({
+  host: await A.evaluate(id => { const V = __cc.vehicles.V.cart, P = __cc.coop.players.get(id); return { pos: V.pos.toArray().map(v => +v.toFixed(3)), yaw: +V.yaw.toFixed(3), by: V.by, mode: V.mode, pw: P?.w?.pos?.toArray().map(v => +v.toFixed(3)), ph: P?.w && +P.w.heading.toFixed(3), pyaw: P?.yaw }; }, gid),
+  gast: await B.evaluate(() => { const V = __cc.vehicles.V.cart, P = __cc.player; return { pos: V.pos.toArray().map(v => +v.toFixed(3)), yaw: +V.yaw.toFixed(3), by: V.by, mode: V.mode, pp: P.pos.toArray().map(v => +v.toFixed(3)), pyaw: +P.yaw.toFixed(3), push: !!__cc.vehicles.push }; }) }));
 ok(await A.evaluate(() => __cc.vehicles.push == null && __cc.interact.view.visible), 'Host-Hände/Fahrzeug unberührt');
 await B.evaluate(() => __cc.interact.use()); await resume(B);
 ok(await wait(A, () => __cc.vehicles.V.cart.by == null, null, 6000) && await wait(B, () => !__cc.vehicles.push && __cc.interact.view.visible, null, 6000), 'Gast lässt die Karre los');
+{ // nach dem Loslassen gilt die Lage vom Host: beide gleich
+  let d = 9; for (let i = 0; i < 15 && d >= .03; i++) { await W(200); const c = await Promise.all([A, B].map(p => p.evaluate(() => __cc.vehicles.V.cart.pos.toArray()))); d = dist(c[0], c[1]); }
+  ok(d < .03, `Karre steht nach dem Loslassen bei beiden gleich (${(d * 100).toFixed(1)} cm)`); }
 
 // Stapler: einsteigen, fahren (Tasten), Gabel hoch, aussteigen
 const flP = await A.evaluate(() => __cc.vehicles.V.forklift.pos.toArray());
-const tt1 = await aimFind(flP, 'vehicle', [.6, 1, .35], 1.7) ? 'vehicle' : await tgtType();
+const tt1 = await aimFind(flP, 'vehicle:forklift', [.6, 1, .35], 1.7) ? 'vehicle:forklift' : await tgtType();
 await B.evaluate(() => __cc.interact.use()); await resume(B);
 ok(await wait(A, id => __cc.vehicles.V.forklift.by === id && __cc.vehicles.V.forklift.mode === 'drive' && !__cc.vehicles.drive, gid, 6000), 'Gast sitzt im Stapler (Host fährt nicht selbst) – Ziel ' + tt1);
 ok(await wait(B, () => __cc.vehicles.drive === __cc.vehicles.V.forklift && !!__cc.player.ride, null, 6000), 'Gast: Sitz-Kamera, eigener Körper aus');
@@ -294,18 +322,19 @@ const t2 = await A.evaluate(() => { const it = __cc.items.byState('free').find(i
 const near = await A.evaluate(p => { const V = __cc.player.pos.constructor; for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, q = new V(p[0] + Math.sin(a) * 1.3, 0, p[2] + Math.cos(a) * 1.3); if (__cc.coop._free(q)) return q.toArray(); } return [p[0] + 1.3, 0, p[2]]; }, t2.p);
 await B.evaluate(p => { const THREE = __cc.player.pos.constructor; __cc.player.spawn(new THREE(p[0], 0, p[2]), 0); }, near); await resume(B); await W(500);
 await aimAt(B, t2.p); await B.evaluate(() => __cc.interact.primary()); await resume(B);
-await wait(B, () => __cc.interact.hand.length === 1);
+ok(await wait(B, () => __cc.interact.hand.length === 1), 'Gast nimmt vor dem Gehen eine Schachtel');
+const t2id = await B.evaluate(() => __cc.interact.hand[0]?.id);   // im Haufen kann es auch die Nachbar-Packung sein
 const gp = await B.evaluate(() => __cc.player.pos.toArray());
 await B.evaluate(() => __cc.coop.leave());
 await W(800);
 // Koop-Kopie: Angebot annehmen → eigener Platz mit dem Stand der Runde (eigene Hand bleibt, man steht, wo man ging)
 ok(await B.evaluate(() => !!document.querySelector('#modal [data-m="1"]')), 'Gast bekommt die Koop-Kopie angeboten');
 await B.evaluate(() => document.querySelector('#modal [data-m="1"]').click()); await W(300);
-const cpy = await B.evaluate(id => { const d = JSON.parse(localStorage.getItem('crate.save.coop') || 'null'); return d && { hand: d.items.find(x => x.id === id)?.s, p: d.player?.p, lab: d.mods?.lab?.st?.length, veh: d.mods?.vehicles?.v?.length, last: localStorage.getItem('crate.last') }; }, t2.id);
+const cpy = await B.evaluate(id => { const d = JSON.parse(localStorage.getItem('crate.save.coop') || 'null'); return d && { hand: d.items.find(x => x.id === id)?.s, p: d.player?.p, lab: d.mods?.lab?.st?.length, veh: d.mods?.vehicles?.v?.length, last: localStorage.getItem('crate.last') }; }, t2id);
 ok(cpy && cpy.hand === 'hand' && cpy.lab >= 6 && cpy.veh === 3 && cpy.last !== 'coop', 'Koop-Kopie gespeichert ' + JSON.stringify(cpy));
 const left = await A.evaluate(() => { __cc.save('auto'); const d = JSON.parse(localStorage.getItem('crate.save.auto')); return { n: __cc.coop.players.size, known: d.mods?.coop?.players?.Bea }; });
 ok(left.n === 0, 'Host: Gast ist weg');
-ok(await A.evaluate(id => __cc.items.map.get(id)?.state === 'free', t2.id), 'Ware aus der Gast-Hand liegt beim Host auf dem Boden');
+ok(await A.evaluate(id => __cc.items.map.get(id)?.state === 'free', t2id), 'Ware aus der Gast-Hand liegt beim Host auf dem Boden');
 ok(left.known && dist(left.known.p, gp) < .3, 'Host-Spielstand merkt sich den Platz des Gasts');
 ok(await B.evaluate(() => __cc.ui.mode === 'menu' && __cc.coopLock === true), 'Gast zurück im Menü, Speichersperre an');
 

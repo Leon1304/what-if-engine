@@ -3,6 +3,7 @@
 #                Schraubstock (m_vise), Ablagen (m_tray links, m_out rechts), Abstellplatz der Sammelkiste (m_tote, Boden links vorn)
 #   p_packlow    niedriger Packplatz ≈ 2,0 × 1,25 m: Rollentisch 0,30 m (m_case), Stehtisch mit Abroller, Etikettendrucker, Waage, Stretchfolie
 #   p_tote       Sammelkiste 1,20 × 0,58 × 0,38 m, oben offen, hohl (m_inside, m_grip_l, m_grip_r, m_pour)
+#   p_returns    Leergut-Rückgabe: Gitterbox 1,0 × 0,75 × 0,85 m mit Schild „EMPTIES RETURN“ (m_in Einwurf, m_pile Stapelplatz innen)
 # Vorgaben: crate/ASSETS.md (Look, Achsen, props.glb, Physik). Bedienseite −y, Ursprung Mitte unten, col-Quader als Kinder (Prop col = 1).
 #   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python crate/blender/b_bench.py [-- --nopreview]
 # Der Teil bis „@@ENDE_HILFEN“ wird von b_decor.py mitbenutzt.
@@ -290,7 +291,12 @@ HANG_X = (-.75, .75)         # Spalten der Waffenhalter (Waffe bis 1,1 m: x ±0,
 HANG_Z = (1.24, 1.66, 2.08)  # Reihen (Mitte der Waffe; Hüllhöhe ±0,2 m)
 HANG_Y = .385                # Mitte der hängenden Waffe (Lochwand-Vorderseite y = 0,44)
 PB_Y = .44                   # Vorderseite Lochwand
-TOTE_AT = (-.875, -.33, 0.0)   # Abstellplatz der Sammelkiste (linkes Fach unter der Platte, steht 0,1 m vor)
+TOTE_AT = (-.875, -.33, 0.0)
+TRAY_AT = (-1.06, -.12)        # offenes Tablett auf der Platte (Mitte; Tablett lang 0,86 × 0,42)
+MOD_AT = (.62, .2)             # Mod-Schale (3 × 2 Mulden) rechts hinter dem Schraubstock
+BAY_Z = (.055, .225, .395, .565)  # Oberkante der 4 Tablett-Fächer (rechter Unterbau)
+BAY_X = 1.015; BAY_H = .15
+EMPTY_AT = (.14, -.02)         # Leergut-Stapel (quer, Mitte Unterbau)   # Abstellplatz der Sammelkiste (linkes Fach unter der Platte, steht 0,1 m vor)
 
 def build_workbench():
     r = root('p_workbench', kind='bench', w=3.2, d=1.0, top=T)
@@ -331,20 +337,25 @@ def build_workbench():
     for x in LX: k(B(.04, .8, .09, x, 0, T - .165), 'bench_frame', bev=(.005, 1))
     k(B(3.0, .04, .05, 0, .43, .12), 'bench_frame', bev=(.004, 1))
     for x in (-1.53, 1.53): k(B(.04, .8, .05, x, 0, .12), 'bench_frame', bev=(.004, 1))
-    # ---- Schubladenblock Mitte (6 kleine Schubladen) und rechts (3 große)
-    def drawers(x0, x1, zs, mat, handle):
-        k(BX(x0, x1, -.4, .4, .06, T - .175), mat, bev=(.01, 2))
-        k(BX(x0 - .005, x1 + .005, -.405, .405, .03, .065), 'bench_frame', bev=(.004, 1))
-        for z0, z1 in zs:
-            k(BX(x0 + .012, x1 - .012, -.415, -.4, z0, z1), mat, bev=(.004, 1))
-            zc = z1 - .045; xc = (x0 + x1) / 2; hw = min(.22, (x1 - x0) * .32)
-            k(rod((xc - hw, -.45, zc), (xc + hw, -.45, zc), .008, 6), handle)
-            for x in (xc - hw, xc + hw): k(rod((x, -.415, zc), (x, -.45, zc), .006, 5), handle)
-            k(B(.07, .003, .03, xc, -.416, zc - .05), 'paper')
-    drawers(-.19, .43, [(.08, .2), (.21, .33), (.34, .46), (.47, .56), (.57, .66), (.67, .74)], 'bench_drawer', 'frame_dark')
-    drawers(.52, 1.5, [(.08, .34), (.35, .56), (.57, .74)], 'bench_red', 'chrome')
-    k(CY(.012, .012, (1.42, -.41, .72), 'Y', seg=8), 'chrome')                  # Schloss
-    k(BX(.54, .66, -.418, -.416, .3, .32), 'bench_burn')                           # Kratzer am Block
+    # ---- Unterbau (Leon 02.12.2026): Mitte Leergut-Fach (leere Tabletts quer gestapelt), rechts 4 Tablett-Fächer übereinander
+    # Leergut-Fach x −0,19…0,47: Boden-Gitter, Seitenwand rechts, Schild „EMPTIES“ an der Zarge
+    k(BX(-.19, .47, -.42, .42, .02, .035), 'bench_steel', bev=(.003, 1))
+    for x in frange(-.15, .43, .058): k(BX(x - .006, x + .006, -.41, .41, .035, .043), 'frame_dark')
+    k(BX(.47, .52, -.43, .43, .02, T - .175), 'bench_frame', bev=(.005, 1))                        # Trennwand Leergut | Fächer
+    k(B(.26, .006, .05, .14, -.452, T - .145), 'hazard_y', bev=(.002, 1))
+    k(move(text_bm('EMPTIES', height=.03, font='din'), (.14, -.4555, T - .133)), 'frame_dark')
+    # Tablett-Fächer x 0,52…1,53: 4 Böden (Winkelprofil + Blech), Rückwand, vorn Nummernschild und orange Anschlagleiste
+    k(BX(.52, 1.53, .4, .43, .02, T - .175), 'bench_steel', bev=(.003, 1))                         # Rückwand
+    for i, zb in enumerate(BAY_Z):
+        k(BX(.53, 1.5, -.42, .4, zb - .014, zb), 'bench_steel', bev=(.003, 1))
+        k(BX(.53, 1.5, -.435, -.42, zb - .03, zb + .012), 'bench_orange', bev=(.003, 1))           # Anschlagleiste
+        for x in (.58, 1.45): k(CY(.006, .004, (x, -.437, zb - .01), 'Y', seg=8), 'frame_dark')
+        k(B(.07, .004, .032, .66, -.438, zb - .024), 'paper', bev=(.001, 1))
+        k(move(text_bm(str(i + 1), height=.022, font='din'), (.66, -.4405, zb - .008)), 'frame_dark')
+        k(B(.06, .003, .004, 1.36, -.437, zb - .004), 'bench_lcd')                                 # Status-LED-Leiste
+        mark(f'm_bay_{i}', (BAY_X, -.01, zb), r, w=.95, d=.8, h=round(BAY_H, 3))
+    k(B(.36, .006, .05, 1.02, -.452, T - .145), 'hazard_y', bev=(.002, 1))
+    k(move(text_bm('PARTS TRAYS', height=.03, font='din'), (1.02, -.4555, T - .133)), 'frame_dark')
     # ---- Lochwand mit Rahmen, Ablage oben, Lampen-Ausleger
     Z0, Z1 = T + .035, 2.36
     for x in (-1.575, 1.575):
@@ -419,13 +430,17 @@ def build_workbench():
     k(B(.1, .02, .012, 1.43, PB_Y - .02, 1.88), 'frame_dark'); peg(1.43, 1.9)
     k(B(.06, .06, .12, 1.43, PB_Y - .04, 2.0), 'gun_orange', bev=(.01, 2)); k(B(.055, .09, .05, 1.43, PB_Y - .06, 2.12), 'gun_orange', bev=(.01, 2))
     k(B(.065, .05, .04, 1.43, PB_Y - .04, 1.96), 'frame_dark', bev=(.006, 1))
-    # ---- auf der Platte: Ablageschale links, Arbeitsmatte, Schraubstock, Lötstation, Becher, Steckdosenleiste, Kleinteile
-    k(B(.62, .46, .006, -1.175, -.17, T), 'bench_orange', bev=(.002, 1))
-    for (sx, sy, x, y) in ((.62, .012, -1.175, -.394), (.62, .012, -1.175, .054), (.012, .46, -1.48, -.17), (.012, .46, -.87, -.17)):
-        k(B(sx, sy, .045, x, y, T), 'bench_orange', bev=(.004, 1))
-    k(B(1.4, .42, .005, 0, -.24, T), 'bench_mat', bev=(.002, 1))
-    k(dots_z([(x, -.24) for x in frange(-.6, .6, .1)], T + .0055, .001, .19), 'paint_w')
-    k(dots_z([(0, y) for y in (-.42, -.06)], T + .0055, .65, .001), 'paint_w')
+    # ---- auf der Platte (Leon 02.12.2026: aufgeräumt): Tablett-Feld links, Matte + Schraubstock Mitte, Mod-Schale, Ablage rechts
+    tx, ty = TRAY_AT
+    for (sx, sy, x, y) in ((.94, .012, tx, ty - .25), (.94, .012, tx, ty + .25), (.012, .5, tx - .47, ty), (.012, .5, tx + .47, ty)):   # aufgemalter Rahmen
+        k(B(sx, sy, .0012, x, y, T), 'hazard_y')
+    for i in range(7): k(B(.05, .012, .0013, tx - .3 + i * .1, ty - .275, T), 'frame_dark' if i % 2 else 'hazard_y')
+    k(move(text_bm('PARTS TRAY', height=.032, font='din'), (tx + .3, ty - .31, T + .0008)), 'paint_w')
+    for sx in (-1, 1):                                                                               # Anschlagwinkel hinten
+        k(BX(tx + sx * .43 - .025, tx + sx * .43 + .025, ty + .232, ty + .27, T, T + .03), 'bench_steel', bev=(.004, 1))
+    k(B(1.0, .42, .005, 0, -.24, T), 'bench_mat', bev=(.002, 1))
+    k(dots_z([(x, -.24) for x in frange(-.4, .4, .1)], T + .0055, .001, .19), 'paint_w')
+    k(dots_z([(0, y) for y in (-.42, -.06)], T + .0055, .45, .001), 'paint_w')
     vy = .12                                                                         # Schraubstock
     k(B(.18, .2, .025, 0, vy, T), 'bench_vise', bev=(.006, 1)); k(CY(.085, .025, (0, vy, T + .0375)), 'bench_vise', bev=(.005, 1))
     k(B(.12, .26, .07, 0, vy - .01, T + .05), 'bench_vise', bev=(.012, 2))
@@ -436,42 +451,31 @@ def build_workbench():
     k(CY(.014, .16, (0, vy - .14, T + .135), 'Y', seg=8), 'gun_steel'); k(CY(.006, .22, (0, vy - .2, T + .135), 'X', seg=6), 'gun_steel')
     for x in (-.11, .11): k(CY(.013, .02, (x, vy - .2, T + .135), 'X', seg=8), 'gun_steel')
     for x in (-.07, .07): k(CY(.012, .012, (x, vy, T + .006), seg=8), 'gun_steel')
-    # Lötstation mit Kolbenhalter, Schwamm, Kolben
-    sx_, sy_ = -.55, .3
-    k(B(.17, .13, .085, sx_, sy_, T), 'frame_dark', bev=(.01, 2)); k(B(.08, .004, .03, sx_ - .02, sy_ - .066, T + .04), 'bench_lcd')
-    k(CY(.018, .02, (sx_ + .05, sy_ - .07, T + .045), 'Y', seg=12), 'sign_red'); k(CY(.006, .004, (sx_ + .05, sy_ - .081, T + .045), 'Y', seg=8), 'paint_w')
-    hx_, hy_ = sx_ + .18, sy_ - .02
-    k(B(.09, .09, .02, hx_, hy_, T), 'frame_dark', bev=(.005, 1)); k(B(.07, .05, .012, hx_, hy_ - .015, T + .02), 'bench_sponge', bev=(.004, 1))
-    k(tube([Vector((hx_ + .02, hy_ + .02, T + .02 + .035 * i)) + Vector((.018 * math.cos(i * 1.6), .018 * math.sin(i * 1.6), 0)) for i in range(7)], .003, 5), 'gun_steel')
-    k(rod((hx_ + .02, hy_ + .02, T + .16), (hx_ + .02, hy_ - .1, T + .07), .011, 8), 'bench_green')
-    k(rod((hx_ + .02, hy_ - .1, T + .07), (hx_ + .02, hy_ - .14, T + .05), .003, 6), 'gun_steel')
-    k(tube([(hx_ + .02, hy_ + .06, T + .19), (hx_ - .05, hy_ + .1, T + .15), (sx_ + .07, sy_ + .02, T + .05)], .004), 'rubber')
-    # Kaffeebecher mit Kaffee, Henkel, Ringfleck
-    mx_, my_ = .55, .3
-    k(cyl(.042, .1, at=(mx_, my_, T), seg=14), 'bench_mug', bev=(.004, 1)); k(CY(.036, .002, (mx_, my_, T + .09), seg=14), 'bench_coffee')
-    k(torus(.028, .007, at=(mx_ + .05, my_, T + .055), seg=10, seg2=5, axis='Y'), 'bench_mug')
-    k(disc(.045, T + .0006, 12, mx_ - .1, my_ - .05, 1, .05, seed=3), 'bench_burn')
-    # Steckdosenleiste + Kabel, Teile-Kästchen, Schrauben, Magazin-Spannlader, Lappen, Ölflasche
-    k(B(.4, .045, .045, .2, .405, T), 'paint_w', bev=(.006, 1))
-    k(dots_y([(.04 + i * .075, T + .022) for i in range(5)], .3815, .011), 'frame_dark'); k(B(.02, .003, .015, .38, .381, T + .02), 'sign_red')
-    k(tube([(.42, .41, T + .02), (.5, .44, T + .01), (1.54, .46, T + .01), (1.6, .47, T - .05)], .005), 'rubber')
-    for i in range(3):
-        bx_ = 1.0 + i * .14
-        bm = B(.12, .16, .06, bx_, .32, T); recess(bm, (0, 0, 1), .007, .045); k(bm, 'bench_bin', bev=(.004, 1))
-    k(dots_z([(1.0 + rnd.uniform(-.04, .04), .32 + rnd.uniform(-.06, .06)) for _ in range(6)], T + .02, .006, .002), 'brass')
-    k(jitter(B(.18, .12, .02, -.25, .33, T), .006, seed=4), 'paper', bev=(.008, 1))
-    k(CY(.025, .12, (-.82, .34, T + .06), seg=10), 'gun_metal', bev=(.004, 1)); k(CY(.008, .04, (-.82, .34, T + .14), seg=8, r2=.004), 'bench_orange')
+    # Mod-Schale: orange Spritzguss, 3 × 2 Mulden (m_mod_0..5), Schild „MODS“
+    mx, my = MOD_AT; cw = .13
+    k(B(3 * cw + .03, 2 * cw + .03, .012, mx, my, T), 'bench_orange', bev=(.004, 2))
+    for i in range(6):
+        c, rw = i % 3, i // 3; x = mx + (c - 1) * cw; y = my + (.5 - rw) * cw
+        bm = B(cw - .008, cw - .008, .045, x, y, T + .01); recess(bm, (0, 0, 1), .007, .036); k(bm, 'bench_orange', bev=(.004, 1))
+        k(B(cw - .024, cw - .024, .002, x, y, T + .02), 'mod_foam' if 'mod_foam' in PAL else 'frame_dark')
+        mark(f'm_mod_{i}', (x, y, T + .022), r)
+    k(B(.1, .004, .03, mx, my - cw - .0035, T + .032), 'paper', bev=(.001, 1))
+    k(move(text_bm('MODS', height=.02, font='din'), (mx, my - cw - .0058, T + .047)), 'frame_dark')
+    # Ablage rechts: Stahlplatte bleibt (fertige Waffen/abgenommene Mods), Lappen + Ölflasche als einzige Kleinteile
+    k(CY(.025, .12, (1.45, .36, T + .06), seg=10), 'gun_metal', bev=(.004, 1)); k(CY(.008, .04, (1.45, .36, T + .14), seg=8, r2=.004), 'bench_orange')
     for i in range(4): k(CY(.004, .012, (.25 + i * .05, -.02 - (i % 2) * .03, T + .006), seg=6), 'gun_steel')
-    k(tube([(-1.575, .43, 1.25), (-1.56, .3, T + .01), (-1.2, .2, T + .052), (-.7, .25, T + .006), (-.62, .3, T + .03)], .004), 'rubber')   # Kabel Lötstation
-    k(tube([(-1.58, .47, T - .02), (-1.56, .46, .5), (-1.5, .42, .03)], .006), 'rubber')
-    mark('m_tray', (-1.175, -.17, T + .006), r); mark('m_vise', (0, -.24, T + .005), r); mark('m_out', (1.185, -.17, T + .008), r)
+    mark('m_tray', (TRAY_AT[0], TRAY_AT[1], T + .0015), r, w=.92, d=.48); mark('m_vise', (0, -.24, T + .005), r); mark('m_out', (1.185, -.17, T + .008), r); mark('m_empty', (EMPTY_AT[0], EMPTY_AT[1], .043), r, rz=PI / 2, h=round(T - .2 - .043, 3))
     mark('m_tote', TOTE_AT, r, w=1.2, d=.58)
     body = k.done('p_workbench.body', r)
     # ---- Physik
     colx(r, -1.6, 1.6, -.5, .5, T - .09, T + .003)                          # Platte
     colx(r, -1.57, -1.49, -.47, .47, 0, T - .09)                            # linke Beine (Fach für die Sammelkiste bleibt frei)
     colx(r, -.26, -.18, -.47, .47, 0, T - .09)                              # mittlere Beine
-    colx(r, -.19, 1.57, -.46, .47, 0, T - .09)                              # Unterbau rechts (Schubladenblöcke)
+    colx(r, -.19, .47, -.42, .42, 0, .043)                                  # Leergut-Fach (Boden)
+    colx(r, .47, .52, -.43, .43, 0, T - .09)                                # Trennwand
+    colx(r, 1.49, 1.57, -.47, .47, 0, T - .09)                              # rechte Beine
+    colx(r, .52, 1.53, .4, .45, 0, T - .09)                                 # Rückwand Fächer
+    for zb in BAY_Z: colx(r, .53, 1.5, -.42, .4, zb - .014, zb)             # Fachböden (Tabletts liegen fest darauf)
     colx(r, -1.5, -.26, .41, .45, .1, .17)                                  # hintere Fußstrebe
     colx(r, -1.6, 1.6, .44, .5, T, Z1 + .08)                                # Lochwand
     colx(r, -1.6, 1.6, .28, .5, Z1 + .06, Z1 + .26)                         # Ablage oben
@@ -617,17 +621,156 @@ def build_tote():
     colx(r, TW1 / 2 - .025, TW1 / 2 + .01, -TD1 / 2, TD1 / 2, 0, TH)                      # Wand rechts
     return r
 
+# ================================================================ p_returns – Leergut-Rückgabe (Gitterbox)
+# Verzinkte Gitterbox 1,0 × 0,75 × 0,85 m auf Kufen mit gepressten Füßen, gelbe Winkel-Eckpfosten mit Stapelkegeln, Drahtgitter-Wände,
+# Wellblechboden, vordere Klappe (halbe Höhe) 150° nach vorn heruntergeklappt und an zwei Ketten gehalten, Schild „EMPTIES RETURN“ über der
+# Rückwand mit Pfand-Hinweis. Marken: m_in (Einwurf oben, w/d), m_pile (Boden innen, w/d/h: dort stapelt das Spiel die leeren Tabletts).
+PAL.update({
+    'bench_galv':  ('#8d949a', .42, .8),    # verzinkter Stahl
+    'bench_wire':  ('#a3a9ae', .38, .85),   # Drahtgitter
+    'bench_ylw':   ('#e3ad17', .55, .15),   # gelbe Eckpfosten
+    'bench_rust':  ('#7b3f1c', .95, 0),     # Rost, Rostfahnen
+})
+RW, RD, RH = 1.0, .75, .85      # außen Breite × Tiefe × Höhe (ohne Schild)
+RZF = .165                       # Oberkante Wellblechboden
+RFH = .485                       # Scharnierlinie der Frontklappe (halbe Höhe)
+RFL = RH - RFH                   # Klappenlänge
+RFA = math.radians(150)          # Klappe 150° nach vorn heruntergeklappt (halb offen, Ketten halten sie)
+RSIGN = 1.21                     # Oberkante Schild
+
+def build_returns():
+    r = root('p_returns', kind='returns', w=RW, d=RD, h=RH); k = Kit('ret'); rnd = random.Random(21)
+    X0, X1, Y0, Y1 = -RW / 2, RW / 2, -RD / 2, RD / 2
+    WS, wt = .05, .0032                                                            # Maschenweite, halbe Drahtstärke
+    # ---- Kufen (Flachstahl längs) mit je drei gepressten Füßen, Nieten
+    for y in (Y0 + .05, Y1 - .05):
+        sy = -1 if y < 0 else 1
+        k(BX(X0 + .01, X1 - .01, y - .035, y + .035, 0, .014), 'bench_galv', bev=(.003, 1))
+        for x in (X0 + .07, 0, X1 - .07):
+            bm = BX(x - .055, x + .055, y - .045, y + .045, .014, .128); recess(bm, (0, sy, 0), .014, .007); k(bm, 'bench_galv', bev=(.005, 1))
+            for dx in (-.03, .03): k(CY(.006, .004, (x + dx, y + sy * .0465, .1), 'Y', seg=6), 'frame_dark')
+        if y < 0: k(dots_y([(rnd.uniform(-.4, .4), .007) for _ in range(5)], y - .0355, .02, .004), 'bench_rust')
+    # ---- Bodenrahmen (Rechteckrohr) und Wellblechboden
+    k(BX(X0, X1, Y0, Y0 + .04, .125, .17), 'bench_galv', bev=(.004, 1)); k(BX(X0, X1, Y1 - .04, Y1, .125, .17), 'bench_galv', bev=(.004, 1))
+    k(BX(X0, X0 + .04, Y0 + .04, Y1 - .04, .125, .17), 'bench_galv', bev=(.004, 1)); k(BX(X1 - .04, X1, Y0 + .04, Y1 - .04, .125, .17), 'bench_galv', bev=(.004, 1))
+    k(BX(X0 + .035, X1 - .035, Y0 + .035, Y1 - .035, .145, .155), 'bench_galv')
+    for x in frange(-.42, .42, .06): k(BX(x - .012, x + .012, Y0 + .04, Y1 - .04, .155, RZF), 'bench_galv')
+    # Gebrauchsspuren am Boden: Rostflecken, Etiketten-Fetzen, Klebebandrest
+    for i, (x, y, rr_) in enumerate(((-.3, .15, .05), (.22, -.2, .035), (.35, .22, .045), (-.12, -.25, .03), (.05, .05, .025))):
+        k(disc(rr_, RZF + .0006, 9, x, y, .8, .35, seed=40 + i), 'bench_rust')
+    k(dots_z([(.28, .02), (-.36, -.12)], RZF + .0008, .035, .022, [.4, -.7]), 'paper')
+    k(dots_z([(-.05, .26)], RZF + .0009, .06, .009, [.2]), 'cash_band')
+    # ---- Eckpfosten: gelbe Winkelprofile, Stapelkegel oben, abgeplatzte Farbe und Rostfahnen
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            cx, cy = sx * RW / 2, sy * RD / 2
+            k(BX(cx - sx * .065, cx, cy - sy * .008, cy, .125, RH), 'bench_ylw', bev=(.003, 1))
+            k(BX(cx - sx * .008, cx, cy - sy * .065, cy, .125, RH), 'bench_ylw', bev=(.003, 1))
+            k(BX(cx - sx * .07, cx, cy - sy * .07, cy, RH - .01, RH), 'bench_galv', bev=(.003, 1))                        # Kopfplatte
+            k(CY(.021, .045, (cx - sx * .034, cy - sy * .034, RH + .0225), seg=10, r2=.011), 'bench_galv', bev=(.003, 1))  # Stapelkegel
+            if sy < 0:   # Vorderseite: Niete, abgeplatzte Farbe, Rostfahne unter dem Niet
+                for z in (.2, .5, .78): k(CY(.006, .004, (cx - sx * .035, cy - .0005, z), 'Y', seg=6), 'gun_steel')
+                k(dots_y([(cx - sx * .035 + rnd.uniform(-.018, .018), rnd.uniform(.25, .8)) for _ in range(4)], cy - .0006, .006, .009), 'bench_galv')
+                k(dots_y([(cx - sx * .03, .17)], cy - .0007, .004, .03), 'bench_rust')
+    # ---- obere Rahmenrohre (hinten, links, rechts), Mittelriegel vorn mit Scharnieren
+    k(BX(X0 + .05, X1 - .05, Y1 - .03, Y1, RH - .03, RH), 'bench_galv', bev=(.004, 1))
+    k(BX(X0, X0 + .03, Y0 + .05, Y1 - .05, RH - .03, RH), 'bench_galv', bev=(.004, 1)); k(BX(X1 - .03, X1, Y0 + .05, Y1 - .05, RH - .03, RH), 'bench_galv', bev=(.004, 1))
+    k(BX(X0 + .05, X1 - .05, Y0, Y0 + .03, RFH - .035, RFH - .01), 'bench_galv', bev=(.004, 1))
+    for x in (-.33, 0, .33):
+        k(CY(.011, .07, (x, Y0 - .004, RFH - .005), 'X', seg=10), 'bench_galv', bev=(.002, 1))
+        k(B(.05, .012, .03, x, Y0 - .002, RFH - .04), 'bench_galv', bev=(.002, 1))
+    # ---- Drahtgitter (senkrechte Drähte außen, waagerechte innen), Versteifungen
+    def grid_y(x0, x1, z0, z1, y, inn):                                            # Wand in der x-z-Ebene bei y; inn = Richtung nach innen
+        for x in frange(x0, x1, WS): k(BX(x - wt, x + wt, y - wt, y + wt, z0, z1), 'bench_wire')
+        for z in frange(z0 + .03, z1 - .015, WS): k(BX(x0 - .01, x1 + .01, y + inn * .0062 - wt, y + inn * .0062 + wt, z - wt, z + wt), 'bench_wire')
+    def grid_x(y0, y1, z0, z1, x, inn):                                            # Wand in der y-z-Ebene bei x
+        for y in frange(y0, y1, WS): k(BX(x - wt, x + wt, y - wt, y + wt, z0, z1), 'bench_wire')
+        for z in frange(z0 + .03, z1 - .015, WS): k(BX(x + inn * .0062 - wt, x + inn * .0062 + wt, y0 - .01, y1 + .01, z - wt, z + wt), 'bench_wire')
+    grid_y(X0 + .05, X1 - .05, .17, RH - .03, Y1 - .015, -1)                        # hinten
+    grid_x(Y0 + .05, Y1 - .05, .17, RH - .03, X0 + .015, 1)                         # links
+    grid_x(Y0 + .05, Y1 - .05, .17, RH - .03, X1 - .015, -1)                        # rechts
+    grid_y(X0 + .05, X1 - .05, .17, RFH - .035, Y0 + .015, 1)                       # vorn unten (fest)
+    for x in (-.2, .2): k(BX(x - .016, x + .016, Y1 - .006, Y1 + .002, .17, RH - .03), 'bench_galv', bev=(.002, 1))
+    for sx in (-1, 1): k(BX(sx * (RW / 2 - .006), sx * (RW / 2 + .002), -.016, .016, .17, RH - .03), 'bench_galv', bev=(.002, 1))
+    # Delle im rechten Seitengitter (verbogene Drähte) + Rost an Kreuzungen
+    k(rod((X1 - .012, -.1, .4), (X1 - .03, -.06, .46), .0035, 5), 'bench_wire'); k(rod((X1 - .03, -.06, .46), (X1 - .012, -.02, .52), .0035, 5), 'bench_wire')
+    k(dots_y([(rnd.uniform(-.4, .4), rnd.uniform(.2, .8)) for _ in range(10)], Y1 - .0185, .005, .005), 'bench_rust')
+    # ---- Frontklappe: eigener Rahmen + Gitter, um RFA nach vorn heruntergeklappt (Scharnier bei RFH)
+    hinge = Vector((0, Y0 - .004, RFH - .005))
+    def fl(bm): R(bm, RFA, 'X'); return move(bm, hinge)
+    FW = RW / 2 - .07
+    k(fl(CY(.012, 2 * FW, (0, 0, 0), 'X', seg=10)), 'bench_galv', bev=(.002, 1))
+    for xs in (-FW, FW): k(fl(BX(xs - .015, xs + .015, -.015, .015, 0, RFL)), 'bench_galv', bev=(.004, 1))
+    k(fl(BX(-FW, FW, -.015, .015, RFL - .03, RFL)), 'bench_galv', bev=(.004, 1))
+    for x in frange(-FW + .04, FW - .04, WS): k(fl(BX(x - wt, x + wt, -wt, wt, .01, RFL - .02)), 'bench_wire')
+    for z in frange(.045, RFL - .04, WS): k(fl(BX(-FW, FW, .0062 - wt, .0062 + wt, z - wt, z + wt)), 'bench_wire')
+    # Innenseite der Klappe (zeigt jetzt schräg nach vorn oben): gelbes Schild, Text oben = zum Scharnier
+    k(fl(BX(-.25, .25, .0095, .0135, .06, .3)), 'sign_y', bev=(.002, 1))
+    for (a, b, c, d) in ((-.25, .25, .06, .072), (-.25, .25, .288, .3), (-.25, -.238, .06, .3), (.238, .25, .06, .3)):
+        k(fl(BX(a, b, .0135, .0147, c, d)), 'hazard_k')
+    def flap_text(s, h, z, font='din', mat='hazard_k'):
+        bm = text_bm(s, height=h, width=.44, font=font, res=1); R(bm, PI, 'X'); k(fl(move(bm, (0, .0152, z))), mat)
+    flap_text('EMPTY TRAYS ONLY', .042, .125, 'impact'); flap_text('LEERE TABLETTS · NO WEAPONS', .026, .19)
+    flap_text('PICK-UP WITH NEXT DELIVERY', .024, .245)
+    for x in (-.22, .22):
+        for z in (.085, .275): k(fl(CY(.006, .004, (x, .0155, z), 'Y', seg=6)), 'gun_steel')
+    # Ketten: vom Eckpfosten oben zur Klappenspitze (halten sie bei 150°)
+    tip = lambda xs: Vector((xs, Y0 - .004 - math.sin(RFA) * (RFL - .015), RFH - .005 + math.cos(RFA) * (RFL - .015)))
+    for sx in (-1, 1):
+        a = Vector((sx * (RW / 2 - .035), Y0 - .002, .66)); b = tip(sx * (FW - .002)); n = 9
+        for i in range(n + 1):
+            p = a.lerp(b, i / n) - Vector((0, .012 * math.sin(math.pi * i / n), 0))
+            k(torus(.0105, .0028, at=tuple(p), seg=6, seg2=3, axis='X' if i % 2 else 'Y'), 'gun_steel')
+        k(B(.02, .012, .03, sx * (RW / 2 - .035), Y0 - .006, .645), 'bench_galv', bev=(.002, 1))   # Ösenblech
+    # ---- Schild über der Rückwand: „EMPTIES RETURN“, „LEERGUT · DEPOSIT“, Pfand-Band
+    for x in (-.38, .38):
+        k(BX(x - .015, x + .015, Y1 - .03, Y1 - .012, RH - .06, RSIGN - .02), 'bench_galv', bev=(.003, 1))
+        k(B(.036, .004, .012, x, Y1 - .033, RH - .02), 'rubber')                                       # Kabelbinder
+    yF = Y1 - .05
+    k(BX(-.47, .47, yF, yF + .016, .9, RSIGN), 'sign_y', bev=(.004, 1))
+    for (a, b, c, d) in ((-.455, .455, RSIGN - .018, RSIGN - .008), (-.455, -.445, .985, RSIGN - .008), (.445, .455, .985, RSIGN - .008)):
+        k(BX(a, b, yF - .0012, yF, c, d), 'hazard_k')
+    k(move(text_bm('EMPTIES RETURN', height=.078, width=.8, font='impact'), (0, yF - .002, 1.122)), 'hazard_k')
+    k(move(text_bm('LEERGUT  ·  DEPOSIT', height=.042, width=.6, font='din'), (0, yF - .002, 1.035)), 'hazard_k')
+    for x in (-.37, .37): k(plate([(-.028, .02), (.028, .02), (0, -.026)], (x, yF - .0015, 1.035), (1, 0, 0), (0, 0, 1), (0, -1, 0), 0), 'hazard_k')
+    k(BX(-.47, .47, yF - .0022, yF, .9, .985), 'hazard_k')
+    k(move(text_bm('$15 / TRAY   ·   $25 / LONG TRAY', height=.034, width=.84, font='din'), (0, yF - .0035, .943)), 'sign_y')
+    for x in (-.44, .44):
+        for z in (.925, RSIGN - .03): k(CY(.0065, .004, (x, yF - .002, z), 'Y', seg=6), 'gun_steel')
+    k(dots_y([(.3, 1.17), (-.2, 1.0), (.41, .99)], yF - .0024, .012, .004), 'paint_w')                   # Kratzer
+    # ---- Seite rechts (zum Schaltpult): Typenschild + Lieferschein in Klarsichthülle
+    k(B(.003, .1, .034, X1 + .0005, -.2, .131), 'chrome', bev=(.001, 1))                             # Typenschild am Bodenrahmen
+    bm = text_bm('C&C  GB-07', height=.012, font='din'); R(bm, PI / 2, 'Z'); k(move(bm, (X1 + .0025, -.2, .155)), 'frame_dark')
+    for dz in (.137, .142): k(BX(X1 + .002, X1 + .0024, -.235, -.165, dz, dz + .0015), 'frame_dark')
+    for dy in (-.245, -.155): k(CY(.004, .003, (X1 + .002, -.2 + dy + .2, .148), 'X', seg=6), 'gun_steel')
+    k(B(.003, .17, .13, X1 + .001, .13, .36), 'paper'); k(B(.002, .18, .14, X1 + .003, .13, .355), 'bench_film')
+    for i in range(5): k(BX(X1 + .0026, X1 + .0029, .07, .2 - (i % 2) * .04, .46 - i * .02, .4615 - i * .02), 'frame_dark')
+    for z in (.37, .48): k(B(.008, .012, .012, X1 + .004, .045, z), 'rubber')                         # Kabelbinder der Hülle
+    # ---- Marken
+    mark('m_in', (0, 0, RH), r, w=round(RW - .08, 3), d=round(RD - .08, 3))
+    mark('m_pile', (0, .02, RZF), r, w=round(RW - .1, 3), d=round(RD - .1, 3), h=round(RH - RZF, 3))
+    k.done('p_returns.body', r)
+    # ---- Physik: Boden, drei Wände, vordere Brüstung, Klappe (schräg), Schild
+    colx(r, X0, X1, Y0, Y1, 0, RZF)
+    colx(r, X0 + .03, X1 - .03, Y1 - .03, Y1, RZF, RH)
+    colx(r, X0, X0 + .03, Y0, Y1, RZF, RH)
+    colx(r, X1 - .03, X1, Y0, Y1, RZF, RH)
+    colx(r, X0 + .03, X1 - .03, Y0, Y0 + .03, RZF, RFH)
+    col(r, 2 * FW + .03, .03, RFL, hinge + Vector((0, -math.sin(RFA) * RFL / 2, math.cos(RFA) * RFL / 2)), rx=RFA)
+    colx(r, -.47, .47, yF, Y1 - .01, RH, RSIGN)
+    return r
+
 # ================================================================ Bau, Prüfung, Export, Vorschau
 if True:
     if True:
         clear_scene()
         for m in list(bpy.data.materials): bpy.data.materials.remove(m)
-        roots = [build_workbench(), build_packlow(), build_tote()]
+        roots = [build_workbench(), build_packlow(), build_tote(), build_returns()]
         bpy.context.view_layer.update()
         REQ = {'p_workbench': ['m_tray', 'm_vise', 'm_out', 'm_tote', 'light_bench'] + [f'm_hang_{i}' for i in range(6)],
-               'p_packlow': ['m_case'], 'p_tote': ['m_inside', 'm_grip_l', 'm_grip_r', 'm_pour']}
-        BUDGET = {'p_workbench': 14000, 'p_packlow': 8000, 'p_tote': 3000}
-        MINCOL = {'p_workbench': 6, 'p_packlow': 3, 'p_tote': 5}
+               'p_packlow': ['m_case'], 'p_tote': ['m_inside', 'm_grip_l', 'm_grip_r', 'm_pour'], 'p_returns': ['m_in', 'm_pile']}
+        BUDGET = {'p_workbench': 14500, 'p_packlow': 8000, 'p_tote': 3000, 'p_returns': 9000}
+        MINCOL = {'p_workbench': 6, 'p_packlow': 3, 'p_tote': 5, 'p_returns': 7}
         bad = check_cols(roots)
         for r in roots:
             names = {o.name for o in _desc(r)}
@@ -648,6 +791,9 @@ if True:
         tx, ty, _ = TOTE_AT
         if tx - TW1 / 2 < -1.501 or tx + TW1 / 2 > -.249 or TH > T - .17: bad.append('m_tote: Sammelkiste passt nicht ins Fach')
         if ty - TD1 / 2 < -.62: bad.append('m_tote: steht zu weit im Laufweg')
+        # Leergut-Box: langes Tablett (0,86 × 0,42) passt zwischen die Seitenwände, Klappe ragt höchstens 0,2 m nach vorn
+        if RW - .06 < .88 or RD - .06 < .44: bad.append('p_returns: Innenraum zu klein für ein langes Tablett')
+        if math.sin(RFA) * RFL > .2: bad.append('p_returns: Klappe ragt zu weit in den Laufweg')
         # Packplatz: über der Kiste (1,30 × 0,80, Deckel braucht 1,7 m) nichts
         mc = bpy.data.objects['m_case'].location
         body = bpy.data.objects['p_packlow.body']
@@ -684,7 +830,7 @@ if True:
                 if center == 'bottom': cen.z = min(p.z for p in pts)
                 o.location = Vector(at) - cen
                 for d in descg(o): d.hide_render = bool(d.get('col'))
-            wb, pl, tt = roots
+            wb, pl, tt, rt = roots
             for r_ in roots:
                 for o in _desc(r_): o.hide_render = True
             # 1) Werkbank mit 6 hängenden Gewehren
@@ -716,4 +862,13 @@ if True:
             case.hide_render = True
             for o in descg(case): o.hide_render = True
             preview('bench-packlow-2', (1.9, -1.9, 1.7), (.3, 0, .6), lens=32, res=(1280, 800))
+            # 4) Leergut-Rückgabe mit drei leeren Tabletts im Stapel
+            for o in _desc(pl): o.hide_render = True
+            for o in _desc(rt): o.hide_render = bool(o.get('col'))
+            mp = bpy.data.objects['m_pile'].matrix_world.translation
+            for i, nm in enumerate(('kit_tray_long', 'kit_tray', 'kit_tray')):
+                try: show(wroot(nm, mods), mp + Vector((0, 0, i * .104)), rot=(0, 0, (-.05, .04, -.02)[i]), center='bottom')
+                except StopIteration: pass
+            preview('bench-returns', (-1.3, -1.9, 1.55), (0, 0, .55), lens=35, res=(1100, 800))
+            preview('bench-returns-2', (1.6, -1.1, 1.1), (0, 0, .5), lens=35, res=(1100, 800))
         print('DONE', 'CHECK OK' if not bad else 'CHECK FEHLER')

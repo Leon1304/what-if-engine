@@ -296,13 +296,14 @@ export class Automation {
     const S = this.app.stations, B = this.belt; dt *= this.speed;
     if (S.chuteQueue.length && !S.dropping) { S.dropping = true; this.app.fx?.smoke(this.app.world.markWorld(S.chute, 'm_drop').p, .5); }
     B.feedT -= dt;
-    if (S.chuteQueue.length && B.feedT <= 0) {
+    if (S.chuteQueue.length && B.feedT <= 0 && !(S.flap < .9)) {   // Klappe erst ganz auf (stations._updateChute), dann Ware
       const d = S.chuteQueue[0], len = A.kind(d.key, d.mods || []).size.x;
       if (this._beltStartFree(len)) {
-        S.chuteQueue.shift();
+        S.chuteQueue.shift(); S.lingerT = .6;
         const it = this.app.items.create(d.key, d.mods || []), drop = this.app.world.markWorld(S.chute, 'm_drop');
-        const q0 = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.random() * 6, Math.random() * 6, Math.random() * 6));
-        const p0 = drop.p.clone().add(new THREE.Vector3(0, -.25, 0)), s1 = Math.max(B.dropS, len / 2 + .02), p1 = B.line.at(s1).addScaledVector(UP, hh(it) + .004), q1 = restQuat(it.key, yawOf(B.line.dir(s1)));
+        // Start ganz unter der Mündung, waagrecht und längs zur Öffnung (wie ohne Band, stations.chuteDropPose) → nichts ragt durch Klappe oder Schachtwand
+        const P0 = S.chuteDropPose?.(it, undefined, .25), q0 = P0 ? P0.q : restQuat(it.key, 0);
+        const p0 = P0 ? P0.c : drop.p.clone().add(new THREE.Vector3(0, -.25, 0)), s1 = Math.max(B.dropS, len / 2 + .02), p1 = B.line.at(s1).addScaledVector(UP, hh(it) + .004), q1 = restQuat(it.key, yawOf(B.line.dir(s1)));
         this.app.items.show(it, poseFrom(it, p0, q0), q0, 'belt');
         B.falls.push({ it, t: 0, p0, q0, p1, q1, s1 }); B.feedT = .25; this.stats.fed++;
         this.app.audio?.play('rattle', { vol: .35 });
@@ -525,6 +526,13 @@ export class Automation {
     const M = this.asm, W = this.app.world;
     const m = W.markWorld(M.st, 'm_out'); return { p: m.p.clone(), q: M.st.obj.quaternion.clone(), w: .95, d: .42, h: .4 };
   }
+  // Waffen dieser Art, die der Montageautomat schon in Arbeit hat (Warteschlange, im Bau, Bausätze/Teile im Flug) – auch für den Monteur (staff.js)
+  asmPending(wid) {
+    const M = this.asm; if (!M) return 0;
+    const kk = 'k:' + wid, wk = 'w:' + wid;
+    return [...M.queue, M.cur?.it, M.hold].filter(x => x && (x.key === kk || x.key === wk)).length + this.flights.filter(j => j.it?.key === kk).length
+      + partSets(M.queue).filter(x => x.wid === wid).length + (M.cur?.set && M.cur.wid === wid ? 1 : 0) + Math.floor(this.flights.filter(j => j.it?.key?.startsWith('p:' + wid + '.')).length / partsOf(wid).length);
+  }
   // Montageautomat holt Bausätze aus dem Regal (Drohne), wenn offene Aufträge die Waffe brauchen und keine passende Waffe da ist
   _asmPull(dt) {
     const M = this.asm; if (!M || !this.sorter || (M.pullT = (M.pullT || 0) - dt) > 0) return; M.pullT = 2;
@@ -536,8 +544,7 @@ export class Automation {
       const kk = 'k:' + wk.slice(2);
       let have = 0; for (const [k, c] of Object.entries(N.have)) if (k === wk || k.startsWith(wk + '|')) have += c;
       const wid = wk.slice(2);
-      const pend = [...M.queue, M.cur?.it, M.hold].filter(x => x && (x.key === kk || x.key === wk)).length + this.flights.filter(j => j.it?.key === kk).length
-        + partSets(M.queue).filter(x => x.wid === wid).length + (M.cur?.set && M.cur.wid === wid ? 1 : 0) + Math.floor(this.flights.filter(j => j.it?.key?.startsWith('p:' + wid + '.')).length / partsOf(wid).length);
+      const pend = this.asmPending(wid);
       if (have + pend >= n) continue;
       // vollständiger Satz Einzelteile in einem Fach → alle Teile per Drohne
       for (const sid of Z.findFor(partKey(wid, partsOf(wid)[0]), [])) {
@@ -569,6 +576,7 @@ export class Automation {
       if (M.cur.t >= dur) {
         const kit = M.cur.it, wid = M.cur.wid || kindOf(kit.key).id; for (const x of M.cur.set || [kit]) this.app.items.remove(x); M.cur = null; M.stroke = -1;
         const w = this.app.items.create('w:' + wid); this.app.items.stash(w, 'machine'); M.hold = w;
+        if (kit.key.startsWith('k:')) this.app.eco.earn(kindOf('e:' + kindOf(kit.key).tray).deposit || 0, 'deposit');   // Automat gibt das leere Tablett selbst zurück (Pfand)
         this.app.eco.noteBuilt(); this.stats.built++; this.app.audio?.play('done', { vol: this._vol(M.st.obj.position) }); this.app.events?.('built', { wid, auto: true });
       }
     }
@@ -717,10 +725,20 @@ export class Automation {
   _buildPackbot(pack, i) {
     const obj = new THREE.Group(); obj.position.copy(pack.obj.position); obj.quaternion.copy(pack.obj.quaternion); this.app.scene.add(obj); obj.updateMatrixWorld(true);
     const st = { type: 'packbot', obj, auto: true, cols: [], idx: i };
-    const arm = new Arm(this, obj, new THREE.Vector3(1.15, 0, -.1), new THREE.Quaternion().setFromAxisAngle(UP, Math.PI / 2));
+    // Standort des Arms: Marke spot_packbot_<n> (Vorschlag A: an der Wand hinter dem Packplatz, Prop pack = zugehöriger Packplatz), sonst neben dem Tisch.
+    // Arm, Wartepunkt H und Lampe drehen/rücken gemeinsam um den Packplatz mit.
+    const P0 = new THREE.Vector3(1.15, 0, -.1), H0 = new THREE.Vector3(1.25, 1.75, .8), L0 = new THREE.Vector3(1.45, 1.15, -.42);
+    const sp = Object.entries(this.app.world.spots).find(([n, s]) => /^spot_packbot_\d+$/.test(n) && s.ud?.pack === pack.spot)?.[1] || this.app.world.spots['spot_packbot_' + (i + 1)];
+    let pos = P0, rot = Math.PI / 2, H = H0, L = L0;
+    if (sp) {
+      const l = obj.worldToLocal(sp.p.clone()).setY(0), a0 = Math.atan2(-P0.z, P0.x), a1 = Math.atan2(-l.z, l.x), d = a1 - a0, dr = l.length() - Math.hypot(P0.x, P0.z);
+      const mv = v => v.clone().applyAxisAngle(UP, d).addScaledVector(l.clone().normalize(), dr);
+      pos = l; rot += d; H = mv(H0); L = mv(L0);
+    }
+    const arm = new Arm(this, obj, pos, new THREE.Quaternion().setFromAxisAngle(UP, rot));
     st.cols.push(...this.app.phys.addStatic(arm.boxes, (arm.root.updateMatrixWorld(true), arm.root), st));
-    const lamp = this._lamp(obj, 1.45, 1.15, -.42);
-    return { i, pack, st, arm, lamp, job: null, warn: null, t: 0, H: new THREE.Vector3(1.25, 1.75, .8).applyMatrix4(obj.matrixWorld), side: new THREE.Vector3(1, 0, 0).applyQuaternion(obj.quaternion) };
+    const lamp = this._lamp(obj, L.x, L.y, L.z);
+    return { i, pack, st, arm, lamp, job: null, warn: null, t: 0, H: H.clone().applyMatrix4(obj.matrixWorld), side: pos.clone().setY(0).normalize().applyQuaternion(obj.quaternion) };
   }
   _caseAt(i) {
     const st = this.app.stations.packs[i]; if (!st) return null; const m = this.app.world.markWorld(st, 'm_case');

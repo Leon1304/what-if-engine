@@ -27,7 +27,7 @@ ok(s1.q === 3 && !s1.bulk && !s1.runs, 'kleine Bestellung: normal im Schacht ' +
 await E(() => { __cc.stations.chuteQueue = []; });
 // 2) große Bestellung → Lieferwagen
 const s2 = await E(async () => { __arrive({ 'a:a9': 12, 'k:kestrel': 2, 'w:vexp9': 6 }); await new Promise(r => setTimeout(r, 700)); const A = __cc; return { q: A.stations.chuteQueue.length, runs: A.bulk.runs.length, keys: A.bulk.runs[0]?.keys.length }; });
-ok(s2.runs === 1 && s2.q === 0 && s2.keys === 12 + 14 + 6, 'Großlieferung #1 per Lieferwagen (Bausätze schon als Einzelteile) ' + JSON.stringify(s2));
+ok(s2.runs === 1 && s2.q === 0 && s2.keys === 12 + 2 + 6, 'Großlieferung #1 per Lieferwagen (Bausatz = ein Teilesatz-Tablett) ' + JSON.stringify(s2));
 await E(() => { __cc.timeScale = 1; }); await W(4500);
 await E(() => __look([30, -18], [33, 1, -6])); await W(400); await snap('01-lieferwagen-faehrt-ein');
 // Speichern/Laden während der Fahrt
@@ -37,8 +37,8 @@ await E(async () => { const A = __cc; A.timeScale = 3; while (A.bulk.runs.length
 await W(800);
 await E(() => __look([19.6, -15.2], [23.1, .4, -12.0])); await W(500); await snap('02-paletten-abgeladen');
 const s4 = await E(() => { const A = __cc, pal = A.vehicles.pallets.filter(P => P.del), its = [...A.items.map.values()].filter(i => i.state === 'free' && i.pose.p.x > 19 && i.pose.p.z < -9);
-  return { pallets: pal.length, items: its.length, onTop: its.every(i => { const THREE = A.camera.position.constructor; const c = i.K.center.clone().applyQuaternion(i.pose.q).add(i.pose.p); return c.y > .16; }), parts: its.filter(i => i.key.startsWith('p:')).length }; });
-ok(s4.pallets >= 1 && s4.items === 32 && s4.onTop && s4.parts === 14, 'Ware liegt geordnet auf Lieferpaletten im Hof ' + JSON.stringify(s4));
+  return { pallets: pal.length, items: its.length, onTop: its.every(i => { const THREE = A.camera.position.constructor; const c = i.K.center.clone().applyQuaternion(i.pose.q).add(i.pose.p); return c.y > .16; }), kits: its.filter(i => i.key.startsWith('k:')).length }; });
+ok(s4.pallets >= 1 && s4.items === 20 && s4.onTop && s4.kits === 2, 'Ware liegt geordnet auf Lieferpaletten im Hof ' + JSON.stringify(s4));
 await E(async () => { const A = __cc; A.timeScale = 3; while (A.bulk.runs.length) await new Promise(r => setTimeout(r, 100)); A.timeScale = 1; });
 const s5 = await E(() => ({ van: !!__cc.bulk.van?.obj?.visible }));
 ok(!s5.van, 'Lieferwagen wieder weg');

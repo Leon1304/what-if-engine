@@ -19,20 +19,25 @@ await page.goto(`http://localhost:${srv.address().port}/index.html`);
 await page.waitForFunction(() => window.__cc?.ui?.mode === 'menu', null, { timeout: 120000 });
 await E(() => { const A = __cc; A.settings.intro = false; A.newGame(); A.ui.play(); A.pause(false); A.eco.S.tut = 99; A.eco.S.money = 1e6; });
 await W(500);
-// 1) Bestellung eines Bausatzes → Einzelteile im Schacht
+// 1) Bestellung eines Bausatzes → EIN Teilesatz-Tablett im Schacht (Leon 02.12.2026); lose Einzelteile gibt es nur noch aus alten Ständen
 const q = await E(async () => { const A = __cc, D = await import('./js/data.js'); const r = A.order({ 'k:kestrel': 1 });
   A.eco.S.orders.forEach(o => o.at = A.eco.S.time + .1); await new Promise(r => setTimeout(r, 800));
   return { ok: r.ok, q: A.stations.chuteQueue.map(d => d.key), parts: D.partsOf('kestrel') }; });
-ok(q.ok && q.q.length === q.parts.length && q.q.every(k => k.startsWith('p:kestrel.')) && q.parts.includes('receiver'), `Bausatz Kestrel → ${q.q.length} Einzelteile im Schacht: ${q.parts.join(', ')}`);
+ok(q.ok && q.q.length <= 1 && q.q.every(k => k === 'k:kestrel') && !q.q.some(k => k.startsWith('p:')) && q.parts.includes('receiver'), `Bausatz Kestrel → ein Tablett im Schacht (${q.q.join(', ')}), ${q.parts.length} Teile darin`);
 await E(() => __cc.stations.releaseChute()); await W(6000);
-const drop = await E(() => [...__cc.items.map.values()].filter(i => i.state === 'free' && i.key.startsWith('p:kestrel.')).map(i => i.key));
-ok(drop.length === q.parts.length, `alle ${drop.length} Teile einzeln aus dem Schacht gefallen`);
+const tray = await E(() => [...__cc.items.map.values()].filter(i => i.state === 'free' && i.key === 'k:kestrel').map(i => i.key));
+ok(tray.length === 1, `Tablett aus dem Schacht gefallen (${tray.length})`);
+// alter Stand: lose Teile liegen auf der Abladefläche (Tablett wird entfernt, die Teile kommen an seine Stelle)
+const drop = await E(async () => { const A = __cc, D = await import('./js/data.js'), I = A.items; const t = [...I.map.values()].find(i => i.state === 'free' && i.key === 'k:kestrel'); const at = t.pose.p.clone(); I.remove(t);
+  D.partsOf('kestrel').forEach((pt, i) => { const it = I.create(D.partKey('kestrel', pt)); I.free(it, at.clone().add(new at.constructor((i % 4) * .3 - .45, .3 + Math.floor(i / 4) * .2, 0)), it.pose.q); });
+  await new Promise(r => setTimeout(r, 1500)); return [...I.map.values()].filter(i => i.state === 'free' && i.key.startsWith('p:kestrel.')).map(i => i.key); });
+ok(drop.length === q.parts.length, `alter Stand: ${drop.length} lose Teile auf der Abladefläche`);
 // Bild: Teile auf der Abladefläche
 await E(() => { const A = __cc, V = A.camera.position.constructor, its = [...A.items.map.values()].filter(i => i.key.startsWith('p:')); const c = its.reduce((s, i) => s.add(i.pose.p), new V()).multiplyScalar(1 / its.length);
   A.player.spawn(new V(c.x + 1.6, 0, c.z + 1.6), Math.atan2(-(-1.6), -(-1.6))); A.player.update(0); A.player.pitch = -.75; document.getElementById('ui').style.visibility = 'hidden'; });
 await W(900); await snap('01-teile-aus-dem-schacht'); await E(() => document.getElementById('ui').style.visibility = '');
-// 2) alle Teile in eine Hand
-const h = await E(() => { const A = __cc, I = A.interact; for (const it of [...A.items.map.values()].filter(i => i.state === 'free' && i.key.startsWith('p:kestrel.'))) I.take(it); return { R: I.hands[0].length, L: I.hands[1].length, name: document.querySelector('.h-hand')?.textContent }; });
+// 2) alle Teile auf einen Stapel (eine Art)
+const h = await E(() => { const A = __cc, I = A.interact; for (const it of [...A.items.map.values()].filter(i => i.state === 'free' && i.key.startsWith('p:kestrel.'))) I.take(it); return { R: I.hand.length, L: 0, name: document.querySelector('.h-hand')?.textContent }; });
 ok(h.R === q.parts.length && h.L === 0, 'alle Teile der Kestrel in einer Hand ' + JSON.stringify(h));
 // 3) an der Werkbank einlegen (bis auf eins), Bild, ein Teil zurücknehmen, Speichern/Laden
 const b1 = await E(() => { const A = __cc, I = A.interact, S = A.stations, b = S.benches[0], V = A.camera.position.constructor;
@@ -55,13 +60,13 @@ const st = await E(async () => { const A = __cc, D = { V: A.camera.position.cons
   for (const pt of (await import('./js/data.js')).partsOf('vexp9')) A.items.free(A.items.create('p:vexp9.' + pt), new D.V(-3, .4, 0), Q);
   A.eco.S.upgrades.sw_reorder = true; return A.automation._stockAll()['k:vexp9'] || 0; });
 ok(st === 1, 'Lagerzählung: ein vollständiger Vex-Satz zählt als 1 Bausatz (Nachbestellen) ' + st);
-// 5) Monteur baut aus einem Satz vom Abladeplatz
+// 5) Monteur baut aus einem Satz vom Abladeplatz (ohne offenen Auftrag: Regel „nur für Aufträge“ aus, sonst lässt er die Teile liegen – staff-test)
 const f = await E(async () => { const A = __cc, V = A.camera.position.constructor, Q = new (A.camera.quaternion.constructor)(), pad = A.world.spots.spot_pad;
   for (const it of [...A.items.map.values()]) if (it.key.startsWith('p:')) A.items.remove(it);
   for (const pt of (await import('./js/data.js')).partsOf('vexp9')) A.items.free(A.items.create('p:vexp9.' + pt), pad.p.clone().add(new V(Math.random() * .6, .5, Math.random() * .6)), Q);
-  A.eco.S.xp = 1e6; for (const u of ['z_workshop']) A.buyUpgrade(u); A.eco.hire('fitter'); A.timeScale = 4;
+  A.eco.S.xp = 1e6; for (const u of ['z_workshop']) A.buyUpgrade(u); A.eco.setRule('fitter', { orders: false }); A.eco.hire('fitter'); A.timeScale = 4;
   const t0 = performance.now(); while (performance.now() - t0 < 60000) { await new Promise(r => setTimeout(r, 500)); if ([...A.items.map.values()].some(i => i.key === 'w:vexp9')) break; }
-  A.timeScale = 1; A.eco.fire('fitter');
+  A.timeScale = 1; A.eco.fire('fitter'); A.eco.setRule('fitter', { orders: true });
   return { built: [...A.items.map.values()].some(i => i.key === 'w:vexp9'), left: [...A.items.map.values()].filter(i => i.key.startsWith('p:vexp9')).length }; });
 ok(f.built && f.left === 0, 'Monteur holt den Teilesatz vom Abladeplatz und montiert die Vex P9 ' + JSON.stringify(f));
 // 6) Montageautomat: Einzelteile per Hand in den Trichter → Waffe

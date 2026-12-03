@@ -73,6 +73,7 @@ export class Life {
   }
   _updFlicker(dt) {
     for (const f of this.flicks) {
+      if (f.kind === 'dying' && this.app.evHall?.tubeOk?.()) { if (f.level !== 1) this._glow(f, 1); continue; }   // Röhre getauscht (ev_board.js: Pinnwand)
       if (f.burst > 0) {
         f.burst -= dt; f.sw -= dt;
         if (f.sw <= 0) { f.sw = rr(.03, .11); const on = R() < (f.kind === 'dying' ? .45 : .6); this._glow(f, on ? rr(.75, 1) : rr(.02, .15)); if (on && R() < .5) this.snd('buzz', f.p, .55, 26); }

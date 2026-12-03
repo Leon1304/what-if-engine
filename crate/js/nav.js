@@ -1,6 +1,7 @@
 // Laufwege fürs Personal: A* über das Laufwege-Netz nav_<n> (hall.glb, Prop links) + nav_h2_<n> (hall2.glb, nur mit Halle 2).
 // Fehlt das Netz (oder findet es keinen Weg), läuft A* über ein Raster aus den festen Kollisionsquadern (Halle, Möbel, Zäune).
-// Freiraum = Quader in Körperbreite zwischen 0,2 und 1,7 m Höhe schneidet keine feste Kollision (Rolltore zählen nicht).
+// Freiraum = Quader in Körperbreite zwischen 0,2 und 1,7 m Höhe schneidet keine feste Kollision (Rolltore, Labortür und Hoftür zählen nicht:
+// die Tür hält lab.js für Figuren auf, deren Weg hindurchführt).
 import * as THREE from 'three';
 import * as A from './assets.js';
 import { G } from './physics.js';
@@ -29,7 +30,7 @@ export class Nav {
   free(p, r = .25) {
     const ph = this.app.phys, own = ph.owner; let hit = false;
     ph.world.intersectionsWithShape({ x: p.x, y: (Y0 + Y1) / 2, z: p.z }, { x: 0, y: 0, z: 0, w: 1 }, this._shape(r), () => { hit = true; return false; }, undefined, QG, undefined, undefined,
-      c => { const o = own.get(c.handle); return !(o && o.type === 'shutter') && c.parent()?.isFixed?.() !== false; });
+      c => { const o = own.get(c.handle); return !(o && (o.type === 'shutter' || o.type === 'labdoor' || o.type === 'halldoor')) && c.parent()?.isFixed?.() !== false; });
     return !hit;
   }
   // gerade Strecke frei? (Raster, wenn vorhanden; sonst Physik)
@@ -151,12 +152,22 @@ export class Nav {
     const out = []; for (let c = t; c >= 0; c = from[c]) { out.unshift(this._center(c)); if (c === s) break; }
     return out;
   }
+  // Strecke kreuzt eine Rasterzelle direkt neben einem Hindernis?
+  _nearObs(a, b) {
+    const g = this.grid; if (!g) return true;
+    const d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.ceil(d / .1));
+    for (let i = 0; i <= n; i++) { const c = this._cell(a.x + (b.x - a.x) * i / n, a.z + (b.z - a.z) * i / n); if (c < 0 || g.near[c]) return true; }
+    return false;
+  }
   // Wegpunkte glätten: so weit wie frei sichtbar geradeaus
   _smooth(pts) {
     const out = [pts[0]]; let i = 0;
+    // Raster allein reicht nicht: eine freie 0,4-m-Zelle hat nur in der Mitte 0,3 m Abstand – schräg durch die Zellecke streift die Figur
+    // z. B. einen Stuhl der Pausenecke. Abkürzungen, die eine Zelle direkt neben einem Hindernis kreuzen, daher zusätzlich exakt prüfen.
+    const ok = (x, y) => (x === 0 || y === pts.length - 1) ? this.clearExact(pts[x], pts[y], .2) && this.clear(pts[x], pts[y])
+      : this.clear(pts[x], pts[y]) && (!this._nearObs(pts[x], pts[y]) || this.clearExact(pts[x], pts[y], .2));
     while (i < pts.length - 1) {
       let j = i + 1;
-      const ok = (x, y) => (x === 0 || y === pts.length - 1) ? this.clearExact(pts[x], pts[y], .2) && this.clear(pts[x], pts[y]) : this.clear(pts[x], pts[y]);
       while (j + 1 < pts.length && ok(i, j + 1)) j++;
       out.push(pts[j]); i = j;
     }

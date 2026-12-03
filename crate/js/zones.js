@@ -5,7 +5,7 @@
 //   slots()            → [{ id, kind:'rack'|'hrack', st, mark, label (Warenschlüssel inkl. Mods als kindId oder null), p (Boden-Mitte, Welt), q, area:{w,d,h}, front (Vector3, Bedienseite) }]
 //   slot(id)           → ein Fach oder null
 //   itemsIn(id)        → freie Ware, deren Mitte im Fach liegt
-//   stock()            → { kindId: anzahl } aller freien Ware in Fächern (für Nachbestellung/Packroboter)
+//   stock()            → { kindId: anzahl } aller freien Ware in Fächern (für Nachbestellung/Packroboter) – inkl. Holzkisten (woodcrate.js, Fach-id 'wc:<id>')
 //   findFor(key, mods) → Fach-ids mit passender Ware (Etikett zuerst), sortiert nach Menge
 //   placeInto(id, it)  → Ware ordentlich ins Fach legen (ordnet alle Teile im Fach neu); false, wenn voll
 //   labelSlot(id, kindId|null)
@@ -42,10 +42,11 @@ const FB_SPOTS = {
 };
 const LABEL_COL = { w: '#2b2d31', k: '#a97a45', m: '#2f5d8a', a: '#5d6b3a' };
 // Start-Etiketten (neues Spiel): häufige Stufe-1-Ware, damit man sofort sieht, was wohin gehört; einige Fächer bleiben frei
+// (Leon 02.12.2026: 2 breite Fächer je Ebene, Ebene 0 = unten)
 const START_LABELS = {
-  'rack_1:slot_0_0': 'a:a9', 'rack_1:slot_0_1': 'a:a762', 'rack_1:slot_0_2': 'a:a45', 'rack_1:slot_1_0': 'a:a12',
-  'rack_1:slot_1_1': 'm:reddot', 'rack_1:slot_1_2': 'm:comp', 'rack_1:slot_2_0': 'm:vgrip', 'rack_1:slot_2_1': 'm:light',
-  'rack_2:slot_0_0': 'k:kestrel', 'rack_2:slot_0_1': 'k:brute', 'rack_2:slot_0_2': 'w:kestrel', 'rack_2:slot_1_0': 'w:vexp9', 'rack_2:slot_1_1': 'w:duke45',
+  'rack_1:slot_0_0': 'a:a9', 'rack_1:slot_0_1': 'a:a762', 'rack_1:slot_1_0': 'a:a45', 'rack_1:slot_1_1': 'a:a12',
+  'rack_1:slot_2_0': 'm:reddot', 'rack_1:slot_2_1': 'm:comp',
+  'rack_2:slot_0_0': 'k:kestrel', 'rack_2:slot_0_1': 'k:brute', 'rack_2:slot_1_0': 'w:kestrel', 'rack_2:slot_1_1': 'w:vexp9', 'rack_2:slot_2_0': 'w:duke45',
 };
 
 export class Zones {
@@ -90,27 +91,30 @@ export class Zones {
       if (kind === 'hrack') {   // steht dort eine Palette, liegt die Ware auf ihrer Oberkante
         const pal = this.app.vehicles?.pallets?.find(P => P.obj && P.obj.getWorldPosition(_pv).distanceTo(w.p) < .4);
         if (pal) w.p.y += .144;
+        if (this.app.woodcrate?.occupies(w.p)) continue;   // dort steht eine Holzkiste: kein Fach (ihr Inhalt zählt über woodcrate.slots())
       }
-      out.push({ id, kind, st, mark: n, label: labels[id] || null, p: w.p, q: w.q, area: { w: kind === 'rack' ? Math.max(+(ud?.w || 1), 1.12) : +(ud?.w || 1), d: +(ud?.d || .75), h: +(ud?.h || .62) },   // Regal: lange Waffen (bis 1,1 m) dürfen etwas überstehen
+      out.push({ id, kind, st, mark: n, label: labels[id] || null, p: w.p, q: w.q, area: { w: +(ud?.w || 1), d: kind === 'rack' ? Math.min(+(ud?.d || .75), .64) : +(ud?.d || .75), h: +(ud?.h || .62), front: kind !== 'hrack' },   // Regal: 4 cm Luft zur Vorderkante   // Regal (Leon 02.12.2026): exakt die Fachfläche, nichts steht über, Fächer überlappen nicht
         front: new THREE.Vector3(0, 0, 1).applyQuaternion(st.obj.quaternion) });
     }
     return out;
   }
-  slot(id) { this.slots(); return this._byId.get(id) || null; }
+  slot(id) { this.slots(); return this._byId.get(id) || this.app.woodcrate?.slot(id) || null; }   // auch Holzkisten 'wc:<id>' (woodcrate.js)
   _inside(s, it) {
     const p = it.pose.p; if (s.r && Math.abs(p.x - s.p.x) > s.r + .7 || Math.abs(p.z - s.p.z) > (s.r || 9) + .7) return false;   // schnell aussortieren
     const c = _c.copy(it.K.center).applyQuaternion(it.pose.q).add(p).sub(s.p).applyQuaternion(s.qi || s.q.clone().invert());
     return Math.abs(c.x) < s.area.w / 2 + .05 && Math.abs(c.z) < s.area.d / 2 + .08 && c.y > -.05 && c.y < s.area.h + .1;
   }
-  itemsIn(id) { const s = typeof id === 'string' ? this.slot(id) : id; if (!s) return []; const T = this.app.tote; return [...this.app.items.map.values()].filter(it => it.state === 'free' && this._inside(s, it) && !T?.holds(it)); }
+  itemsIn(id) { const s = typeof id === 'string' ? this.slot(id) : id; if (!s) return []; const T = this.app.tote, WC = s.kind === 'wcrate' ? null : this.app.woodcrate; return [...this.app.items.map.values()].filter(it => it.state === 'free' && this._inside(s, it) && !T?.holds(it) && !WC?.holds(it)); }
+  // Fächer + Holzkisten (Bestand, Suche nach Ware); slots() selbst bleibt ohne Kisten (dort räumt niemand automatisch ein)
+  _stockSlots() { return this.slots().concat(this.app.woodcrate?.slots() || []); }
   stock() {
     const out = {};
-    for (const s of this.slots()) for (const it of this.itemsIn(s)) { const k = kindId(it.key, it.mods); out[k] = (out[k] || 0) + 1; }
+    for (const s of this._stockSlots()) for (const it of this.itemsIn(s)) { const k = kindId(it.key, it.mods); out[k] = (out[k] || 0) + 1; }
     return out;
   }
   findFor(key, mods = []) {
     const k = slotKind(key, mods), res = [];
-    for (const s of this.slots()) { const n = this.itemsIn(s).filter(it => slotKind(it.key, it.mods) === k).length; if (n) res.push({ id: s.id, n, lab: s.label === k }); }
+    for (const s of this._stockSlots()) { const n = this.itemsIn(s).filter(it => slotKind(it.key, it.mods) === k).length; if (n) res.push({ id: s.id, n, lab: s.label === k }); }
     return res.sort((a, b) => (b.lab - a.lab) || (b.n - a.n)).map(r => r.id);
   }
   placeInto(id, it) {
@@ -118,6 +122,30 @@ export class Zones {
     const its = this.itemsIn(s).filter(x => x !== it).concat(it);
     if (pack(its.map(x => x.key), s.area).top > s.area.h + .02) return false;
     this.app.stations.lay(s.q, s.p, s.area, its); return true;
+  }
+  // alte Spielstände (3 Fächer je Ebene): freie Ware jedes Regals dem nächsten neuen Fach zuordnen und ordentlich einräumen;
+  // was nicht mehr passt, kommt in ein anderes Fach desselben Regals, sonst auf den Boden vor dem Regal
+  relayRacks() {
+    const app = this.app, sts = [...app.stations.racks, ...(app.world.byType?.xshelf || []).filter(s => s.name === 'p_rack')];
+    const fits = (s, its) => pack(its.map(x => x.key), s.area).top <= s.area.h + .02;
+    for (const st of sts) {
+      const slots = this._slotsOf(st, st.type === 'xshelf' ? 'xshelf' : 'rack', app.eco.labels?.() || {}); if (!slots.length) continue;
+      st.obj.updateMatrixWorld(true);
+      const inv = st.obj.quaternion.clone().invert(), loc = v => v.clone().sub(st.obj.position).applyQuaternion(inv), by = new Map(slots.map(s => [s, []])), over = [];
+      for (const it of app.items.map.values()) {
+        if (it.state !== 'free') continue;
+        const c = loc(it.K.center.clone().applyQuaternion(it.pose.q).add(it.pose.p));
+        if (Math.abs(c.x) > 1.65 || Math.abs(c.z) > .55 || c.y < -.05 || c.y > 2.45) continue;
+        let best = null, bd = 1e9;
+        for (const s of slots) { const l = loc(s.p), d = Math.abs(l.x - c.x) + (c.y < l.y - .08 ? 9 : Math.abs(c.y - l.y) * 2); if (d < bd) { bd = d; best = s; } }
+        by.get(best).push(it);
+      }
+      for (const [s, its] of by) { its.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)); while (its.length && !fits(s, its)) over.push(its.pop()); }
+      for (const it of over) { const s = slots.find(x => (!x.label || x.label === slotKind(it.key, it.mods)) && fits(x, by.get(x).concat(it))) || slots.find(x => fits(x, by.get(x).concat(it))); if (s) by.get(s).push(it); else {
+        const f = new THREE.Vector3(0, 0, 1).applyQuaternion(st.obj.quaternion), p = st.obj.position.clone().addScaledVector(f, 1.1 + Math.random() * .3).add(new THREE.Vector3((Math.random() - .5) * 2, .3, 0).applyQuaternion(st.obj.quaternion));
+        app.items.free(it, p, it.pose.q); } }
+      for (const [s, its] of by) if (its.length) { app.stations.lay(s.q, s.p, s.area, its); this.auto.mark(s.id, its); }
+    }
   }
   labelSlot(id, k) {
     this.dirty();
@@ -166,7 +194,7 @@ export class Zones {
     const h2 = eco.has('hall2');
     if (h2 !== this.h2open || !this.h2init) { this.h2init = true; this._setHall2(h2, anim && h2 !== this.h2open); }
     if (h2) for (let i = 1; i <= 8; i++) if (eco.has('hrack' + i)) this._place('hrack', 'p_hrack', 'spot_hrack_' + i, i - 1);
-    this._setGallery(h2 && eco.has('gallery'));
+    this._setGallery(h2 && eco.has('cratestore'));   // Kistenlager in Halle 2 (Vorschlag A; ersetzt die Galerie, alte Stände: save.js v5)
     if (eco.has('air')) this._place('air', 'p_air', 'spot_air');
     if (eco.has('modjig')) this._place('jig', 'p_jig', 'spot_jig');
     this._syncLabels(true);
@@ -178,7 +206,7 @@ export class Zones {
     for (const [n, s] of Object.entries(W.spots)) {
       const m = /^zone_(.+)_(\d+)$/.exec(n); if (!m) continue;
       const id = ZONES.includes(m[1]) ? m[1] : ZONES.includes('z_' + m[1]) ? 'z_' + m[1] : null; if (!id) continue;
-      (by[id] ||= []).push({ p: s.p.clone(), q: s.q.clone(), sx: 1, n: +m[2] });
+      (by[id] ||= []).push({ p: s.p.clone(), q: s.q.clone(), sx: +(s.ud?.len || 2.4) / 2.4, n: +m[2] });   // Prop len: kürzere/längere Felder (Werkstatt-Durchgänge)
     }
     this.lines = {};
     for (const id of ZONES) {
@@ -256,10 +284,11 @@ export class Zones {
   _h2Build() {
     if (this.h2) return;
     const W = this.app.world, app = this.app, r = A.tpl('hall2'), H = this.h2 = { grp: null, boxes: [], cols: null, gal: null, lights: [] };
-    const isGal = p => p !== r && (p.userData?.part === 'gallery' || /gallery/i.test(p.name || ''));
+    // Ausbau-Teil in Halle 2: Kistenlager (part = cratestore, Bodenplätze/Schilder/Leuchte); ältere hall2.glb: Galerie (part = gallery)
+    const isGal = p => p !== r && (p.userData?.part === 'cratestore' || p.userData?.part === 'gallery' || /gallery|cratestore/i.test(p.name || ''));
     if (r) {
       H.grp = A.staticGroup('hall2', isGal); H.boxes = A.colBoxes(r, r, isGal);
-      // Galerie: eigenes Teil im GLB (part = gallery) oder eigene Wurzel
+      // Kistenlager/Galerie: eigenes Teil im GLB oder eigene Wurzel
       let gn = null; r.traverse(o => { if (!gn && isGal(o) && !isGal(o.parent) && (o.isMesh || o.children.length)) gn = o; });
       const gr = A.tpl('hall2_gallery') || A.tpl('gallery');
       if (gn) {
@@ -279,10 +308,11 @@ export class Zones {
     // Lichter jetzt anlegen (Stärke 0), damit beim Kauf keine Shader neu gebaut werden
     // höchstens 4 Hallenlichter (jedes zweite) + 1 Galerie-Licht; Prop upgrade bestimmt, wann es angeht
     const ls = Object.entries(W.spots).filter(([n]) => /^light_h2/.test(n)).sort((a, b) => a[0].localeCompare(b[0], 'en', { numeric: true }));
-    const hallL = ls.filter(([, s]) => s.ud?.upgrade !== 'gallery'), galL = ls.filter(([, s]) => s.ud?.upgrade === 'gallery');
+    const isOpt = s => s.ud?.upgrade === 'gallery' || s.ud?.upgrade === 'cratestore';
+    const hallL = ls.filter(([, s]) => !isOpt(s)), galL = ls.filter(([, s]) => isOpt(s));
     const pick = [...hallL.filter((x, i) => hallL.length <= 4 || i % Math.ceil(hallL.length / 4) === 0).slice(0, 4), ...galL.slice(0, 1)];
     for (const [, s] of pick) {
-      const L = new THREE.PointLight(s.ud?.color || '#ffe2b0', 0, 18, 1.6); L.position.copy(s.p); L.visible = false; L.userData.on = 9 * Math.min(3, +(s.ud?.power || 1)); L.userData.up = s.ud?.upgrade === 'gallery' ? 'gallery' : 'hall2';
+      const L = new THREE.PointLight(s.ud?.color || '#ffe2b0', 0, 18, 1.6); L.position.copy(s.p); L.visible = false; L.userData.on = 9 * Math.min(3, +(s.ud?.power || 1)); L.userData.up = isOpt(s) ? 'gallery' : 'hall2';
       app.scene.add(L); H.lights.push(L);
     }
   }
@@ -464,7 +494,7 @@ export class Zones {
     else if (id === 'air') ui.toast(t('zones.air'), 'good');
     else if (id === 'modjig') ui.toast(t('zones.jig'), 'good');
     else if (id === 'hall2') ui.toast(t('zones.h2open'), 'good');
-    else if (id === 'gallery') ui.toast(t('zones.gallery'), 'good');
+    else if (id === 'cratestore') ui.toast(t('zones.cratestore'), 'good');
   }
 
   // ---------- pro Bild ----------

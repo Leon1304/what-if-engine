@@ -10,6 +10,9 @@
 //   Helfer-Geräte (Bewässerung, Vakuumierer, Analysegerät, Klimagerät: Wirkung siehe LAB_HELP), autoRun(st) für den Laboranten
 //   (Station läuft ohne Minispiel mit fester Qualität, nie Prime). Lampen: Pool aus 3 Punktlichtern an den nächsten light_lab*-Marken.
 // Koop: Der Host rechnet (Gast-Eingaben laufen über coopsync), der Gast zeigt nur an: update(dt, true) bewegt Teile/HUD ohne Ergebnis.
+// Türschalter (Leon 02.12.2026): p_labswitch (labkit.glb) neben der Geheimtür in der Halle und im Gang; E am Schalter = Tür auf/zu
+//   (door.open, gespeichert wie bisher). Hebel und Leuchtmelder (rot zu, grün offen, blinkt während die Tür fährt) folgen dem Zustand.
+//   Personal, Verkäufer und Polizei, deren Weg durch die geschlossene Tür führt, halten sie kurz auf (door.hold, nicht gespeichert).
 import * as THREE from 'three';
 import * as A from './assets.js';
 import { LAB_RECIPES, BATCHES, PRIME_Q, LAB_YIELD, LAB_HELP, CUT_Q, kindOf } from './data.js';
@@ -35,13 +38,14 @@ const STIR = { dur: 20, push: .12, decay: .22, bands: [[.2, .45], [.55, .82], [.
 const LIGHTS = 3;                                           // echte Punktlichter im Labor (Pool, wandern zu den nächsten Lampen-Marken)
 const DRY_CAP = 4, CARE = [.14, .34, .54, .74], CARE_WIN = .07;   // Trockengestell-Plätze; Pflege-Zeitpunkte (Anteil der Wachstumszeit) und Fenster
 const HOLD = 2.2;                                            // Packtisch: E halten (s)
+const SW = { h: 1.0, off: .42, wall: .003, holdR: 2.6, band: .55, side: .9, linger: 1.1 };   // Türschalter: Höhe Unterkante, Abstand neben der Öffnung, Wandabstand; Durchgang fürs Personal
 const wrapY = q => new THREE.Euler().setFromQuaternion(q, 'YXZ').y;
 const ease = t => t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const R = LAB_RECIPES || {};
 
 export class Lab {
-  constructor() { this.name = 'lab'; this.st = []; this.qual = {}; this.door = { a: 0, open: false, cols: [] }; this.mini = null; this.eHeld = false; this.racks = []; this.fx = []; }
+  constructor() { this.name = 'lab'; this.st = []; this.qual = {}; this.door = { a: 0, open: false, cols: [], sw: 0, hold: false, holdT: 0 }; this.sw = []; this.mini = null; this.eHeld = false; this.racks = []; this.fx = []; }
   init(app) {
     this.app = app; this._room();
     app.hooks.push({ owner: 'lab',
@@ -55,6 +59,53 @@ export class Lab {
     addEventListener('blur', () => { this.eHeld = false; });
     app.lab = this;
     app.on?.((name, d) => { if (name === 'upgrade' && (d?.id === 'z_lab' || d?.id === 'z_lab2' || UPS[d?.id])) app.ui?.toast(app.t(d.id === 'z_lab' ? 'lab.toast.room' : d.id === 'z_lab2' ? 'lab.toast.ext' : 'lab.toast.station', { name: app.t('up.' + d.id) }), 'good'); });
+  }
+
+  // ---------- Streifenvorhang ----------
+  // PVC-Streifenvorhang zwischen Schleuse und Labor (labr_strip aus lab.glb). Leon 03.12.2026: sah wie eine gestreifte Wand aus, durch die man
+  // durchläuft → halbdurchsichtig, und die Streifen weichen Spieler, Koop-Figuren, Personal und Polizei aus (Vertex-Shader, nur aus den
+  // aktuellen Positionen gerechnet, kein Zustand). Keine Kollision, wie bisher.
+  _curtain(grp) {
+    this.curt = null; const meshes = [];
+    grp.updateMatrixWorld(true);
+    grp.traverse(o => {
+      if (!o.isMesh || o.material?.name !== 'labr_strip') return;
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      const b = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld); if (b.max.y - b.min.y > 1.5) meshes.push([o, b]);
+    });
+    if (!meshes.length) return;
+    const U = { uA: { value: [0, 1, 2].map(() => new THREE.Vector4(0, -99, 0, 0)) }, uTop: { value: 2.2 }, uBot: { value: 0 } };
+    const box = new THREE.Box3(); for (const [, b] of meshes) box.union(b);
+    U.uTop.value = box.max.y; U.uBot.value = box.min.y;
+    const mat = meshes[0][0].material.clone();
+    Object.assign(mat, { transparent: true, opacity: .52, depthWrite: false, side: THREE.DoubleSide, roughness: .18, metalness: 0 });
+    mat.color.set('#d6ecea'); mat.userData.noBatch = true;
+    mat.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, U);
+      sh.vertexShader = 'uniform vec4 uA[3]; uniform float uTop; uniform float uBot;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        vec4 cwp = modelMatrix * vec4(transformed, 1.0);
+        float hang = clamp((uTop - cwp.y) / max(.01, uTop - uBot), 0.0, 1.0); hang = hang * (2.0 - hang);
+        vec3 coff = vec3(0.0);
+        for (int i = 0; i < 3; i++) {
+          vec2 d = cwp.xz - uA[i].xz; float r = length(d); float k = clamp(1.0 - r / .8, 0.0, 1.0); k = k * k * (3.0 - 2.0 * k);
+          coff.xz += (d / max(r, .0001)) * k * .5;
+        }
+        transformed += inverse(mat3(modelMatrix)) * (coff * hang);`);
+    };
+    mat.customProgramCacheKey = () => 'labCurtain';
+    for (const [o] of meshes) { o.material = mat; o.castShadow = false; o.userData.noBatch = true; o.frustumCulled = false; o.renderOrder = 2; }
+    this.curt = { U, mid: box.getCenter(new THREE.Vector3()) };
+  }
+  _curtainStep() {
+    const C = this.curt; if (!C || !this.grp?.visible) return;
+    const app = this.app, m = C.mid, near = [];
+    const add = p => { if (p && Math.hypot(p.x - m.x, p.z - m.z) < 3) near.push(p); };
+    add(app.camera.position);
+    for (const P of app.coop?.players?.values?.() || []) add(P.w?.pos);
+    for (const w of app.staff?.workers || []) add(w.pos);
+    for (const c of app.police?.R?.cops || []) add(c.w?.pos);
+    near.sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z));
+    C.U.uA.value.forEach((v, i) => { const p = near[i]; if (p) v.set(p.x, 0, p.z, 1); else v.set(0, -99, 0, 0); });
   }
 
   // ---------- Raum + Geheimtür ----------
@@ -83,6 +134,7 @@ export class Lab {
       }
       for (const [n, m] of Object.entries(A.marks(r))) if (!W.spots[n]) W.spots[n] = { p: m.p.clone(), q: m.q.clone(), ud: m.ud };
       this.box.setFromObject(grp);
+      this._curtain(grp);
       for (const c of [...this.cols, ...this.door.cols]) c.setEnabled(false);
     } else console.warn('[lab] lab.glb fehlt – Labor nicht verfügbar');
     // Innenraum für „im Labor?“ (Razzia): Raum-Box etwas kleiner, Boden bis 3 m
@@ -95,6 +147,81 @@ export class Lab {
     // Drehachse in Blender-Achsen (z = senkrecht), Ersatztür dreht um y
     const da = this.door.obj?.userData.ud?.axis; this.door.axis = da === 'x' ? X : da === 'y' ? Z : Y;
     this.door.ang = +(this.door.obj?.userData.ud?.open ?? -1.65) * (da === 'y' ? -1 : 1);
+    this._switches();
+  }
+  // Türschalter: Plätze aus den Marken spot_lab_switch_h/_g (lab.glb), sonst neben der Öffnung (Prop opening der Marke spot_lab_door,
+  // Blender-Achsen [x Halle, x Gang, y0, y1, z0, z1]): Halle = Innenfläche der Hallenwand, Gang = Außenfläche, je auf der Schlossseite.
+  _switches() {
+    const app = this.app, W = app.world, D = this.door, sp = W.spots.spot_lab_door; if (!sp || !this.grp) return;
+    let op = sp.ud?.opening; try { op = typeof op === 'string' ? JSON.parse(op) : op; } catch (e) { op = null; }
+    if (Array.isArray(op) && op.length >= 4) {   // Durchgang (Mitte, Richtung Gang → Halle, Breite) fürs Personal
+      D.mid = new THREE.Vector3((op[0] + op[1]) / 2, 0, -(op[2] + op[3]) / 2); D.n = new THREE.Vector3(Math.sign(op[0] - op[1]) || 1, 0, 0); D.half = Math.abs(op[3] - op[2]) / 2;
+    } else { D.mid = sp.p.clone().setY(0); D.n = new THREE.Vector3(0, 0, 1).applyQuaternion(sp.q).setY(0).normalize(); D.half = .55; }
+    const places = [];
+    for (const [n, side] of [['spot_lab_switch_h', 'h'], ['spot_lab_switch_g', 'g']]) if (W.spots[n]) places.push({ side, p: W.spots[n].p.clone(), q: W.spots[n].q.clone() });
+    if (!places.length && Array.isArray(op)) {
+      const z = -(Math.max(op[2], op[3]) + SW.off), s = Math.sign(op[0] - op[1]) || 1;
+      places.push({ side: 'h', p: new THREE.Vector3(op[0] + s * SW.wall, SW.h, z), q: new THREE.Quaternion().setFromAxisAngle(Y, s * Math.PI / 2) },
+        { side: 'g', p: new THREE.Vector3(op[1] - s * SW.wall, SW.h, z), q: new THREE.Quaternion().setFromAxisAngle(Y, -s * Math.PI / 2) });
+    }
+    const r = A.tpl('p_labswitch');
+    for (const pl of places) {
+      let obj, parts;
+      if (r) { obj = W._meshOf('p_labswitch') || new THREE.Group(); parts = buildParts(r, obj); }
+      else ({ obj, parts } = fbSwitch());
+      obj.position.copy(pl.p); obj.quaternion.copy(pl.q); obj.visible = false; app.scene.add(obj); obj.updateMatrixWorld(true);
+      for (const g of Object.values(parts)) g.userData.noBatch = true;   // Hebel/Gläser ändern sich (batch.js)
+      const S = { type: 'labswitch', side: pl.side, obj, parts, cols: [] };
+      S.cols = app.phys.addStatic(r ? A.colSplit('p_labswitch').body : [{ c: [0, .2, .06], h: [.13, .21, .07], q: [0, 0, 0, 1] }], obj, S);
+      for (const c of S.cols) c.setEnabled(false);
+      this.sw.push(S);
+    }
+    this._switchPose(0, true);
+  }
+  // Hebel (Winkel = Zustand des Schalters) und Leuchtmelder: rot = zu, grün = offen; während die Tür fährt blinkt die Ziel-Lampe
+  _switchPose(dt, snap = false) {
+    const D = this.door; if (!this.sw.length) return;
+    const want = D.open ? 1 : 0; D.sw = !snap ? D.sw + (want - D.sw) * Math.min(1, dt * 14) : want; if (Math.abs(want - D.sw) < .002) D.sw = want;
+    const eff = D.open || D.hold ? 1 : 0, moving = Math.abs(eff - D.a) > .02, blink = !moving || ((this.app.time || 0) * 4) % 1 < .55;
+    for (const S of this.sw) {
+      const lv = S.parts.lever; if (lv) rot(lv, ease(D.sw) * angOf(lv, -1.1), X);
+      if (S.parts.lamp_g) S.parts.lamp_g.visible = !!eff && blink;
+      if (S.parts.lamp_r) S.parts.lamp_r.visible = !eff && blink;
+    }
+  }
+  // E am Schalter (auch Tests): Tür auf/zu
+  toggleSwitch() {
+    if (!this.avail()) return false;
+    this.app.audio?.play('lever'); this.setDoor(!this.door.open);
+    this.app.events?.('labSwitch', { open: this.door.open }); return true;
+  }
+  // Figuren (Personal, Verkäufer, Polizei), deren Weg in den nächsten Punkten durch die Öffnung führt oder die drinstehen → Tür kurz auf
+  _figs() { const a = this.app; return [...(a.staff?.workers || []), a.shop?.clerk?.w, ...(a.police?.R?.cops || []).map(C => C.w)].filter(f => f?.pos); }
+  _crossing(f) {
+    const D = this.door, m = D.mid, n = D.n, t = _v.set(-n.z, 0, n.x);
+    const dx = f.pos.x - m.x, dz = f.pos.z - m.z; if (dx * dx + dz * dz > SW.holdR * SW.holdR) return false;
+    const s0 = dx * n.x + dz * n.z, l0 = dx * t.x + dz * t.z;
+    if (Math.abs(s0) < SW.band && Math.abs(l0) < D.half + SW.side * .5) return true;   // steht im Durchgang
+    let px = f.pos.x, pz = f.pos.z;
+    for (let i = f.pi || 0; i < Math.min((f.path?.length || 0), (f.pi || 0) + 4); i++) {
+      const q = f.path[i], s1 = (q.x - m.x) * n.x + (q.z - m.z) * n.z;
+      if (Math.sign(s1) !== Math.sign((px - m.x) * n.x + (pz - m.z) * n.z) && s1 !== 0) {   // Abschnitt kreuzt die Wandebene: nahe der Öffnung?
+        const sa = (px - m.x) * n.x + (pz - m.z) * n.z, k = sa / (sa - s1), lx = px + (q.x - px) * k - m.x, lz = pz + (q.z - pz) * k - m.z;
+        if (Math.abs(lx * t.x + lz * t.z) < D.half + SW.side) return true;
+      }
+      px = q.x; pz = q.z;
+    }
+    return false;
+  }
+  _holdStep(dt) {
+    const D = this.door; if (!D.mid) return;
+    const on = this.avail() && this._figs().some(f => this._crossing(f));
+    D.holdT = on ? SW.linger : Math.max(0, D.holdT - dt);
+    const h = D.holdT > 0;
+    if (h !== D.hold) {
+      D.hold = h;
+      if (h && !D.open) { this.app.audio?.play('secret_door', { vol: .6 }); for (const c of D.cols) c.setEnabled(false); }
+    }
   }
   // Labor da? (lab.glb geladen, Halle 2 und Laborraum gekauft)
   avail() { const e = this.app.eco; return !!this.grp && !!e?.has('hall2') && !!e?.has('z_lab'); }
@@ -126,8 +253,9 @@ export class Lab {
     if (this.grp && this.shown !== on) {   // Raum zeigen/verstecken samt Kollision
       this.shown = on; this.grp.visible = on;
       for (const c of this.cols || []) c.setEnabled(on);
-      if (!on) { this.door.open = false; this.door.a = 0; this._doorPose(); }
+      if (!on) { this.door.open = false; this.door.hold = false; this.door.holdT = 0; this.door.a = 0; this._doorPose(); this._switchPose(0, true); }
       for (const c of this.door.cols) c.setEnabled(on && !this.door.open);
+      for (const S of this.sw) { S.obj.visible = on; for (const c of S.cols) c.setEnabled(on); }
     }
     this._optSync(on);
     for (const L of this.lights) L.userData.want = !!on;   // sichtbar nur in der Nähe (_lightLod)
@@ -255,6 +383,7 @@ export class Lab {
   _use(ia) {
     const o = ia.target?.owner;
     if (o?.type === 'labdoor') { if (!this.avail()) return false; this.setDoor(!this.door.open); return true; }
+    if (o?.type === 'labswitch') return this.toggleSwitch();
     const st = this._labSt(ia); if (!st) return false;
     this.use(st); return true;
   }
@@ -423,9 +552,12 @@ export class Lab {
   // view = Koop-Gast: nur Darstellung (Zustand kommt vom Host)
   update(dt, view = false) {
     const app = this.app, eco = app.eco; if (!eco) return;
+    this._curtainStep();
     const now = eco.S.time;
     this._lightLod();
+    if (!view) this._holdStep(dt);
     this._doorStep(dt);
+    this._switchPose(dt);
     for (const st of this.st) {
       const S = st.S;
       if (GROW.has(st.type) && S.phase === 'grow') {
@@ -458,9 +590,9 @@ export class Lab {
   frame() { if (this.hudEl && this.hudEl.style.display !== 'none' && this.app.ui?.mode !== 'play') this.hudEl.style.display = 'none'; }
   _doorStep(dt) {
     const D = this.door; if (!D.obj) return;
-    const want = D.open ? 1 : 0, a0 = D.a; D.a += (want - D.a) * Math.min(1, dt * 3.2); if (Math.abs(want - D.a) < .002) D.a = want;
+    const want = D.open || D.hold ? 1 : 0, a0 = D.a; D.a += (want - D.a) * Math.min(1, dt * 3.2); if (Math.abs(want - D.a) < .002) D.a = want;
     if (a0 !== D.a) this._doorPose();
-    if (!D.open && D.a < .03 && D.cols[0] && !D.cols[0].isEnabled()) for (const c of D.cols) c.setEnabled(true);
+    if (!D.open && !D.hold && D.a < .03 && D.cols[0] && !D.cols[0].isEnabled()) for (const c of D.cols) c.setEnabled(true);
   }
   _doorPose() { const D = this.door; D.obj.quaternion.copy(D.rest || new THREE.Quaternion()).multiply(_q.setFromAxisAngle(D.axis || Y, ease(D.a) * (D.ang ?? -1.65))); }
   _mini(dt, view = false) {
@@ -616,6 +748,10 @@ export class Lab {
       if (!this.avail()) { P.title = t('lab.door.shelf'); return true; }
       P.title = t('lab.door'); P.sub = t(this.door.open ? 'lab.door.isOpen' : 'lab.door.isClosed'); P.keys.push(['E', t(this.door.open ? 'lab.key.close' : 'lab.key.open')]); return true;
     }
+    if (o?.type === 'labswitch') {
+      if (!this.avail()) return false;
+      P.title = t('lab.switch'); P.sub = t(this.door.open ? 'lab.door.isOpen' : this.door.hold ? 'lab.switch.held' : 'lab.door.isClosed'); P.keys.push(['E', t(this.door.open ? 'lab.key.close' : 'lab.key.open')]); return true;
+    }
     const st = this._labSt(ia);
     if (!st) {   // Analysegerät: Qualität loser Zwischenprodukte in der Zeile darunter
       const it = ia.tItem?.(); if (it && eco?.has('analyzer') && this.avail() && it.key.startsWith('b:') && this.qual[it.id] != null) P.sub = t('lab.q', { n: Math.round(this.qual[it.id] * 100) });
@@ -662,7 +798,8 @@ export class Lab {
   state() {
     const eco = this.app.eco, now = eco?.S.time || 0;
     return {
-      room: this.avail(), door: this.door.open, model: !!A.tpl('lab'),
+      room: this.avail(), door: this.door.open, model: !!A.tpl('lab'), doorA: +this.door.a.toFixed(3), held: this.door.hold,
+      switches: this.sw.map(S => ({ side: S.side, vis: S.obj.visible, col: !!S.cols[0]?.isEnabled(), green: !!S.parts.lamp_g?.visible, red: !!S.parts.lamp_r?.visible, lever: +this.door.sw.toFixed(3), model: !!A.tpl('p_labswitch') })),
       stations: this.st.map(st => {
         const S = st.S, o = { type: st.type, spot: st.spot };
         if (GROW.has(st.type)) Object.assign(o, { phase: S.phase, load: { ...S.load }, needs: this.needs(st), progress: S.phase === 'grow' ? clamp((now - S.t0) / S.dur, 0, 1) : S.phase === 'ready' ? 1 : 0, care: S.care.filter(c => c.hit).length, auto: S.care.filter(c => c.auto && !c.hit).length, careOpen: S.phase === 'grow' && S.care.some(c => !c.hit && !c.auto && now >= c.at && now <= c.at + CARE_WIN * S.dur), q: S.phase === 'idle' ? null : this.careQ(S) });
@@ -684,12 +821,13 @@ export class Lab {
   coopState() {
     const M = this.mini;
     // Stationen nach Spot (die Reihenfolge hängt davon ab, in welcher Folge gekauft wurde)
-    return { d: this.door.open ? 1 : 0, q: this.qual, s: Object.fromEntries(this.st.map(st => { const S = { ...st.S }; delete S.autoHold; delete S.a; return [st.spot, S]; })),
+    return { d: this.door.open ? 1 : 0, h: this.door.hold ? 1 : 0, q: this.qual, s: Object.fromEntries(this.st.map(st => { const S = { ...st.S }; delete S.autoHold; delete S.a; return [st.spot, S]; })),
       m: M ? { type: M.type, s: M.st.spot, t: +M.t.toFixed(3), v: M.v, lo: M.lo, hi: M.hi, c: M.c, green: M.green, n: M.n, beat: M.beat, score: M.score, judged: M.judged, hit: M.hit, ram: M.ram } : null };
   }
   coopApply(d) {
     if (!d) return;
     if (this.avail() && !!d.d !== this.door.open) this.setDoor(!!d.d);
+    if (!!d.h !== this.door.hold) { this.door.hold = !!d.h; if (this.door.hold) for (const c of this.door.cols) c.setEnabled(false); }
     this.qual = d.q || {};
     for (const [spot, S] of Object.entries(d.s || {})) {
       const st = this.st.find(x => x.spot === spot); if (!st) continue;
@@ -717,6 +855,7 @@ export class Lab {
     this.refresh(); if (!d) return;
     this.qual = { ...(d.qual || {}) };
     if (d.door && this.avail()) { this.door.open = true; this.door.a = 1; this._doorPose(); for (const c of this.door.cols) c.setEnabled(false); }
+    this._switchPose(0, true);
     for (const s of d.st || []) {
       const st = this.st.find(x => x.spot === s.spot); if (!st) continue;
       const S = st.S = { ...this._fresh(st.type), ...s.S };
@@ -733,8 +872,9 @@ export class Lab {
   clear() {
     this.mini = null; for (const st of this.st) this._unplace(st); this.st = [];
     for (const st of this.racks) this.app.world.unplace(st); this.racks = [];
-    this.qual = {}; this.door.open = false; this.door.a = 0; if (this.door.obj) this._doorPose();
+    this.qual = {}; this.door.open = false; this.door.hold = false; this.door.holdT = 0; this.door.a = 0; if (this.door.obj) this._doorPose(); this._switchPose(0, true);
     this.shown = null; if (this.grp) this.grp.visible = false; for (const c of [...(this.cols || []), ...this.door.cols]) c.setEnabled(false);
+    for (const S of this.sw) { S.obj.visible = false; for (const c of S.cols) c.setEnabled(false); }
     if (this.hudEl) this.hudEl.style.display = 'none';
   }
 }
@@ -849,5 +989,15 @@ function fbStation(type) {
     box(obj, white, .9, .55, .28, 0, .3, 0); box(obj, dark, .8, .06, .02, 0, .1, .15);
   }
   return { obj, parts, marks };
+}
+// Ersatz-Türschalter (labkit.glb ohne p_labswitch): Kasten, Hebel (Teil lever), zwei Leuchtmelder
+function fbSwitch() {
+  const obj = new THREE.Group(), parts = {}, M = (n, hex, r = .6, m = 0) => A.flatMat('fb_lsw_' + n, hex, r, m);
+  const box = (par, mat, w, h, d, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; par.add(b); return b; };
+  const part = (name, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); obj.add(g); g.userData.rest = g.quaternion.clone(); g.userData.ud = name === 'lever' ? { axis: 'x', open: -1.1 } : {}; parts[name] = g; return g; };
+  box(obj, M('plate', 0x8a9096, .5, .5), .26, .42, .008, 0, .21, .004); box(obj, M('box', 0xb3b7ad, .55), .176, .24, .08, 0, .205, .048);
+  const lv = part('lever', 0, .165, .1); const arm = box(lv, M('knob', 0xd63a2e, .5), .03, .03, .12, 0, 0, .06); arm.rotation.x = .55; arm.position.set(0, -.032, .05);
+  for (const [n, x, hex] of [['lamp_r', -.042, 0xff3324], ['lamp_g', .042, 0x38e06a]]) { const g = part(n, x, .255, .092); const m = new THREE.Mesh(new THREE.SphereGeometry(.013, 10, 6), new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: 2 })); g.add(m); }
+  return { obj, parts };
 }
 export const LAB_TYPES = TYPES;
