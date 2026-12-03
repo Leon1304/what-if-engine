@@ -25,7 +25,7 @@ export class LightPool {
     while (this.pads.length <= i) { const L = new THREE.PointLight('#000000', 0, .01, 2); L.position.set(0, -500, 0); L.visible = false; L.userData.pad = true; this.root.add(L); this.pads.push(L); }
     return this.pads[i];
   }
-  _visible(o) { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; }
+  _visible(o) { for (let x = o; x; x = x.parent) if (x.visible === false) return false; return true; }   // wie three.js (nur false blendet aus)
   _refresh() {
     const cam = this.app.camera;
     this.list = []; this.app.scene.traverse(o => { if (o.isPointLight && !o.userData.pad) this.list.push(o); else if (o.isMesh && o.castShadow && !o.userData.shTrim) this._trim(o, cam); }); this.age = 0;

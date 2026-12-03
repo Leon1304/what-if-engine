@@ -444,7 +444,7 @@ export class EvHall {
     for (const L of W.lights) L.intensity = (L.userData.base || L.intensity) * k * (L.userData.evStorm ?? 1);
     for (const st of app.stations.racks || []) for (const L of st.lights || []) { if (L.userData.base0 == null) L.userData.base0 = L.intensity; L.intensity = L.userData.base0 * k; }
     for (const M of this._warmMats()) { if (M.userData.ev0 == null) M.userData.ev0 = M.emissiveIntensity; M.emissiveIntensity = M.userData.ev0 * k; }
-    const out = k < .5 && this.H?.power?.out;
+    const out = !!(k < .5 && this.H?.power?.out);   // immer true/false: undefined zählt three.js als sichtbar, lightpool als unsichtbar → 22 statt 18 Lichter → alle Shader neu (Hänger beim Blitz)
     for (const st of this.emerg) { if (st._L) { st._L.intensity = out ? 3.2 : 0; st._L.visible = out; }   /* aus = unsichtbar (regress: keine Lampe mit Stärke 0) */ if (st._lampM) st._lampM.emissiveIntensity = out ? 2.5 : .05; }
     if (this.box?._led) { const blink = out && Math.floor(this._now() * 2) % 2; this.box._led.emissive?.set(out ? (blink ? 0xff2a1a : 0x330000) : 0x22ff55); this.box._led.color.set(out ? 0xff3b2a : 0x38e05a); }
   }
