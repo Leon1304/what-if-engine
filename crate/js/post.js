@@ -22,7 +22,8 @@ export const GFX_DEF = {
   high: { post: true, rays: true, life: true, intro: true, camBob: true, dayCycle: true, gi: true, decals: true, grain: true, floorRefl: true, aa: 'taa' },
 };
 
-for (const [q, on] of [['low', false], ['mid', true], ['high', true]]) GFX_DEF[q].laptop3d = on;   // Laptop auf dem Büro-Bildschirm (laptop3d.js), niedrig: flach
+for (const [q, on] of [['low', false], ['mid', true], ['high', true]]) GFX_DEF[q].laptop3d = on;
+for (const [q, on] of [['low', false], ['mid', true], ['high', true]]) GFX_DEF[q].autoRes = on;   // Auflösung automatisch senken, wenn das Bild unter 48 fps fällt (main.js autoRes)   // Laptop auf dem Büro-Bildschirm (laptop3d.js), niedrig: flach
 for (const [q, on] of [['low', false], ['mid', true], ['high', true]]) Object.assign(GFX_DEF[q], { weather: on, haze: on });   // Regen/Nässe + Raumdunst (weather.js, light.js), niedrig: aus
 
 const FINAL = {

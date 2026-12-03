@@ -150,6 +150,18 @@ Jede feste Fläche, auf der etwas liegen oder an der etwas abprallen soll, brauc
 - `case_contract`: Boden + 4 Wände (hohl!) und Deckel (`case_contract.lid.col_0`, Kind des Deckels). Kleine Dinge (Mods, Munition, Bausätze, Koffer): ein Quader genügt, sonst nimmt das Spiel die Bounding Box.
 - `hall`: `col_*` wie gehabt (Wände, Pfeiler, Geländer, Schwellen, Deko); Boden ist automatisch eine Ebene bei z = 0.
 - Waffen brauchen keine `col`: das Spiel baut die Form aus den Bounding Boxes der Bauteile `w_<id>.<teil>`.
+- **Fehlende `col` ergänzt das Spiel selbst** (`js/autocol.js`, beim Laden, ca. 0,3 s): jedes sichtbare, zusammenhängende Stück einer statischen
+  Vorlage in Greifhöhe (0,12–2,0 m), das zu weniger als 55 % von vorhandenen `col` abgedeckt ist, bekommt einen gedrehten Quader `autocol`.
+  Ausgenommen: Ware, bewegliche Behälter, Figuren, Fahrzeuge, Ereignisse, Waffenraum (`vault*`), Glas/Licht/Pflanzen/Schilder (Materialname).
+  Eine Vorlage ganz ausnehmen: Prop `noAutoCol = 1` an der Wurzel oder an einem Teil. Besser bleibt eine echte `col` im Bauskript.
+- **Sicherheitsnetz für Ware** (`js/rescue.js`): Ware, die unter den Boden fällt, in fester Geometrie steckt oder ruhend an einer Stelle liegt,
+  die man von keinem begehbaren Punkt aus sehen/greifen kann (hinter Regalen, über Zäunen), wird an die nächste begehbare Stelle gelegt.
+  Prüfung: `node crate/tools/qa-test.mjs [--report]` (Würfe/Ausschütten von ~2000 Standpunkten × 8 Richtungen, Hitbox-Abdeckung je Eckpunkt) → `QA OK`.
+  Bildzeit je Grafikstufe und Ort: `node crate/tools/fps-test.mjs [--only=high] [--fixed]` → `FPS OK`.
+- **Leistung (Stand 03.12.2026)**: Punktlichter außer Reichweite überspringt der Shader (`lightpool.js`, Bild unverändert, +20–30 % bei vielen
+  Lampen). „Auflösung automatisch“ (Einstellung `autoRes`, Mittel/Hoch an, `main.js autoRes`) senkt das Pixelverhältnis in 0,125-Schritten,
+  wenn das Bild 2 s unter 48 fps liegt, und hebt es wieder, wenn es 4 s über 57 fps hält. Engpass auf Hoch ist die Pixelarbeit (Retina × 1,5),
+  nicht die Zahl der Zeichenaufrufe (gemessen: Bündelzellen 12/24/40 m ohne Unterschied).
 
 ## Packen (letzter Schritt nach jedem Blender-Export)
 Alle GLBs werden zusätzlich mit EXT_meshopt_compression gepackt (verlustfrei, ca. −40 % Datei, −40 % Übertragung).

@@ -8,12 +8,14 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';   // GLBs sind mit EXT_meshopt_compression gepackt (tools/compress.mjs)
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { kindOf, MODS, WEAPONS, setWeaponParts } from './data.js';
+import { autoCols } from './autocol.js';   // fehlende Hitboxen statischer Modelle ergänzen
 
 const FILES = ['hall', 'props', 'weapons', 'mods', 'auto', 'hall2', 'vehicles', 'staff', 'bench', 'decor', 'lab', 'labkit', 'labgoods', 'shop', 'people', 'traffic', 'hands', 'woodcrate', 'recycle', 'vault', 'events', 'events_hall', 'defense'];   // bench/decor/lab*/shop/people/traffic/hands dürfen (noch) fehlen · defense: Magazine, Westen, Putzzeug, Müllcontainer, Waschbecken, Gürtel (b_defense.py)
 const roots = new Map();          // Name → Object3D (Wurzel aus dem GLB)
 const mats = new Map();           // Palettenname → gemeinsames Material
 const kinds = new Map();          // 'w:falcon|reddot,supp_r' → Darstellung
 export const missing = new Set();
+export let autoColStats = null;   // {n: ergänzte Quader, ms}
 
 // ---------- Materialien: eines je Palettenname, Vertexfarben (AO) immer an ----------
 export function material(src) {
@@ -57,11 +59,15 @@ export async function loadAll(onProgress) {
     } catch (e) { console.warn('[assets] fehlt:', f, e.message); missing.add(f); }
     onProgress?.(++done / FILES.length);
   }));
+  // fehlende Hitboxen (autocol.js): einmal je statischer Vorlage, bevor irgendwer colBoxes() liest
+  { const t0 = performance.now(); let n = 0; for (const r of roots.values()) { try { n += autoCols(r, r.userData.file); } catch (e) { console.warn('[autocol]', r.name, e.message); } }
+    autoColStats = { n, ms: Math.round(performance.now() - t0) }; }
   // Einzelteile je Waffe aus den Modellen (Bausatz → lose Teile; data.partsOf)
   for (const wid of Object.keys(WEAPONS)) { const r = roots.get('w_' + wid); if (r) setWeaponParts(wid, r.children.filter(c => c.userData?.part && !isCol(c)).map(c => c.userData.part)); }
 }
 export const has = name => roots.has(name);
 export const tpl = name => roots.get(name);
+export const rootNames = () => [...roots.keys()];
 
 // ---------- Geometrie-Helfer ----------
 // Quantisierte Attribute (KHR_mesh_quantization) in Float32 umwandeln, damit Transformieren und Zusammenführen geht

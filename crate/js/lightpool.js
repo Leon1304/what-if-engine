@@ -11,6 +11,15 @@ import * as THREE from 'three';
 
 // Zahl je Qualität: fest, damit three.js nie neu übersetzt (am M4 mit allen Ausbauten: 18 Lichter ≈ 8 Lichter, Bild+GPU ~4 ms)
 export const POOL = { low: 10, mid: 14, high: 18 };
+// Lichter außer Reichweite überspringen (Leon 03.12.2026, Leistung „Hoch“): three.js rechnet sonst für jedes Pixel alle N Punktlichter
+// mit vollem BRDF durch, auch wenn die Abschwächung dort 0 ist (Reichweite überschritten, Platzhalter mit Stärke 0). Ergebnis unverändert,
+// weil ein unsichtbares Licht (Farbe 0) ohnehin nichts beiträgt; Richtungslicht ist immer sichtbar. Wirkt auf alle Shader, die nach dem
+// Laden dieses Moduls übersetzt werden (auch Kopien des Bausteins wie light.js cloudShader).
+{
+  const RE = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+  const src = THREE.ShaderChunk.lights_fragment_begin;
+  if (src.includes(RE) && !src.includes('if ( directLight.visible ) RE_Direct')) THREE.ShaderChunk.lights_fragment_begin = src.split(RE).join('if ( directLight.visible ) ' + RE);
+}
 const FADE = .45;   // s, Licht weich ein-/ausblenden, wenn es in die nächsten N kommt/herausfällt
 const SMALL = .3;   // Radius (m), darunter kein Sonnenschatten
 const _p = new THREE.Vector3(), _q = new THREE.Vector3();
