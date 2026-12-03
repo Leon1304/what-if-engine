@@ -18,10 +18,15 @@
 //              alle 5 Spielminuten gebucht (S.log 'rent' / 'power', Ereignis {type:'costs', n, rent, power}); bei Geld < 0 läuft nichts auf (wie Lohn)
 //   Aufträge:  Kunden velvet / ironsaints (erst mit z_lab) bestellen Labor-Ware ('d:…', mods []) – gemischt mit Waffen möglich.
 //   Großhandel: Zutaten 'i:…' über order() wie alles andere (shopList() hat cat = Präfix); 'b:'/'d:' sind nicht bestellbar (err 'notforsale').
+//   Großabnehmer (BUYER in data.js, Holzkisten woodcrate.js): buyerRate(k) → Tageskurs 'w'/'a' (Anteil vom Einkaufspreis, Seed + Tag) ·
+//              buyerBase(key, mods) → Einkaufspreis eines Teils · buyerQuote(k, items, full) → {pay, base, rate, n, full}
+//              dispatch(truckId, contractIds, sale) – sale {pay, n, w, a}: Kisten für den Großabnehmer fahren mit (auch ohne Auftrag; Halt 'buyer'
+//              in stops, eigene Fahrstrecke BUYER.dist). Bei Ankunft: earn(pay, 'buyer'), Hitze, Ereignis {type:'buyerPaid', truck, pay, n};
+//              Überfall: Ware weg (Ereignis tripEvent mit sale, ohne Erstattung). Lkw ohne Auftrag: kein truckArrived (kein „Auftrag bezahlt“).
 import {
   WEAPONS, MODS, ALL_KEYS, kindOf, valueOf, fitsMod, footprint,
   REGIONS, CLIENTS, CLIENT_IDS, LEVELS, UPGRADES, UPGRADE_IDS, needsOf, STAFF, STAFF_IDS,
-  TRUCK_EVENTS, INSURE_PREMIUM, INSURE_REFUND, TURBO_FACTOR, FAIL_XP, BULK,
+  TRUCK_EVENTS, INSURE_PREMIUM, BUYER, INSURE_REFUND, TURBO_FACTOR, FAIL_XP, BULK,
   START_MONEY, HAND_CAP, bundleMax, DELIVERY_DELAY, TRUCK_FUEL, OFFER_COUNT, OFFER_REFRESH, OFFER_LIFE, CRATE_IN, SAVE_VERSION,
   WARES, WARE_IDS, BATCHES, LAB_RECIPES, LAB_YIELD, PRIME_Q, LAB_HELP, SHOP, HEAT, RENT, POWER, COST_EVERY, todAt, hourAt, dayAt,
 } from './data.js';
@@ -35,10 +40,13 @@ const LOG_MAX = 50;
 const FLOW_WIN = 300;          // s: Fenster für perMinute()
 const RULES0 = () => ({ autoDispatch: { on: false, wait: 60 }, reorder: {}, accept: { on: false, minPay: 0, maxDist: 999, clients: [] }, insure: false, fitter: { orders: true } });   // fitter.orders: Monteur baut nur für offene Aufträge
 const STATS0 = () => ({ earned: 0, spent: 0, delivered: 0, contracts: 0, built: 0, modded: 0, ordered: 0, wages: 0, lost: 0, refunds: 0,
-  rent: 0, power: 0, shopSales: 0, shopRevenue: 0, shopMissed: 0, shopRefused: 0, drugsSold: 0, labBatches: 0, bribes: 0, fines: 0, raids: 0, seized: 0 });
+  rent: 0, power: 0, buyerSold: 0, buyerRevenue: 0, buyerLost: 0, shopSales: 0, shopRevenue: 0, shopMissed: 0, shopRefused: 0, drugsSold: 0, labBatches: 0, bribes: 0, fines: 0, raids: 0, seized: 0 });
 const SHOP0 = () => ({ prices: {}, streetRep: SHOP.rep0, sales: 0, revenue: 0, n: 0 });
 const costsAt = t => (Math.floor(t / COST_EVERY + 1e-9) + 1) * COST_EVERY;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+// Pseudozufall 0…1 aus Zahlen (reine Funktion, ohne den Zähler in S zu verbrauchen) – Tageskurs des Großabnehmers
+const hash01 = (...xs) => { let h = 0x9E3779B9 | 0; for (const x of xs) { h = Math.imul(h ^ (x | 0), 0x85EBCA6B); h ^= h >>> 13; h = Math.imul(h, 0xC2B2AE35); h ^= h >>> 16; } return (h >>> 0) / 4294967296; };
+const stopDist = r => r === 'buyer' ? BUYER.dist : REGIONS[r].dist;
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const SHOP_CLS = ['pistol', 'smg'];
 // v1 → v2: wer schon Ausbauten hinter einer Zone hatte, bekommt die Zone; Tragen wird nie schlechter (alt: 10 / 16)
@@ -107,7 +115,7 @@ export class Economy {
     return S;
   }
 
-  static newTruck(i) { return { id: i, bay: i, status: 'dock', load: [], t0: 0, dur: 0, dest: null, stops: [], fuelDue: 0, delay: 0, ev: null, insured: 0 }; }
+  static newTruck(i) { return { id: i, bay: i, status: 'dock', load: [], t0: 0, dur: 0, dest: null, stops: [], fuelDue: 0, delay: 0, ev: null, insured: 0, sale: null }; }
 
   // Ältere/unvollständige Stände auffüllen (nichts löschen)
   static migrate(S) {
@@ -126,7 +134,7 @@ export class Economy {
     const R = RULES0(), r = S.rules || {};
     S.rules = { autoDispatch: { ...R.autoDispatch, ...(r.autoDispatch || {}) }, reorder: { ...(r.reorder || {}) }, accept: { ...R.accept, ...(r.accept || {}) }, insure: !!r.insure, fitter: { ...R.fitter, ...(r.fitter || {}) } };
     if (v0 < 2) for (const id of Object.keys(S.upgrades)) for (const g of V1_GRANTS[id] || []) S.upgrades[g] = true;
-    for (const t of S.trucks) { t.delay = t.delay || 0; if (t.ev === undefined) t.ev = null; t.insured = t.insured || 0; }
+    for (const t of S.trucks) { t.delay = t.delay || 0; if (t.ev === undefined) t.ev = null; t.insured = t.insured || 0; if (t.sale === undefined) t.sale = null; }
     const ids = [...S.orders, ...S.offers, ...S.active].map(o => o.id).filter(Number.isFinite);
     S.nextId = Math.max(S.nextId, 1 + Math.max(0, ...ids));
     S.v = SAVE_VERSION;
@@ -597,6 +605,25 @@ export class Economy {
   shopToday() { const sh = this.S.shop; return Number.isFinite(sh.dayRev) ? (sh.day === dayAt(this.S.time) ? sh.dayRev : 0) : null; }
   shopMissed() { this._rep(-SHOP.repMiss); this.S.stats.shopMissed++; return { ok: true, rep: this.S.shop.streetRep }; }
 
+  // ---------- Großabnehmer (Ankauf ganzer Holzkisten) ----------
+  // Tageskurs je Art ('w' Waffen, 'a' Munition): Anteil vom Einkaufspreis, aus Seed + Tag (wechselt um Mitternacht), 2 Nachkommastellen
+  buyerRate(k, t = this.S.time) {
+    const R = BUYER.rate[k]; if (!R) return 0;
+    return Math.round((R[0] + (R[1] - R[0]) * hash01(this.S.seed, dayAt(t), k === 'w' ? 1 : 2)) * 100) / 100;
+  }
+  // Einkaufspreis eines Teils: Waffe fertig + Mods, Munition je Schachtel; andere Ware nimmt er nicht (0)
+  buyerBase(key, mods = []) {
+    if (!isKey(key)) return 0; const k = kindOf(key);
+    if (k.t === 'a') return k.buy;
+    if (k.t === 'w') return k.buy + (mods || []).reduce((s, m) => s + (MODS[m]?.buy || 0), 0);
+    return 0;
+  }
+  // Angebot für eine Kiste: items [{key, mods}], full = Kiste voll (+BUYER.full)
+  buyerQuote(k, items, full = false) {
+    const base = (items || []).reduce((s, it) => s + this.buyerBase(it.key, it.mods), 0), rate = Math.round((this.buyerRate(k) + (full ? BUYER.full : 0)) * 100) / 100;
+    return { pay: Math.round(base * rate), base, rate, n: (items || []).length, full: !!full };
+  }
+
   // ---------- Hitze / Razzia ----------
   heat() { return this.S.heat; }
   _addHeat(n) { this.S.heat = clamp(this.S.heat + n, 0, HEAT.max); }
@@ -632,25 +659,28 @@ export class Economy {
   // ---------- Lkw ----------
   truck(id) { return this.S.trucks.find(t => t.id === id); }
   // Fahrzeit einfach (mit turbo); raw = ohne turbo (Grundlage für Sprit)
-  tripTime(contractIds, raw = false) {
-    const regs = [...new Set(contractIds.map(id => this.contract(id)?.region).filter(Boolean))];
+  // buyer: zusätzlicher Halt beim Großabnehmer
+  tripTime(contractIds, raw = false, buyer = false) {
+    const regs = this._stops(contractIds, buyer);
     if (!regs.length) return 0;
-    const d = Math.max(...regs.map(r => REGIONS[r].dist)) + EXTRA_STOP * (regs.length - 1);
+    const d = Math.max(...regs.map(stopDist)) + EXTRA_STOP * (regs.length - 1);
     return raw ? d : d * this.tripFactor();
   }
-  fuelCost(contractIds) { return Math.round(TRUCK_FUEL * this.tripTime(contractIds, true) * 2); }
+  _stops(contractIds, buyer = false) { const regs = [...new Set(contractIds.map(id => this.contract(id)?.region).filter(Boolean))]; if (buyer) regs.push('buyer'); return regs; }
+  fuelCost(contractIds, buyer = false) { return Math.round(TRUCK_FUEL * this.tripTime(contractIds, true, buyer) * 2); }
   insurePremium(contractIds) {
     if (!this.ruleActive('insure')) return 0;
     return Math.round(INSURE_PREMIUM * contractIds.reduce((s, id) => s + (this.contract(id)?.pay || 0), 0));
   }
   // Ankunft am Ziel / zurück am Tor (Spielzeit), Verzögerung eingerechnet
   eta(t) { const d = t.delay || 0; return { arrive: t.t0 + t.dur + d, back: t.t0 + 2 * t.dur + d }; }
-  dispatch(truckId, contractIds) {
+  dispatch(truckId, contractIds, sale = null) {
     const t = this.truck(truckId);
     if (!t) return { ok: false, err: 'unknown' };
     if (t.status !== 'dock') return { ok: false, err: 'away' };
     const ids = [...new Set(contractIds || [])];
-    if (!ids.length) return { ok: false, err: 'empty' };
+    const sell = sale && Number.isFinite(+sale.pay) && +sale.pay > 0 && +sale.n > 0 ? { pay: Math.round(+sale.pay), n: Math.round(+sale.n), w: Math.round(+sale.w || 0), a: Math.round(+sale.a || 0) } : null;
+    if (!ids.length && !sell) return { ok: false, err: 'empty' };
     if (ids.length > this.truckCap()) return { ok: false, err: 'cap' };
     for (const id of ids) {
       const c = this.contract(id);
@@ -658,8 +688,8 @@ export class Economy {
       if (c.status !== 'loaded') return { ok: false, err: 'notloaded' };
       if (this.S.trucks.some(x => x.load.includes(id))) return { ok: false, err: 'onroad' };
     }
-    const dur = this.tripTime(ids), fuel = this.fuelCost(ids);
-    const regs = [...new Set(ids.map(id => this.contract(id).region))];
+    const dur = this.tripTime(ids, false, !!sell), fuel = this.fuelCost(ids, !!sell);
+    const regs = this._stops(ids, !!sell);
     // Sprit sofort; reicht das Geld nicht, wird er bei Ankunft vom Erlös abgezogen (kein Festfahren ohne Geld)
     const paid = this.spend(fuel, 'fuel');
     // Versicherung: Prämie jetzt (nur wenn bezahlbar, sonst unversichert)
@@ -672,9 +702,9 @@ export class Economy {
     let kind = E.kind;
     if (ids.some(id => this.contract(id).tutorial) || (kind === 'robbery' && this.armored())) kind = 'none';
     const delay = kind === 'none' ? 0 : (TRUCK_EVENTS.find(x => x.kind === kind).delay || 0);
-    Object.assign(t, { status: 'out', load: ids, t0: this.S.time, dur, dest: regs.reduce((a, r) => REGIONS[r].dist > REGIONS[a].dist ? r : a), stops: regs, fuelDue: paid ? 0 : fuel,
-      delay, ev: kind === 'none' ? null : { kind, at: this.S.time + dur / 2, done: false }, insured: premium });
-    return { ok: true, dur, fuel, premium };
+    Object.assign(t, { status: 'out', load: ids, t0: this.S.time, dur, dest: regs.reduce((a, r) => stopDist(r) > stopDist(a) ? r : a), stops: regs, fuelDue: paid ? 0 : fuel,
+      delay, ev: kind === 'none' ? null : { kind, at: this.S.time + dur / 2, done: false }, insured: premium, sale: sell });
+    return { ok: true, dur, fuel, premium, sale: sell };
   }
   // Reine Funktion der Zeit. Verzögerung = Halt auf halber Hinfahrt (p bleibt stehen, hold = Art), p erreicht 0,5 bei Ankunft.
   truckPhase(t) {
@@ -785,13 +815,14 @@ export class Economy {
           const value = lost.reduce((s, c) => s + c.pay, 0), refund = t.insured ? Math.round(value * INSURE_REFUND) : 0;
           if (refund) { this.earn(refund, 'insurance'); S.stats.refunds += refund; }
           S.stats.lost += lost.length;
-          Object.assign(x, { contracts: lost, value, refund });
+          const sale = t.sale; t.sale = null; if (sale) S.stats.buyerLost += sale.n;   // Ware für den Großabnehmer: weg, keine Erstattung
+          Object.assign(x, { contracts: lost, value: value + (sale ? sale.pay : 0), refund, sale });
         } else x.delay = t.delay;
         this._log(0, 'event:' + t.ev.kind);   // Vorfall ins Logbuch (Betrag 0; Erstattung bucht earn), bleibt nach dem Laden sichtbar
         ev.push(x);
       }
       if (t.status === 'out' && this.eta(t).arrive <= now) {
-        const lvl0 = this.level(), contracts = [];
+        const lvl0 = this.level(), contracts = [], had = t.load.length > 0;
         let pay = 0;
         for (const id of t.load) {
           const i = S.active.findIndex(c => c.id === id);
@@ -803,14 +834,20 @@ export class Economy {
           if (drugs) { this._addHeat(HEAT.contract * drugs); S.stats.drugsSold += drugs; }
           contracts.push(c);
         }
-        this.earn(pay, 'delivery');
+        if (had) this.earn(pay, 'delivery');
+        if (t.sale) {   // Großabnehmer zahlt bei Ankunft
+          const s = t.sale; t.sale = null;
+          this.earn(s.pay, 'buyer'); this._addHeat(BUYER.heat.w * s.w + BUYER.heat.a * s.a);
+          S.stats.buyerSold += s.n; S.stats.buyerRevenue += s.pay;
+          ev.push({ type: 'buyerPaid', truck: t, pay: s.pay, n: s.n, w: s.w, a: s.a });
+        }
         if (t.fuelDue) { const f = Math.max(0, Math.min(t.fuelDue, S.money)); this.spend(f, 'fuel'); t.fuelDue = 0; }
         t.status = 'back';
-        ev.push({ type: 'truckArrived', truck: t, contracts, pay });
+        if (had) ev.push({ type: 'truckArrived', truck: t, contracts, pay });
         for (let l = lvl0 + 1; l <= this.level(); l++) ev.push({ type: 'levelUp', level: l });
       }
       if (t.status === 'back' && this.eta(t).back <= now) {
-        Object.assign(t, { status: 'dock', load: [], stops: [], dest: null, fuelDue: 0, delay: 0, ev: null, insured: 0 });
+        Object.assign(t, { status: 'dock', load: [], stops: [], dest: null, fuelDue: 0, delay: 0, ev: null, insured: 0, sale: null });
         ev.push({ type: 'truckBack', truck: t });
       }
     }

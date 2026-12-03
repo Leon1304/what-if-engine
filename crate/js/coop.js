@@ -24,7 +24,7 @@ const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', CHUNK = 15000, TIMEOUT = 10
 export const LOOK_COL = ['#8b9098', '#5d5450', '#2f5fc0', '#a3242e', '#c8822e', '#6aa2dc'];
 // Simulations-Module, die beim Gast ruhen: alles, was die Welt verändert, rechnet der Host (Ergebnis kommt über coopsync.js)
 const GUEST_SKIP = new Set(['vehicles', 'automation', 'staff', 'lab', 'shop', 'police', 'tote']);
-const GUEST_KEYS = new Set(['KeyE', 'KeyG', 'KeyQ', 'KeyF', 'KeyT', 'KeyL']);
+const GUEST_KEYS = new Set(['KeyE', 'KeyG', 'KeyQ', 'KeyF', 'KeyT', 'KeyL', 'KeyM']);   // M: Holzkiste für den Ankauf markieren (woodcrate.js)
 const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const newCode = () => Array.from({ length: 5 }, () => CODE_ABC[Math.floor(Math.random() * CODE_ABC.length)]).join('');
@@ -135,6 +135,7 @@ export class Coop {
       // Meldungen der Wirtschaft auch bei den Gästen (in ihrer Sprache)
       else if (name === 'deliveryReady') this._toAll({ t: 'tk', k: 'toast.delivery', kind: 'info', s: 'bell' });
       else if (name === 'paid') this._toAll({ t: 'tk', k: 'toast.paid', v: { n: Math.round(d?.pay || 0) }, kind: 'money', s: 'cash' });
+      else if (name === 'buyerPaid') this._toAll({ t: 'tk', k: 'toast.buyerPaid', v: { n: Math.round(d?.pay || 0) }, kind: 'money', s: 'cash' });
       else if (name === 'levelUp') this._toAll({ t: 'tk', k: 'toast.level', v: { n: d?.level }, kind: 'level', s: 'level' });
       // Ausbau sofort an die Gäste (Wirtschaft + neue Fahrzeuge/Stationen in einer Nachricht, nicht erst mit dem nächsten Wirtschafts-Takt)
       else if (name === 'upgrade' && [...this.players.values()].some(P => P.name)) this.sync.hostTick(0, true);

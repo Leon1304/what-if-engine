@@ -21,7 +21,12 @@
 //   Kisten dieser Art herumstehen (kein endloses Vermehren; es gibt immer mindestens eine leere Kiste zum Füllen).
 // Darstellung: alle Kisten einer Art teilen sich je Teil-Mesh ein InstancedMesh (Körper + Deckel, ~16 000 Dreiecke je Kiste, aber feste Zahl
 //   Zeichenaufrufe statt ~20 je Kiste); W.obj / W.lid sind leere Gruppen für Lage und Deckelwinkel (frame() schreibt die Instanz-Matrizen).
-// Koop: Host rechnet; coopState()/coopApply() spiegeln Kisten (Lage, Deckel, Lkw); die Ware selbst spiegelt coopsync wie alle freie Ware.
+// Koop: Host rechnet; coopState()/coopApply() spiegeln Kisten (Lage, Deckel, Lkw, Ankauf); die Ware selbst spiegelt coopsync wie alle freie Ware.
+// Ankauf (Großabnehmer, Leon 03.12.2026): M an einer Kiste mit Inhalt markiert sie „für den Ankauf“ (W.sell; Deckel geht zu, Verkaufszettel
+//   vorn an m_label mit Kurs/Preis, Sprühzeichen auf dem Deckel). Markierte Kisten sind kein Bestand mehr (slots() ohne sie). Auf der Pritsche
+//   fahren sie beim Losschicken mit, zählen NICHT für Aufträge (Überzähliges/wcExtra gilt nur für unmarkierte Kisten); der Preis
+//   (eco.buyerQuote: Tageskurs × Einkaufspreis, volle Kiste +10 %) wird beim Losschicken festgeschrieben, Geld bei Ankunft (eco 'buyerPaid').
+//   Leere Kiste → Markierung fällt weg. Gespeichert als 11. Spalte der Kistenzeile (alte Stände: unmarkiert).
 import * as THREE from 'three';
 import * as A from './assets.js';
 import { kindId } from './assets.js';
@@ -30,6 +35,7 @@ import { pack } from './layout.js';
 import { kindOf } from './data.js';
 import { AutoTidy } from './tidy.js';
 import { itemName } from './interact.js';
+import { getLang } from './i18n.js';
 
 const UP = new THREE.Vector3(0, 1, 0), XA = new THREE.Vector3(1, 0, 0), ZA = new THREE.Vector3(0, 0, 1);
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _s = new THREE.Vector3(1, 1, 1);
@@ -45,6 +51,7 @@ const SNAP_R = .45, SNAP_A = .45, SNAP_Y = .12, SNAP_REST = .25, EMPTY_MAX = 3, 
 const yawOf = q => { const f = new THREE.Vector3(0, 0, 1).applyQuaternion(q); return Math.atan2(f.x, f.z); };
 const wrapA = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 const r3 = x => Math.round(x * 1000) / 1000, r5 = x => Math.round(x * 1e5) / 1e5;
+const fmt = n => Math.round(n).toLocaleString(getLang() === 'de' ? 'de-DE' : 'en-US');   // Geldbetrag ohne $
 const boxIn = (b, m) => { const c = new THREE.Vector3().fromArray(b.c).applyMatrix4(m), q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().extractRotation(m)).multiply(new THREE.Quaternion().fromArray(b.q)); return { c: c.toArray(), h: b.h.slice(), q: q.toArray() }; };
 
 export class WoodCrate {
@@ -53,7 +60,7 @@ export class WoodCrate {
     this.app = app;
     // vorn einreihen (vor Zonen/Regalen: eine Kiste kann auf einem Hochregal-Platz stehen); fährt/schiebt man, trägt man eine Kiste → nicht zuständig
     app.hooks.unshift({ owner: 'woodcrate', primary: ia => this._primary(ia), secondary: ia => this._secondary(ia), use: ia => this._use(ia),
-      key: (code, ia) => code === 'KeyT' && this._tidyKey(ia), prompt: (ia, P) => this._prompt(ia, P) });
+      key: (code, ia) => (code === 'KeyT' && this._tidyKey(ia)) || (code === 'KeyM' && this._markKey(ia)), prompt: (ia, P) => this._prompt(ia, P) });
     // Lkw losschicken: Holzkisten auf der Pritsche mitnehmen (sonst wie bisher)
     const S = app.stations, orig = S.dispatch.bind(S); S.dispatch = T => this._dispatch(T, orig);
   }
@@ -186,7 +193,7 @@ export class WoodCrate {
   _clearDeco() { for (const D of this.deco) { for (const o of D.objs) o.parent?.remove(o); this.app.phys.removeColliders(D.cols); } this.deco = []; }
   // ---------- Kisten ----------
   _make(k, p, q, id = null, open = 1) {
-    const t = this.tpl(k), W = { id: id ?? this.nextId++, k, obj: new THREE.Group(), lid: null, body: null, open, want: open, truck: null, cids: null, moved: false, bodyLid: null, slot: null, rest: 0, ix: -1 };
+    const t = this.tpl(k), W = { id: id ?? this.nextId++, k, obj: new THREE.Group(), lid: null, body: null, open, want: open, truck: null, cids: null, moved: false, bodyLid: null, slot: null, rest: 0, ix: -1, sell: false, sold: false, tag: null };
     if (W.id >= this.nextId) this.nextId = W.id + 1;
     if (t.lid) { W.lid = new THREE.Group(); t.lidM.decompose(W.lid.position, W.lid.quaternion, W.lid.scale); W.lid.userData.rest = W.lid.quaternion.clone(); W.obj.add(W.lid); this._lidPose(W); }
     W.obj.name = 'wcrate_' + k + '_' + W.id; W.obj.position.copy(p); W.obj.quaternion.copy(q);
@@ -203,7 +210,7 @@ export class WoodCrate {
   }
   _fixed(W) { return !!W.body && W.body.bodyType() === this.app.phys.R.RigidBodyType.Fixed; }
   _remove(W) {
-    this._unslot(W);
+    this._unslot(W); this._untag(W);
     this.auto.forget(W.id); W.obj.parent?.remove(W.obj); if (W.body) this.app.phys.removeBody(W.body); W.body = null;
     const i = this.list.indexOf(W); if (i >= 0) this.list.splice(i, 1);
     for (const k of KINDS) if (this.spots[k].cur === W.id) this.spots[k].cur = null;
@@ -287,7 +294,8 @@ export class WoodCrate {
     if (T) {   // Lkw mit Holzkisten auf der Pritsche
       const n = this.onBed(T).length; if (!n) return false;
       const on = this.app.stations.casesOnBed(T), tr = this.app.eco.S.trucks[T.i];
-      P.title = t('hud.truck', { n: T.i + 1 }); P.sub = t('hud.truckLoad', { n: on.filter(c => c.sealed).length, cap: this.app.eco.truckCap() }) + ' · ' + t('wc.onBed', { n });
+      const ns = this.onBed(T).filter(W => W.sell).length;
+      P.title = t('hud.truck', { n: T.i + 1 }); P.sub = t('hud.truckLoad', { n: on.filter(c => c.sealed).length, cap: this.app.eco.truckCap() }) + ' · ' + t('wc.onBed', { n }) + (ns ? ' · ' + t('wc.sell.onBed', { n: ns }) : '');
       if (tr?.status === 'dock') P.keys.push(['E', t('key.dispatch')]);
       return true;
     }
@@ -298,12 +306,14 @@ export class WoodCrate {
     P.list = [...cnt].map(([nm, n]) => n > 1 ? `${n}× ${nm}` : nm);
     if (this.coupled(W)) { P.sub += ' · ' + t('wc.onForks'); return true; }
     if (W.slot) P.sub += ' · ' + t('wc.snapped');
+    if (W.sell) { const q = this.quote(W, its); P.list.unshift(t('wc.sell.tag', { pay: fmt(q.pay), pct: Math.round(q.rate * 100) })); }
     if (this.covered(W)) { P.sub += ' · ' + t('wc.covered'); return true; }
     if (h) { if (F.ok(h.key)) P.keys.push(['RMB', t('wc.k.put')]); else P.sub += ' · ' + t(ONLY[W.k]); }
     if (its.length && (!h || its.some(it => it.key === h.key))) P.keys.push(['LMB', t('wc.k.take')]);
     P.keys.push(['E', t(W.want > .5 ? 'wc.k.close' : 'wc.k.open')]);
     if (its.length > 1) P.keys.push(['T', t('key.tidy')]);
-    if (its.length && this._atSpot(W)) P.list.push(t('wc.store'));
+    if (W.sell || its.length) P.keys.push(['M', t(W.sell ? 'wc.k.unsell' : 'wc.k.sell')]);
+    if (its.length && this._atSpot(W) && !W.sell) P.list.push(t('wc.store'));
     return true;
   }
   _atSpot(W) { const s = this.spots[W.k]; return s.cur === W.id && W.obj.position.distanceTo(this.spotPose(W.k).p) < STORE_D; }
@@ -320,7 +330,7 @@ export class WoodCrate {
     const key = this.app.time; if (this._sc && this._sck === key) return this._sc;
     const out = [];
     for (const W of this.list) {
-      if (W.truck != null || !W.body || this.coupled(W)) continue;
+      if (W.truck != null || !W.body || this.coupled(W) || W.sell) continue;   // für den Ankauf markiert: kein Bestand
       const I = this.inner(W), p = I.floor;
       out.push({ id: 'wc:' + W.id, kind: 'wcrate', st: null, mark: null, label: null, p, q: I.q, qi: I.q.clone().invert(), area: { ...I.area, front: true },
         front: ZA.clone().applyQuaternion(I.q), r: Math.hypot(I.area.w, I.area.d, I.area.h) / 2 + .6, wc: W });
@@ -378,12 +388,15 @@ export class WoodCrate {
     const inv = new THREE.Matrix4().copy(T.obj.matrixWorld).invert(), bb = S.bedBox(T);
     const loose = [...a.items.map.values()].some(it => it.state === 'free' && !held.has(it) && bb.containsPoint(it.pose.p.clone().applyMatrix4(inv)));
     if (loose || on.length > sealed.length || contents.some(its => !its.length)) return { ok: false, err: 'clutter' };
-    const al = this.alloc([...held]); if (!al.ok) return al;
+    // markierte Kisten gehen an den Großabnehmer (Preis jetzt festgeschrieben) – nur der Inhalt der übrigen zählt für Aufträge
+    const sale = { pay: 0, n: 0, w: 0, a: 0 }, forC = [];
+    crates.forEach((W, i) => { if (!W.sell) { forC.push(...contents[i]); return; } const q = this.quote(W, contents[i]); sale.pay += q.pay; sale.n += q.n; sale[W.k] += q.n; });
+    const al = forC.length ? this.alloc(forC) : { ok: true, cids: [] }; if (!al.ok) return al;
     const cids = sealed.map(C => C.cid).concat(al.cids);
     if (cids.length > eco.truckCap()) return { ok: false, err: 'cap' };
     for (const C of sealed) eco.setStatus(C.cid, 'loaded');
     for (const id of al.cids) eco.setStatus(id, 'loaded');
-    const res = eco.dispatch(tr.id, cids);
+    const res = eco.dispatch(tr.id, cids, sale.n ? sale : null);
     if (!res.ok) { for (const C of sealed) eco.setStatus(C.cid, 'sealed'); for (const id of al.cids) eco.setStatus(id, 'open'); return res; }
     for (const C of sealed) a.cases.attach(C, T);
     // offene Auftragskisten der mit Holzkisten gelieferten Aufträge: weg (Packplatz frei); was schon darin lag, wurde NICHT geliefert und bleibt als Ware liegen
@@ -391,17 +404,140 @@ export class WoodCrate {
       const C = a.cases.ofContract(id); if (!C || C.sealed || C.carried || C.state !== 'world') continue;
       const left = a.cases.itemsIn(C); a.cases.remove(C); for (const it of left) it.body?.wakeUp();
     }
-    crates.forEach((W, i) => this._ship(W, T, al.cids, contents[i]));
-    a.events?.('truckLoaded', { T }); a.events?.('wcShipped', { n: crates.length, cids: al.cids, items: held.size });
-    a.audio?.play('truck'); return { ok: true, n: sealed.length + crates.length };
+    crates.forEach((W, i) => this._ship(W, T, W.sell ? [] : al.cids, contents[i]));
+    a.events?.('truckLoaded', { T }); a.events?.('wcShipped', { n: crates.length, cids: al.cids, items: held.size, sold: sale.n, pay: sale.pay });
+    if (sale.n) { a.ui?.toast(a.t('wc.sell.shipped', { n: crates.filter(W => W.sell).length, pay: fmt(sale.pay) }), 'info'); a.events?.('wcSold', { ...sale, T: T.i }); }
+    a.audio?.play('truck'); return { ok: true, n: sealed.length + crates.length, sale: sale.n ? sale : null };
   }
   _ship(W, T, cids, its) {
     for (const it of its) this.app.items.remove(it);
     if (W.body) { this.app.phys.removeBody(W.body); W.body = null; }
-    W.truck = T.i; W.cids = cids.slice(); W.want = W.open = 0; this._lidPose(W);
+    W.truck = T.i; W.cids = cids.slice(); W.sold = !!W.sell; W.want = W.open = 0; this._lidPose(W);
     T.obj.updateMatrixWorld(true); _m.copy(T.obj.matrixWorld).invert().multiply(W.obj.matrixWorld);
     T.obj.add(W.obj); _m.decompose(W.obj.position, W.obj.quaternion, _v);
     for (const k of KINDS) if (this.spots[k].cur === W.id) this.spots[k].cur = null;
+  }
+  // ---------- Ankauf (Großabnehmer) ----------
+  // voll: höchstens cap Teile – oder von keiner enthaltenen Sorte passt noch ein Stück hinein (große Kaliber)
+  isFull(W, its = this.itemsIn(W)) {
+    if (!its.length) return false; if (its.length >= FILL[W.k].cap) return true;
+    const kinds = [...new Map(its.map(it => [it.key, it])).values()];
+    return kinds.every(x => !this.fits(W, its.concat(x)));
+  }
+  quote(W, its = this.itemsIn(W)) { return this.app.eco.buyerQuote(W.k, its.map(it => ({ key: it.key, mods: it.mods || [] })), this.isFull(W, its)); }
+  // markieren/aufheben (quiet: ohne Meldung, z. B. Kiste leer geräumt)
+  mark(W, on, quiet = false) {
+    on = !!on; if (W.sell === on || W.truck != null) return false;
+    if (on && !this.itemsIn(W).length) return false;
+    W.sell = on;
+    if (on) { if (W.want > .5 && !this.coupled(W)) this.setLid(W, false); this._tagDraw(W); } else this._untag(W);
+    const a = this.app;
+    if (!quiet) {
+      if (on) { const q = this.quote(W); a.ui?.toast(a.t('wc.sell.on', { pay: fmt(q.pay), pct: Math.round(q.rate * 100) }), 'info'); }
+      else a.ui?.toast(a.t('wc.sell.off'), '');
+      a.audio?.play(on ? 'clack' : 'ui_click', { vol: .6 });
+    }
+    a.events?.('wcMark', { k: W.k, id: W.id, on, quiet });
+    return true;
+  }
+  _markKey(ia) {
+    if (this._busy(ia)) return false;
+    const W = this._tCrate(ia); if (!W) return false;
+    if (this.coupled(W)) return true;
+    if (!W.sell && !this.itemsIn(W).length) { this._deny('wc.sell.empty'); return true; }
+    this.mark(W, !W.sell); return true;
+  }
+  // Verkaufszettel vorn (m_label) + Sprühzeichen auf dem Deckel (m_top); Zettel nur neu zeichnen, wenn sich Text/Preis ändern
+  _tagDraw(W) {
+    if (!W.sell) return;
+    const a = this.app, t = a.t, its = W.truck == null ? this.itemsIn(W) : null;
+    const q = its ? this.quote(W, its) : W.tag?.q || { pay: 0, rate: 0, n: 0, full: false };
+    const lines = [t('wc.tag.head'), t(W.k === 'w' ? 'wc.tag.w' : 'wc.tag.a', { n: q.n }), q.full ? t('wc.tag.full', { pct: Math.round(q.rate * 100) }) : t('wc.tag.part', { pct: Math.round(q.rate * 100) }),
+      '$' + fmt(q.pay), t('wc.tag.to')];
+    const key = lines.join('|');
+    if (!W.tag) W.tag = this._tagBuild(W);
+    W.tag.q = q;
+    if (W.tag.key === key) return;
+    W.tag.key = key; this._tagPaint(W.tag.cv, lines, W.id); W.tag.tex.needsUpdate = true;
+  }
+  _tagBuild(W) {
+    const t = this.tpl(W.k), grp = new THREE.Group(); grp.name = 'wc_selltag';
+    // Zettel: leicht gewölbt, untere rechte Ecke hebt sich ab
+    const TW = W.k === 'w' ? .23 : .18, TH = TW * .62, geo = new THREE.PlaneGeometry(TW, TH, 10, 6), pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const u = pos.getX(i) / TW + .5, v = .5 - pos.getY(i) / TH;   // 0…1 von links oben
+      pos.setZ(i, .0015 * Math.sin(u * Math.PI) + .012 * Math.max(0, u - .6) ** 2 * Math.max(0, v - .5) ** 2 * 25);
+    }
+    geo.computeVertexNormals();
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = Math.round(512 * .62);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const paper = new THREE.MeshStandardMaterial({ map: tex, roughness: .88, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
+    const sheet = new THREE.Mesh(geo, paper); sheet.receiveShadow = true; sheet.castShadow = false;
+    const lm = t.marks?.m_label, lp = lm ? lm.p.clone() : new THREE.Vector3(0, t.floor.y + t.area.h * .45, t.size.z / 2);
+    sheet.position.copy(lp).add(new THREE.Vector3(0, 0, .0035)); sheet.rotation.z = W.k === 'w' ? -.035 : .03; grp.add(sheet);
+    // zwei Heftklammern oben (Draht mit umgebogenen Beinen)
+    const steel = A.flatMat('wc_staple', 0xb7bcc2, .35, .85);
+    for (const sx of [-1, 1]) {
+      const st = new THREE.Group();
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(.013, .0012, .0012), steel); st.add(bar);
+      for (const ex of [-1, 1]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(.0012, .0012, .003), steel); leg.position.set(ex * .006, 0, -.0015); st.add(leg); }
+      st.position.set(sx * (TW / 2 - .022), TH / 2 - .012, .0024); st.rotation.z = sx * .18 + .05; sheet.add(st);
+    }
+    // Sprühzeichen auf dem Deckel (Kreis mit $, Sprühnebel) – folgt dem Deckel
+    let spray = null;
+    if (W.lid) {
+      const sc = document.createElement('canvas'); sc.width = sc.height = 256; this._sprayPaint(sc, W.id);
+      const st = new THREE.CanvasTexture(sc); st.colorSpace = THREE.SRGBColorSpace;
+      const S = W.k === 'w' ? .25 : .19, sg = new THREE.PlaneGeometry(S, S); sg.rotateX(-Math.PI / 2);
+      spray = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ map: st, transparent: true, alphaTest: .04, depthWrite: false, roughness: .7, polygonOffset: true, polygonOffsetFactor: -3 }));
+      // m_top = Oberkante der Leisten; gesprüht auf die Bretter in eine freie Fläche vorn rechts (Waffenkiste: zwischen Mittelleiste und Diagonale,
+      // Munitionskiste: vor dem gelben Band) – nicht unter/über den Leisten (b_woodcrate.py: Deckel)
+      const tm = t.marks?.m_top, tp = tm ? tm.p.clone() : new THREE.Vector3(0, t.top, 0);
+      const M = new THREE.Matrix4().copy(t.lidM).invert().multiply(new THREE.Matrix4().compose(tp.add(new THREE.Vector3(W.k === 'w' ? .2 : .17, -.0165, W.k === 'w' ? .26 : .19)), new THREE.Quaternion().setFromAxisAngle(UP, (W.id % 7 - 3) * .1), _s));
+      M.decompose(spray.position, spray.quaternion, new THREE.Vector3()); spray.receiveShadow = true; spray.renderOrder = 2;
+      W.lid.add(spray);
+    }
+    W.obj.add(grp);
+    return { grp, sheet, spray, cv, tex, key: '' };
+  }
+  _untag(W) {
+    const T = W.tag; if (!T) return; W.tag = null;
+    T.grp.parent?.remove(T.grp); T.spray?.parent?.remove(T.spray);
+    T.tex.dispose(); T.sheet.material.dispose(); T.sheet.geometry.dispose();
+    if (T.spray) { T.spray.material.map?.dispose(); T.spray.material.dispose(); T.spray.geometry.dispose(); }
+  }
+  // Zettel: Kraftpapier, roter Kopf, Art/Menge, Kurs, Preis groß (Filzstift), Stempel, Lochrand
+  _tagPaint(cv, L, seed) {
+    const g = cv.getContext('2d'), W = cv.width, H = cv.height; let r = seed * 9301 + 49297; const rnd = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
+    g.fillStyle = '#efe6cf'; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${rnd() < .5 ? '120,95,60' : '255,250,235'},${.04 + rnd() * .06})`; g.fillRect(rnd() * W, rnd() * H, 1 + rnd() * 2, 1 + rnd() * 2); }   // Fasern
+    g.fillStyle = 'rgba(110,80,40,.10)'; g.fillRect(0, H * .58, W, 2);   // Knick
+    g.strokeStyle = 'rgba(70,55,35,.55)'; g.lineWidth = 3; g.setLineDash([10, 7]); g.strokeRect(10, 10, W - 20, H - 20); g.setLineDash([]);
+    g.fillStyle = '#b3261e'; g.fillRect(10, 10, W - 20, 64);
+    g.fillStyle = '#f7efe0'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '400 46px "Black Ops One", Impact, sans-serif'; g.fillText(L[0], W / 2, 44);
+    g.fillStyle = '#26221c'; g.textAlign = 'left'; g.font = '700 34px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(L[1], 30, 104);
+    g.fillStyle = '#5a4c38'; g.font = '600 28px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(L[2], 30, 140);
+    g.save(); g.translate(30, 220); g.rotate(-.04); g.fillStyle = '#1d2a6b'; g.font = 'italic 700 86px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(L[3], 0, 0);
+    const pw = g.measureText(L[3]).width; g.strokeStyle = '#1d2a6b'; g.lineWidth = 4; g.beginPath(); g.moveTo(0, 42); g.quadraticCurveTo(pw / 2, 50, pw + 6, 38); g.stroke(); g.restore();   // Filzstift, unterstrichen
+    g.fillStyle = '#5a4c38'; g.font = '600 24px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(L[4], 30, H - 32);
+    // Stempel rechts unten (verblasst, schief)
+    g.save(); g.translate(W - 92, H - 92); g.rotate(-.35); g.globalAlpha = .55; g.strokeStyle = '#b3261e'; g.lineWidth = 6; g.beginPath(); g.arc(0, 0, 52, 0, Math.PI * 2); g.stroke();
+    g.lineWidth = 2.5; g.beginPath(); g.arc(0, 0, 41, 0, Math.PI * 2); g.stroke(); g.fillStyle = '#b3261e'; g.textAlign = 'center'; g.font = '400 30px "Black Ops One", Impact, sans-serif'; g.fillText('C&C', 0, 2);
+    g.globalAlpha = 1; g.restore();
+  }
+  // Sprühfarbe: Kreis mit Dollarzeichen, weicher Rand, Sprühnebel-Punkte (transparenter Grund)
+  _sprayPaint(cv, seed) {
+    const g = cv.getContext('2d'), S = cv.width; let r = seed * 7919 + 17; const rnd = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
+    g.clearRect(0, 0, S, S); g.lineCap = 'round'; g.lineJoin = 'round';
+    const col = a => `rgba(226,74,28,${a})`;
+    for (const [w, a] of [[30, .12], [20, .35], [13, .9]]) {
+      g.strokeStyle = col(a); g.lineWidth = w;
+      g.beginPath(); g.arc(S / 2, S / 2, S * .36, .2, Math.PI * 2 - .15); g.stroke();
+      g.font = `400 ${S * .55}px "Black Ops One", Impact, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      if (w < 25) { g.lineWidth = w * .55; g.strokeText('$', S / 2, S / 2 + 6); }
+    }
+    g.fillStyle = col(.95); g.font = `400 ${S * .55}px "Black Ops One", Impact, sans-serif`; g.fillText('$', S / 2, S / 2 + 6);
+    for (let i = 0; i < 420; i++) { const a = rnd() * Math.PI * 2, d = S * (.2 + rnd() * .3); g.fillStyle = col(.15 + rnd() * .5); g.beginPath(); g.arc(S / 2 + Math.cos(a) * d, S / 2 + Math.sin(a) * d, .6 + rnd() * 1.6, 0, Math.PI * 2); g.fill(); }
   }
   // ---------- pro Bild ----------
   update(dt) {
@@ -507,8 +643,9 @@ export class WoodCrate {
     for (const W of [...this.list]) {
       if (W.truck == null) continue;
       const tr = eco.S.trucks[W.truck];
-      if (!tr || tr.status === 'dock' || W.cids.every(id => !eco.contract(id) || eco.contract(id).status === 'shipped')) this._remove(W);
+      if (W.sold ? !tr || tr.status !== 'out' || !tr.sale : !tr || tr.status === 'dock' || W.cids.every(id => !eco.contract(id) || eco.contract(id).status === 'shipped')) this._remove(W);   // Ankauf: bei Ankunft/Überfall weg
     }
+    for (const W of this.list) if (W.sell && W.truck == null) { if (!this.itemsIn(W).length) this.mark(W, false, true); else this._tagDraw(W); }   // leer → Markierung weg · Zettel aktuell (Kurs, Inhalt)
     if (!this.active()) return;
     for (const k of KINDS) {
       const S = this.spots[k], sp = this.spotPose(k);
@@ -540,16 +677,16 @@ export class WoodCrate {
   // ---------- Koop (Gast: Kisten folgen dem Host) ----------
   coopState() {
     if (!this.list.length) return [];
-    return this.list.map(W => [W.id, W.k, ...W.obj.position.toArray().map(r3), ...W.obj.quaternion.toArray().map(r5), W.want > .5 ? 1 : 0, W.truck ?? -1]);
+    return this.list.map(W => [W.id, W.k, ...W.obj.position.toArray().map(r3), ...W.obj.quaternion.toArray().map(r5), W.want > .5 ? 1 : 0, W.truck ?? -1, W.sell ? 1 : 0]);
   }
   coopApply(rows) {
     const keep = new Set();
-    for (const [id, k, x, y, z, qx, qy, qz, qw, open, truck] of rows || []) {
+    for (const [id, k, x, y, z, qx, qy, qz, qw, open, truck, sell] of rows || []) {
       if (!FILL[k]) continue; keep.add(id);
       const p = new THREE.Vector3(x, y, z), q = new THREE.Quaternion(qx, qy, qz, qw);
       let W = this.byId(id);
       if (!W) { W = this._make(k, p, q, id, open); }
-      W.want = open;
+      W.want = open; if (!!sell !== W.sell) { W.sell = !!sell; if (W.sell) this._tagDraw(W); else this._untag(W); }
       if (truck >= 0) {
         const T = this.app.stations.trucks[truck];
         if (W.body) { this.app.phys.removeBody(W.body); W.body = null; }
@@ -570,19 +707,21 @@ export class WoodCrate {
       }
       W.open += (W.want - W.open) * Math.min(1, dt * 6); this._lidPose(W);
     }
+    if ((this.t += dt) >= .5) { this.t = 0; for (const W of this.list) if (W.sell) this._tagDraw(W); }   // Zettel (Kurs/Inhalt) wie beim Host
   }
   kinAll() { for (const W of this.list) if (W.body) W.body.setBodyType(this.app.phys.R.RigidBodyType.KinematicPositionBased, true); }
   // ---------- Speichern ----------
   save() {
     return { n: this.nextId, cur: { w: this.spots.w.cur, a: this.spots.a.cur },
-      c: this.list.filter(W => W.truck == null).map(W => [W.id, W.k, ...W.obj.position.toArray().map(r3), ...W.obj.quaternion.toArray().map(r5), W.want > .5 ? 1 : 0]) };
+      c: this.list.filter(W => W.truck == null).map(W => [W.id, W.k, ...W.obj.position.toArray().map(r3), ...W.obj.quaternion.toArray().map(r5), W.want > .5 ? 1 : 0, W.sell ? 1 : 0]) };
   }
   load(d) {
     for (const W of [...this.list]) this._remove(W);
     if (!d) return;
     for (const row of d.c || []) {
-      const [id, k, x, y, z, qx, qy, qz, qw, open] = row; if (!FILL[k]) continue;
-      this._make(k, new THREE.Vector3(x, y, z), new THREE.Quaternion(qx, qy, qz, qw), id, open ? 1 : 0);
+      const [id, k, x, y, z, qx, qy, qz, qw, open, sell] = row; if (!FILL[k]) continue;
+      const W = this._make(k, new THREE.Vector3(x, y, z), new THREE.Quaternion(qx, qy, qz, qw), id, open ? 1 : 0);
+      if (sell) { W.sell = true; this._tagDraw(W); }   // Inhalt liegt schon (Ware vor den Modulen geladen)
     }
     this.nextId = Math.max(this.nextId, +d.n || 1);
     for (const k of KINDS) { const id = d.cur?.[k]; this.spots[k].cur = id != null && this.byId(id) ? id : null; this.spots[k].wait = 0; }

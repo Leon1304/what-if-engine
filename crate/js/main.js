@@ -46,6 +46,7 @@ import { Coop } from './coop.js';
 import { Returns } from './returns.js';
 import { HallDoor } from './halldoor.js';
 import { Defense } from './defense.js';
+import { AmmoBox } from './ammobox.js';   // offene Munitionsschachteln beim Magazinfüllen (Deckel, Patronen werden weniger)
 import { Burglars } from './burglars.js';
 import { Blood } from './blood.js';
 import { Recycle } from './recycle.js';   // Recycling-Station (Schredder) für übrige Teile, Aufsätze, Munition
@@ -218,6 +219,7 @@ app.pause = p => { app.paused = p; if (p) app.player?.unlock(); };
 function onEco(ev) {
   if (ev.type === 'delivery') { if (app.stations.queueDelivery(ev.order) !== 'truck') app.ui?.toast(t(app.automation?.belt ? (app.stations.chuteAuto ? 'auto.toast.delivery' : 'panel.toast.delivery') : 'toast.delivery'), 'info'); app.audio?.play('bell'); app.events('deliveryReady', ev.order); }
   else if (ev.type === 'truckArrived') { for (const c of ev.contracts) app.cases.delivered(c.id ?? c); app.ui?.toast(t('toast.paid', { n: Math.round(ev.pay).toLocaleString(getLang() === 'de' ? 'de-DE' : 'en-US') }), 'money'); app.audio?.play('cash'); app.events('paid', ev); }
+  else if (ev.type === 'buyerPaid') { app.ui?.toast(t('toast.buyerPaid', { n: Math.round(ev.pay).toLocaleString(getLang() === 'de' ? 'de-DE' : 'en-US') }), 'money'); app.audio?.play('cash'); app.events('buyerPaid', ev); }   // Großabnehmer (Holzkisten, woodcrate.js)
   else if (ev.type === 'truckBack') app.events('truckBack', ev);
   else if (ev.type === 'tripEvent') { if (ev.kind === 'robbery') for (const c of ev.contracts || []) app.cases.delivered(c.id ?? c); app.events('tripEvent', ev); }   // geraubte Kisten verschwinden vom Lkw
   else if (ev.type === 'levelUp') { app.ui?.toast(t('toast.level', { n: ev.level }), 'level'); app.audio?.play('level'); app.events('levelUp', ev); }
@@ -253,6 +255,7 @@ async function boot() {
   app.coop = app.use(new Coop());   // Koop: Raum mit Code, Mitspieler-Figuren (Gast: Welt vom Host, speichert nie)
   app.blood = app.use(new Blood()); app.burglars = app.use(new Burglars());   // Blut/Putzen, Einbrecher + Container (nach coop: Koop-Spiegel)
   app.defense = app.use(new Defense());   // Waffen ziehen/schießen, Magazine, Gürtel, Weste, Lebenspunkte (Haken direkt nach coop)
+  app.ammobox = app.use(new AmmoBox());   // angebrochene/gerade gefüllte Munitionsschachteln offen mit sichtbaren Patronen (ammobox.js)
   app.use(new FirstTime());   // Erstmals-Hinweise: app.firstTime(id) (firsttime.js, crate/TUTORIAL.md)
   app.vault = app.use(new Vault());   // geheimer Waffenraum (nach police/coop: hängt sich in Razzia und Bestand ein)
   app.secret = app.use(new Secret());   // versteckter Knopf hinter dem Büro-Schreibtisch (vor laptop3d: das setzt zuletzt die Kamera)

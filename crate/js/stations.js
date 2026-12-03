@@ -57,7 +57,7 @@ export class Stations {
     for (const T of this.trucks) {
       if (!T?.obj) continue;
       for (const C of this.app.cases.all().filter(C => C.truck === T.i)) this.app.cases.remove(C);
-      this.app.scene.remove(T.obj); this.app.phys.removeBody(T.body); T.obj = null; T.body = null; T.wheels = []; T.gate = null;
+      this.app.scene.remove(T.obj); this.app.phys.removeBody(T.body); if (T.gateBody) this.app.phys.removeBody(T.gateBody); T.obj = null; T.body = null; T.gateBody = null; T.wheels = []; T.gate = null;
     }
     this.racks = []; this.benches = []; this.packs = []; this.walls = []; this.range = null; this.neon = null; this.neonLight = null;
     this.chuteQueue = []; this.dropping = false; this.cashShown = 0; this.goldShown = 0;
@@ -751,6 +751,8 @@ export class Stations {
     T.marks = r ? A.marks(r) : {};
     const split = r ? A.colSplit(nm) : { body: this.app.world._fallbackBoxes('p_truck') };
     T.body = this.app.phys.addBody({ boxes: split.body, pos: obj.position, quat: obj.quaternion, type: 'kinematic', groups: GROUPS.truck, owner: { type: 'truck', T } });
+    // Bordwand hinten: eigener Körper, folgt der Klappe (vehicles._gates) – vorher ohne Kollision (Leon: „in die Ladetür hineinlaufen“)
+    if (T.gate && split.parts?.gate?.length) { T.gate.updateMatrixWorld(true); T.gateBody = this.app.phys.addBody({ boxes: split.parts.gate, pos: obj.position, quat: obj.quaternion, type: 'kinematic', groups: GROUPS.truck, owner: { type: 'truck', T } }); }
   }
   // Kistenplätze: Bereich der Pritsche (lokal) aus bed_*-Marken
   bedBox(T) {

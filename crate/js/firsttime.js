@@ -49,6 +49,7 @@ export const HINTS = {
   tote: { ic: 'crate', done: ['totePoured', 'toteDrop'] },
   woodcrate: { ic: 'crate', done: ['wcStored'] },
   wcStore: { ic: 'crate' },
+  buyer: { ic: 'coin', done: ['wcSold', 'buyerPaid'] },   // erste Holzkiste für den Großabnehmer markiert (woodcrate.js 'wcMark')
   handTruck: { ic: 'dolly', done: ['cartLoad'] },
   palletJack: { ic: 'dolly', done: ['palletLift'] },
   forklift: { ic: 'dolly', done: ['palletLift', 'forkliftOut'] },
@@ -279,6 +280,7 @@ export class FirstTime {
       case 'toteCarry': F('tote'); break;
       case 'wcPut': F('woodcrate'); break;
       case 'wcStored': F('wcStore'); break;
+      case 'wcMark': if (d?.on && !d?.quiet) F('buyer'); break;
       case 'vehicleGrab': if (d?.kind === 'cart') F('handTruck'); else if (d?.kind === 'jack') F('palletJack'); break;
       case 'cartLoad': F('handTruck'); break;
       case 'palletLift': if (d?.kind === 'jack') F('palletJack'); break;

@@ -150,6 +150,9 @@ ok(a.grp === 'shelf' && /RMB/.test(a.keys), 'Regal angezielt: ' + a.title + ' ·
 await E(() => { __cc.interact.secondary(); __cc.interact.secondary(); __cc.interact.secondary(); }); await W(900);
 const sh = await E(c => { const A = __cc, its = [...A.items.map.values()].filter(it => it.key === 'a:a9' && it.state === 'free' && A.vault.inRoom(it.pose.p)); return { n: its.length, hand: A.interact.handCount(), stock: A.automation._stockAll()['a:a9'] || 0 }; }, shelf);
 ok(sh.n === 3 && sh.hand === 0 && sh.stock >= 3, 'Munition im Regalfach, zählt zum Bestand ' + JSON.stringify(sh));
+a = await E(c => { __vt.give('g:p9', 2); __vt.aim(c.stand[0], c.stand[2], [c.p[0], c.p[1] + .06, c.p[2]]); __cc.interact.secondary(); __cc.interact.secondary();
+  const A = __cc; return { n: [...A.items.map.values()].filter(it => it.key === 'g:p9' && it.state === 'free' && A.vault.inRoom(it.pose.p)).length, hand: A.interact.handCount() }; }, shelf);
+ok(a.n === 2 && a.hand === 0, 'einzelne Magazine ins Munitionsregal ' + JSON.stringify(a));
 a = await E(c => { __vt.give('w:viper'); const r = __vt.aim(c.stand[0], c.stand[2], [c.p[0], c.p[1] + .06, c.p[2]]); __cc.interact.secondary(); return { r, hand: __cc.interact.handCount() }; }, shelf);
 ok(a.hand === 1, 'Waffe gehört nicht ins Munitionsregal (bleibt in der Hand)');
 await E(() => { const A = __cc; for (const it of A.interact.allHand()) { A.interact._fromHand(it); A.items.remove(it); } });

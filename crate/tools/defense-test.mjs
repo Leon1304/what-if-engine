@@ -1,5 +1,5 @@
 // Verteidigung gegen Einbrecher (defense.js, burglars.js, blood.js): Start, Laufwege ohne Wände, Treffer/Fehlschuss, leeres Magazin klickt,
-// R lädt mit echten Patronen, Füllen an der Schachtel (leere Schachtel verschwindet), Bestand stimmt, Flucht/Niederstrecken, Körper in den
+// R lädt mit echten Patronen, Füllen an der Schachtel (Deckel geht auf, Patronen werden weniger, leere Schachtel verschwindet), Bestand stimmt, Flucht/Niederstrecken, Körper in den
 // Container (Hitze, Müllabfuhr, Razzia-Bußgeld), Weste (Panzerpunkte, Zustand, Ego-Körper), Blut (Treffer → Fleck, trocken wischt nicht,
 // nasser Mopp schon, Eimer/Mopp-Zustand), Einschusswunden (am Treffer, folgen der Animation), Polizei nicht beschießbar, Bewusstlos,
 // Speichern/Laden, Koop-Gast zieht/lädt/schießt und trägt einen Körper.
@@ -94,6 +94,32 @@ const g1 = await E(() => { const { a } = T, D = a.defense, ia = a.interact, box 
   T.look([X, 0, Z + 1.2], [X, .05, Z]); const tgt = ia.tItem() === box;
   const n = D.fillFrom(box, ia); return { r0, n, box: D.rounds(box), tgt, mags: ia.hand.map(m => D.rounds(m)) }; });
 ok(g1.tgt && g1.r0 === 50 && g1.n === 30 && g1.box === 20 && g1.mags.join() === '15,15', 'Magazine an der Schachtel füllen: 30 Patronen aus 50 → ' + JSON.stringify(g1));
+// Offene Schachtel (ammobox.js): angebrochen → eigene Darstellung offen (Instanz versteckt), weniger Patronen → weniger sichtbar;
+// Füllen öffnet eine volle Schachtel (Deckel dreht auf), abgebrochenes Füllen ohne Entnahme schließt wieder; Aufheben → Instanz zurück
+const ab = await E(() => { const { a, V } = T, D = a.defense, ia = a.interact, AB = a.ammobox, box = a.items.map.get(window.__box), Q = a.camera.quaternion.constructor;
+  const step = (n, dt = .05) => { for (let i = 0; i < n; i++) { AB.scanT = Math.min(AB.scanT, dt); AB.frame(dt); } };
+  const inst = it => { const P = a.items.pools.get(it.K.id), m = new a.camera.matrix.constructor(); P.meshes[0].getMatrixAt(it.slot, m); return m.elements[0] !== 0 || m.elements[5] !== 0; };
+  step(12); const i1 = AB.info(box.id), vis1 = inst(box);
+  D.setRounds(box, 6); step(2); const i2 = AB.info(box.id); D.setRounds(box, 20); step(2);
+  const [X, Z] = window.__fp, full = a.items.create('a:a9', []), full2 = a.items.create('a:a556', []);
+  a.items.free(full, new V(X + .45, .05, Z), new Q(), { sleep: true }); a.items.free(full2, new V(X - .45, .05, Z), new Q(), { sleep: true });
+  step(6); const c0 = AB.info(full.id), v0 = inst(full);
+  T.clearHands(); D.give('g:p9', 2, 0); const s = D.S(0);
+  s.fill = { box: full.id, t: 0 }; step(3); const c1 = AB.info(full.id);
+  step(10); const c2 = AB.info(full.id); D.fillFrom(full, ia, 12); step(1); const c3 = AB.info(full.id);
+  s.fill = null; step(20); const c4 = AB.info(full.id);
+  s.fill = { box: full2.id, t: 0 }; step(10); const d1 = AB.info(full2.id); s.fill = null; step(20); const d2 = AB.info(full2.id), dv = inst(full2);
+  T.clearHands(); ia.take(full); step(2); const h1 = AB.info(full.id), hh = full.hide;
+  ia._fromHand(full); a.items.free(full, new V(X + .45, .05, Z), new Q(), { sleep: true }); step(4); const h2 = AB.info(full.id), hv = inst(full);
+  for (const it of [full, full2]) a.items.remove(it); step(2); T.clearHands();
+  return { i1, vis1, i2, c0, v0, c1, c2, c3, c4, d1, d2, dv, h1, hh, h2, hv, views: AB.views.size }; });
+ok(ab.i1?.open && ab.i1.lid > 1.5 && ab.i1.shown === 20 && ab.i1.hidden && !ab.vis1, 'angebrochene Schachtel (20/50) offen, Instanz versteckt ' + JSON.stringify(ab.i1));
+ok(ab.i2?.shown === 6, 'weniger Patronen → weniger sichtbar (6) ' + JSON.stringify(ab.i2?.shown));
+ok(!ab.c0 && ab.v0, 'volle, unberührte Schachtel bleibt zu (Instanz)');
+ok(ab.c1 && ab.c1.lid > .2 && ab.c1.lid < 1.9 && ab.c2.lid > 1.8 && ab.c3.shown === 38, 'Füllen öffnet den Deckel (' + ab.c1?.lid.toFixed(2) + ' → ' + ab.c2?.lid.toFixed(2) + ' rad), Patronen 50 → ' + ab.c3?.shown);
+ok(ab.c4?.open && ab.c4.lid > 1.8, 'nach dem Füllen bleibt die angebrochene Schachtel offen');
+ok(ab.d1?.lid > 1.5 && !ab.d2 && ab.dv, 'Dose: Füllen ohne Entnahme abgebrochen → Deckel zu, Instanz wieder sichtbar ' + JSON.stringify([ab.d1?.lid, ab.d2]));
+ok(!ab.h1 && !ab.hh && ab.h2?.open && ab.h2.shown === 38 && !ab.hv, 'aufheben → eigene Darstellung weg; wieder abgelegt → offen mit 38 Patronen');
 const g1b = await E(async () => { const { a } = T, D = a.defense, ia = a.interact; const box = a.items.map.get(window.__box);
   // E halten (7 Patronen/s) mit zwei leeren Magazinen: Schachtel (20) wird leer und verschwindet
   T.clearHands(); D.give('g:p9', 2, 0); const [X, Z] = window.__fp; T.look([X, 0, Z + 1.2], [X, .05, Z]); ia.eHeld = true; ia.use(); const n0 = D.rounds(box);
@@ -266,16 +292,18 @@ const sv = await E(() => { const { a, V } = T, D = a.defense, B = a.burglars, Bl
   D.give('g:p9', 2, 11); D.toBelt(ia); D.give('w:duke45'); D.toggleDraw(ia); D.toggleDraw(ia); const [v] = D.give('v:heavy'); D.wear(v, ia); D.hurt(0, 20);
   const bucket = [...a.items.map.values()].find(i => i.key === 'c:bucket'); Bl.gear(bucket).water = .7; Bl.gear(bucket).red = .3;
   B._spawnBody({ role: 'burglar_2', p: [-4, 0, -6], h: .4, wounds: [{ part: 'torso', p: [0, .2, .1], n: [0, 0, 1] }] }); B.start(2, 0, true);
+  const pp = a.player.pos, pb = a.items.create('a:a45', []); D.setRounds(pb, 17); a.items.free(pb, new V(pp.x + .7, .05, pp.z + .3), new a.camera.quaternion.constructor(), { sleep: true });
   const before = { st: D.state(), bodies: B.bodies.length, stains: Bl.stains.length, bk: { ...Bl.gear(bucket) }, bid: bucket.id };
   a.save('3'); a.load('3');
-  const bk2 = Bl.cx.get(before.bid);
-  return { before, after: { st: D.state(), bodies: B.bodies.length, wounds: B.bodies.map(x => x.wounds.length), stains: Bl.stains.length, bk: bk2, raid: !!B.R } }; });
+  const bk2 = Bl.cx.get(before.bid), AB = a.ammobox; for (let i = 0; i < 12; i++) { AB.scanT = 0; AB.frame(.05); }
+  return { before, after: { st: D.state(), bodies: B.bodies.length, wounds: B.bodies.map(x => x.wounds.length), stains: Bl.stains.length, bk: bk2, raid: !!B.R, ab: AB.info(pb.id) } }; });
 const SB = sv.before.st, SA = sv.after.st;
 ok(JSON.stringify(SB.belt.map(x => x && x.n)) === JSON.stringify(SA.belt.map(x => x && x.n)) && SA.holster === 'w:duke45', 'Gürtel (Patronen je Magazin) und Holster überstehen Speichern/Laden ' + JSON.stringify(SA.belt.map(x => x && x.n)));
 ok(SA.vest?.id === 'heavy' && Math.round(SA.vest.ap) === Math.round(SB.vest.ap) && Math.round(SA.hp) === Math.round(SB.hp), 'Weste und LP gespeichert ' + JSON.stringify([SA.vest, SA.hp]));
 ok(sv.after.bodies === sv.before.bodies && sv.after.wounds.every(n => n >= 0) && sv.after.wounds.includes(1), 'Körper samt Wunden gespeichert (' + sv.after.bodies + ')');
 ok(sv.after.stains === sv.before.stains && sv.after.bk?.water === .7 && sv.after.bk?.red === .3, 'Blutflecken und Eimer gespeichert');
 ok(sv.after.raid, 'laufender Einbruch beginnt nach dem Laden neu');
+ok(sv.after.ab?.open && sv.after.ab.n === 17 && sv.after.ab.shown === 17 && sv.after.ab.lid > 1.5, 'angebrochene Schachtel nach dem Laden offen mit 17 Patronen ' + JSON.stringify(sv.after.ab));
 await E(() => { __cc.burglars.R && (__cc.burglars.clear(), __cc.burglars.R = null); });
 
 // ---------- 11. Koop: Gast zieht, lädt, schießt, trägt ----------
@@ -312,6 +340,13 @@ await Bp.evaluate(() => __cc.coop.sync.send('key', 'KeyH')); await W(400);
 await Bp.evaluate(() => __cc.coop.sync.send('key', 'KeyR')); await W(2200);
 const cg = await E(id => { const s = __cc.defense.state(id), P = __cc.coop.players.get(id), w = P.hand.find(i => i.key === 'w:vexp9'); return { armed: s.armed, belt: s.belt.map(x => x && x.n), n: w ? __cc.defense.loaded(w) : -1 }; }, gid);
 ok(cg.armed && cg.n === 15 && cg.belt.filter(x => x === 15).length === 1, 'Gast: B/H/R über den Gast-Weg (Gürtel, ziehen, nachladen) ' + JSON.stringify(cg));
+// Koop-Gast: angebrochene Schachtel (Patronen über 'dx', Ware über den Spiegel) erscheint offen mit der richtigen Zahl
+const gbx = await E(() => { const a = __cc, [X, Z] = T.free(), it = a.items.create('a:a9', []); a.defense.setRounds(it, 23); a.items.free(it, new T.V(X, .05, Z), new a.camera.quaternion.constructor(), { sleep: true }); return { id: it.id, p: [X, Z] }; });
+await W(1500);
+const gab = await Bp.evaluate(async b => { const a = __cc, V = a.camera.position.constructor; a.player.spawn(new V(b.p[0], 0, b.p[1] + 1.2), 0); a.player.update(0);
+  await new Promise(r => setTimeout(r, 900)); return { has: !!a.items.map.get(b.id), info: a.ammobox.info(b.id) }; }, gbx);
+ok(gab.info?.open && gab.info.shown === 23, 'Koop-Gast sieht die angebrochene Schachtel offen mit 23 Patronen ' + JSON.stringify(gab));
+await E(id => { const it = __cc.items.map.get(id); if (it) __cc.items.remove(it); }, gbx.id);
 await E(async () => { const a = __cc; for (let i = 0; i < 100 && !a.burglars.R?.list.length; i++) await new Promise(r => setTimeout(r, 100)); a.burglars.R.list[0].st = 'hold'; a.burglars.R.list[0].w.path = null; });
 await W(600);
 // Gast stellt sich vor den Einbrecher (Spiegel) und schießt

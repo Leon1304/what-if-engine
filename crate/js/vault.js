@@ -35,7 +35,7 @@ const OPEN_S = 1.35, FIG_R = .34;               // Dauer Auf/Zu (s), Figurenradi
 const BOOK_R = .045, REACH = 2.4;               // Treffer-Radius Schalter-Buch / Hebel, Reichweite
 const BUNDLE = 10000, STEP = 10000, CASH_CAP = 900;   // $ je Geldbündel auf der Palette, $ je Klick, höchstens so viele Bündel sichtbar
 const XP_DOOR = 300;                             // Erfahrung beim ersten Öffnen der Geheimtür
-const SHELF_OK = k => k.startsWith('a:') || k.startsWith('m:');   // Regal: Munition, Aufsätze
+const SHELF_OK = k => k.startsWith('a:') || k.startsWith('m:') || k.startsWith('g:');   // Regal: Munition, Aufsätze, Magazine (Leon 03.12.2026: auch einzelne Magazine)
 const isVest = k => typeof k === 'string' && k.startsWith('v:');
 
 export class Vault {

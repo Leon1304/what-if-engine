@@ -90,6 +90,7 @@ Für diese Funktionen aus anderen Zweigen stehen Eintrag und Texte schon bereit 
 | `bigDelivery` | erste Großlieferung (`bigDelivery`, Text je nach Lieferwagen/Schacht) |
 | `tote` | Sammelkiste zum ersten Mal getragen (`toteCarry`) |
 | `woodcrate` / `wcStore` | erste Ware in eine Holzkiste (`wcPut`) / erste Holzkiste eingelagert (`wcStored`) |
+| `buyer` | erste Holzkiste für den Großabnehmer markiert (`wcMark`, Taste M) |
 | `handTruck` / `palletJack` / `forklift` | Sackkarre / Hubwagen geschoben (`vehicleGrab`, `cartLoad`, `palletLift`) / in den Stapler gestiegen (`forkliftIn`) |
 | `range` | mit Waffe in der Hand am Schießstand (Abfrage `canShoot`) |
 | `safe` | Tresor zum ersten Mal angesehen (Abfrage Ziel `safe`) |

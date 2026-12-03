@@ -28,6 +28,11 @@ PAL.update({
     'tray_rim':      ('#e2862a', .5, 0),      # C&C-Orange (Griffmulden, Kantenschutz)
     'tray_foam':     ('#26282b', .97, 0),     # Schaumeinlage (Teile liegen darauf)
     'tray_foam_cut': ('#1b1c1e', .98, 0),     # Schnittfugen im Schaum
+    'mod_tray':      ('#d8d4c8', .42, 0),     # Kunststoff-Steckeinsatz in Patronenschachteln
+    'mod_hole':      ('#1e1c1a', .95, 0),     # Löcher/Aufnahmen (leer sichtbar)
+    'mod_lead':      ('#7c8086', .5, .55),    # Blei (Hohlspitz)
+    'mod_tipg':      ('#3f8a3a', .55, 0),     # grüne Geschossspitze (M855)
+    'mod_brass_d':   ('#8e6f2e', .45, .8),    # dunkles Messing (Zündhütchen-Ring)
 })
 
 QUICK = '--nopreview' in ARGS
@@ -605,54 +610,203 @@ def m_drum(r):
     return b.make('mod_drum.body', r)
 
 # ================================================================ Munition (Ursprung: Mitte Unterseite; L = x, D = y, H = z)
-def ammo_box(r, L, D, Hh, body, band, cal, sub, band_txt='paper'):
+# Leon 03.12.2026: „Wenn ich Magazine fülle, sollen die Munitionskisten aufgehen und die Patronen darin weniger werden.“
+# Schachteln/Dosen sind hohl, der Deckel ist ein eigenes Teil (Prop part = lid, Ursprung = Scharnier, axis/open wie die Teilesatz-Tabletts;
+# Dosen zusätzlich der Verschlusshebel als Teil latch). Die Patronen setzt das Spiel selbst ein (crate/js/ammobox.js): Modell round_<aid>
+# (eine Patrone, Ursprung Mitte Boden, Achse +z) im Raster der Marke m_rounds (Props nx, ny, nz, px, py, pz, spin; Marke = Mitte der
+# untersten Lage, Drehung der Marke = Lage der Patrone). Offene Schachteln (Schrot, 40 mm) tragen die volle Füllung zusätzlich als
+# Teil fill (dieselben Patronen, im Lager sichtbar; das Spiel blendet sie aus, sobald es die Patronen selbst zeichnet).
+OPEN_BOX, OPEN_CAN, OPEN_LATCH = -1.95, 1.85, -.55
+# Patronen: len = Gesamtlänge, case = Hülsenlänge, r = sichtbarer Körperradius (Löcher im Einsatz), seg = Rundungsteilung
+RND = {
+    'a9':   dict(len=.0297, case=.0192, r=.00495, seg=10),
+    'a45':  dict(len=.0324, case=.0228, r=.0061, seg=10),
+    'a357': dict(len=.0400, case=.0330, r=.0048, seg=10),
+    'a556': dict(len=.0574, case=.0447, r=.00478, seg=10),
+    'a762': dict(len=.0711, case=.0512, r=.006, seg=10),
+    'a50':  dict(len=.138, case=.099, r=.0102, seg=12),
+    'a12':  dict(len=.070, case=.070, r=.0104, seg=10),
+    'a40':  dict(len=.089, case=.050, r=.0204, seg=14),
+}
+
+def _zl(pts, seg): return lathe(pts, seg, 'Z')
+
+def round_parts(aid):
+    """Eine Patrone als Liste (bmesh, Material), stehend: Boden bei z = 0, Spitze nach +z."""
+    s = RND[aid]['seg']; P = []
+    def add(bm, mat): P.append((bm, mat))
+    if aid == 'a9':
+        add(_zl([(0, 0), (0, .0046), (.0005, .00495), (.0011, .00495), (.0013, .0041), (.0023, .0041), (.0029, .00493), (.0185, .00483), (.0192, .00478), (.0192, .0045)], s), 'brass')
+        add(_zl([(.0189, .00452), (.0215, .00452), (.0245, .0041), (.027, .0031), (.0287, .0017), (.0297, 0)], s), 'mod_copper')
+    elif aid == 'a45':
+        add(_zl([(0, 0), (0, .0058), (.0006, .0061), (.0012, .0061), (.0015, .0052), (.0026, .0052), (.0032, .006), (.0222, .00595), (.0228, .0059), (.0228, .0057)], s), 'brass')
+        add(_zl([(.0225, .0057), (.0262, .0057), (.0285, .005), (.0305, .0036), (.0318, .002), (.0324, 0)], s), 'mod_copper')
+    elif aid == 'a357':   # Randpatrone, Teilmantel-Hohlspitz: Kupfermantel, Bleikappe, Höhlung
+        add(_zl([(0, 0), (0, .0066), (.0005, .0069), (.0011, .0069), (.0014, .0048), (.0300, .0048), (.0302, .00465), (.0306, .00465), (.0308, .0048), (.0328, .0047), (.033, .0045)], s), 'brass')
+        add(_zl([(.0327, .00452), (.0362, .00452), (.0373, .0042), (.0373, .0035)], s), 'mod_copper')
+        add(_zl([(.0371, .0042), (.0388, .0036), (.0398, .0027), (.0398, .0013), (.0392, .001), (.0392, 0)], s), 'mod_lead')
+        for k in range(6):   # Kerben der Spitze
+            a = 2 * math.pi * k / 6; nb = cb(.0016, .0004, .0012, .003 * math.cos(a), .003 * math.sin(a), .0392); rot(nb, rz=a, c=(.003 * math.cos(a), .003 * math.sin(a), 0)); add(nb, 'mod_hole')
+    elif aid == 'a556':   # Flaschenhals, M855 mit grüner Spitze
+        add(_zl([(0, 0), (0, .0045), (.0006, .00478), (.0011, .00478), (.0014, .004), (.0024, .004), (.003, .00475), (.036, .0046), (.0397, .0032), (.0447, .00315), (.0447, .0029)], s), 'brass')
+        add(_zl([(.044, .00286), (.0475, .00286), (.0515, .0024), (.0545, .0016)], s), 'mod_copper')
+        add(_zl([(.0544, .0016), (.0565, .0009), (.0574, 0)], s), 'mod_tipg')
+    elif aid == 'a762':
+        add(_zl([(0, 0), (0, .0055), (.0006, .006), (.0012, .006), (.0016, .0051), (.0028, .0051), (.0034, .00597), (.039, .0057), (.0432, .0044), (.0512, .0043), (.0512, .0039)], s), 'brass')
+        add(_zl([(.0505, .0039), (.056, .0039), (.0625, .0032), (.0675, .0018), (.0711, 0)], s), 'mod_copper')
+    elif aid == 'a50':    # .50 BMG mit Gurtglied (M9): zwei Schlaufen um die Hülse, Brücke zur Nachbarpatrone (+y)
+        add(_zl([(0, 0), (0, .0098), (.0012, .0102), (.003, .0102), (.0036, .0086), (.0062, .0086), (.007, .0101), (.076, .0094), (.081, .0071), (.099, .0069), (.099, .0066)], s), 'brass')
+        add(_zl([(.098, .0065), (.108, .0065), (.12, .0055), (.131, .0032), (.138, 0)], s), 'mod_copper')
+        for z, rc in ((.026, .0099), (.064, .0096)):
+            add(torus(rc + .0011, .0011, at=(0, 0, z), seg=12, seg2=4, axis='Z'), 'gun_metal')
+            add(cb(.0018, .0135, .0032, -rc * .72, .0118, z), 'gun_metal')                    # Brücke (oben, wenn die Patrone liegt)
+        add(cb(.0018, .006, .04, -.0096, .0128, .045), 'gun_metal')                                # Steg zwischen den Schlaufen
+    elif aid == 'a12':    # Schrotpatrone: Messingboden mit Zündhütchen und Bodenstempel, Kunststoffhülse mit Sternfaltung (steckt unten im Pappgitter)
+        add(_zl([(0, 0), (0, .0108), (.0012, .0111), (.0016, .0104), (.013, .0104), (.0135, .0102), (.0135, .0098)], s), 'brass')
+        add(_zl([(.0128, .0101), (.066, .0101), (.0685, .0098), (.07, .0082), (.0697, .002), (.0694, 0)], s), 'mod_hull')
+        add(cyl(.0028, .0004, at=(0, 0, -.0003), seg=10), 'gun_steel')
+        add(cyl(.0045, .0002, at=(0, 0, -.0002), seg=10), 'mod_brass_d')                                # Zündhütchen-Ring
+        for s_, x in (('12', -.0068), ('GA', .0068)):
+            t_ = text(s_, .0032, '+z'); rot(t_, rx=math.pi); rot(t_, rz=H if x > 0 else -H); move(t_, (x, 0, -.0002)); add(t_, 'mod_print')
+    elif aid == 'a40':    # 40-mm-Granate M433: Alu-Hülse, Führungsband, Ogive oliv-gold mit gelbem Ring, Zünderkappe
+        add(_zl([(0, 0), (0, .0198), (.0006, .0206), (.0026, .0206), (.0031, .019), (.0046, .019), (.0052, .0199), (.05, .0199), (.0502, .0195)], s), 'gun_steel')
+        add(_zl([(.0498, .0197), (.0535, .0197), (.0535, .0204), (.0585, .0204), (.0585, .0201), (.061, .0201)], s), 'mod_copper')
+        add(_zl([(.0605, .0201), (.067, .0201), (.077, .017), (.085, .0105), (.0885, .0055), (.0888, 0)], s), 'mod_gren')
+        add(_zl([(.0617, .0203), (.0657, .0203)], s), 'sign_y')
+        add(_zl([(.0868, .0072), (.0886, .0062), (.0893, .004), (.0895, 0)], s), 'gun_metal')
+    return P
+
+def round_root(aid):
+    r = root('round_' + aid, kind='round'); b = B()
+    for bm, mat in round_parts(aid): b(bm, mat)
+    b.make(r.name + '.body', r); return r
+
+def fill_part(r, aid, mk):
+    """Volle Füllung als Teil fill (gleiche Patronen wie round_<aid> an den Rasterplätzen der Marke m_rounds)."""
+    b = B(); u = mk; M = mk.matrix_basis.copy()
+    for i, j, k in grid(u):
+        T = Matrix.Translation(Vector((u.location.x + (i - (u['nx'] - 1) / 2) * u['px'], u.location.y + (j - (u['ny'] - 1) / 2) * u['py'], u.location.z + k * u['pz'])))
+        R = M.to_3x3().to_4x4()
+        for bm, mat in round_parts(aid):
+            bm.transform(T @ R); b(bm, mat)
+    return b.make(r.name + '.fill', r, part='fill')
+
+def grid(m): return [(i, j, k) for k in range(m['nz']) for j in range(m['ny']) for i in range(m['nx'])]
+
+def rounds_mark(r, at, nx, ny, nz=1, px=0, py=0, pz=0, spin=1, rx=0.0, ry=0.0):
+    e = mark('m_rounds', at, r, nx=nx, ny=ny, nz=nz, px=round(px, 5), py=round(py, 5), pz=round(pz, 5), spin=spin)
+    e.rotation_euler = (rx, ry, 0); return e
+
+def holes(b, nx, ny, px, py, z, rr, cx=0.0, cy=0.0):
+    """Dunkle Löcher im Einsatz unter jeder Patrone (sichtbar, wenn sie herausgenommen ist)."""
+    for i in range(nx):
+        for j in range(ny):
+            b(cyl(rr, .0004, at=(cx + (i - (nx - 1) / 2) * px, cy + (j - (ny - 1) / 2) * py, z), seg=10), 'mod_hole')
+
+def ammo_box(r, aid, L, D, Hh, body, band, cal, sub, band_txt='paper', nx=10, ny=5, px=.0116, py=.0145):
+    """Karton-Schachtel (50 Patronen) mit Klappdeckel: Deckel = Deckelplatte + Hülse vorn/seitlich + Einstecklasche (Teil lid, Scharnier = Falz
+    hinten oben, Achse x); hinten bleibt der Hülsenstreifen am Körper. Innen ein Kunststoff-Steckeinsatz mit nx × ny Löchern."""
+    R = RND[aid]; n = r.name; lt = .0025; sk = .016
+    sink = R['case'] * .45                                     # so tief stecken die Hülsen im Einsatz
+    zt = Hh - lt - .0015 - (R['len'] - sink)                   # Oberkante Einsatz: Spitzen 1,5 mm unter der Deckelplatte
     b = B()
-    b(cb(L, D, Hh - .002, 0, 0, (Hh - .002) / 2), body, (.0025, 2))
-    b(cb(L + .0016, D + .0016, .016, 0, 0, Hh - .008), body, (.002, 2))               # Deckel-Hülse
-    b(cb(L * .78, .0012, .012, 0, -(D / 2 + .0014), Hh - .021), body, (.0005, 1))      # Einstecklasche
-    b(cb(L + .0012, D + .0012, Hh * .3, 0, 0, Hh * .4), band, (.0008, 1))              # Farbband
-    b(cb(L * .72, D * .62, .0008, 0, 0, Hh + .0004), 'paper')                            # Etikett oben
-    b(text(cal, D * .17, '+z', (-L * .06, D * .06, Hh + .0009)), 'mod_print')
-    b(text(sub, D * .07, '+z', (-L * .06, -D * .14, Hh + .0009)), 'mod_print')
-    b(cb(.016, .005, .0004, L * .25, D * .07, Hh + .001), 'brass')                       # Patronen-Bild
-    b(cb(.006, .005, .0004, L * .25 + .011, D * .07, Hh + .001), 'mod_copper')
+    sh = box(L, D, Hh - .002); bevel(sh, .0025, 2); recess(sh, (0, 0, 1), inset=.0012, depth=Hh - .002 - (zt - .002)); b(sh, body)   # hohler Körper
+    w_in = .0037; iw, idp = L - 2 * w_in, D - 2 * w_in; ib = B()                                       # Innenleben: Teil inner (geschlossen nicht gezeichnet)
+    ib(frame(iw - .0002, idp - .0002, .0005, Hh - .0025 - zt, zt), 'cardboard')                       # Innenseite (Rohkarton)
+    ib(cb(iw - .0004, idp - .0004, .002, 0, 0, zt - .001), 'mod_tray', (.0004, 1))                    # Einsatz (Platte)
+    ib(frame(iw - .0012, idp - .0012, .0016, .004, zt - .0002), 'mod_tray', (.0004, 1))               # Einsatzrand
+    for j in range(ny - 1): ib(cb(nx * px - .002, .0012, .0012, 0, (j - (ny - 2) / 2) * py, zt + .0004), 'mod_tray')   # Rippen zwischen den Reihen
+    holes(ib, nx, ny, px, py, zt, min(R['r'] * 1.12, px * .47, py * .47))
+    ib.make(n + '.inner', r, part='inner')
+    b(cb(L + .0024, .0012, sk - .002, 0, D / 2 + .0006, Hh - .002 - (sk - .002) / 2), body, (.0005, 1))  # Hülsenstreifen hinten (bleibt am Körper)
+    b(cb(L + .0012, D + .0012, Hh * .3, 0, 0, Hh * .4), band, (.0008, 1))                              # Farbband
     b(text(cal, Hh * .2, '-y', (0, -(D / 2 + .0013), Hh * .4)), band_txt)
     b(text(cal, Hh * .2, '+y', (0, D / 2 + .0013, Hh * .4)), band_txt)
     b(text('50 CARTRIDGES', Hh * .075, '-y', (0, -(D / 2 + .0009), Hh * .13)), 'mod_print')
     b(text(cal, Hh * .17, '+x', (L / 2 + .0013, 0, Hh * .4)), band_txt)
-    return b.make(r.name + '.body', r)
+    b.make(n + '.body', r)
+    # Deckel (Drehpunkt: Falz hinten oben)
+    piv = Vector((0, D / 2 + .0012, Hh - lt / 2)); l = B()
+    l(cb(L + .0024, D + .0024, lt, 0, 0, Hh - lt / 2), body, (.0011, 2))                              # Deckelplatte
+    l(cb(L + .0024, .0012, sk, 0, -(D / 2 + .0006), Hh - sk / 2), body, (.0005, 1))                     # Hülse vorn
+    for sx in (-1, 1): l(cb(.0012, D + .0012, sk, sx * (L / 2 + .0006), -.0006, Hh - sk / 2), body, (.0005, 1))   # Hülse seitlich
+    l(cb(L * .78, .0012, .012, 0, -(D / 2 + .0018), Hh - .021), body, (.0005, 1))                      # Einstecklasche
+    l(cb(L - .002, D - .002, .0006, 0, 0, Hh - lt - .0003), 'cardboard')                                 # Deckel innen (Rohkarton)
+    l(cb(L * .5, .0006, .0016, 0, D * .18, Hh - lt - .0014), 'cardboard_d')                              # Falzrille innen
+    l(cb(L * .72, D * .62, .0008, 0, 0, Hh + .0004), 'paper')                                            # Etikett oben
+    l(text(cal, D * .17, '+z', (-L * .06, D * .06, Hh + .0009)), 'mod_print')
+    l(text(sub, D * .07, '+z', (-L * .06, -D * .14, Hh + .0009)), 'mod_print')
+    l(cb(.016, .005, .0004, L * .25, D * .07, Hh + .001), 'brass')                                       # Patronen-Bild
+    l(cb(.006, .005, .0004, L * .25 + .011, D * .07, Hh + .001), 'mod_copper')
+    lid = l.make(n + '.lid', r, loc=tuple(piv), off=tuple(-piv), part='lid', axis='x', open=OPEN_BOX)
+    rounds_mark(r, (0, 0, zt - sink), nx, ny, px=px, py=py)
+    return [lid]
 
-def ammo_can(r, L, D, Hh, band, cal, sub):
-    b = B(); lh = .034; bh = Hh - lh; bw, bd = L - .008, D - .008
+def ammo_can(r, aid, L, D, Hh, band, cal, sub, grid_=None):
+    """Munitionsdose (M2A1-Art): hohl mit Pappeinsatz, Deckel (Teil lid) am Scharnier +x (Achse y), Verschlusshebel −x (Teil latch, klappt nach außen)."""
+    R = RND[aid]; n = r.name
+    b = B(); lh = .034; bh = Hh - lh; bw, bd = L - .008, D - .008; wall = .005 + .0015
+    iw, idp = bw - 2 * wall, bd - 2 * wall
+    g = grid_; lay = g.get('nz', 1)
+    if g.get('lie'): zi = bh - .012 - lay * g['pz']                      # liegend: Lagen übereinander
+    else: zi = bh - .011 - R['len']                                       # stehend: Spitzen 11 mm unter dem Rand
     b(cb(L - .024, D - .024, .006, 0, 0, .003), 'mod_can_d', (.002, 1))                   # Bodenfalz
     bm = box(bw, bd, bh - .005, at=(0, 0, .005))
     recess(bm, (0, -1, 0), inset=.03, depth=-.003); recess(bm, (0, 1, 0), inset=.03, depth=-.003)
-    b(bm, 'mod_can', (.005, 2))
-    b(cb(bw + .0018, bd + .0072, .028, 0, 0, bh * .5), band, (.0008, 1))                 # Schablonen-Farbband
-    b(cb(bw - .004, bd - .004, .004, 0, 0, bh), 'rubber')                                   # Dichtung
-    lid = box(L, D, lh, at=(0, 0, bh)); recess(lid, (0, 0, 1), inset=min(.026, D * .2), depth=.006)
-    b(lid, 'mod_can', (.005, 2))
-    hx = L * .24                                                                          # Tragegriff in der Mulde
-    for s in (-1, 1): b(cb(.012, .022, .008, s * hx, 0, Hh - .006 + .002), 'mod_can_d', (.002, 1))
-    b(cb(2 * hx - .01, .016, .008, 0, -.006, Hh - .0058), 'case_black', (.0035, 2))
-    for s in (-1, 1): b(cyl(.0022, .02, at=(s * hx, -.016, Hh - .0058), axis='Y', seg=8), 'gun_steel')
-    ex = -L / 2                                                                            # Verschlusshebel (−x)
-    lev = cb(.007, D * .5, .056, ex - .0045, 0, bh + .001); rot(lev, ry=-.06, c=(ex, 0, bh)); b(lev, 'mod_can_d', (.002, 2))
-    b(cb(.016, D * .5, .007, ex - .006, 0, bh + .028), 'mod_can_d', (.002, 2))
-    b(cyl(.0045, D * .56, at=(ex - .005, -D * .28, bh - .024), axis='Y', seg=10), 'mod_can_d')
-    b(cyl(.006, D * .62, at=(L / 2 + .002, -D * .31, bh), axis='Y', seg=10), 'mod_can_d')  # Scharnier (+x)
-    b(cb(.004, D * .62, .04, L / 2 - .002, 0, bh - .004), 'mod_can_d', (.001, 1))
+    bevel(bm, .005, 2); recess(bm, (0, 0, 1), inset=.0015, depth=bh - zi); b(bm, 'mod_can')                   # hohl bis zum Einsatz
+    b(frame(bw + .0018, bd + .0072, .0056, .028, bh * .5 - .014), band, (.0008, 1))                         # Schablonen-Farbband
+    b(frame(bw - .004, bd - .004, .0045, .004, bh - .002), 'rubber', (.0008, 1))                              # Dichtung
+    ib = B()                                                                                                   # Innenleben: Teil inner
+    ib(cb(iw - .0006, idp - .0006, .002, 0, 0, zi + .001), 'cardboard', (.0004, 1))                         # Pappeinsatz: Boden
+    if not g.get('lie'):                                                                                       # stehend: Pappwanne, Laschen, Trennstreifen
+        hd = .03
+        ib(frame(iw - .0002, idp - .0002, .0006, bh - zi - .006, zi), 'mod_can_d')                             # Innenwand
+        ib(frame(iw - .0016, idp - .0016, .0009, hd, zi + .002), 'cardboard', (.0003, 1))
+        for sx in (-1, 1): ib(cb(.0009, idp * .6, .008, sx * (iw / 2 - .0035), 0, zi + .002 + hd + .002), 'cardboard_d', (.0003, 1))   # hochgebogene Laschen
+        for j in range(g['ny'] - 1): ib(cb(g['nx'] * g['px'], .0008, hd * .8, 0, (j - (g['ny'] - 2) / 2) * g['py'], zi + .002 + hd * .4), 'cardboard', (.0002, 1))
+        ib(cb(.05, .035, .0005, iw / 2 - .035, idp / 2 - .025, zi + .0024), 'paper')                          # Packzettel unter den Patronen
+    else:                                                                                                      # Gurt liegt auf Packpapier
+        ib(cb(iw * .7, .05, .0005, 0, 0, zi + .0024), 'paper')
+        for sy in (-1, 1): ib(cb(iw * .9, .0009, .012, 0, sy * (idp / 2 - .002), zi + .008), 'cardboard', (.0003, 1))
+    ib.make(n + '.inner', r, part='inner')
+    ex = -L / 2
+    b(cyl(.0045, D * .56, at=(ex - .005, -D * .28, bh - .024), axis='Y', seg=10), 'mod_can_d')            # Hebellager am Körper
+    for sy in (-1, 1): b(cb(.006, .008, .014, ex - .002, sy * D * .29, bh - .024), 'mod_can_d', (.0015, 1))
+    b(cyl(.006, D * .62, at=(L / 2 + .002, -D * .31, bh), axis='Y', seg=10), 'mod_can_d')                  # Scharnierrohr (+x)
+    b(cb(.003, D * .62, .026, bw / 2 + .0015, 0, bh - .013), 'mod_can_d', (.001, 1))                      # Scharnierlappen unten
     fy = -(bd / 2 + .003)
     b(text(cal, bh * .17, '-y', (0, fy - .0004, bh * .7)), 'stencil')
     b(text(sub, bh * .075, '-y', (0, fy - .0004, bh * .3)), 'stencil')
     b(text(cal, bh * .17, '+y', (0, -fy + .0004, bh * .7)), 'stencil')
-    b(text(cal, lh * .4, '-y', (0, -(D / 2 + .0004), bh + lh * .45)), 'stencil')
-    return b.make(r.name + '.body', r)
+    b.make(n + '.body', r)
+    # Deckel: Drehpunkt in der Scharnierachse (+x, oben am Körper)
+    piv = Vector((L / 2 + .002, 0, bh)); l = B()
+    lid = box(L, D, lh, at=(0, 0, bh)); recess(lid, (0, 0, 1), inset=min(.026, D * .2), depth=.006); recess(lid, (0, 0, -1), inset=.012, depth=.004)
+    l(lid, 'mod_can', (.005, 2))
+    l(frame(bw - .008, bd - .008, .004, .0025, bh - .0015), 'rubber')                                          # Dichtung im Deckel
+    hx = L * .24                                                                          # Tragegriff in der Mulde
+    for s in (-1, 1): l(cb(.012, .022, .008, s * hx, 0, Hh - .006 + .002), 'mod_can_d', (.002, 1))
+    l(cb(2 * hx - .01, .016, .008, 0, -.006, Hh - .0058), 'case_black', (.0035, 2))
+    for s in (-1, 1): l(cyl(.0022, .02, at=(s * hx, -.016, Hh - .0058), axis='Y', seg=8), 'gun_steel')
+    l(cb(.003, D * .62, .02, L / 2 + .0015, 0, bh + .011), 'mod_can_d', (.001, 1))                         # Scharnierlappen oben
+    l(text(cal, lh * .4, '-y', (0, -(D / 2 + .0004), bh + lh * .45)), 'stencil')
+    lido = l.make(n + '.lid', r, loc=tuple(piv), off=tuple(-piv), part='lid', axis='y', open=OPEN_CAN)
+    # Verschlusshebel: dreht im Lager am Körper nach außen (−x)
+    lp = Vector((ex - .005, 0, bh - .024)); v = B()
+    lev = cb(.007, D * .5, .056, ex - .0045, 0, bh + .001); rot(lev, ry=-.06, c=(ex, 0, bh)); v(lev, 'mod_can_d', (.002, 2))
+    v(cb(.016, D * .5, .007, ex - .006, 0, bh + .028), 'mod_can_d', (.002, 2))
+    lat = v.make(n + '.latch', r, loc=tuple(lp), off=tuple(-lp), part='latch', axis='y', open=OPEN_LATCH)
+    if g.get('lie'):   # liegend (Gurt): Achse +x, zwei Spalten, Lagen übereinander
+        rounds_mark(r, (-R['len'] / 2, 0, zi + .002 + g['pz'] / 2), g['nx'], g['ny'], lay, px=g['px'], py=g['py'], pz=g['pz'], spin=0, ry=H)
+    else:
+        rounds_mark(r, (0, 0, zi + .002), g['nx'], g['ny'], px=g['px'], py=g['py'])
+    return [lido, lat]
 
 def ammo_shells(r, L, D, Hh):
-    b = B(); wh = .058
+    """Offene Schrot-Schachtel (Deckel hinten heruntergeklappt), Pappgitter, 6 × 4 Patronen kopfüber (Teil fill)."""
+    b = B(); wh = .058; nx, ny, p = 6, 4, .0236; zi = .0085
     bm = box(L, D, wh); recess(bm, (0, 0, 1), inset=.0025, depth=wh - .004); b(bm, 'mod_box_grn', (.0015, 2))
-    b(cb(L + .0012, D + .0012, .018, 0, 0, .03), 'sign_y', (.0006, 1))
+    b(frame(L + .0012, D + .0012, .0026, .018, .021), 'sign_y', (.0006, 1))                       # Farbband (Ring, innen frei)
     b(text('12 GAUGE', .013, '-y', (0, -(D / 2 + .0011), .03)), 'mod_print')
     b(text('12 GA', .012, '+x', (L / 2 + .0011, 0, .03)), 'mod_print')
     b(text('25 SHOTSHELLS  2 3/4"', .0055, '-y', (0, -(D / 2 + .0007), .048)), 'paper')
@@ -660,38 +814,38 @@ def ammo_shells(r, L, D, Hh):
     b(cb(L, .0015, .004, 0, D / 2 + .002, wh - .001), 'mod_box_grn')
     for sx in (-1, 1):   # Staublaschen seitlich ausgeklappt
         fl = cb(.0015, D * .8, .02, sx * (L / 2 + .0008), 0, wh + .009); rot(fl, ry=sx * .5, c=(sx * L / 2, 0, wh)); b(fl, 'mod_box_grn', (.0005, 1))
-    nx, ny, p = 6, 4, .0236; rr = .0103
-    for i in range(nx):
-        for j in range(ny):
-            if (i, j) in ((5, 0), (4, 0)): continue                                       # zwei fehlen
-            x, y = (i - (nx - 1) / 2) * p, (j - (ny - 1) / 2) * p
-            b(cyl(rr, .03, at=(x, y, .035), seg=8), 'mod_hull')
-            b(cyl(rr * 1.03, .013, at=(x, y, .065), seg=8), 'brass')
-            b(cyl(.0028, .0004, at=(x, y, .078), seg=6), 'gun_steel')
-    return b.make(r.name + '.body', r)
+    iw, idp = L - .005, D - .005
+    b(cb(iw - .0004, idp - .0004, zi - .004, 0, 0, (zi + .004) / 2), 'cardboard', (.0005, 1))     # Pappboden
+    gh = .036
+    for i in range(1, nx): b(cb(.0008, ny * p, gh, (i - nx / 2) * p, 0, zi + gh / 2), 'cardboard', (.0002, 1))   # Pappgitter
+    for j in range(1, ny): b(cb(nx * p, .0008, gh, 0, (j - ny / 2) * p, zi + gh / 2), 'cardboard', (.0002, 1))
+    b(frame(nx * p + .002, ny * p + .002, .0008, gh, zi), 'cardboard', (.0002, 1))
+    holes(b, nx, ny, p, p, zi, .0085)
+    b.make(r.name + '.body', r)
+    mk = rounds_mark(r, (0, 0, zi + RND['a12']['len']), nx, ny, px=p, py=p, rx=math.pi)   # kopfüber: Boden (Ursprung) oben
+    fill_part(r, 'a12', mk); return []
 
 def ammo_40(r, L, D, Hh):
-    b = B()
+    """Offene 40-mm-Kiste: Schaumeinlage mit sechs Aufnahmen (3 × 2), Granaten stehen darin (Teil fill)."""
+    b = B(); nx, ny, px, py = 3, 2, .1, .1; zf = .085
     bm = box(L, D, Hh); recess(bm, (0, 0, 1), inset=.012, depth=Hh - .014); b(bm, 'case_od_l', (.006, 2))
     b(cb(L + .002, D + .002, .022, 0, 0, .06), 'sign_y', (.0008, 1))
     b(text('40MM HE', .015, '-y', (0, -(D / 2 + .0012), .06)), 'hazard_k')
-    b(text('CTG 40MM  M433  HEDP  10 RDS', .0075, '-y', (0, -(D / 2 + .0005), .105)), 'stencil')
+    b(text('CTG 40MM  M433  HEDP  6 RDS', .0075, '-y', (0, -(D / 2 + .0005), .105)), 'stencil')
     b(text('40MM', .014, '+x', (L / 2 + .0012, 0, .06)), 'hazard_k')
-    b(cb(L - .024, D - .024, .012, 0, 0, .079), 'mod_foam')                                # Schaumeinlage
+    b(cb(L - .024, D - .024, zf - .014, 0, 0, (zf + .014) / 2), 'mod_foam', (.002, 1))          # Schaumblock bis zur Oberkante
+    holes(b, nx, ny, px, py, zf, .0215)
+    for i in range(nx):                                                                           # Fingermulden zwischen den Aufnahmen
+        for j in range(ny): b(cyl(.007, .0004, at=((i - (nx - 1) / 2) * px + .036, (j - (ny - 1) / 2) * py, zf), seg=8), 'mod_hole')
     for sx in (-1, 1):
         for sy in (-1, 1):   # Eckwinkel
             b(cb(.03, .0025, .1, sx * (L / 2 - .015), sy * (D / 2 + .0012), .07), 'latch', (.0008, 1))
             b(cb(.0025, .03, .1, sx * (L / 2 + .0012), sy * (D / 2 - .015), .07), 'latch', (.0008, 1))
         b(torus(.026, .005, at=(sx * (L / 2 + .007), 0, .085), seg=12, seg2=5, axis='X'), 'mod_rope')   # Seilgriff
         for sy in (-1, 1): b(cyl(.008, .008, at=(sx * (L / 2 - .001), sy * .026, .108), axis='X', seg=8), 'mod_rope')
-    for i in range(5):
-        for j in range(2):
-            x, y = (i - 2) * .062, (j - .5) * .1
-            b(cyl(.0198, .012, at=(x, y, .083), seg=10), 'gun_steel')
-            b(cyl(.0204, .005, at=(x, y, .095), seg=10), 'mod_copper')
-            b(lathe([(0, 0), (0, .0201), (.006, .0201), (.016, .017), (.024, .0105), (.0275, .005), (.028, 0)], 10, 'Z', at=(x, y, .1)), 'mod_gren')
-            b(cyl(.0203, .004, at=(x, y, .103), seg=10), 'sign_y')
-    return b.make(r.name + '.body', r)
+    b.make(r.name + '.body', r)
+    mk = rounds_mark(r, (0, 0, .039), nx, ny, px=px, py=py)
+    fill_part(r, 'a40', mk); return []
 
 # ================================================================ Bausätze
 def kit_box(r, L, D=.32, Hh=.16):
@@ -1046,15 +1200,16 @@ for i, (mid, fn) in enumerate(BUILD_MOD.items()):
     place(r, None, row)
 for aid, (L, Hh, D) in AMMO.items():
     r = root('ammo_' + aid, kind='ammo'); ROOTS.append(r)
-    if aid == 'a9': ammo_box(r, L, D, Hh, 'paper', 'mod_box_blue', '9MM', '9MM LUGER  115 GR FMJ')
-    elif aid == 'a45': ammo_box(r, L, D, Hh, 'cardboard', 'mod_box_red', '.45 ACP', '.45 AUTO  230 GR FMJ')
-    elif aid == 'a357': ammo_box(r, L, D, Hh, 'mod_box_dark', 'sign_y', '.357', '.357 MAG  158 GR JHP', band_txt='mod_print')
-    elif aid == 'a556': ammo_can(r, L, D, Hh, 'sign_y', '5.56MM', 'CTG 5.56MM BALL M855  LOT 26-11')
-    elif aid == 'a762': ammo_can(r, L, D, Hh, 'sign_red', '7.62MM', 'CTG 7.62MM BALL M80  LOT 26-07')
-    elif aid == 'a50': ammo_can(r, L, D, Hh, 'gun_orange', '.50 CAL', 'CTG CAL .50 M33 BALL  LINKED')
+    if aid == 'a9': LIDS.extend(ammo_box(r, aid, L, D, Hh, 'paper', 'mod_box_blue', '9MM', '9MM LUGER  115 GR FMJ', px=.0116, py=.0145))
+    elif aid == 'a45': LIDS.extend(ammo_box(r, aid, L, D, Hh, 'cardboard', 'mod_box_red', '.45 ACP', '.45 AUTO  230 GR FMJ', px=.0121, py=.015))
+    elif aid == 'a357': LIDS.extend(ammo_box(r, aid, L, D, Hh, 'mod_box_dark', 'sign_y', '.357', '.357 MAG  158 GR JHP', band_txt='mod_print', px=.011, py=.013))
+    elif aid == 'a556': LIDS.extend(ammo_can(r, aid, L, D, Hh, 'sign_y', '5.56MM', 'CTG 5.56MM BALL M855  LOT 26-11', dict(nx=20, ny=6, px=.0125, py=.0155)))
+    elif aid == 'a762': LIDS.extend(ammo_can(r, aid, L, D, Hh, 'sign_red', '7.62MM', 'CTG 7.62MM BALL M80  LOT 26-07', dict(nx=20, ny=5, px=.0125, py=.018)))
+    elif aid == 'a50': LIDS.extend(ammo_can(r, aid, L, D, Hh, 'gun_orange', '.50 CAL', 'CTG CAL .50 M33 BALL  LINKED', dict(nx=2, ny=5, nz=2, px=.139, py=.025, pz=.021, lie=1)))
     elif aid == 'a12': ammo_shells(r, L, D, Hh)
     elif aid == 'a40': ammo_40(r, L, D, Hh)
     place(r, None, 3)
+for aid in AMMO: r = round_root(aid); ROOTS.append(r); place(r, None, 8)   # einzelne Patronen (ammobox.js setzt sie in offene Schachteln)
 for nm, L, D in (('kit_tray', .58, .36), ('kit_tray_long', .86, .42)):   # Teilesatz-Tablett (Bausatz 'k:<wid>', Leergut 'e:…')
     r = root(nm, kind='kit'); LIDS.append(kit_tray(r, L, D)); ROOTS.append(r); place(r, None, 4)
 r = root('cash_stack', kind='valuable'); cash_stack(r); ROOTS.append(r); place(r, None, 4)
@@ -1071,8 +1226,8 @@ def bounds(r):
     bpy.context.view_layer.update()
     vs = [o.matrix_world @ v.co for o in _desc(r) if o.type == 'MESH' and not o.get('col') for v in o.data.vertices]
     return Vector((min(v.x for v in vs), min(v.y for v in vs), min(v.z for v in vs))), Vector((max(v.x for v in vs), max(v.y for v in vs), max(v.z for v in vs)))
-ROW_Y = {0: 0, 1: .7, 2: 1.4, 7: 2.1, 3: 3.0, 4: 5.0, 5: 8.0, 6: 11.0}
-GAP = {0: .1, 1: .12, 2: .12, 7: .05, 3: .12, 4: .2, 5: .4, 6: .35}
+ROW_Y = {0: 0, 1: .7, 2: 1.4, 7: 2.1, 3: 3.0, 8: 3.6, 4: 5.0, 5: 8.0, 6: 11.0}
+GAP = {0: .1, 1: .12, 2: .12, 7: .05, 3: .12, 8: .03, 4: .2, 5: .4, 6: .35}
 POS = {}
 for row in sorted(ROW_Y):
     rs = [r for r in ROOTS if LAYOUT[r.name][1] == row]; ext = []
@@ -1083,16 +1238,27 @@ for row in sorted(ROW_Y):
 for r in ROOTS: r.location = POS[r.name]
 
 # ---------------------------------------------------------------- AO + Abnutzung
-for lid in LIDS: lid.rotation_euler.x = -1.75   # offen backen: Innenraum und Deckel innen bekommen echte AO
+def lid_set(o, f):
+    """Bewegliches Teil (Deckel, Hebel) zu f × Öffnungswinkel (Props axis/open) drehen."""
+    a = o.get('open', OPEN) * f
+    if o.get('axis', 'x') == 'y': o.rotation_euler.y = a
+    else: o.rotation_euler.x = a
+def ao_white(o):
+    me = o.data; ca = me.color_attributes.get('AO') or me.color_attributes.new('AO', 'BYTE_COLOR', 'CORNER'); me.color_attributes.active_color = ca
+    for d in ca.data: d.color = (1, 1, 1, 1)
+for lid in LIDS: lid_set(lid, .92)   # offen backen: Innenraum und Deckel innen bekommen echte AO
 for r in ROOTS:
-    k = r.get('kind'); bake_asset(r, .05 if k == 'mod' else .1 if k in ('ammo', 'valuable') else .25)
-for lid in LIDS: lid.rotation_euler.x = 0
+    k = r.get('kind')
+    if k == 'round': continue
+    bake_asset(r, .05 if k == 'mod' else .1 if k in ('ammo', 'valuable') else .25)
+for lid in LIDS: lid_set(lid, 0)
 for i, r in enumerate(ROOTS):
     k = r.get('kind')
     for o in _desc(r):
         if o.type != 'MESH' or o.get('col'): continue
-        if k == 'mod': wear(o, bottom=0, seed=i, amount=.1)
-        elif o.get('part') == 'lid': wear(o, bottom=0, seed=i + 50)
+        if k == 'round' or o.get('part') == 'fill': ao_white(o)   # Patronen ohne AO: einzeln (round_*) und als Füllung (fill) gleich hell
+        elif k == 'mod': wear(o, bottom=0, seed=i, amount=.1)
+        elif o.get('part') in ('lid', 'latch', 'inner'): wear(o, bottom=0, seed=i + 50)
         else: wear(o, bottom={'ammo': .05, 'kit': .06, 'valuable': 0}.get(k, .2), seed=i + 50, amount=.15 if k != 'case' else .2)
 
 # ---------------------------------------------------------------- Export (Wurzeln im Ursprung)
@@ -1104,6 +1270,34 @@ for r in ROOTS:
 for r in ROOTS: r.location = POS[r.name]
 for o in bpy.data.objects:
     if o.get('col'): o.hide_render = True
+
+# ---------------------------------------------------------------- Munitions-Vorschau (-- --ammo): zu und offen mit Patronen (vorn links fehlen 35 %)
+if '--ammo' in ARGS:
+    QUICK = True
+    gb = bmesh.new(); bmesh.ops.create_grid(gb, x_segments=1, y_segments=1, size=60); g = obj('_prev_ground', gb, 'concrete'); g['nogame'] = 1
+    ca = g.data.color_attributes.new('AO', 'BYTE_COLOR', 'CORNER')
+    for d in ca.data: d.color = (1, 1, 1, 1)
+    AR = [r for r in ROOTS if r.get('kind') == 'ammo']
+    def shot(name, rs, dirv, lens=50, fill=1.1):
+        bb = [bounds(r) for r in rs]
+        lo = Vector((min(b[0].x for b in bb), min(b[0].y for b in bb), 0)); hi = Vector((max(b[1].x for b in bb), max(b[1].y for b in bb), max(b[1].z for b in bb)))
+        c = (lo + hi) / 2; c.z = hi.z * .4; hf = 2 * math.atan(18 / lens); w = max(hi.x - lo.x, (hi.y - lo.y) * .6, hi.z * 1.9)
+        preview('mods-' + name, tuple(c + Vector(dirv).normalized() * ((w / 2) / math.tan(hf / 2) * fill + (hi.y - lo.y) / 2)), tuple(c), lens=lens)
+    shot('ammo-closed-boxes', [bpy.data.objects[n] for n in ('ammo_a9', 'ammo_a45', 'ammo_a357', 'ammo_a12')], (-.3, -1, .8), fill=1.0)
+    shot('ammo-closed-cans', [bpy.data.objects[n] for n in ('ammo_a556', 'ammo_a762', 'ammo_a50', 'ammo_a40')], (-.3, -1, .8), fill=1.0)
+    for r in AR:
+        mk = next((c for c in r.children if c.name.startswith('m_rounds')), None); src = bpy.data.objects.get('round_' + r.name[5:] + '.body')
+        if not mk or not src: continue
+        for o in r.children:
+            if o.get('part') == 'fill': o.hide_render = True
+        sl = sorted(grid(mk), key=lambda s_: (s_[2], -s_[1], -s_[0])); sl = sl[:max(1, round(len(sl) * .65))]
+        R_ = mk.matrix_basis.to_3x3().to_4x4()
+        for i, j, k in sl:
+            o = bpy.data.objects.new('_pr', src.data); bpy.context.scene.collection.objects.link(o); o.parent = r
+            o.matrix_basis = Matrix.Translation(Vector((mk.location.x + (i - (mk['nx'] - 1) / 2) * mk['px'], mk.location.y + (j - (mk['ny'] - 1) / 2) * mk['py'], mk.location.z + k * mk['pz']))) @ R_
+    for lid in LIDS: lid_set(lid, 1)
+    for r in AR: shot('ammo-open-' + r.name[5:], [r], (-.35, -1, 1.25), fill=1.25)
+    shot('ammo-rounds', [r for r in ROOTS if r.get('kind') == 'round'], (-.2, -1, .35), fill=1.0)
 
 # ---------------------------------------------------------------- Vorschau
 if not QUICK:
@@ -1127,9 +1321,9 @@ if not QUICK:
     pv('ammo', rows[3], (0, -1, .6))
     pv('kits', rows[4], (0, -1, .8))
     pv('case-closed', rows[5], (-.5, -1, .7), lens=40, fill=1.4)
-    for lid in LIDS: lid.rotation_euler.x = OPEN
+    for lid in LIDS: lid_set(lid, 1)
     pv('case-open', rows[5], (-.35, -1, .95), lens=40, fill=1.5)
-    for lid in LIDS: lid.rotation_euler.x = 0
+    for lid in LIDS: lid_set(lid, 0)
     pv('deco', rows[6], (0, -1, .7), lens=40)
     for nm, names, dv in (('cu-dots', ['mod_rmr', 'mod_reddot', 'mod_holo'], (-.35, -1, .45)), ('cu-scopes', ['mod_scope4', 'mod_scope8', 'mod_scope12'], (-.2, -1, .5)),
                           ('cu-muzzle', ['mod_supp_s', 'mod_supp_r', 'mod_comp', 'mod_brake'], (-.3, -1, .5)),
@@ -1137,5 +1331,5 @@ if not QUICK:
                           ('cu-side-mag', ['mod_laser', 'mod_light', 'mod_extmag', 'mod_drum'], (-.3, -1, .3)), ('cu-boxes', ['ammo_a9', 'ammo_a45', 'ammo_a357', 'ammo_a12'], (-.3, -1, .8)),
                           ('cu-cans', ['ammo_a556', 'ammo_a762', 'ammo_a50', 'ammo_a40'], (-.3, -1, .8)), ('cu-valuables', ['cash_stack', 'gold_bar'], (-.3, -1, .9))):
         pv(nm, names, dv, fill=1.05)
-    for lid in LIDS: lid.rotation_euler.x = OPEN
+    for lid in LIDS: lid_set(lid, 1)
     pv('deco-open', rows[6], (0, -1, 1.0), lens=40)

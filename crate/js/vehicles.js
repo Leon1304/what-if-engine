@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import * as A from './assets.js';
 import { G, GROUPS } from './physics.js';
+const _gp = new THREE.Vector3(), _gq = new THREE.Quaternion(), _gs = new THREE.Vector3();
 
 const UP = new THREE.Vector3(0, 1, 0), XA = new THREE.Vector3(1, 0, 0);
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _s = new THREE.Vector3();
@@ -605,6 +606,11 @@ export class Vehicles {
       if (!T?.gate) continue;
       const want = this._phase(T.i) === 'dock' ? 1 : 0; T.gateOpen = (T.gateOpen ?? want) + (want - (T.gateOpen ?? want)) * Math.min(1, dt * 2);
       T.gate.quaternion.copy(T.gate.userData.rest).multiply(_q.setFromAxisAngle(_v.set(0, 0, 1), -T.gate.userData.open * T.gateOpen));
+      if (T.gateBody) {   // Kollision der Klappe mitführen (Lkw weg: unter den Boden wie die Karosserie)
+        T.obj.updateMatrixWorld(true); T.gate.matrixWorld.decompose(_gp, _gq, _gs);
+        if (!T.obj.visible) _gp.y = -50;
+        T.gateBody.setNextKinematicTranslation({ x: _gp.x, y: _gp.y, z: _gp.z }); T.gateBody.setNextKinematicRotation({ x: _gq.x, y: _gq.y, z: _gq.z, w: _gq.w });
+      }
     }
   }
   // ---------- pro Bild ----------

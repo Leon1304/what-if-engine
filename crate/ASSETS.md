@@ -68,6 +68,13 @@ Meter. Blender: x rechts, y hinten, z oben. Im GLB/three.js: x, y = oben, z = vo
   dazu Hand, Werkbank, Tablett-Montage, Koop-Gast).
 - Munition: Wurzel `ammo_<id>` (alle aus AMMO), Ursprung Mitte Unterseite. Je Kaliber eigenes Aussehen
   (Karton-Schachteln mit farbigem Band, olive Munitionsdosen mit Schablonenschrift-Band, Schrot-Schachtel, große .50-Dose, 40-mm-Kiste).
+  **Öffnen beim Magazinfüllen** (Leon 03.12.2026, `crate/js/ammobox.js`): Schachteln/Dosen sind hohl; Deckel = Teil `lid` (Ursprung im
+  Scharnier, Props `axis`/`open`: Karton Falz hinten, Achse x; Dosen Scharnier +x, Achse y), Dosen zusätzlich Verschlusshebel `latch`.
+  Innenleben (Einsatz, Löcher, Pappe) = Teil `inner` – die Lager-Instanz lässt es weg, nur die offene Darstellung zeigt es.
+  Marke `m_rounds`: Mitte der untersten Patronenlage, Props `nx ny nz px py pz spin` (Raster in Blender-Achsen), Drehung der Marke = Lage
+  der Patrone (Schrot kopfüber, .50 liegend). Einzelpatrone je Kaliber `round_<id>` (Ursprung Mitte Boden, Achse +z, ohne AO).
+  Offene Schrot-/40-mm-Kisten tragen die volle Füllung als Teil `fill` (gleiche Patronen; die offene Darstellung blendet es aus).
+  Vorschau: `… b_mods.py -- --ammo` → `work/crate-preview/mods-ammo-*.png` (zu, offen mit 65 % Füllung, Einzelpatronen).
 - Bausatz: `kit_box` (0,60 × 0,32 × 0,16 m) und `kit_box_long` (1,05 × 0,32 × 0,16 m): Karton mit Klebeband, Etikettenfläche,
   Marke `m_label` (Mitte Deckel). Ursprung Mitte Unterseite.
 - Auftragskiste `case_contract`: olive Hartschalenkiste, außen ca. 1,30 × 0,80 × 0,62 m, **hohl**, Innenmaß mind. 1,12 × 0,62 × 0,44 m.

@@ -3,13 +3,18 @@
 // mode: 'boot' | 'menu' | 'play' | 'laptop' | 'pause'. Kein Pointer Lock (headless) → bleibt im Spiel; nur ein verlorener Lock (Esc) öffnet die Pause.
 // Laptop: app.events('laptop', { open: true|false, d3 }) beim Öffnen/Schließen; d3 = Oberfläche liegt auf dem Büro-Bildschirm (laptop3d.js), sonst flach.
 import { WEAPONS, MODS, AMMO, MOD_IDS, CLASSES, REGIONS, REGION_IDS, HOME, UPGRADES, LEVELS, kindOf, fitsMod, slotLabel, modSlotLabel,
-  UPGRADE_CATS, STAFF, STAFF_IDS, CLIENTS, CLIENT_IDS, BULK, INSURE_PREMIUM, INSURE_REFUND, LAB_RECIPES, PRIME_Q, HEAT, SHOP, DAY, dayAt, dayStartAt } from './data.js';
+  UPGRADE_CATS, STAFF, STAFF_IDS, CLIENTS, CLIENT_IDS, BULK, INSURE_PREMIUM, INSURE_REFUND, LAB_RECIPES, PRIME_Q, HEAT, SHOP, DAY, dayAt, dayStartAt,
+  WEAPON_IDS, MAGS, MAG_IDS, MAG_OF, TUBE, AMMO_IDS, AMMO_BOX, VESTS, VEST_IDS, INGREDIENTS, INGREDIENT_IDS, BATCH_IDS, WARES, LAB_YIELD, LAB_HELP,
+  LAB_STATIONS, CUT_Q, EMPTIES, HAND_CAP, BURGLARY, PLAYER_HP, TRUCK_EVENTS, DELIVERY_DELAY, ALL_KEYS, UPGRADE_IDS, needsOf, BUYER } from './data.js';
+import { BIG } from './bulk.js';
+import { SCRAP_RATE } from './recycle.js';
 import * as SAVE from './save.js';
 import { itemName, lineName } from './interact.js';
 import { Tutorial } from './tutorial.js';
 import { PcTour } from './pctour.js';
 import { getLang } from './i18n.js';
 import { kindId } from './assets.js';
+const OC_MAX = 4;   // so viele aktive Aufträge als volle Karte oben rechts, weitere als Zeile
 
 // ---------- Helfer ----------
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -30,6 +35,9 @@ const LAB_UPS = [['growbox1', 'growbox', 'spot_growbox_1'], ['growbox2', 'growbo
 const ST_IC = { growbox: 'leaf', dryrack: 'dry', reactor: 'flask', press: 'press', packtable: 'bag', stash: 'hatch',
   extractor: 'flask', shroom: 'leaf', mixer: 'flask', sprinkler: 'drop', vacuum: 'bag', analyzer: 'star', climate: 'fan' };
 const isLabKey = k => /^[ibd]:/.test(k);
+// Handbuch: Abschnitte [id, Symbol] (Texte man.sec.<id>)
+const MAN_SECS = [['keys', 'keyb'], ['flow', 'doc'], ['order', 'cart'], ['bench', 'wrench'], ['lab', 'flask'], ['shop', 'store'], ['storage', 'crate'],
+  ['staff', 'user'], ['defense', 'shield'], ['vault', 'lock'], ['tips', 'star']];
 const HOLD_IC = { customs: 'idcard', breakdown: 'wrench', robbery: 'warn', hold: 'clock' };
 
 // Strich-Symbole (24er Raster)
@@ -85,6 +93,7 @@ const IC = {
   dry: '<path d="M4 3v18M20 3v18M4 7h16M4 14h16"/><path d="M8 7v4M12 7v5M16 7v4M8 14v4M12 14v5M16 14v4"/>',
   press: '<path d="M6 3h12v4H6zM12 7v5M8 12h8v3H8zM4 21h16M7 18h10"/>',
   siren: '<path d="M6 18v-6a6 6 0 0 1 12 0v6"/><path d="M4 18h16v3H4zM12 2v2M4.2 5.2l1.4 1.4M19.8 5.2l-1.4 1.4"/>',
+  keyb: '<rect x="2" y="6" width="20" height="12" rx="1.5"/><path d="M6 10h1M10 10h1M14 10h1M18 10h1M6 14h1M17 14h1M10 14h4"/>',
   coin: '<circle cx="12" cy="12" r="9"/><path d="M14.8 8.6c-.6-.9-1.6-1.4-2.8-1.4-1.7 0-2.9.9-2.9 2.2 0 3 6 1.6 6 4.6 0 1.3-1.3 2.3-3.1 2.3-1.3 0-2.4-.6-3-1.6M12 5.5v1.7M12 16.8v1.7"/>',
 };
 const ic = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[n] || ''}</svg>`;
@@ -230,6 +239,7 @@ export class UI {
         app.newGame(); this.play(); break;
       }
       case 'page': this.setPage(ds.p); break;
+      case 'manSec': { this.manSec = ds.s; const box = this.$('.pg-manual'); if (box) { box.innerHTML = this.pageManual(); const b = $(box, '.man-body'); if (b) b.scrollTop = 0; } break; }   // Handbuch: Abschnitt wechseln
       case 'coop': await app.coop?.act(ds); break;   // Koop-Seite (coop.js)
       case 'resume': this.play(); break;
       case 'mainmenu': {
@@ -520,7 +530,7 @@ export class UI {
   setPage(p) { this.page = this.page === p ? null : p; this.renderMenu(); }
   renderPage() {
     const box = this.$('.menu-page'), t = this.app.t, p = this.page;
-    box.hidden = !p; this.$('#menu').classList.toggle('paged', !!p); if (!p) { box.innerHTML = ''; return; }
+    box.hidden = !p; box.classList.toggle('wide', p === 'manual'); this.$('#menu').classList.toggle('paged', !!p); if (!p) { box.innerHTML = ''; return; }
     const title = { load: t('menu.load'), save: t('menu.save'), settings: t('menu.settings'), manual: t('menu.manual'), coop: t('menu.coop') }[p];
     let body = '';
     if (p === 'load' || p === 'save') body = this.pageSlots(p);
@@ -563,16 +573,154 @@ export class UI {
         <p class="pg-note">${esc(t('set.fxHint'))}</p></div>
       <div class="set-grp"><h4>${esc(t('set.lang'))}</h4><div class="set-row"><span>${esc(t('set.langLabel'))}</span>${seg('lang', getLang(), [['de', 'Deutsch'], ['en', 'English']])}</div></div>`;
   }
+  // ---------- Handbuch (Menü › Handbuch) ----------
+  // Links die Abschnitte, rechts der Inhalt (scrollt). Namen, Preise, Stufen, Rezepte kommen zur Laufzeit aus data.js – bleiben also richtig,
+  // wenn sich die Daten ändern. Im Pausemenü sind Zeilen über der eigenen Ruf-Stufe gedimmt, gekaufte Ausbauten haben einen Haken.
   pageManual() {
-    const t = this.app.t;
-    const keys = [['W A S D', 'man.k.move'], ['Shift', 'man.k.run'], ['Space', 'man.k.jump'], ['C', 'man.k.c'], ['LMB', 'man.k.lmb'], ['RMB', 'man.k.rmb'], ['E', 'man.k.e'], ['F', 'man.k.f'], ['V', 'man.k.v'], ['H', 'man.k.h'], ['N', 'man.k.n'],   /* H: Taschenlampe (Hallen-Ereignisse, ev_hall.js) */
-      ['G', 'man.k.g'], ['Q', 'man.k.q'], ['T', 'man.k.t'], ['Tab', 'man.k.tab'], ['Esc', 'man.k.esc']];
-    const steps = ['man.s1', 'man.s2', 'man.s3', 'man.s4', 'man.s5', 'man.s6', 'man.s7'];
-    const tips = ['man.t1', 'man.t2', 'man.t3', 'man.t4', 'man.t5', 'man.t6'];
-    return `<div class="man">
-      <section><h4>${esc(t('man.controls'))}</h4><table class="keys">${keys.map(([k, d]) => `<tr><td>${k.split(' ').map(cap).join('')}</td><td>${esc(t(d))}</td></tr>`).join('')}</table></section>
-      <section><h4>${esc(t('man.flow'))}</h4><ol class="flow">${steps.map(s => `<li>${esc(t(s))}</li>`).join('')}</ol></section>
-      <section><h4>${esc(t('man.tips'))}</h4><ul class="tips">${tips.map(s => `<li>${esc(t(s))}</li>`).join('')}</ul></section></div>`;
+    const t = this.app.t, sec = MAN_SECS.some(x => x[0] === this.manSec) ? this.manSec : 'keys';
+    const nav = MAN_SECS.map(([id, icn]) => `<button class="${id === sec ? 'on' : ''}" data-act="manSec" data-s="${id}">${ic(icn)}<span>${esc(t('man.sec.' + id))}</span></button>`).join('');
+    return `<div class="man2"><nav class="man-toc">${nav}</nav><div class="man-body man-${sec}"><h3>${esc(t('man.sec.' + sec))}</h3>${this.manSection(sec)}</div></div>`;
+  }
+  manSection(sec) {
+    const t = this.app.t, eco = this.app.eco, live = this.mode === 'pause' && !!eco?.level;
+    const lv = live ? eco.level() : 0, own = id => live && !!eco.has?.(id);
+    const pct = x => Math.round(x * 100);
+    const hh = h => `${Math.floor(h)}:${String(Math.round(h % 1 * 60)).padStart(2, '0')}`;
+    const up = id => t('up.' + id);
+    const H = k => `<h4>${esc(t(k))}</h4>`;
+    const P = (k, v) => `<p class="man-p">${esc(t(k, v))}</p>`;
+    const UL = ks => `<ul class="tips">${ks.map(k => `<li>${esc(Array.isArray(k) ? t(k[0], k[1]) : t(k))}</li>`).join('')}</ul>`;
+    const OL = ks => `<ol class="flow">${ks.map(k => `<li>${esc(Array.isArray(k) ? t(k[0], k[1]) : t(k))}</li>`).join('')}</ol>`;
+    const LV = n => `<span class="man-lv">${n}</span>`;
+    const TB = (head, rows, cls = '') => `<div class="man-tw"><table class="man-tbl ${cls}"><thead><tr>${head.map(h => `<th>${esc(t(h))}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+    const TR = (cells, lvl = 0) => `<tr${lv && lvl > lv ? ' class="lk"' : ''}>${cells.map(c => `<td>${c}</td>`).join('')}</tr>`;
+    const NM = (name, sub = '') => `<b>${esc(name)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}`;
+    // Ausbauten als Tabelle: Name (+ braucht …), Kosten, Stufe, Wirkung; extra = zusätzliche Spalte [Kopf, id => Html]
+    const upTable = (ids, extra) => TB(['man.th.up', 'man.th.cost', 'man.th.lvl', 'man.th.effect', ...(extra ? [extra[0]] : [])], ids.filter(id => UPGRADES[id]).map(id => {
+      const U = UPGRADES[id], nd = needsOf(id);
+      return TR([`<b>${esc(up(id))}</b>${own(id) ? ic('check', 'own') : ''}${nd.length ? `<small>${esc(t('man.needs', { list: nd.map(up).join(', ') }))}</small>` : ''}`,
+        money(U.cost), LV(U.lvl), esc(t('upd.' + id)), ...(extra ? [extra[1](id)] : [])], U.lvl);
+    }), 'm-ups');
+    const good = key => t('good.' + key.replace(':', '_'));
+    const buyable = k => { try { return kindOf(k).buyable; } catch (e) { return false; } };
+
+    if (sec === 'keys') {
+      const G = [['man.kg.move', [['W A S D', 'man.k.move'], ['Shift', 'man.k.run'], ['Space', 'man.k.jump'], ['C', 'man.k.c']]],
+        ['man.kg.hands', [['LMB', 'man.k.lmb'], ['RMB', 'man.k.rmb'], ['E', 'man.k.e'], ['F', 'man.k.f'], ['G', 'man.k.g'], ['Q', 'man.k.q'], ['T', 'man.k.t'], ['L', 'man.k.l'], ['M', 'man.k.m'], ['V', 'man.k.v']]],
+        ['man.kg.gun', [['H', 'man.k.h'], ['R', 'man.k.r'], ['B', 'man.k.b'], ['K', 'man.k.k'], ['N', 'man.k.n']]],
+        ['man.kg.ui', [['Tab', 'man.k.tab'], ['Esc', 'man.k.esc']]]];
+      return G.map(([g, keys]) => `${H(g)}<table class="keys">${keys.map(([k, d]) => `<tr><td>${k.split(' ').map(cap).join('')}</td><td>${esc(t(d))}</td></tr>`).join('')}</table>`).join('');
+    }
+    if (sec === 'flow') return P('man.flowIntro') + OL(['man.s1', 'man.s2', 'man.s3', 'man.s4', 'man.s5', 'man.s6', 'man.s7']) + P('man.flowMore');
+    if (sec === 'order') {
+      const cnt = c => ALL_KEYS.filter(k => k[0] === c && buyable(k)).length;
+      const cats = ['w', 'k', 'm', 'a', 'g', 'v', 'c'].map(c => `${t('lt.cat.' + c)} (${cnt(c)})`).join(' · ');
+      const bulk = [...BULK].sort((x, y) => x.min - y.min).map(b => t('ui2.shop.from', { n: b.min, p: pct(b.off) })).join(', ');
+      const src = [
+        ['man.src.wholesale', esc(cats), t('man.src.wholesale.h', { d: DELIVERY_DELAY[0], x: DELIVERY_DELAY[1], ex: up('express') })],
+        ['man.src.bulk', esc(t('man.src.bulk.w', { n: BIG.min })), t('man.src.bulk.h', { list: bulk })],
+        ['man.src.shadow', esc(t('man.src.shadow.w', { n: INGREDIENT_IDS.length })), t('man.src.shadow.h', { a: up('z_lab'), l: UPGRADES.z_lab.lvl, b: up('z_lab2') })],
+        ['man.src.black', esc(t('man.src.black.w')), t('man.src.black.h')],
+        ['man.src.reorder', esc(t('man.src.reorder.w')), t('man.src.reorder.h', { a: up('sw_reorder'), c: money(UPGRADES.sw_reorder.cost), l: UPGRADES.sw_reorder.lvl })],
+        ['man.src.up', esc(t('man.src.up.w')), t('man.src.up.h')],
+        ['man.src.staff', esc(STAFF_IDS.map(r => t('staff.role.' + r)).join(', ')), t('man.src.staff.h')],
+        ['man.src.lab', esc(t('man.src.lab.w')), t('man.src.lab.h')],
+        ['man.src.start', esc(t('man.src.start.w')), t('man.src.start.h')],
+      ].map(([k, w, h]) => TR([`<b>${esc(t(k))}</b>`, w, esc(h)]));
+      // Freischaltung je Stufe: neue Ware im Großhandel (Bausätze zusammen mit der Waffe) und neue Ausbauten
+      const groups = [['w', 'man.o.wk'], ['m', 'lt.cat.m'], ['a', 'lt.cat.a'], ['g', 'lt.cat.g'], ['v', 'lt.cat.v'], ['c', 'lt.cat.c'], ['i', 'lt.cat.i']];
+      const lvRows = LEVELS.map((rep, i) => {
+        const l = i + 1, keys = ALL_KEYS.filter(k => buyable(k) && kindOf(k).lvl === l);
+        const goods = groups.map(([c, lab]) => { const ks = keys.filter(k => k[0] === c); return ks.length ? `<div><em>${esc(t(lab))}:</em> ${esc(ks.map(k => this.itemTitle(k)).join(', '))}</div>` : ''; }).join('');
+        const ups = UPGRADE_IDS.filter(id => UPGRADES[id].lvl === l).map(up);
+        if (!goods && !ups.length) return '';
+        return TR([LV(l), rep.toLocaleString(loc()), goods || '—', ups.length ? `<small class="man-ups">${esc(ups.join(', '))}</small>` : '—'], l);
+      }).filter(Boolean);
+      return P('man.o.intro') + H('man.o.src') + TB(['man.th.src', 'man.th.what', 'man.th.how'], src, 'm-src')
+        + H('man.o.lv') + P('man.o.lvNote') + TB(['man.th.lvl', 'man.th.rep', 'man.th.new', 'man.th.ups'], lvRows, 'm-lv');
+    }
+    if (sec === 'bench') {
+      const guns = [...WEAPON_IDS].sort((a, b) => CLASSES.indexOf(WEAPONS[a].cls) - CLASSES.indexOf(WEAPONS[b].cls) || WEAPONS[a].lvl - WEAPONS[b].lvl)
+        .map(w => { const W = WEAPONS[w]; return TR([NM(W.name), esc(t('cls.' + W.cls)), esc(AMMO[W.ammo].name), LV(W.lvl), money(W.buy), money(W.kit)], W.lvl); });
+      const mods = [...MOD_IDS].sort((a, b) => ['optic', 'muzzle', 'under', 'side', 'mag'].indexOf(MODS[a].slot) - ['optic', 'muzzle', 'under', 'side', 'mag'].indexOf(MODS[b].slot) || MODS[a].lvl - MODS[b].lvl)
+        .map(m => { const M = MODS[m]; return TR([NM(t('mod.' + m)), esc(t('mslot.' + modSlotLabel(m))), esc(M.fits.map(c => t('man.cls.' + c)).join(', ')), LV(M.lvl), money(M.buy)], M.lvl); });
+      return P('man.b.intro') + UL(['man.b.1', 'man.b.2', 'man.b.3', 'man.b.4', ['man.b.5', { a: money(EMPTIES.tray.deposit), b: money(EMPTIES.tray_long.deposit) }], 'man.b.6'])
+        + H('man.b.ups') + upTable(['bench2', 'driver', 'air', 'modjig', 'assembler', 'modbot', 'range'])
+        + H('man.b.guns') + TB(['man.th.gun', 'man.th.cls', 'man.th.ammo', 'man.th.lvl', 'man.th.buy', 'man.th.kit'], guns)
+        + H('man.b.mods') + P('man.b.modsNote') + TB(['man.th.mod', 'man.th.slot', 'man.th.fits', 'man.th.lvl', 'man.th.price'], mods);
+    }
+    if (sec === 'lab') {
+      const prime = pct(WARES.haze_p.sell / WARES.haze.sell - 1);
+      const stUp = st => st === 'growbox' ? 'growbox1' : st;
+      // je Sorte: Station mit Zutaten, die das Zwischenprodukt liefert (Trockengestell nur als Zwischenschritt), dann Packtisch
+      const prods = BATCH_IDS.map(id => {
+        const st = LAB_STATIONS.find(s => LAB_RECIPES[s].out === 'b:' + id && Object.keys(LAB_RECIPES[s].in).length); if (!st) return '';
+        const r = LAB_RECIPES[st], ins = Object.entries(r.in).map(([k, n]) => (n > 1 ? n + '× ' : '') + good(k)).join(' + ');
+        const chain = `${ins} → ${t('lab.st.' + st)}${r.via ? ' → ' + t('lab.st.' + r.via) : ''} = ${r.yield || 1}× ${good('b:' + id)}`;
+        const pack = `+ ${good('i:bags')} → ${t('lab.st.packtable')} = ${LAB_YIELD}× ${good('d:' + id)}`;
+        const u = stUp(st), ups = [...new Set([u, ...needsOf(u), ...(r.via ? [r.via] : []), 'packtable'])].filter(x => x !== 'z_lab' && UPGRADES[x]);
+        const lvl = Math.max(WARES[id].lvl, ...ups.map(x => UPGRADES[x].lvl));
+        return TR([NM(good('d:' + id)), `${esc(chain)}<small>${esc(pack)}</small>`, esc(ups.map(up).join(', ')), `${money(WARES[id].sell)}<small>${esc(t('man.l.prime'))} ${money(WARES[id + '_p'].sell)}</small>`], lvl);
+      });
+      const labUps = UPGRADE_IDS.filter(id => UPGRADES[id].cat === 'lab');
+      const heatOf = id => { const h = HEAT.lab[id.replace(/\d+$/, '')]; return h ? `+${String(h).replace('.', getLang() === 'de' ? ',' : '.')}` : '—'; };
+      const ings = INGREDIENT_IDS.map(id => { const I = INGREDIENTS[id], key = 'i:' + id, st = this.labUse(key);
+        return TR([NM(good(key)), money(I.buy), esc(st.map(x => t('lab.st.' + x)).join(', ') || '—'), `${LV(I.lvl)} <small>${esc(up(I.need || 'z_lab'))}</small>`], I.lvl); });
+      return P('man.l.intro', { lab: up('z_lab'), c: money(UPGRADES.z_lab.cost), l: UPGRADES.z_lab.lvl, h2: up('hall2'), lab2: up('z_lab2') })
+        + H('man.l.how') + OL(['man.l.1', 'man.l.2', ['man.l.3', { n: LAB_YIELD, m: LAB_YIELD + LAB_HELP.vacuumYield, vac: up('vacuum') }],
+          ['man.l.4', { q: pct(PRIME_Q), a: pct(LAB_HELP.primeQ), p: prime, an: up('analyzer') }], ['man.l.5', { c1: t('client.velvet'), c2: t('client.ironsaints') }]])
+        + H('man.l.prod') + TB(['man.th.ware', 'man.th.recipe', 'man.th.ups', 'man.th.sell'], prods, 'm-prod')
+        + P('man.l.cut', { mixer: t('lab.st.mixer'), filler: good('i:filler'), q: pct(CUT_Q) })
+        + H('man.l.care') + UL(['man.l.k1', 'man.l.k2', 'man.l.k3', 'man.l.k4'])
+        + H('man.l.st') + upTable(labUps, ['man.th.heat', heatOf])
+        + H('man.l.ing') + TB(['man.th.ing', 'man.th.price', 'man.th.for', 'man.th.from'], ings)
+        + H('man.l.risk') + UL(['man.l.r1', ['man.l.r2', { role: t('staff.role.chemist'), q: pct(LAB_HELP.chemistQ) }], 'man.l.r3']);
+    }
+    if (sec === 'shop') {
+      return H('man.sh.shop') + P('man.sh.intro', { up: up('shop'), c: money(UPGRADES.shop.cost), l: UPGRADES.shop.lvl })
+        + UL(['man.sh.1', ['man.sh.2', { a: pct(SHOP.priceMin), b: pct(SHOP.priceMax) }], ['man.sh.3', { n: SHOP.drugWeight }], ['man.sh.4', { role: t('staff.role.clerk') }]])
+        + upTable(['shop_neon', 'shop_case', 'shop_cam', 'shop_uv'])
+        + H('man.sh.heat') + UL([['man.sh.h1', { max: HEAT.max, d: HEAT.sell.d, w: HEAT.sell.w, c: HEAT.contract, dec: HEAT.decay }],
+          ['man.sh.h2', { warn: HEAT.warn, raid: HEAT.raid, fine: pct(HEAT.fine), law: up('lawyer') }],
+          ['man.sh.h3', { b: money(HEAT.bribe.base), p: pct(HEAT.bribe.pct), drop: HEAT.bribe.drop }], 'man.sh.h4'])
+        + H('man.sh.ev') + UL(['man.sh.e1', 'man.sh.e2', ['man.sh.e3', { uv: up('shop_uv') }], 'man.sh.e4', 'man.sh.e5', 'man.sh.e6']);
+    }
+    if (sec === 'storage') {
+      const regs = [...REGION_IDS].sort((a, b) => REGIONS[a].dist - REGIONS[b].dist).map(r => { const R = REGIONS[r], cl = CLIENT_IDS.filter(c => CLIENTS[c].regions.includes(r));
+        return TR([NM(t('region.' + r)), `${R.dist}\u00a0s`, R.bonus ? `+${pct(R.bonus)}\u00a0%` : '—', esc(cl.map(c => t('client.' + c)).join(', '))]); });
+      const ev = k => TRUCK_EVENTS.find(e => e.kind === k) || { p: 0, delay: 0 };
+      return H('man.st.goods') + UL(['man.st.g1', 'man.st.g2', 'man.st.g3', ['man.st.g4', { a: money(EMPTIES.tray.deposit), b: money(EMPTIES.tray_long.deposit) }],
+          ['man.st.g5', { p: pct(SCRAP_RATE) }], ['man.st.g6', { a: HAND_CAP[0], b: HAND_CAP[HAND_CAP.length - 1] }]])
+        + upTable(['carry1', 'carry2', 'carry3', 'cart', 'jack', 'forklift', 'cratestore'])
+        + H('man.st.ship') + UL([['man.st.s1', { big: up('bigtruck'), heavy: up('heavytruck') }], 'man.st.s2',
+          ['man.st.s3', { c: pct(ev('customs').p), cd: ev('customs').delay, b: pct(ev('breakdown').p), bd: ev('breakdown').delay, r: pct(ev('robbery').p) }],
+          ['man.st.s4', { p: pct(INSURE_PREMIUM), r: pct(INSURE_REFUND), ins: up('insurance'), arm: up('armor') }]])
+        + TB(['man.th.region', 'man.th.trip', 'man.th.bonus', 'man.th.clients'], regs)
+        + upTable(['truck2', 'truck3', 'bigtruck', 'heavytruck', 'turbo', 'armor', 'insurance', 'loader', 'sw_dispatch']);
+    }
+    if (sec === 'staff') {
+      const rows = STAFF_IDS.map(r => { const S = STAFF[r]; return TR([NM(t('staff.role.' + r)), money(S.hire), money(S.wage), LV(S.lvl), S.need ? esc(up(S.need)) : '—', esc(t('ui2.stf.d.' + r))], S.lvl); });
+      return P('man.p.intro') + TB(['man.th.role', 'man.th.hire', 'man.th.wage', 'man.th.lvl', 'man.th.need', 'man.th.task'], rows, 'm-staff')
+        + UL(['man.p.1', ['man.p.2', { role: t('staff.role.fitter'), opt: t('ui2.stf.ordersOnly') }], 'man.p.3', 'man.p.4']);
+    }
+    if (sec === 'defense') {
+      const B = BURGLARY;
+      const mags = MAG_IDS.map(id => { const M = MAGS[id], ws = WEAPON_IDS.filter(w => MAG_OF[w] === id).map(w => WEAPONS[w].name);
+        return TR([NM(t('mag.' + id)), esc(AMMO[M.cal].name), String(M.cap), esc(ws.join(', ')), LV(M.lvl), money(M.buy)], M.lvl); });
+      const ammo = AMMO_IDS.map(id => { const A = AMMO[id], ws = WEAPON_IDS.filter(w => WEAPONS[w].ammo === id).map(w => WEAPONS[w].name);
+        return TR([NM(t('ammo', { name: A.name })), String(AMMO_BOX[id] || '—'), esc(ws.join(', ')), LV(A.lvl), money(A.buy)], A.lvl); });
+      const vests = VEST_IDS.map(id => { const V = VESTS[id]; return TR([NM(t('vest.' + id)), String(V.ap), `${pct(V.absorb)}\u00a0%`, V.slow < 1 ? `−${pct(1 - V.slow)}\u00a0%` : '—', LV(V.lvl), money(V.buy)], V.lvl); });
+      const tube = Object.entries(TUBE).map(([w, n]) => `${WEAPONS[w].name} (${n})`).join(', ');
+      return P('man.d.intro') + UL(['man.d.1', 'man.d.2', 'man.d.3', 'man.d.4', 'man.d.5', ['man.d.6', { hp: PLAYER_HP.hp, s: PLAYER_HP.regenDelay }],
+          ['man.d.7', { from: hh(B.from), to: hh(B.to), l: B.minLvl, a: B.n[0], b: B.n[1] }], 'man.d.8', 'man.d.9'])
+        + H('man.d.sec') + upTable(UPGRADE_IDS.filter(id => UPGRADES[id].cat === 'sec'))
+        + H('man.d.mags') + TB(['man.th.mag', 'man.th.cal', 'man.th.cap', 'man.th.guns', 'man.th.lvl', 'man.th.price'], mags) + P('man.d.tube', { list: tube })
+        + H('man.d.ammo') + TB(['man.th.ammo', 'man.th.box', 'man.th.guns', 'man.th.lvl', 'man.th.price'], ammo)
+        + H('man.d.vests') + TB(['man.th.vest', 'man.th.ap', 'man.th.absorb', 'man.th.slow', 'man.th.lvl', 'man.th.price'], vests);
+    }
+    if (sec === 'vault') return H('man.v.armory') + UL(['man.v.1', 'man.v.2', 'man.v.3', 'man.v.4', 'man.v.5', 'man.v.6'])
+      + H('man.v.lab') + UL(['man.v.l1', 'man.v.l2', 'man.v.l3']);
+    return UL(['man.t1', 'man.t2', 'man.t3', 'man.t4', 'man.t5', 'man.t6', 'man.t7', 'man.t8', 'man.t9', 'man.t10']);
   }
 
   // =====================================================================
@@ -695,7 +843,10 @@ export class UI {
       all += l.qty; have += n;
       if (ok && !J.has(id)) J.set(id, this.ocInit ? now : 0); if (!ok) J.delete(id);
       const just = ok && now - (J.get(id) || 0) < 1300, img = a.icons?.get(kindId(l.key, l.mods || []));
-      return `<li class="${ok ? 'ok' : n ? 'part' : ''}${just ? ' just' : ''}">${img ? `<img src="${img}" alt="">` : '<i></i>'}<span>${esc(lineName(t, l))}</span><em>${n}/${l.qty}</em></li>`;
+      // Aufsätze einzeln unter dem Namen (vorher hinter dem Namen in einer Zeile – abgeschnitten, man sah nicht, wie viele)
+      const ms = l.mods || [], k = kindOf(l.key), nm = ms.length ? (k.t === 'w' ? WEAPONS[k.id].name : itemName(t, { key: l.key, mods: [] })) : lineName(t, l);
+      const mods = ms.length ? `<small class="oc-m">${ms.map(m => `<u>+ ${esc(t('mod.' + m))}</u>`).join('')}</small>` : '';
+      return `<li class="${ok ? 'ok' : n ? 'part' : ''}${just ? ' just' : ''}${ms.length ? ' mods' : ''}">${img ? `<img src="${img}" alt="">` : '<i></i>'}<span>${esc(nm)}${mods}</span><em>${n}/${l.qty}</em></li>`;
     });
     const ex = new Map(); for (const e of s?.extra || []) { const k = kindId(e.key, e.mods); ex.set(k, { e, n: (ex.get(k)?.n || 0) + 1 }); }
     for (const [k, { e, n }] of ex) { const img = a.icons?.get(k); lis.push(`<li class="bad">${img ? `<img src="${img}" alt="">` : '<i></i>'}<span>${esc(lineName(t, e))}</span><em>✕ ${n}</em></li>`); }
@@ -708,9 +859,11 @@ export class UI {
   // Rechte Spalte: Auftragskarte, weitere Aufträge, Lkw, Lieferungen, Personal
   renderSide() {
     const a = this.app, t = a.t, eco = a.eco, S = eco.S, rows = [];
-    const fc = this.focusContract(), card = fc ? this.renderCard(fc) : ''; this.ocInit = true;
+    // alle aktiven (offenen) Aufträge als Karte, der fokussierte zuerst; versiegelte/weitere kompakt darunter
+    const fc = this.focusContract(), open = eco.contracts().filter(c => c.status === 'open' && c !== fc), full = (fc ? [fc] : []).concat(open).slice(0, OC_MAX);
+    const card = full.map(c => this.renderCard(c)).join(''); this.ocInit = true;
     for (const c of eco.contracts()) {
-      if (c === fc) continue;
+      if (full.includes(c)) continue;
       let st = t('status.' + c.status), cls = c.status;
       if (c.status === 'open') {
         const C = a.cases.ofContract(c.id);
@@ -729,13 +882,18 @@ export class UI {
     const q = a.stations.chuteQueue.length;
     if (q) ords.push(`<div class="sc chute"><b>${ic('down')}</b><span>${esc(t(a.stations.padFull ? 'hud.padFull' : 'hud.inChute'))}</span><em>${q}</em></div>`);
     let html = '';
-    if (card) html += `<h5>${esc(t('oc.head'))}</h5>${card}`;
+    if (card) html += `<h5>${esc(t(full.length > 1 ? 'oc.active' : 'oc.head'))}</h5>${card}`;
     if (rows.length) html += `<h5>${esc(t(card ? 'oc.more' : 'hud.contracts'))}</h5>${rows.join('')}`;
     if (trucks.length) html += `<h5>${esc(t('hud.trucks'))}</h5>${trucks.join('')}`;
     if (ords.length) html += `<h5>${esc(t('hud.deliveries'))}</h5>${ords.join('')}`;
     if (crew.length) html += `<h5>${esc(t('ui2.hud.staff'))}</h5>${crew.join('')}`;
     if (!html) html = `<div class="sc idle"><span>${esc(t('hud.noContracts'))}</span><em>${cap('Tab')}</em></div>`;
-    this.setHtml('.h-side', html);
+    if (this.cache['.h-side'] !== html) {
+      this.setHtml('.h-side', html);
+      // passt nicht alles ins Fenster: hintere Karten auf Kopf + Fortschritt zusammenklappen (die erste bleibt immer ganz)
+      const side = this.$('.h-side'), cards = [...side.querySelectorAll('.oc')];
+      for (let i = cards.length - 1; i > 0 && side.scrollHeight > side.clientHeight + 1; i--) cards[i].classList.add('mini');
+    }
   }
 
   // =====================================================================
@@ -1018,17 +1176,18 @@ export class UI {
     const busy = new Set(S.trucks.filter(x => x.status !== 'dock').flatMap(x => x.stops || []));
     const regions = REGION_IDS.map(r => { const R = REGIONS[r], on = busy.has(r);
       return `<g class="reg${on ? ' on' : ''}" transform="translate(${X(R.x)} ${R.y})"><circle r="${on ? 2.2 : 1.6}"/><circle class="ring" r="3.6"/><text y="-3.6">${esc(t('region.' + r).toUpperCase())}</text>${R.bonus ? `<text class="b" y="5.4">+${Math.round(R.bonus * 100)}%</text>` : ''}</g>`; }).join('');
+    const BY = busy.has('buyer'), buyer = `<g class="reg buyer${BY ? ' on' : ''}" transform="translate(${X(BUYER.x)} ${BUYER.y})"><rect x="-1.7" y="-1.7" width="3.4" height="3.4" rx=".5"/><circle class="ring" r="3.6"/><text y="-3.6">${esc(t('region.buyer').toUpperCase())}</text><text class="b" y="1">$</text></g>`;
     let trucks = '', routes = '';
     for (const x of S.trucks) {
       if (x.status === 'dock' || !x.dest) continue;
-      const ph = eco.truckPhase(x), R = REGIONS[x.dest];
+      const ph = eco.truckPhase(x), R = REGIONS[x.dest] || BUYER;   // dest 'buyer': nur Ankauf
       let f = 0; if (ph.phase === 'away') f = ph.p < .5 ? ph.p * 2 : 2 - ph.p * 2; else if (x.status === 'back') f = 0;
       const p = x.dest === 'islands' ? [H[0] + (X(R.x) - H[0]) * f, H[1] + (R.y - H[1]) * f] : bez(R, f);
       routes += x.dest === 'islands' ? `<path class="route" d="M${H[0]} ${H[1]}L${X(R.x)} ${R.y}"/>` : `<path class="route" d="M${H[0]} ${H[1]}Q${(H[0] + X(R.x)) / 2 + (R.y - HOME.y) * .25} ${(H[1] + R.y) / 2 - (R.x - HOME.x) * .15} ${X(R.x)} ${R.y}"/>`;
       trucks += `<g class="trk${ph.hold ? ' hold' : ''}" transform="translate(${p[0].toFixed(2)} ${p[1].toFixed(2)})">${ph.hold ? '<circle class="pulse" r="3.2"/>' : ''}<circle r="3.2"/><text y="1.3">${x.id + 1}</text>${ph.hold ? '<text class="bang" x="3.6" y="-2.4">!</text>' : ''}</g>`;
     }
     const home = `<g class="home" transform="translate(${H[0]} ${H[1]})"><rect x="-2.6" y="-2.6" width="5.2" height="5.2" transform="rotate(45)"/><text y="6.8">${esc(t('lt.home'))}</text></g>`;
-    const svg = `<svg class="map" viewBox="0 0 160 100" preserveAspectRatio="xMidYMid meet">${this.mapBase()}<g class="routes">${routes}</g>${regions}${home}${trucks}</svg>`;
+    const svg = `<svg class="map" viewBox="0 0 160 100" preserveAspectRatio="xMidYMid meet">${this.mapBase()}<g class="routes">${routes}</g>${regions}${buyer}${home}${trucks}</svg>`;
     // Liste der Lkw: Typ + Ladekapazität, Restzeit aus eco.eta(), Halt (Zoll/Panne) sichtbar
     const kind = eco.truckKind(), cap = eco.truckCap();
     const kindTag = x => `<div class="tk-kind">${this.truckGlyph(kind)}<b>${esc(t('ui2.fl.kind.' + kind))}</b><span>${esc(t('ui2.fl.cap', { n: cap }))}</span>${eco.armored() && kind !== 'armor' ? `<em>${ic('shield')}${esc(t('ui2.fl.armored'))}</em>` : ''}${x?.insured ? `<em class="ins">${ic('shield')}${esc(t('ui2.fl.insured', { n: money(x.insured) }))}</em>` : ''}</div>`;
@@ -1038,14 +1197,16 @@ export class UI {
       if (!x) { cards.push(`<article class="trk-c locked"><header><b>${ic('truck')}${esc(t('hud.truck', { n: i + 1 }))}</b><em class="st">${ic('lock')}${esc(t('lt.truckLocked'))}</em></header><p class="pg-note">${esc(t('lt.truckBuy', { name: t('up.' + ('truck' + (i + 1))) }))}</p></article>`); continue; }
       const ph = eco.truckPhase(x);
       if (x.status === 'dock') {
-        const on = T ? a.stations.casesOnBed(T) : [], sealed = on.filter(C => C.sealed).slice(0, cap);
-        const ids = sealed.map(C => C.cid), fuel = ids.length ? eco.fuelCost(ids) : 0, trip = ids.length ? eco.tripTime(ids) : 0, prem = ids.length ? eco.insurePremium(ids) : 0;
-        const list = on.map(C => { const c = eco.contract(C.cid); return `<li class="${C.sealed ? '' : 'bad'}">${ic('crate')}<b>${cid3(C.cid)}</b><span>${esc(c ? t('client.' + c.client) + ' → ' + t('region.' + c.region) : '')}</span><em>${esc(C.sealed ? t('status.sealed') : t('lt.notSealed'))}</em></li>`; }).join('');
+        const on = T ? a.stations.casesOnBed(T) : [], sealed = on.filter(C => C.sealed).slice(0, cap), WC = a.woodcrate, wcs = T && WC ? WC.onBed(T) : [], sells = wcs.filter(W => W.sell);
+        const ids = sealed.map(C => C.cid), go = ids.length || sells.length, fuel = go ? eco.fuelCost(ids, !!sells.length) : 0, trip = go ? eco.tripTime(ids, false, !!sells.length) : 0, prem = ids.length ? eco.insurePremium(ids) : 0;
+        const list = on.map(C => { const c = eco.contract(C.cid); return `<li class="${C.sealed ? '' : 'bad'}">${ic('crate')}<b>${cid3(C.cid)}</b><span>${esc(c ? t('client.' + c.client) + ' → ' + t('region.' + c.region) : '')}</span><em>${esc(C.sealed ? t('status.sealed') : t('lt.notSealed'))}</em></li>`; }).join('')
+          + wcs.map(W => { const its = WC.itemsIn(W); if (!W.sell) return `<li>${ic('crate')}<b>${esc(t(W.k === 'w' ? 'lt.buyer.w' : 'lt.buyer.a'))}</b><span>${esc(t('wc.onBed', { n: 1 }))} · ${its.length}</span><em></em></li>`;
+            const q = WC.quote(W, its); return `<li class="sell">${ic('coin')}<b>${esc(t('lt.buyer.title'))}</b><span>${esc(t(W.k === 'w' ? 'lt.buyer.w' : 'lt.buyer.a'))} · ${q.n} · ${Math.round(q.rate * 100)} %</span><em>${money(q.pay)}</em></li>`; }).join('');
         const slots = Array.from({ length: cap }, (_, k) => `<i class="${k < sealed.length ? 'f' : k < on.length ? 'u' : ''}"></i>`).join('');
         cards.push(`<article class="trk-c dock"><header><b>${ic('truck')}${esc(t('hud.truck', { n: i + 1 }))}</b><em class="st">${esc(t('phase.dock'))}</em></header>${kindTag(null)}
-          <div class="ac-meta"><span class="bedcap">${slots}${esc(t('hud.truckLoad', { n: sealed.length, cap }))}</span>${ids.length ? `<span>${esc(t('lt.trip'))} ${clock(trip * 2)}</span><span>${esc(t('lt.fuel'))} ${money(fuel)}</span>${prem ? `<span>${ic('shield')}${money(prem)}</span>` : ''}` : ''}</div>
+          <div class="ac-meta"><span class="bedcap">${slots}${esc(t('hud.truckLoad', { n: sealed.length, cap }))}</span>${go ? `<span>${esc(t('lt.trip'))} ${clock(trip * 2)}</span><span>${esc(t('lt.fuel'))} ${money(fuel)}</span>${prem ? `<span>${ic('shield')}${money(prem)}</span>` : ''}` : ''}</div>
           ${list ? `<ul class="bed">${list}</ul>` : `<p class="pg-note">${esc(t('lt.bedEmpty'))}</p>`}
-          <button class="btn hz${this.tut.id() === 'dispatch' && sealed.length ? ' pulse' : ''}" data-act="dispatch" data-i="${i}"${sealed.length ? '' : ' disabled'}>${ic('play')}${esc(t('lt.dispatch'))}</button></article>`);
+          <button class="btn hz${this.tut.id() === 'dispatch' && sealed.length ? ' pulse' : ''}" data-act="dispatch" data-i="${i}"${sealed.length || wcs.length ? '' : ' disabled'}>${ic('play')}${esc(t('lt.dispatch'))}</button></article>`);
       } else {
         const back = x.status === 'back', E = eco.eta(x), d = x.delay || 0, rem = (back ? E.back : E.arrive) - S.time, TT = 2 * x.dur + d;
         const f = Math.min(1, Math.max(0, (S.time - x.t0) / TT)), mark = (x.dur + d) / TT;
@@ -1056,13 +1217,37 @@ export class UI {
         cards.push(`<article class="trk-c away${ph.hold ? ' held' : ''}"><header><b>${ic('truck')}${esc(t('hud.truck', { n: i + 1 }))}</b><em class="st">${esc(label)}</em></header>${kindTag(x)}
           <div class="ac-meta"><span>${ic('pin')}${esc((x.stops || []).map(r => t('region.' + r)).join(' · '))}</span><span>${esc(back ? t('lt.etaHome') : t('lt.etaDest'))} <b class="eta" data-exp="${back ? E.back : E.arrive}">${clock(rem)}</b></span></div>
           ${hold}<div class="prog${ph.hold ? ' held' : ''}"><i style="width:${(f * 100).toFixed(1)}%"></i><b style="left:${(mark * 100).toFixed(1)}%"></b></div>
-          <ul class="bed">${x.load.map(id => { const c = eco.contract(id); return `<li>${ic('crate')}<b>${cid3(id)}</b><span>${esc(c ? t('client.' + c.client) : t('status.shipped'))}</span><em>${c ? money(c.pay) : ''}</em></li>`; }).join('')}</ul></article>`);
+          <ul class="bed">${x.load.map(id => { const c = eco.contract(id); return `<li>${ic('crate')}<b>${cid3(id)}</b><span>${esc(c ? t('client.' + c.client) : t('status.shipped'))}</span><em>${c ? money(c.pay) : ''}</em></li>`; }).join('')}${x.sale ? `<li class="sell">${ic('coin')}<b>${esc(t('lt.buyer.title'))}</b><span>${esc(t('lt.buyer.load', { n: x.sale.n }))}</span><em>${money(x.sale.pay)}</em></li>` : ''}</ul></article>`);
       }
     }
     // Meldungen (Zoll, Panne, Überfall)
     const evs = this.tripLog.slice(-5).reverse().map(e => `<li class="${e.kind}">${ic(HOLD_IC[e.kind] || 'warn')}<span>${esc(this.evText(e))}</span><em>${clock(e.t)}</em></li>`).join('');
     const log = `<section class="evlog"><h4>${ic('doc')}${esc(t('ui2.fl.events'))}</h4>${evs ? `<ul>${evs}</ul>` : `<p class="pg-note">${esc(t('ui2.fl.noEvents'))}</p>`}</section>`;
-    return `<div class="fleet"><div class="map-wrap">${svg}<div class="map-legend"><span><i class="lg-home"></i>${esc(t('lt.home'))}</span><span><i class="lg-reg"></i>${esc(t('lt.region'))}</span><span><i class="lg-trk"></i>${esc(t('lt.truckOnRoad'))}</span></div>${log}</div><div class="trk-list">${cards.join('')}</div></div>`;
+    return `<div class="fleet"><div class="map-wrap">${svg}<div class="map-legend"><span><i class="lg-home"></i>${esc(t('lt.home'))}</span><span><i class="lg-reg"></i>${esc(t('lt.region'))}</span><span><i class="lg-trk"></i>${esc(t('lt.truckOnRoad'))}</span></div>${log}</div><div class="trk-list">${cards.join('')}${this.buyerBox()}</div></div>`;
+  }
+  // Großabnehmer (Flotte): Tageskurse, Erklärung, markierte Holzkisten mit erwartetem Erlös, Ladung unterwegs (woodcrate.js, Economy.buyer*)
+  buyerBox() {
+    const a = this.app, t = a.t, eco = a.eco, S = eco.S, WC = a.woodcrate, pct = x => Math.round(x * 100) + ' %';
+    const rate = k => `<span class="br"><b>${esc(t('lt.buyer.' + k))}</b><i>${pct(eco.buyerRate(k))}</i><em>${esc(t('lt.buyer.of'))}</em></span>`;
+    const next = dayStartAt(S.time) + DAY.period - S.time;
+    let body = '';
+    if (!WC?.active?.() && !(WC?.list || []).length) body = `<p class="pg-note">${esc(t('lt.buyer.locked'))}</p>`;
+    else {
+      const marked = (WC?.list || []).filter(W => W.sell && W.truck == null);
+      let sum = 0;
+      const li = marked.map(W => {
+        const its = WC.itemsIn(W), q = WC.quote(W, its); sum += q.pay;
+        const T = a.stations.trucks.find(T => T?.obj && WC.onBed(T).includes(W)), where = T ? t('lt.buyer.bed', { n: T.i + 1 }) : t('lt.buyer.hall');
+        return `<li>${ic('crate')}<b>${esc(t(W.k === 'w' ? 'lt.buyer.w' : 'lt.buyer.a'))} · ${q.n}</b><span>${esc(t(q.full ? 'lt.buyer.fullS' : 'lt.buyer.partS'))} · ${pct(q.rate)} · ${esc(where)}</span><em>${money(q.pay)}</em></li>`;
+      }).join('');
+      const road = S.trucks.reduce((s, x) => s + (x.status === 'out' && x.sale ? x.sale.pay : 0), 0);
+      body = (li ? `<ul>${li}</ul><p class="bsum">${esc(t('lt.buyer.sum', { n: Math.round(sum).toLocaleString(loc()) }))}</p>` : `<p class="pg-note">${esc(t('lt.buyer.none'))}</p>`)
+        + (road ? `<p class="bsum road">${ic('truck')}${esc(t('lt.buyer.road', { n: Math.round(road).toLocaleString(loc()) }))}</p>` : '');
+    }
+    const st = S.stats.buyerSold ? `<p class="pg-note">${esc(t('lt.buyer.stats', { n: S.stats.buyerSold, m: Math.round(S.stats.buyerRevenue).toLocaleString(loc()) }))}</p>` : '';
+    return `<section class="evlog buyer"><h4>${ic('coin')}${esc(t('lt.buyer.title'))}</h4><p class="bdesc">${esc(t('lt.buyer.desc'))}</p>
+      <div class="brates">${rate('w')}${rate('a')}<span class="br full"><b>${esc(t('lt.buyer.full', { n: Math.round(BUYER.full * 100) }))}</b></span></div>
+      <p class="bnext">${ic('clock')}${esc(t('lt.buyer.next', { t: clock(next) }))}</p>${body}${st}</section>`;
   }
   // Seitenansicht des Lkw je Typ (Standard / Schwerlast / gepanzert)
   truckGlyph(kind) {

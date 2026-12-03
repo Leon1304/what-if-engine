@@ -398,7 +398,9 @@ def build_vests(r):
     k(BX(VEST_X - .18, x0 - .02, -.55, .18, 0, .32), 'case_od', bev=(.01, 2)); k(BX(VEST_X - .2, x0 - .01, -.56, .19, .3, .34), 'case_od_l', bev=(.008, 1))
     for i in range(4): k(BX(VEST_X - .15 + i * .07, VEST_X - .1 + i * .07, -.45, .08, .34, .42), 'frame_dark', bev=(.006, 1))
     k.done('vault.vests', r)
-    for c_ in (colx(r, VEST_X - .22, x0, ya, yb, VEST_Z - .12, VEST_Z + .08), colx(r, VEST_X - .2, x0, -.56, .19, 0, .42), colx(r, x0 - .32, x0, ya, yb, 2.1, 2.13)):
+    # Zielfläche über die ganze Höhe der hängenden Westen (Bügel bis knapp über die Plattenkiste): sonst trifft das Fadenkreuz auf eine
+    # Weste die Wand dahinter und Rechtsklick legt die Weste frei ab, statt sie aufzuhängen
+    for c_ in (colx(r, VEST_X - .22, x0, ya, yb, .42, VEST_Z + .08), colx(r, VEST_X - .2, x0, -.56, .19, 0, .42), colx(r, x0 - .32, x0, ya, yb, 2.1, 2.13)):
         c_['grp'] = 'vest'
 
 # ---------------------------------------------------------------- Reinigungstisch (rechte vordere Ecke)

@@ -4,7 +4,7 @@ import {
   WEAPONS, MODS, AMMO, CLIENTS, REGIONS, LEVELS, UPGRADES, UPGRADE_IDS, UPGRADE_CATS, ZONES, STAFF, STAFF_IDS, needsOf, ALL_KEYS, kindOf, fitsMod, valueOf,
   TRUCK_EVENTS, TURBO_FACTOR, FAIL_XP, START_MONEY, OFFER_COUNT, OFFER_REFRESH, OFFER_LIFE, DELIVERY_DELAY, TRUCK_FUEL, SAVE_VERSION, HAND_CAP,
   INGREDIENTS, INGREDIENT_IDS, BATCHES, BATCH_IDS, WARES, WARE_IDS, LAB_RECIPES, LAB_STATIONS, LAB_YIELD, PRIME_Q, SHOP, HEAT, RENT, POWER, COST_EVERY,
-  footprint, todAt, hourAt, dayAt, dayStartAt, DAY, CRATE_IN,
+  footprint, todAt, hourAt, dayAt, dayStartAt, DAY, CRATE_IN, BUYER,
 } from '../js/data.js';
 
 let fail = 0;
@@ -685,6 +685,51 @@ function rollUntil(e, id, kind) {
   ok([0, 3, 21, 23].every(h => todAt((((h - DAY.start) + 48) % 24) * 0) >= 0) && todAt(0) >= 0 && todAt(0) <= 1, 'tod() bleibt 0…1');
 }
 
+// ---------- Großabnehmer (Ankauf ganzer Holzkisten) ----------
+{
+  const e = new Economy(Economy.fresh(77)), S = e.S;
+  // Tageskurs: im Band, reine Funktion von Seed + Tag (wechselt um Mitternacht, nicht innerhalb des Tages), Zufallszähler unberührt
+  const rc0 = S.rc, days = [];
+  for (let d = 0; d < 30; d++) { S.time = dayStartAt(0) + (d + .5) * DAY.period; days.push([e.buyerRate('w'), e.buyerRate('a')]); }
+  ok(days.every(([w, a]) => w >= BUYER.rate.w[0] - 1e-9 && w <= BUYER.rate.w[1] + 1e-9 && a >= BUYER.rate.a[0] - 1e-9 && a <= BUYER.rate.a[1] + 1e-9) && S.rc === rc0, 'Großabnehmer: Tageskurs im Band, ohne Zufallszähler');
+  ok(new Set(days.map(d => d[0])).size >= 8 && new Set(days.map(d => d[1])).size >= 8, 'Großabnehmer: Kurs wechselt von Tag zu Tag');
+  S.time = dayStartAt(0) + 3.2 * DAY.period; const r1 = e.buyerRate('w'); S.time += DAY.period * .3; const r2 = e.buyerRate('w');
+  ok(r1 === r2 && new Economy(Economy.fresh(77)).buyerRate('w', S.time) === r2, 'Großabnehmer: gleicher Kurs am selben Tag, gleicher Seed → gleicher Kurs');
+  // Preis: Einkaufspreis × Kurs (+10 % voll), immer unter Einkaufspreis; Mods zählen, andere Ware nicht
+  const items = [{ key: 'w:vexp9', mods: ['reddot'] }, { key: 'w:vexp9', mods: [] }], base = 2 * WEAPONS.vexp9.buy + MODS.reddot.buy;
+  const qp = e.buyerQuote('w', items, false), qf = e.buyerQuote('w', items, true);
+  ok(qp.base === base && qp.pay === Math.round(base * e.buyerRate('w')) && near(qf.rate, qp.rate + BUYER.full, 1e-9) && qf.pay > qp.pay && qf.pay < base, `Großabnehmer: Preis ${qp.pay} $ / voll ${qf.pay} $ (Einkauf ${base} $)`);
+  ok(e.buyerBase('a:a9') === AMMO.a9.buy && e.buyerBase('k:vexp9') === 0 && e.buyerBase('d:haze') === 0, 'Großabnehmer: nur fertige Waffen und Munition');
+  ok(Math.max(...Object.values(BUYER.rate).map(r => r[1])) + BUYER.full < 1, 'Großabnehmer: bester Kurs + Bonus unter Einkaufspreis');
+  // Fahrt nur zum Großabnehmer: kein Auftrag nötig, Halt 'buyer', Geld + Hitze bei Ankunft, kein „Auftrag bezahlt“, kein Ruf
+  const f = new Economy(Economy.fresh(78)), F = f.S, tr = F.trucks[0]; F.time = 10;
+  ok(!f.dispatch(0, [], null).ok && !f.dispatch(0, [], { pay: 0, n: 0 }).ok, 'Lkw ohne Auftrag und ohne Ankauf fährt nicht');
+  let d;
+  for (let i = 0; i < 500; i++) { const m = F.money; d = f.dispatch(0, [], { pay: 900, n: 6, w: 5, a: 1 }); if (!tr.ev) break; Object.assign(tr, Economy.newTruck(0)); F.money = m; }
+  ok(d.ok && tr.dest === 'buyer' && tr.stops.join() === 'buyer' && tr.dur === BUYER.dist && d.fuel === f.fuelCost([], true) && tr.sale.pay === 900, `Ankauf-Fahrt: Ziel Großabnehmer, ${tr.dur} s, Sprit ${d.fuel} $`);
+  const m0 = F.money, xp0 = F.xp, h0 = F.heat; F.heat = 10; let ev = [];
+  for (let i = 0; i < 200 && tr.status !== 'dock'; i++) ev.push(...f.update(1));
+  const bp = ev.find(x => x.type === 'buyerPaid');
+  ok(bp && bp.pay === 900 && bp.n === 6 && !ev.some(x => x.type === 'truckArrived') && F.money === m0 + 900 && F.xp === xp0 && F.stats.buyerSold === 6 && F.stats.buyerRevenue === 900 && tr.sale === null && tr.status === 'dock', 'Ankauf-Fahrt: 900 $ bei Ankunft, keine Erfahrung, kein truckArrived');
+  ok(F.log.some(l => l.why === 'buyer' && l.n === 900), 'Ankauf im Logbuch (why buyer)');
+  // gemischt: Auftrag + Ankauf → beide Halte, Auftrag bezahlt wie immer, Ankauf extra
+  const g = new Economy(Economy.fresh(79)), G = g.S, gt = G.trucks[0]; const gid = fakeLoaded(g, 8001, 'nordmark', 1500);
+  for (let i = 0; i < 500; i++) { const m = G.money; d = g.dispatch(0, [gid], { pay: 400, n: 12, w: 0, a: 12 }); if (!gt.ev) break; Object.assign(gt, Economy.newTruck(0)); G.money = m; G.active.find(c => c.id === gid).status = 'loaded'; }
+  ok(gt.stops.join() === 'nordmark,buyer' && gt.dest === 'nordmark' && gt.dur === Math.max(REGIONS.nordmark.dist, BUYER.dist) + 10, 'gemischt: Halte Region + Großabnehmer, Fahrzeit mit Extra-Halt');
+  const gm = G.money; ev = []; for (let i = 0; i < 400 && gt.status !== 'dock'; i++) ev.push(...g.update(1));
+  const ga = ev.find(x => x.type === 'truckArrived'), gb = ev.find(x => x.type === 'buyerPaid');
+  ok(ga && ga.pay === 1500 && gb && gb.pay === 400 && G.money === gm + 1900 && G.stats.delivered === 1, 'gemischt: Auftrag 1500 $ + Ankauf 400 $');
+  // Überfall: Ankauf-Ware weg, keine Erstattung, keine Zahlung
+  const h = new Economy(Economy.fresh(80)), H = h.S, ht = H.trucks[0];
+  for (let i = 0; i < 2000; i++) { const m = H.money; d = h.dispatch(0, [], { pay: 700, n: 5, w: 5, a: 0 }); if (ht.ev?.kind === 'robbery') break; Object.assign(ht, Economy.newTruck(0)); H.money = m; }
+  const hm = H.money; ev = []; for (let i = 0; i < 200 && ht.status !== 'dock'; i++) ev.push(...h.update(1));
+  const hr = ev.find(x => x.type === 'tripEvent');
+  ok(ht.ev === null && hr?.kind === 'robbery' && hr.sale?.pay === 700 && hr.value === 700 && !ev.some(x => x.type === 'buyerPaid') && H.money === hm && H.stats.buyerLost === 5, 'Überfall: Ankauf-Ware verloren, kein Geld');
+  // alter Stand ohne sale/Statistik → lädt
+  const old = clone(Economy.fresh(81)); delete old.trucks[0].sale; delete old.stats.buyerSold;
+  const o = new Economy(old);
+  ok(o.S.trucks[0].sale === null && o.S.stats.buyerSold === 0 && o.S.stats.buyerRevenue === 0, 'alter Stand: Lkw ohne sale, Statistik ergänzt');
+}
 // ---------- Spielstand v2 → v3 ----------
 {
   const e = new Economy(Economy.fresh(512));

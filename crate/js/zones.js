@@ -174,7 +174,7 @@ export class Zones {
     const tg = ia.target; if (!tg) return null;
     const o = tg.owner;
     if (o?.obj && (o.type === 'rack' || o.type === 'hrack' || o.type === 'xshelf')) return this.slotAt(tg.point, [o]);
-    if (o?.K && o.state === 'free') return this.slotAt(tg.point);
+    if (o?.K && o.state === 'free') return this.slotAt(tg.point) || this.slotAt(o.K.center.clone().applyQuaternion(o.pose.q).add(o.pose.p));   // Treffer auf der Kante/Oberseite einer Kiste ganz oben im Fach
     return null;
   }
   fenceCount(id) { return this.fences.get(id)?.panels.length || 0; }
@@ -447,8 +447,8 @@ export class Zones {
   }
   _secondary(ia) {
     if (ia.carry) return false;
-    const h = ia.handKind(), s = h && h.key.startsWith('m:') ? this._slotAtTarget(ia) : null; if (!s) return false;
-    const guns = this._jigList(s, h); if (!guns.length) return false;
+    const h = ia.handKind(), s = h ? this._slotAtTarget(ia) : null; if (!s) return false;
+    const guns = h.key.startsWith('m:') ? this._jigList(s, h) : []; if (!guns.length) return this._shelfPut(ia, h, s);
     const mid = h.key.slice(2), all = this.itemsIn(s); let n = 0;
     for (const w of guns) {
       const m = ia.hand[ia.hand.length - 1]; if (!m) break;
@@ -460,6 +460,19 @@ export class Zones {
     this.app.audio?.play('done'); this.app.audio?.play('click');
     this.app.ui?.toast(this.app.t('zones.jigDone', { n, mod: this.app.t('mod.' + mid) }), 'good');
     return true;
+  }
+
+  // RMB auf ein Regalfach: liegt die Ware an der Zielstelle frei im Fach, normal ablegen; sonst (vordere Reihe voll, Ziel auf
+  // der Stirnseite der Kisten, oben kein Platz) ordentlich ins Fach einräumen – vorher fiel sie vor das Regal und ließ sich nur
+  // noch hineinwerfen (Leon 03.12.2026). Fach wirklich voll → Meldung, Ware bleibt in der Hand.
+  _shelfPut(ia, h, s) {
+    // frei ablegen nur auf einer Oberfläche (Treffer von oben), ganz im Fach (Mitte innerhalb, nicht über der Vorderkante), unter dem Boden darüber
+    const sp = ia._spot(h), c = h.K.center.clone().applyQuaternion(sp.q).add(sp.p), top = c.y + h.K.size.y / 2;
+    const l = c.clone().sub(s.p).applyQuaternion(s.q.clone().invert()), up = (ia.target?.normal?.y ?? 0) > .5;
+    if (up && Math.abs(l.x) <= s.area.w / 2 - .03 && Math.abs(l.z) <= s.area.d / 2 - .03 && top <= s.p.y + s.area.h + .02 && !this.app.phys.overlaps(h.K.boxes, sp.p, sp.q)) return false;
+    ia._fromHand(h);
+    if (!this.placeInto(s.id, h)) { ia.hand.push(h); ia._view(); this.app.ui?.toast(this.app.t('zones.slotFull'), 'bad'); this.app.audio?.play('deny'); return true; }
+    this.app.audio?.play('put'); this.app.events?.('put', { key: h.key }); return true;
   }
 
   // ---------- Bedienung ----------

@@ -45,6 +45,7 @@ export class Items {
   }
   setMatrix(it, m) {
     const P = this.pools.get(it.K.id); if (!P || it.slot < 0) return;
+    if (it.hide) m = ZERO;   // eigene Darstellung (ammobox.js: offene Munitionsschachtel) – Instanz bleibt unsichtbar, Lage/Körper unverändert
     for (const im of P.meshes) { im.setMatrixAt(it.slot, m); im.instanceMatrix.needsUpdate = true; }
   }
   // ---------- Leben eines Teils ----------

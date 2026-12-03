@@ -204,7 +204,7 @@ export function kind(key, mods = []) {
     const noDev = k.t === 'w' && mods.some(m => MODS[m].slot === 'muzzle');
     const skipW = (swapMag || noDev) ? (p => (swapMag && p.userData?.part === 'mag') || (noDev && isDev(p))) : null;
     if (k.t === 'p') { const node = r.children.find(c => c.userData?.part === k.part && !isCol(c)); if (node) collect(node, r, groups); }   // nur dieses Teil (Lage wie in der Waffe)
-    else collect(r, r, groups, skipW);
+    else collect(r, r, groups, k.t === 'a' ? (p => p.userData?.part === 'inner') : skipW);   // Munition: Innenleben (Einsatz, Löcher) nur in der offenen Darstellung (ammobox.js)
     if (k.t === 'w') {
       // Bauteil-Quader als Kollisionsform (Bounding Box je Teil)
       r.updateMatrixWorld(true);

@@ -448,6 +448,7 @@ export class Defense {
     if (it?.key.startsWith('v:')) { P.sub = t('df.cond', { n: Math.round((this.xd.get(it.id)?.cond ?? 1) * 100) }); if (!ia.hand.length) P.keys.push(['E', t('df.k.wear')]); }
     if (top?.key.startsWith('g:') && !it) P.sub = t('df.magsInHand', { n: ia.hand.filter(x => x.key.startsWith('g:')).reduce((a, x) => a + this.rounds(x), 0), cap: ia.hand.filter(x => x.key.startsWith('g:')).reduce((a, x) => a + kindOf(x.key).cap, 0) });
     if (top && /^[ga]:/.test(top.key)) P.keys.push(['B', t('df.k.belt')]);
+    else if (!ia.hand.length && !ia.carry && this.beltItems(s).some(Boolean)) P.keys.push(['B', t('df.k.unbelt')]);   // leere Hände: zurück vom Gürtel (Leon: „wie nehme ich das wieder weg?“)
     if (top?.key.startsWith('v:')) P.keys.push(['K', t('df.k.wear')]);
     if (isGun(top)) P.keys.push(['H', t('df.k.draw')]);
     else if (!top && this.item(s.holster)) P.keys.push(['H', t('df.k.draw')]);
@@ -656,7 +657,7 @@ export class Defense {
         g: w ? 1 : 0, n: w ? this.loaded(w) : 0, c: w ? this.capOf(w) : 0, sp: w ? +this.spreadOf(w, s).toFixed(4) : 0,
         bm: w ? this.beltItems(s).filter(x => x && (g.tube ? x.key === 'a:' + g.ammo : x.key === 'g:' + g.mag)).map(x => +(this.rounds(x) / (g.tube ? AMMO_BOX[g.ammo] : MAGS[g.mag].cap)).toFixed(2)) : [],
         b: this.beltItems(s).map(it => it ? it.key + ':' + Math.min(9, Math.round(this.rounds(it) / Math.max(1, kindOf(it.key).cap || AMMO_BOX[it.key.slice(2)] || 1) * 9)) : ''),
-        h: this.item(s.holster)?.key || '', rep: s.ko?.rep && s.ko.t > 4 ? s.ko.rep : null };
+        h: this.item(s.holster)?.key || '', rep: s.ko?.rep && s.ko.t > 4 ? s.ko.rep : null, f: s.fill ? s.fill.box : 0 };   // f: Schachtel wird gefüllt (ammobox.js beim Gast)
       // Mitspieler-Figur mit Weste
       if (aid) this._avatarVest(app.coop.players.get(aid), s.vest?.id);
     }

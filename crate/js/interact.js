@@ -254,10 +254,19 @@ export class Interact {
       return { p, q, case: MC };
     }
     const q = restQuat(it.key, yaw), f = it.K.size, hh = (kindOf(it.key).rest === 'side' ? f.z : f.y) / 2;
-    let p, n;
-    if (t) { p = t.point.clone(); n = t.normal.clone(); if (n.y < .5) { p.addScaledVector(n, Math.max(f.x, f.z) * .5 + .05); n = UP; } }
+    let p, n, wn = null;
+    if (t) { p = t.point.clone(); n = t.normal.clone(); if (n.y < .5) { wn = n.clone().setY(0).normalize(); p.addScaledVector(n, Math.max(f.x, f.z) * .5 + .05); n = UP; } }
     else { p = this.origin.clone().addScaledVector(this.dir, 1.4); p.y = Math.max(p.y, .3); n = UP; }
     p.addScaledVector(n, hh + .02).sub(it.K.center.clone().applyQuaternion(q));
+    // an einer Wand mit Einbauten davor (Westenständer, Ecke, Regal): erst zum Spieler hin (dort ist sicher Platz) statt hochzuheben –
+    // sonst wandert die Ware über Bord/Decke und ist verschwunden; danach fällt sie davor zu Boden
+    const solid = x => this.app.phys.overlaps(it.K.boxes, x, q, (0xffff << 16) | G.STATIC);
+    if (wn && solid(p)) {   // auch seitlich suchen (Ecken: Seitenwand)
+      const to = this.origin.clone().sub(p).setY(0), max = to.length() - .35; to.normalize(); const side = new THREE.Vector3(-to.z, 0, to.x);
+      let ok = null;
+      for (let d = 0; d <= max && !ok; d += .1) for (const sd of [0, .1, -.1, .2, -.2, .3, -.3, .45, -.45]) { const c = p.clone().addScaledVector(to, d).addScaledVector(side, sd); if (!solid(c)) { ok = c; break; } }
+      if (ok) p.copy(ok);
+    }
     // nicht in andere Ware hinein ablegen: so lange anheben, bis frei
     for (let k = 0; k < 12 && this.app.phys.overlaps(it.K.boxes, p, q); k++) p.y += Math.max(.03, hh * .6);
     return { p, q };

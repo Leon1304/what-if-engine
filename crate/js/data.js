@@ -491,6 +491,11 @@ export const SHOP = {
   repSale: .35, repMiss: 1, repRefuse: .5,  // Straßenruf je verkaufter Einheit / verpasstem / abgewiesenem Kunden
   patience: [35, 90], qty: [1, 3], drugWeight: 3,   // Labor-Ware wird 3× so oft verlangt wie eine Waffen-/Munitionsart
 };
+// ---------- Großabnehmer (Ankauf ganzer Holzkisten, woodcrate.js + Economy.buyer*) ----------
+// Zahlt einen Anteil vom Einkaufspreis des Inhalts (Waffe: Kaufpreis fertig + Mods, Munition: Kaufpreis je Schachtel) – immer darunter.
+// Tageskurs je Art zwischen rate[k][0] und [1] (aus Seed + Tag, wechselt um Mitternacht); volle Kiste + full. Geld bei Ankunft des Lkw,
+// Hitze je Teil (halb so viel wie im Laden), kein Ruf/keine Erfahrung. Ort auf der Karte (x, y wie REGIONS), Fahrstrecke dist.
+export const BUYER = { x: 64, y: 61, dist: 40, rate: { w: [.55, .75], a: [.5, .7] }, full: .1, heat: { w: .15, a: .02 } };
 // ---------- Hitze / Razzia ----------
 export const HEAT = {
   max: 100, warn: 70, warnReset: 60, raid: 90,

@@ -17,7 +17,7 @@ import { lineName } from './interact.js';
 const D2R = Math.PI / 180, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ease = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
-const FOV = 44, FILL = .74, MIN_H = 680, FLY_IN = .8, FLY_OUT = .62, FAR = 6.5, CUT = .2;
+const FOV = 44, FILL = .985, MIN_H = 680, MIN_W = 1280, FLY_IN = .8, FLY_OUT = .62, FAR = 6.5, CUT = .2;
 
 const CSS = `
 #lt3d { position: fixed; inset: 0; z-index: 20; pointer-events: none !important; }
@@ -58,7 +58,7 @@ export class Laptop3D {
     if (a.player?.ride || !a.stations?.desk?.marks?.m_screen) return false;
     return true;
   }
-  // Zielpose vor dem Bildschirm: Mitte C, Normale n, oben u; Kamera etwas über der Mitte, leicht nach unten (Platz für Hände unten)
+  // Zielpose vor dem Bildschirm: Mitte C, Normale n, oben u; Kamera gerade davor, Bildschirm füllt das Fenster (Vollbild, Seitenverhältnis bleibt)
   _screen() {
     const st = this.app.stations.desk, m = this.app.world.markWorld(st, 'm_screen'), ud = st.marks.m_screen.ud || {};
     const n = new THREE.Vector3(0, 0, 1).applyQuaternion(m.q), u = new THREE.Vector3(0, 1, 0).applyQuaternion(m.q);
@@ -66,16 +66,15 @@ export class Laptop3D {
   }
   _target(S = this._screen()) {
     const t = Math.tan(FOV / 2 * D2R), asp = innerWidth / innerHeight;
-    const d = Math.max(S.h / (FILL * 2 * t), S.w / (.9 * 2 * t * asp));
-    const p = S.c.clone().addScaledVector(S.n, d).addScaledVector(S.u, d * .04);   // Bildschirm leicht über der Bildmitte, unten Platz für Hände/Tastatur
-    const look = S.c.clone().addScaledVector(S.u, -d * .1);
-    _m.lookAt(p, look, S.u); const q = new THREE.Quaternion().setFromRotationMatrix(_m);
+    const d = Math.max(S.h / (FILL * 2 * t), S.w / (FILL * 2 * t * asp));
+    const p = S.c.clone().addScaledVector(S.n, d);
+    _m.lookAt(p, S.c, S.u); const q = new THREE.Quaternion().setFromRotationMatrix(_m);
     return { p, q, fov: FOV, d };
   }
-  // DOM-Größe = Bildschirmgröße in Bildpunkten am Zielpunkt (mind. MIN_H hoch → Oberfläche wie gewohnt), Maßstab auf Meter
+  // DOM-Größe = Bildschirmgröße in Bildpunkten am Zielpunkt, mind. MIN_W × MIN_H (so viel Platz braucht die Oberfläche, sonst wird z. B. der Warenkorb abgeschnitten)
   _size() {
     const S = this._screen(), T = this._target(S), t = Math.tan(FOV / 2 * D2R);
-    const px = S.h / (2 * T.d * t) * innerHeight, H = Math.round(Math.max(MIN_H, px)), W = Math.round(H * S.w / S.h);
+    const px = S.h / (2 * T.d * t) * innerHeight, H = Math.round(Math.max(MIN_H, MIN_W * S.h / S.w, px)), W = Math.round(H * S.w / S.h);
     this.wrap.style.width = W + 'px'; this.wrap.style.height = H + 'px';
     this.W = W; this.H = H;
     this.glow.position.copy(S.c).addScaledVector(S.n, .32).addScaledVector(S.u, -.14);

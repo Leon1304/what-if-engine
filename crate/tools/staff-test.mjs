@@ -152,6 +152,12 @@ await until(() => { const k = window.__kest(); return k.made >= 1 && !k.prog; },
 await W(8000);
 const k2 = await E(() => { clearInterval(window.__kmaxT); return { ...window.__kest(), max: window.__kmax }; });
 ok(k2.made === 1 && k2.max === 1 && k2.kits === 2, 'Bedarf 1 → genau 1 gebaut, nie 2 gleichzeitig in Arbeit, 2 Bausätze liegen noch ' + JSON.stringify(k2));
+// Spieler legt Tabletts ohne Auftrag an die Werkbank (Platte + Fach): Monteur baut sie nicht zusammen (Leon 03.12.2026: „sind wirklich weg“)
+const pl = await E(() => { const A = __cc, b = A.stations.benches[0]; const r = []; for (let i = 0; i < 2; i++) r.push(A.stations.addTray(b, A.items.create('k:vexp9'))); return r; });
+await W(10000);
+const pv = await E(() => { const A = __cc, b = A.stations.benches[0]; return { cur: b.cur && !b.cur.used ? b.cur.wid : null, bays: b.bays.filter(x => x?.key === 'k:vexp9').length, built: [...A.items.map.values()].filter(it => it.key === 'w:vexp9' && it.state !== 'gone').length }; });
+ok(pl.join() === 'cur,bay' && pv.cur === 'vexp9' && pv.bays === 1, 'ohne Auftrag: Tabletts des Spielers auf Platte/Fach bleiben liegen ' + JSON.stringify({ pl, ...pv }));
+await E(() => { const A = __cc, b = A.stations.benches[0]; for (const it of b.bays.filter(x => x?.key === 'k:vexp9')) { A.stations.releaseBench(it); A.items.remove(it); } A.stations._closeCur(b); });
 // Regel aus → Monteure bauen wieder auf Vorrat
 await E(() => __cc.eco.setRule('fitter', { orders: false }));
 await until(() => window.__kest().kits < 2, 60000, 'Regel aus: Monteur baut auf Vorrat');

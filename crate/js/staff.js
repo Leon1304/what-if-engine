@@ -449,6 +449,13 @@ export class Staff {
     for (const o of this.workers) if (o !== w && o.buildWid) add(o.buildWid, -1);
     return dem;
   }
+  // offenes Tablett dieser Waffe zusammenbauen? Bedarf aus Aufträgen, abzüglich laufender Montagen; Tabletts an den Werkbänken
+  // (Platte + Fächer) zählen _buildNeed als vorhanden ab – hier zurückrechnen: gebraucht, solange der Bedarf ohne sie > 0 ist
+  _curWanted(w, wid) {
+    const S = this.app.stations; let mine = 0;
+    for (const b of S.benches) { if (b.cur && !b.cur.used && !b.asm && b.cur.wid === wid) mine++; for (const it of b.bays || []) if (it?.key === 'k:' + wid) mine++; }
+    return (this._buildNeed(w).get(wid) || 0) + mine > 0;
+  }
   // nur für Aufträge bauen? (Laptop › Personal › Monteur; Standard an)
   _ordersOnly() { return this.app.eco.rules?.().fitter?.orders !== false; }
   // freie Ware im Fach (nicht reserviert)
@@ -562,7 +569,10 @@ export class Staff {
   }
   _planFitter(w) {
     const S = this.app.stations, now = this.app.time;
-    for (const b of S.benches) if ((b.asm || (b.cur && !b.cur.used)) && !this._isRes('b' + b.idx, w)) { this._res('b' + b.idx, w); return { kind: 'build', gen: this._jobBench(w, b, null) }; }   // offenes Tablett: E halten
+    // offenes Tablett: E halten – „nur für Aufträge“: nur, wenn ein Auftrag diese Waffe braucht (sonst baute er alle Tabletts aus den Fächern
+    // nacheinander zusammen und räumte die Waffen weg: Leon 03.12.2026 „Bausatz-Tabletts sind wirklich weg“); laufende Montage wird fertig
+    const curOk = b => b.asm || !this._ordersOnly() || this._curWanted(w, b.cur.wid);
+    for (const b of S.benches) if ((b.asm || (b.cur && !b.cur.used)) && curOk(b) && !this._isRes('b' + b.idx, w)) { this._res('b' + b.idx, w); return { kind: 'build', gen: this._jobBench(w, b, null) }; }
     for (const b of S.benches) if (b.mounted && !b.asm && !this._isRes('b' + b.idx, w) && !(b.staffCool > now)) { this._res('b' + b.idx, w); return { kind: 'finish', gen: this._jobBench(w, b, null) }; }
     const b = S.benches.find(x => !x.asm && !x.mounted && (!x.cur || S.freeBay(x) >= 0) && !this._isRes('b' + x.idx, w)); if (!b) return null;   // Platte oder ein Fach frei für ein Tablett
     // Waffe aus dem Regal nachrüsten, wenn ein Auftrag sie mit Mods braucht
@@ -633,7 +643,7 @@ export class Staff {
     } else if (!(yield* this._go(w, stand, { face: vise() }))) return;
     // montieren
     // Tablett zusammenbauen: der Monteur hält E (b.hold), bis die Waffe an der Lochwand hängt – eine Waffe je Auftrag, danach einräumen
-    if (b.asm || (b.cur && !b.cur.used)) {
+    if (b.asm || (b.cur && !b.cur.used && (!this._ordersOnly() || this._curWanted(w, b.cur.wid)))) {
       const wid = (b.asm || b.cur).wid;
       w.task = 'build'; w.taskArg = itemName(this.app.t, { key: 'w:' + wid, mods: [] });
       let started = !!b.asm, guard = 0;
