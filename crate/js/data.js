@@ -363,6 +363,7 @@ export const UPGRADES = {
   driver:     { cat: 'tools', cost: 1400,  lvl: 2 },
   air:        { cat: 'tools', cost: 3500,  lvl: 3, need: 'driver' },
   modjig:     { cat: 'tools', cost: 2500,  lvl: 3 },
+  directpack: { cat: 'tools', cost: 4500,  lvl: 3 },   // fertige Waffe für einen Auftrag gleich in dessen offene Kiste (logistics.js)
   // ---------- Automaten + Software ----------
   belt:       { cat: 'auto',  cost: 9000,  lvl: 4, need: 'z_racks' },
   sorter:     { cat: 'auto',  cost: 14000, lvl: 5, need: 'belt' },

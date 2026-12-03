@@ -654,7 +654,7 @@ export class UI {
       const mods = [...MOD_IDS].sort((a, b) => ['optic', 'muzzle', 'under', 'side', 'mag'].indexOf(MODS[a].slot) - ['optic', 'muzzle', 'under', 'side', 'mag'].indexOf(MODS[b].slot) || MODS[a].lvl - MODS[b].lvl)
         .map(m => { const M = MODS[m]; return TR([NM(t('mod.' + m)), esc(t('mslot.' + modSlotLabel(m))), esc(M.fits.map(c => t('man.cls.' + c)).join(', ')), LV(M.lvl), money(M.buy)], M.lvl); });
       return P('man.b.intro') + UL(['man.b.1', 'man.b.2', 'man.b.3', 'man.b.4', ['man.b.5', { a: money(EMPTIES.tray.deposit), b: money(EMPTIES.tray_long.deposit) }], 'man.b.6'])
-        + H('man.b.ups') + upTable(['bench2', 'driver', 'air', 'modjig', 'assembler', 'modbot', 'range'])
+        + H('man.b.ups') + upTable(['bench2', 'driver', 'air', 'modjig', 'directpack', 'assembler', 'modbot', 'range'])
         + H('man.b.guns') + TB(['man.th.gun', 'man.th.cls', 'man.th.ammo', 'man.th.lvl', 'man.th.buy', 'man.th.kit'], guns)
         + H('man.b.mods') + P('man.b.modsNote') + TB(['man.th.mod', 'man.th.slot', 'man.th.fits', 'man.th.lvl', 'man.th.price'], mods);
     }

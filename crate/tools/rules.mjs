@@ -178,7 +178,7 @@ const xpFor = lvl => LEVELS[lvl - 1];
 // ---------- Ausbauten ----------
 {
   const SPEC = ['z_racks', 'rack3', 'rack4', 'rack5', 'rack6', 'z_workshop', 'bench2', 'z_dock2', 'pack2', 'truck2', 'z_dock3', 'pack3', 'truck3', 'z_showroom', 'wall2', 'neon',
-    'z_range', 'range', 'hall2', ...[1, 2, 3, 4, 5, 6, 7, 8].map(i => 'hrack' + i), 'cratestore', 'carry1', 'carry2', 'carry3', 'cart', 'jack', 'forklift', 'express', 'driver', 'air', 'modjig',
+    'z_range', 'range', 'hall2', ...[1, 2, 3, 4, 5, 6, 7, 8].map(i => 'hrack' + i), 'cratestore', 'carry1', 'carry2', 'carry3', 'cart', 'jack', 'forklift', 'express', 'driver', 'air', 'modjig', 'directpack',
     'belt', 'sorter', 'assembler', 'modbot', 'packbot', 'loader', 'sw_dispatch', 'sw_reorder', 'sw_accept', 'bigtruck', 'heavytruck', 'turbo', 'armor', 'insurance',
     'z_lab', 'growbox1', 'growbox2', 'dryrack', 'packtable', 'stash', 'reactor', 'press', 'z_lab2', 'extractor', 'shroom', 'mixer', 'sprinkler', 'vacuum', 'analyzer', 'climate',
     'lawyer', 'shop', 'shop_neon', 'shop_case', 'shop_cam', 'shop_uv', 'pnet',   // shop_uv: Geldprüfgerät (EVENTS.md) · pnet: Taubenschutz-Netz (EVENTS-HALL.md)

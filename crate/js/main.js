@@ -65,6 +65,7 @@ import { EvInspect } from './ev_inspect.js';
 import { Radio } from './radio.js';
 import { Achievements } from './achievements.js';
 import { EvBoard } from './ev_board.js';
+import { Logistics } from './logistics.js';
 import { Pad } from './gamepad.js';   // Controller (Gamepad-API): Knöpfe → Tasten/Maus, Zeiger in Menü/Laptop, Symbole in Hinweisen
 
 const app = window.__cc = { t, setLang, getLang, paused: true, time: 0, listeners: [], modules: [], hooks: [] };
@@ -266,6 +267,7 @@ async function boot() {
   app.use(new HallRunner()); app.use(new Visitors()); app.use(new EvHall()); app.evTruck = app.use(new EvTruck()); app.use(new EvWeather()); app.use(new EvStaff());
   app.use(new EvInspect()); app.use(new Radio()); app.use(new Achievements()); app.use(new EvBoard());
   app.use(new Pad());   // Controller (gamepad.js, setzt app.pad)
+  app.use(new Logistics());   // Lager-Reiter, Fachleuchten, Bau-Tafel, Lieferschein, Lkw-Ladeplan, Wegweiser (logistics.js, setzt app.logi)
   app.eco = new Economy(); app.refresh();   // auch Module (Bauzäune, Anbauwand …) schon im Menü-Hintergrund
   const sp = app.world.spawnPose(); app.player.spawn(sp.p, sp.yaw);
   app.applySettings(); bar(1);

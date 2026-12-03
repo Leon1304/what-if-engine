@@ -496,10 +496,20 @@ export class Zones {
     const s = this._slotAtTarget(ia); if (!s) return false;
     const h = ia.handKind();
     if (s.label) P.sub = t('zones.label', { name: this.kindName(s.label) });
+    const fl = this.fillInfo(s), min = s.label ? this.app.eco.rules?.().reorder?.[s.label] : 0;   // Füllstand (logistics.js, Leon 03.12.2026)
+    if (fl) P.sub = [P.sub, t(fl.room == null ? 'logi.fillN' : fl.room ? 'logi.fill' : 'logi.fillFull', { n: fl.n, r: fl.room }), min ? t('logi.fillMin', { m: min }) : ''].filter(Boolean).join(' · ');
     if (h) P.keys.push(['L', t('zones.key.label')]); else if (s.label) P.keys.push(['L', t('zones.key.unlabel')]);
     const n = Math.min(this._jigList(s, h).length, ia.hand.length); if (n) P.keys.push(['RMB', t('zones.key.jig', { n })]);
     if (s.kind === 'hrack') P.keys.push(['T', t('key.tidy')]);
     return false;
+  }
+  // Füllstand eines Fachs: Stückzahl und wie viele der Etikett-Ware (sonst der ersten Ware darin) noch hineinpassen → { n, room } oder null
+  fillInfo(s) {
+    const its = this.itemsIn(s), key = s.label ? s.label.split('|')[0] : its[0]?.key; if (!key || key.startsWith('p:')) return its.length ? { n: its.length, room: null } : null;
+    const ck = s.id + '|' + its.length + '|' + key, C = this._fillC ||= new Map(); if (C.has(ck)) return C.get(ck);
+    const keys = its.map(x => x.key); let room = 0;
+    while (room < 60 && pack(keys.concat(Array(room + 1).fill(key)), s.area).top <= s.area.h + .02) room++;
+    if (C.size > 200) C.clear(); const r = { n: its.length, room }; C.set(ck, r); return r;
   }
   _onUpgrade(id) {
     const t = this.app.t, ui = this.app.ui, eco = this.app.eco; if (!id || !ui) return;

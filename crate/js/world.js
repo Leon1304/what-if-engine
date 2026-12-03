@@ -125,7 +125,7 @@ export class World {
     // Viele davon kosten nichts extra: lightpool.js zeigt je Bild nur die nächsten N Lichter (feste Zahl → keine Shader-Neuübersetzung).
     for (const [mn, m] of Object.entries(st.marks)) {
       if (!mn.startsWith('light_slot_')) continue;
-      const L = new THREE.PointLight(m.ud?.color || '#ffe3bd', SLOT_LIGHT.i * (+(m.ud?.power) || 1), SLOT_LIGHT.d, 2); L.position.copy(m.p); L.userData.poolBoost = -.6; L.userData.slotLight = 1; obj.add(L); (st.lights ||= []).push(L);
+      const L = new THREE.PointLight(m.ud?.color || '#ffe3bd', SLOT_LIGHT.i * (+(m.ud?.power) || 1), SLOT_LIGHT.d, 2); L.position.copy(m.p); L.userData.poolBoost = -.6; L.userData.slotLight = 1; L.userData.mark = mn; obj.add(L); (st.lights ||= []).push(L);
     }
     const boxes = r ? A.colBoxes(r) : this._fallbackBoxes(name);
     st.cols = this.phys.addStatic(boxes.filter(b => b), obj, st);

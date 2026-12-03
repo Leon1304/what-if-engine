@@ -332,7 +332,8 @@ export class Stations {
     const miss = b.asm?.miss || []; b.asm = null; b.hold = 0;
     const it = this.app.items.create('w:' + wid, mods || []);
     // fertige Waffe hängt sich an den nächsten freien Haken (sonst bleibt sie auf der Ablage liegen)
-    if (!this.hangOn(b, it, -1, true)) { const out = this.app.world.markWorld(b.st, 'm_out'); this.app.items.free(it, out.p.clone().add(new THREE.Vector3(0, .2, 0)), restQuat(it.key, 0)); }
+    // Ausbau „Direkt in die Kiste“ (logistics.js): passt sie in eine offene Auftragskiste, liegt sie gleich dort
+    if (!this.app.logi?.directPack(it) && !this.hangOn(b, it, -1, true)) { const out = this.app.world.markWorld(b.st, 'm_out'); this.app.items.free(it, out.p.clone().add(new THREE.Vector3(0, .2, 0)), restQuat(it.key, 0)); }
     if (mods?.length) this.app.eco.noteModded?.();
     this.app.eco.noteBuilt(); this.app.audio?.play('done');
     this.app.ui?.toast(this.app.t('toast.built', { name: WEAPONS[wid].name }), 'good');

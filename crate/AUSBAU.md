@@ -36,6 +36,7 @@ Tragen (Leon 02.12.2026): ein Stapel zwischen beiden Händen, nur eine Warenart.
 | driver | tools | 1 400 | 2 | – | Akkuschrauber: Bausatz mit einem Druck |
 | air | tools | 3 500 | 3 | driver | Druckluftstation: Montage doppelt so schnell |
 | modjig | tools | 2 500 | 3 | – | Mod-Lehre: Mod an alle passenden Waffen eines Regalfachs |
+| directpack | tools | 4 500 | 3 | – | Direkt in die Kiste: fertige Waffe für einen offenen Auftrag landet gleich in dessen Kiste (logistics.js) |
 | belt | auto | 9 000 | 4 | z_racks | Förderband Schacht → Sortierer (Ware landet auf dem Band statt auf dem Haufen) |
 | sorter | auto | 14 000 | 5 | belt | Sortierer: Ware fährt in das Regalfach mit passendem Etikett |
 | assembler | auto | 18 000 | 5 | z_workshop | Montageautomat: Bausatz rein → Waffe raus (12 s, mit air 6 s) |
@@ -127,3 +128,14 @@ Hochregale: Etikett je Palettenplatz.
 - **Blut & Putzen**: Spritzer, Lachen, Tropfspur beim Tragen. Putzecke (`spot_sink`, sonst Ostwand zwischen Tor 2 und 3) mit Waschbecken, je ein Mopp und Eimer ab Spielbeginn.
   Eimer in den Händen am Becken füllen/ausleeren (E), abstellen, Mopp im Eimer tränken (E), wischen (LMB/E halten). Trockener Mopp wischt nicht, das Wasser wird rot.
   Kundschaft, die Blut sieht, kostet Ruf; Personal macht einen Bogen.
+
+## 7. Logistik-Hilfen (logistics.js – Leon 03.12.2026)
+Alles nur Anzeige/Rechnung, kein eigener Spielstand (Mindestbestand = Regel `reorder`, Ausbau `directpack` = eco). Test: `node crate/tools/logi-test.mjs` → `LOGI OK`.
+- **Fachleuchten** (Leiste an der Fachkante, Fachlicht getönt): grün = Ware für offene Aufträge (bei gewähltem Auftrag nur dieser), gelb = Rohware dafür (Bausatz, Waffe ohne Aufsätze, nötiger Mod), rot = Etikett, aber leer (nur Leiste), blau = gesucht.
+- **Füllstand** beim Blick aufs Fach: Stückzahl, Platz für weitere, Mindestbestand (`zones.fillInfo`).
+- **Laptop-Reiter „Lager“**: Bestand je Ware mit Fächern, Suche, „Zeigen“ (Fach leuchtet 2 min, Wegweiser), Mindestbestand ± (wirkt mit `sw_reorder`), „Fehlendes in den Warenkorb“.
+- **Wegweiser**: gesuchte Ware oder Ware in der Hand mit Etikett-Fach → Pfeil im HUD (Name, Entfernung) + Markierung am Fach.
+- **Bau-Tafel** über jeder Werkbank: aktives Tablett, nächste Tablett-Fächer (für Auftrag #n oder Lager), Mod-Schale, was fehlt; E darauf = Fehlendes in den Warenkorb (Lager, Werkbank, Hände und Bestelltes werden abgezogen).
+- **Lieferschein** innen am Kistendeckel: je Zeile ✓ oder n/m und das Fach, in dem die Ware liegt.
+- **Lkw-Ladeplan**: Geister-Kisten auf freien Pritschenplätzen, Ladung „n / max“ und Abfahrt-Countdown (Software „Auto-Abfahrt“).
+- **Ausbau „Direkt in die Kiste“** (`directpack`, Werkzeuge, 4 500 $, Stufe 3): fertige Waffe für einen offenen Auftrag landet gleich in dessen Kiste statt an der Lochwand.
