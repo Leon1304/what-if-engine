@@ -553,4 +553,17 @@ export const STYLE_KINDS = {
   light:  { orig: [null, null, null, 0, 1], neutral: ['#fff2de', null, null, 700, 1], cool: ['#dde9ff', null, null, 900, 2], amber: ['#ffb45e', null, null, 900, 2],
             rose: ['#ffb3cf', null, null, 1500, 4], mint: ['#c6ffe0', null, null, 1500, 4] },
 };
-export const STYLE0 = () => ({ own: {}, sel: { hall: {}, hall2: {}, lab: {} }, name: '', logo: null, decor: [], nid: 1 });
+// Firmenname & Logo (Stufe 2): Schilder einmal kaufen (Wandleuchtkasten in Halle 1, Firmenschild an der Hofeinfahrt, Aufkleber auf den Lkw-Türen),
+// danach Name, Zeichen, Farben und Schrift jederzeit gratis ändern. Plätze: Mitte des Kastens (wall: Fläche nach −z, facade: nach +x),
+// pylon = Fuß des Mastes (Flächen nach ±x: Straße und Hof).
+export const BRAND = {
+  cost: 4000, lvl: 2, maxLen: 22,
+  syms: ['none', 'crosshair', 'bullet', 'shield', 'crown', 'bolt', 'star', 'diamond', 'gear'],
+  cols: ['#f2efe6', '#e7b21e', '#e0701c', '#c4302a', '#3fa34d', '#2f7fd0', '#7a4ac8', '#1d1e20', '#3b3f44', '#1f5661', '#5c1f26', '#c9a24a'],
+  fonts: ['stencil', 'block'],
+  wall: { p: [-5.33, 4.28, 10.86], w: 3.2, h: .8 },          // Platz der Leuchtreklame (spot_neon); mit Ausbau „neon“ ersetzt das Schild sie in Neon-Optik
+  facade: { p: [16.53, 6.9, 0], w: 7.0, h: .8 },              // Ostgiebel über dem Tor, deckt den alten Neon-Schriftzug ab
+  pylon: { p: [39.6, 0, 3.0], w: 2.0, h: 1.1, top: 3.6 },      // Mast im Hof zwischen Lkw-Spur 1 und 2 (je ≥ 0,5 m frei), weg vom Laufweg z ≈ 9 und der Lieferwagen-Spur z ≈ −4
+};
+export const BRAND0 = () => ({ on: false, name: '', sym: 'crosshair', c1: '#f2efe6', c2: '#e7b21e', bg: '#1d1e20', font: 'stencil' });
+export const STYLE0 = () => ({ own: {}, sel: { hall: {}, hall2: {}, lab: {} }, brand: BRAND0(), decor: [], nid: 1 });

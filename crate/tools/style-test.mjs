@@ -50,6 +50,29 @@ const r = await E(async () => {
   // Bereich zurücksetzen
   A.styleAct('reset', 'hall'); await sleep(100); out.reset = hex('hall.wall')[0] === wall0.split(',')[0];
   out.why = A.eco.S.log.filter(e => String(e.why).startsWith('style:')).length;
+  // Firmenname & Logo: Schilder kaufen (Stufe, Geld), danach gratis ändern, Eingaben geprüft
+  const xp = A.eco.S.xp; A.eco.S.xp = 0; out.bLvl = A.styleAct('signs').err; A.eco.S.xp = xp;
+  A.eco.S.money = 100; out.bMoney = A.styleAct('signs').err; A.eco.S.money = 1e6;
+  const s1 = A.styleAct('signs'), s2 = A.styleAct('signs'), m1 = A.eco.S.money;
+  A.styleAct('brand', { name: '<b>Iron</b> Harbor Supply Company Ltd', sym: 'bolt', c1: '#e7b21e', bg: '#ff00ff', font: 'block' });
+  await sleep(300);
+  const B = A.eco.S.style.brand, Sg = C.signs, P = A.phys, V = (await import('three')).Vector3;
+  const hit = P.ray(new V(44, 4.15, 3), new V(-1, 0, 0), 6);
+  out.brand = { cost: [s1.cost, s2.cost], free: m1 === A.eco.S.money, name: B.name, sym: B.sym, bg: B.bg, font: B.font, vis: Sg.root.visible,
+    neonHidden: A.stations.neon?.obj ? A.stations.neon.obj.visible === false : 'kein Neon', pyl: hit ? +hit.toi.toFixed(2) : null,
+    sig: Sg.sig.includes('Iron') };
+  // zweiter Lkw dazugekauft → bekommt seinen Aufkleber
+  for (const u of ['z_dock2', 'truck2']) A.eco.S.upgrades[u] = true; A.refresh(); await sleep(300);
+  out.brand.decals = A.stations.trucks.filter(T => T.obj).map(T => !!T.obj.userData.brandDecal?.visible);
+  // Name im Laptop eintippen
+  A.ui.openLaptop(); await sleep(200); A.ui.tab = 'style'; A.ui.renderLaptop(); await sleep(100);
+  const inp = document.getElementById('styName'); out.ui = { inp: !!inp, syms: document.querySelectorAll('.lt-body .sy-sym').length, dots: document.querySelectorAll('.lt-body .sy-dot').length };
+  if (inp) { inp.value = 'Night Owl Arms'; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); }
+  await sleep(150); out.ui.name = A.eco.S.style.brand.name; A.ui.closeLaptop?.();
+  A.save('styleqa'); A.newGame(); await sleep(300);
+  out.bFresh = { vis: C.signs.root.visible, cols: C.signs.cols.length, name: A.eco.S.style.brand.name, on: A.eco.S.style.brand.on, decals: A.stations.trucks.some(T => T.obj?.userData.brandDecal?.visible) };
+  A.load('styleqa'); await sleep(300);
+  out.bLoad = { vis: C.signs.root.visible, cols: C.signs.cols.length, name: A.eco.S.style.brand.name, sym: A.eco.S.style.brand.sym };
   return out;
 });
 ok(r.mats.every(([k, n]) => n > 0), 'eigene Materialien je Bereich: ' + r.mats.map(([k, n]) => k + '×' + n).join(', '));
@@ -64,5 +87,15 @@ ok(r.cost.frameMs < .15 && r.cost.scanMs < 8, `Aufwand: ${r.cost.frameMs} ms je 
 ok(r.fresh.wall && r.fresh.own === 0, 'Neues Spiel: Original-Farben, nichts gekauft');
 ok(r.loaded.wall === '1f5661' && r.loaded.h2 === '1f5661' && r.loaded.own === 3, `Laden stellt Auswahl und Käufe wieder her (${r.loaded.own} gekauft)`);
 ok(r.reset && r.why >= 3, `Bereich zurücksetzen · Kassenbuch ${r.why} Einträge`);
+ok(r.bLvl === 'level' && r.bMoney === 'money', `Schilder gesperrt: Ruf-Stufe (${r.bLvl}), Geld (${r.bMoney})`);
+ok(r.brand.cost[0] > 0 && r.brand.cost[1] === 0 && r.brand.free, `Schilder einmal kaufen (${r.brand.cost.join(', ')}), Ändern gratis`);
+ok(r.brand.name.startsWith('bIron/b Harbor') && r.brand.name.length <= 22 && r.brand.name === r.brand.name.trim() && !/[<>]/.test(r.brand.name), `Name bereinigt/gekürzt: "${r.brand.name}"`);
+ok(r.brand.sym === 'bolt' && r.brand.font === 'block' && r.brand.bg !== '#ff00ff', `Zeichen/Schrift gesetzt, ungültige Farbe abgelehnt (${r.brand.bg})`);
+ok(r.brand.vis && r.brand.sig && r.brand.neonHidden !== false, `Schilder sichtbar und neu gezeichnet, Leuchtreklame ersetzt (${r.brand.neonHidden})`);
+ok(r.brand.pyl && r.brand.pyl > 4 && r.brand.pyl < 4.6, `Firmenschild im Hof hat eine Hitbox (Treffer nach ${r.brand.pyl} m)`);
+ok(r.brand.decals.length >= 2 && r.brand.decals.every(Boolean), `Aufkleber auf allen Lkw, auch dazugekauften (${r.brand.decals.filter(Boolean).length}/${r.brand.decals.length})`);
+ok(r.ui.inp && r.ui.syms === 9 && r.ui.dots >= 36 && r.ui.name === 'Night Owl Arms', `Laptop: Namensfeld, ${r.ui.syms} Zeichen, ${r.ui.dots} Farbpunkte, Eingabe übernommen ("${r.ui.name}")`);
+ok(!r.bFresh.vis && !r.bFresh.cols && !r.bFresh.name && !r.bFresh.on && !r.bFresh.decals, 'Neues Spiel: keine Schilder, keine Hitbox, kein Name');
+ok(r.bLoad.vis && r.bLoad.cols > 0 && r.bLoad.name === 'Night Owl Arms' && r.bLoad.sym === 'bolt', `Laden stellt Schilder und Namen wieder her ("${r.bLoad.name}")`);
 await browser.close(); srv.close();
 console.log(fails ? `STYLE FAIL (${fails})` : 'STYLE OK'); process.exit(fails ? 1 : 0);

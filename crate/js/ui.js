@@ -379,6 +379,7 @@ export class UI {
       if (done) { SAVE.saveSettings(a.settings); if (k === 'vol') a.audio?.play('pick'); }
     }
     if (el.id === 'shopQ') { this.shopQ = el.value; this.renderShopGrid(); }
+    if (el.dataset.extin) this.extInputs?.[el.dataset.extin]?.(el, done);   // Eingaben anderer Module (custom.js: Firmenname)
     if (el.id === 'reoSel') this.reoSel = el.value;
     // lab-ui: Preisregler im Laden – beim Ziehen Anzeige, beim Loslassen Preis setzen
     if (el.dataset.sp) {
@@ -947,7 +948,7 @@ export class UI {
     this.ltT += dt; if (this.ltT < .5) return; this.ltT = 0;
     const s = this.sig(), body = this.$('.lt-body'), act = document.activeElement;
     // Regler/Auswahl in Bedienung → nicht neu zeichnen
-    const busy = act && body.contains(act) && (act.tagName === 'SELECT' || (act.tagName === 'INPUT' && act.type === 'range'));
+    const busy = act && body.contains(act) && (act.tagName === 'SELECT' || (act.tagName === 'INPUT' && (act.type === 'range' || act.type === 'search' || act.type === 'text')));   // Texteingabe (Firmenname) nicht wegzeichnen
     if (!busy && (this.tab === 'fleet' || this.tab === 'lab' || this.tab === 'store' || this.extTabs?.some(x => x.live && x.id === this.tab) || (s !== this.ltSig && this.tab !== 'shop'))) { this.renderLaptop(); return; }
     this.renderLtStat();
     const S = this.app.eco.S;

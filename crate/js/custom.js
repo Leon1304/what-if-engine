@@ -5,9 +5,11 @@
 // Aktionen beim Host: app.styleAct('pick', bereich, platz, id) kauft bei Bedarf (Preis, Ruf-Stufe) und wählt · ('reset', bereich).
 // Gast: dieselben Aufrufe per RPC (coopsync rpc 'styleAct'). Darstellung folgt jeder Änderung von eco.S.style (Laden, Koop, Neues Spiel).
 // Vorschau: Klick auf eine nicht gekaufte Farbe zeigt sie sofort (nur lokal); „Kaufen“ übernimmt, „Verwerfen“/Reiter verlassen setzt zurück.
+// Firmenname & Logo (brand.js): eco.S.style.brand {on, name, sym, c1, c2, bg, font}; ('signs') kauft die Schilder, ('brand', {…}) ändert gratis.
 import * as THREE from 'three';
 import * as A from './assets.js';
-import { STYLE_AREAS, STYLE_SURF, STYLE_KINDS } from './data.js';
+import { STYLE_AREAS, STYLE_SURF, STYLE_KINDS, BRAND } from './data.js';
+import { Signs, drawBadge, drawSym } from './brand.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const money = n => '$' + Math.round(n).toLocaleString('en-US');
@@ -33,6 +35,17 @@ const CSS = `
 .tab-style .sy-pv{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:9px 12px;border-radius:9px;background:rgba(127,208,255,.1);border:1px solid rgba(127,208,255,.45)}
 .tab-style .sy-pv span{flex:1}
 .tab-style .sy-note{opacity:.7;font-size:12px;margin:10px 0 0}
+.tab-style .sy-brand{margin:14px 0 0;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px}
+.tab-style .sy-brand img{width:100%;border-radius:8px;display:block;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.tab-style .sy-brand .sy-row{display:flex;align-items:center;gap:8px;margin:0 0 8px;flex-wrap:wrap}
+.tab-style .sy-brand .sy-row>span{width:84px;opacity:.75;font-size:12px}
+.tab-style .sy-brand input[type=search]{flex:1;min-width:0;padding:7px 10px;border-radius:7px;border:1px solid rgba(255,255,255,.15);background:rgba(0,0,0,.3);color:inherit;font:inherit;text-transform:uppercase;letter-spacing:.04em}
+.tab-style .sy-sym{width:38px;height:38px;border-radius:8px;border:2px solid rgba(255,255,255,.12);background:#1d1e20 center/70% no-repeat;cursor:pointer;padding:0}
+.tab-style .sy-sym.on,.tab-style .sy-dot.on,.tab-style .sy-font.on{border-color:#ffd34d;box-shadow:0 0 0 2px rgba(255,211,77,.35)}
+.tab-style .sy-dot{width:24px;height:24px;border-radius:50%;border:2px solid rgba(255,255,255,.2);cursor:pointer;padding:0}
+.tab-style .sy-font{padding:6px 12px;border-radius:7px;border:2px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:inherit;cursor:pointer}
+.tab-style .sy-buy{display:flex;align-items:center;gap:10px;margin:10px 0 0}
+.tab-style .sy-buy small{opacity:.7}
 `;
 
 export class Custom {
@@ -42,7 +55,9 @@ export class Custom {
     this.boxes = Object.fromEntries(Object.entries(STYLE_AREAS).map(([k, a]) => [k, new THREE.Box3(new THREE.Vector3(...a.box[0]), new THREE.Vector3(...a.box[1]))]));
     if (!document.getElementById('custom-css')) { const s = document.createElement('style'); s.id = 'custom-css'; s.textContent = CSS; document.head.appendChild(s); }
     app.styleAct = (n, ...a) => this.act(n, ...a);
+    try { this.signs = new Signs(app); } catch (e) { console.error('[custom] Schilder', e); }
     const ui = app.ui; if (!ui) return;
+    (ui.extInputs ||= {}).styName = (el, done) => { if (done) this.uiAct({ op: 'brand', k: 'name', v: el.value }); else { this.typed = el.value; this._pvImg(); } };
     (ui.extTabs ||= []).push({ id: 'style', icon: 'brush', render: () => this.render() });
     (ui.extActs ||= {}).style = async ds => this.uiAct(ds);
   }
@@ -62,6 +77,20 @@ export class Custom {
   act(n, area, slot, id) {
     const eco = this.app.eco, S = this.S; if (!eco || !S) return { ok: false, err: 'x' };
     if (n === 'reset') { if (!STYLE_AREAS[area]) return { ok: false, err: 'x' }; S.sel[area] = {}; this.app.events?.('style', { area }); return { ok: true }; }
+    if (n === 'signs') {
+      if (S.brand.on) return { ok: true, cost: 0 };
+      if (BRAND.lvl > eco.level()) return { ok: false, err: 'level', lvl: BRAND.lvl };
+      if (!eco.spend(BRAND.cost, 'style:brand.signs')) return { ok: false, err: 'money' };
+      S.brand.on = true; this.app.events?.('style', { brand: 'signs' }); return { ok: true, cost: BRAND.cost };
+    }
+    if (n === 'brand') {   // area = {name|sym|c1|c2|bg|font}; alles geprüft, gratis
+      const p = area && typeof area === 'object' ? area : {}, B = S.brand;
+      if (typeof p.name === 'string') B.name = p.name.replace(/[\u0000-\u001f<>]/g, '').slice(0, BRAND.maxLen).trim();
+      if (BRAND.syms.includes(p.sym)) B.sym = p.sym;
+      for (const k of ['c1', 'c2', 'bg']) if (BRAND.cols.includes(p[k])) B[k] = p[k];
+      if (BRAND.fonts.includes(p.font)) B.font = p.font;
+      return { ok: true };
+    }
     if (n !== 'pick') return { ok: false, err: 'x' };
     const kind = this.kindOf(area, slot), o = this.opt(kind, id);
     if (!STYLE_AREAS[area] || !kind || !o) return { ok: false, err: 'x' };
@@ -115,6 +144,7 @@ export class Custom {
   }
   frame(dt) {
     const S = this.S; if (!S) return;
+    this.signs?.update(S.brand);
     const sig = JSON.stringify(S.sel) + '|' + (this.prev ? this.prev.area + this.prev.slot + this.prev.id : '');
     if (sig !== this.sig) { this.sig = sig; this.apply(); return; }
     this.lt += dt; if (this.lt > 3) { this.lt = 0; this._scan(); }
@@ -148,11 +178,33 @@ export class Custom {
       return `<div class="sy-slot"><h5>${esc(t('sty.slot.' + slot))}<small>${esc(t('sty.c.' + cur))}</small></h5><div class="sy-sw">${sw}</div></div>`;
     }).join('');
     return `<h3>${esc(t('lt.tab.style'))}<small>${esc(t('sty.sub'))}</small></h3><div class="sy-areas">${areas}</div>${pv}<div class="sy-grid">${slots}</div>
-      <p class="sy-note">${esc(t('sty.note'))} <button class="btn ghost sm" data-act="style" data-op="reset">${esc(t('sty.reset'))}</button></p>`;
+      <p class="sy-note">${esc(t('sty.note'))} <button class="btn ghost sm" data-act="style" data-op="reset">${esc(t('sty.reset'))}</button></p>${this.renderBrand()}`;
+  }
+  // Firmenname & Logo: Vorschau (Leuchtkasten), Name, Zeichen, Farben, Schrift, Schilder kaufen
+  _pvImg() { const B = { ...this.S.brand, ...(this.typed != null ? { name: this.typed } : {}) }; this._pvCv ||= document.createElement('canvas'); drawBadge(this._pvCv, B, 'wide'); const url = this._pvCv.toDataURL('image/png'); const img = document.getElementById('styPv'); if (img) img.src = url; return url; }
+  _symUrl(sym) { (this._sym ||= {}); if (!this._sym[sym]) { const c = document.createElement('canvas'); c.width = c.height = 64; drawSym(c.getContext('2d'), sym, 32, 32, 24, '#e7b21e'); this._sym[sym] = c.toDataURL(); } return this._sym[sym]; }
+  renderBrand() {
+    const t = this.t, B = this.S.brand, eco = this.app.eco; this.typed = null;
+    const dots = k => BRAND.cols.map(c => `<button class="sy-dot${B[k] === c ? ' on' : ''}" style="background:${c}" data-act="style" data-op="brand" data-k="${k}" data-v="${c}" title="${c}"></button>`).join('');
+    const syms = BRAND.syms.map(s => `<button class="sy-sym${B.sym === s ? ' on' : ''}" style="${s === 'none' ? '' : `background-image:url(${this._symUrl(s)})`}" data-act="style" data-op="brand" data-k="sym" data-v="${s}" title="${esc(t('sty.sym.' + s))}">${s === 'none' ? '–' : ''}</button>`).join('');
+    const fonts = BRAND.fonts.map(f => `<button class="sy-font${B.font === f ? ' on' : ''}" style="font-family:${f === 'stencil' ? "'Black Ops One'" : "'Barlow Condensed';font-weight:700"}" data-act="style" data-op="brand" data-k="font" data-v="${f}">${esc(t('sty.font.' + f))}</button>`).join('');
+    const lk = BRAND.lvl > eco.level();
+    const buy = B.on ? `<div class="sy-buy">✓ <small>${esc(t('sty.signsOn'))}</small></div>`
+      : `<div class="sy-buy"><button class="btn hz sm" data-act="style" data-op="signs"${lk || eco.S.money < BRAND.cost ? ' disabled' : ''}>${esc(lk ? t('sty.lvl', { n: BRAND.lvl }) : t('sty.signsBuy', { n: money(BRAND.cost) }))}</button><small>${esc(t('sty.signsWhat'))}</small></div>`;
+    return `<div class="sy-slot" style="margin-top:14px"><h5>${esc(t('sty.brand'))}<small>${esc(t('sty.brandSub'))}</small></h5><div class="sy-brand">
+      <div><img id="styPv" src="${this._pvImg()}" alt="">${buy}</div>
+      <div><div class="sy-row"><span>${esc(t('sty.name'))}</span><input type="search" id="styName" data-extin="styName" maxlength="${BRAND.maxLen}" value="${esc(B.name)}" placeholder="CRATE & CALIBER" autocomplete="off" spellcheck="false"></div>
+        <div class="sy-row"><span>${esc(t('sty.sym'))}</span>${syms}</div>
+        <div class="sy-row"><span>${esc(t('sty.c1'))}</span>${dots('c1')}</div>
+        <div class="sy-row"><span>${esc(t('sty.c2'))}</span>${dots('c2')}</div>
+        <div class="sy-row"><span>${esc(t('sty.bg'))}</span>${dots('bg')}</div>
+        <div class="sy-row"><span>${esc(t('sty.font'))}</span>${fonts}</div></div></div></div>`;
   }
   async uiAct(ds) {
     const app = this.app, ui = app.ui, t = this.t, call = (...a) => app.coop?.guest ? app.coop.sync.call('styleAct', a) : this.act(...a);
     const err = r => { if (r?.ok) return; ui.toast(t(r?.err === 'money' ? 'err.money' : r?.err === 'level' ? 'sty.errLvl' : 'sty.errX', { n: r?.lvl }), 'bad'); app.audio?.play('deny'); };
+    if (ds.op === 'brand') { const r = await call('brand', { [ds.k]: ds.v }); err(r); if (r?.ok) app.audio?.play('ui_click'); return; }
+    if (ds.op === 'signs') { const r = await call('signs'); err(r); if (r?.ok && r.cost) { app.audio?.play('cash_out'); ui.toast(t('sty.signsDone'), 'good'); } return; }
     if (ds.op === 'area') { if (this.open(ds.a)) { this.area = ds.a; this.prev = null; } return; }
     if (ds.op === 'drop') { this.prev = null; return; }
     if (ds.op === 'reset') { this.prev = null; err(await call('reset', this.area)); return; }

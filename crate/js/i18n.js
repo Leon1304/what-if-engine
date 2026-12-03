@@ -1357,6 +1357,14 @@ Object.assign(S, {
     'Bought colours work in every area and can be switched for free at any time. Click one you do not own to preview it.'],
   'sty.reset': ['Bereich zurücksetzen', 'Reset area'],
   'why.style': ['Gestaltung', 'Customizing'],
+  'sty.c.signs': ['Firmenschilder', 'Company signs'],
+  'sty.brand': ['Firmenname & Logo', 'Company name & logo'], 'sty.brandSub': ['Leuchtkasten in Halle 1, Schild an der Hofeinfahrt, Lkw-Türen', 'Light box in hall 1, sign at the yard gate, truck doors'],
+  'sty.name': ['Name', 'Name'], 'sty.sym': ['Zeichen', 'Symbol'], 'sty.c1': ['Schrift', 'Lettering'], 'sty.c2': ['Zeichen & Rand', 'Symbol & trim'], 'sty.bg': ['Hintergrund', 'Background'], 'sty.font': ['Schriftart', 'Typeface'],
+  'sty.font.stencil': ['Schablone', 'Stencil'], 'sty.font.block': ['Block', 'Block'],
+  'sty.sym.none': ['ohne', 'none'], 'sty.sym.crosshair': ['Fadenkreuz', 'Crosshair'], 'sty.sym.bullet': ['Patrone', 'Bullet'], 'sty.sym.shield': ['Schild', 'Shield'], 'sty.sym.crown': ['Krone', 'Crown'],
+  'sty.sym.bolt': ['Blitz', 'Bolt'], 'sty.sym.star': ['Stern', 'Star'], 'sty.sym.diamond': ['Diamant', 'Diamond'], 'sty.sym.gear': ['Zahnrad', 'Gear'],
+  'sty.signsBuy': [v => `Schilder anbringen ${v.n}`, v => `Put up signs ${v.n}`], 'sty.signsWhat': ['Danach Name, Logo und Farben jederzeit gratis ändern.', 'Afterwards change name, logo and colours for free any time.'],
+  'sty.signsOn': ['Schilder hängen – Änderungen erscheinen sofort.', 'Signs are up – changes show right away.'], 'sty.signsDone': ['Firmenschilder angebracht', 'Company signs put up'],
 });
 DYN['lt.tab.'].push('style'); DYN['why.'].push('style');
-Object.assign(DYN, { 'sty.c.': ['orig', 'graphite', 'grey', 'white', 'petrol', 'olive', 'navy', 'mustard', 'bordeaux', 'black', 'dark', 'yellow', 'red', 'green', 'orange', 'epoxy_grey', 'epoxy_green', 'epoxy_blue', 'polished', 'sand', 'blue', 'pink', 'neutral', 'cool', 'amber', 'rose', 'mint'], 'sty.area.': ['hall', 'hall2', 'lab'], 'sty.slot.': ['wall', 'brick', 'beam', 'floor', 'accent', 'panel', 'light'] });
+Object.assign(DYN, { 'sty.c.': ['signs', 'orig', 'graphite', 'grey', 'white', 'petrol', 'olive', 'navy', 'mustard', 'bordeaux', 'black', 'dark', 'yellow', 'red', 'green', 'orange', 'epoxy_grey', 'epoxy_green', 'epoxy_blue', 'polished', 'sand', 'blue', 'pink', 'neutral', 'cool', 'amber', 'rose', 'mint'], 'sty.area.': ['hall', 'hall2', 'lab'], 'sty.slot.': ['wall', 'brick', 'beam', 'floor', 'accent', 'panel', 'light'], 'sty.sym.': ['none', 'crosshair', 'bullet', 'shield', 'crown', 'bolt', 'star', 'diamond', 'gear'], 'sty.font.': ['stencil', 'block'] });

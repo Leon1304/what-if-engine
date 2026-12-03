@@ -28,7 +28,7 @@ import {
   REGIONS, CLIENTS, CLIENT_IDS, LEVELS, UPGRADES, UPGRADE_IDS, needsOf, STAFF, STAFF_IDS,
   TRUCK_EVENTS, INSURE_PREMIUM, BUYER, INSURE_REFUND, TURBO_FACTOR, FAIL_XP, BULK,
   START_MONEY, HAND_CAP, bundleMax, DELIVERY_DELAY, TRUCK_FUEL, OFFER_COUNT, OFFER_REFRESH, OFFER_LIFE, CRATE_IN, SAVE_VERSION,
-  WARES, WARE_IDS, BATCHES, LAB_RECIPES, LAB_YIELD, PRIME_Q, LAB_HELP, SHOP, HEAT, RENT, POWER, COST_EVERY, todAt, hourAt, dayAt, STYLE0,
+  WARES, WARE_IDS, BATCHES, LAB_RECIPES, LAB_YIELD, PRIME_Q, LAB_HELP, SHOP, HEAT, RENT, POWER, COST_EVERY, todAt, hourAt, dayAt, STYLE0, BRAND0,
 } from './data.js';
 import { fits, expand } from './layout.js';
 
@@ -125,7 +125,7 @@ export class Economy {
       staff: {}, pay: { acc: 0, at: 60 }, strike: false, labels: {}, flow: [], heat: 0, heatWarn: false, patrolAt: null, raid: null };
     for (const k in d) if (S[k] === undefined) S[k] = d[k];
     S.stats = { ...STATS0(), ...(S.stats || {}) };
-    { const d0 = STYLE0(), st = S.style && typeof S.style === 'object' ? S.style : {}; S.style = { ...d0, ...st, sel: { ...d0.sel, ...(st.sel || {}) }, own: { ...(st.own || {}) }, decor: Array.isArray(st.decor) ? st.decor : [] }; }
+    { const d0 = STYLE0(), st = S.style && typeof S.style === 'object' ? S.style : {}; S.style = { ...d0, ...st, sel: { ...d0.sel, ...(st.sel || {}) }, own: { ...(st.own || {}) }, brand: { ...BRAND0(), ...(st.brand || {}) }, decor: Array.isArray(st.decor) ? st.decor : [] }; }
     // v2 → v3: Laden, Hitze, laufende Kosten (beginnen ab dem Laden des Spielstands)
     const sh = S.shop || {};
     S.shop = { ...SHOP0(), ...sh, prices: { ...(sh.prices || {}) } };
