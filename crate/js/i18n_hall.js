@@ -59,7 +59,7 @@ export const HALL_S = {
   'ev.cat.hunt': [v => `${v.name} hat die Tauben verjagt. Mitarbeiterin des Monats`, v => `${v.name} chased off the pigeons. Employee of the month`],
   // ---------- Strom, Sicherungskasten, Röhre ----------
   'ev.power.out': ['Stromausfall! Nur noch die Notbeleuchtung brennt', 'Power cut! Only the emergency lights are on'],
-  'ev.power.torch': ['H = Taschenlampe · Sicherungskasten an der Nordwand', 'H = flashlight · fuse box on the north wall'],
+  'ev.power.torch': ['N = Taschenlampe · Sicherungskasten an der Nordwand', 'N = flashlight · fuse box on the north wall'],
   'ev.power.on': [v => `Es werde Licht! Strom nach ${v.n} s wieder da`, v => `Let there be light! Power back after ${v.n} s`],
   'ev.power.why.storm': ['Blitzeinschlag', 'lightning strike'], 'ev.power.why.overload': ['Überlast', 'overload'],
   'ev.fuse.title': ['Sicherungskasten', 'Fuse box'], 'ev.fuse.ok': ['Alles grün. Bitte nicht anfassen (sagt das Schild)', 'All green. Please do not touch (says the sign)'],

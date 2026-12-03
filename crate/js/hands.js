@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import * as A from './assets.js';
 import { kindOf, WEAPONS, MODS, valueOf, slotLabel } from './data.js';
 import { itemName } from './interact.js';
+import { PAD, padGlyph } from './gamepad.js';   // Controller: eigene Hinweiszeile beim Ansehen
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const HFOV = 66, Z_NEAR = .03, Z_FAR = .26, UA = .30, FA = .27;
@@ -302,7 +303,7 @@ export class Hands {
       + `<div style="font-family:'Black Ops One',Impact,sans-serif;font-size:25px;line-height:1.1;margin-top:2px">${esc(itemName(t, { key: it.key, mods: [] }))}</div>`
       + rows.join('')
       + `<div style="display:flex;justify-content:space-between;margin-top:12px;padding-top:9px;border-top:1px dashed #4a525b"><span style="color:#9aa1a8">${esc(t('insp.value'))}${n > 1 ? ' · ' + esc(t('insp.inHand', { n })) : ''}</span><b style="font-size:21px;color:#c8b38a">$${val.toLocaleString(lang)}</b></div>`
-      + `<div style="margin-top:12px;color:#9aa1a8;font-size:14px">${esc(t('insp.keys'))}</div>`;
+      + `<div style="margin-top:12px;color:#9aa1a8;font-size:14px">${PAD.on ? `${padGlyph('RS')} ${esc(t('insp.pad.rot'))} · ${padGlyph('DU')}${padGlyph('DD')} ${esc(t('insp.pad.zoom'))} · ${padGlyph('fB')} ${esc(t('insp.pad.back'))}` : esc(t('insp.keys'))}</div>`;
     el.style.opacity = 1;
   }
   // ---------- pro Bild ----------

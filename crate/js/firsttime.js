@@ -14,7 +14,7 @@
 // Schnittstelle (Tests): app.hints.state() · seen(id) · reset() · skip() (aktuelle Karte schließen) · HINTS
 import { saveSettings } from './save.js';
 import { TUT_STEPS } from './tutorial.js';
-import { padCap } from './gamepad.js';
+import { padCap, padDom } from './gamepad.js';
 
 // ic = Symbol · tut = Tutorial-Schritt, der dasselbe erklärt · done = Ereignisse, die die Karte vorzeitig schließen · global = Ereignis für alle Spieler
 // basic = gilt bei alten Ständen mit Lieferungen als gesehen · future = Auslöser bindet die zusammengeführte Funktion ein (Texte stehen schon)
@@ -342,7 +342,7 @@ export class FirstTime {
     const t = this.app.t, el = this.el, H = HINTS[c.id];
     el.querySelector('.ft-ic').innerHTML = ic(H.ic);
     el.querySelector('.ft-h span').textContent = t('ft.head');
-    el.querySelector('.ft-t').textContent = t('ft.' + c.id, c.v);
+    el.querySelector('.ft-t').textContent = t('ft.' + c.id, c.v); padDom(el.querySelector('.ft-t'));   // Controller: Tastennamen → Symbole
     el.querySelector('.ft-x').innerHTML = richText(t('ftx.' + c.id, c.v));
     el.dataset.id = c.id; this._more();
     el.hidden = false; void el.offsetWidth; el.classList.add('on');

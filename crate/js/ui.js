@@ -12,7 +12,7 @@ import * as SAVE from './save.js';
 import { itemName, lineName } from './interact.js';
 import { Tutorial } from './tutorial.js';
 import { PcTour } from './pctour.js';
-import { padCap, padManualRows, PAD } from './gamepad.js';
+import { padCap, padManualRows, PAD, padText, padDom } from './gamepad.js';
 import { getLang } from './i18n.js';
 import { kindId } from './assets.js';
 const OC_MAX = 4;   // so viele aktive Aufträge als volle Karte oben rechts, weitere als Zeile
@@ -428,7 +428,7 @@ export class UI {
   toast(text, kind = '') {
     const box = this.$('#toasts'); if (!box) return;
     const icn = { good: 'check', bad: 'warn', money: 'cart', level: 'star', info: 'clock' }[kind] || 'doc';
-    const d = document.createElement('div'); d.className = 'toast ' + kind; d.innerHTML = `${ic(icn)}<span>${esc(text)}</span>`;
+    const d = document.createElement('div'); d.className = 'toast ' + kind; d.innerHTML = `${ic(icn)}<span>${padText(esc(text))}</span>`;
     box.appendChild(d);
     while (box.children.length > 5) box.firstChild.remove();
     setTimeout(() => { d.classList.add('out'); setTimeout(() => d.remove(), 400); }, kind === 'level' ? 4800 : 3600);
@@ -822,14 +822,14 @@ export class UI {
     H.push({ t: now, v: eco.heat() }); while (H.length && H[0].t < now - 600) H.shift();
   }
   setText(sel, s) { if (this.cache[sel] !== s) { this.cache[sel] = s; this.$(sel).textContent = s; } }
-  setHtml(sel, s) { if (this.cache[sel] !== s) { this.cache[sel] = s; this.$(sel).innerHTML = s; } }
+  setHtml(sel, s) { s = padText(s); if (this.cache[sel] !== s) { this.cache[sel] = s; this.$(sel).innerHTML = s; } }   // Controller: Tastennamen → Symbole (gamepad.js)
   renderObjective() {
     const v = this.tut.view(), box = this.$('.h-obj');
     if (!v) { box.hidden = true; this.cache['.h-obj'] = ''; return; }
     box.hidden = false;
-    const html = `<div class="ob-h"><span>${esc(this.app.t('tut.head'))}</span><span>${v.i + 1} / ${v.n}</span></div><div class="ob-t">${esc(v.title)}</div>`
+    const html = padText(`<div class="ob-h"><span>${esc(this.app.t('tut.head'))}</span><span>${v.i + 1} / ${v.n}</span></div><div class="ob-t">${esc(v.title)}</div>`
       + (v.hint ? `<div class="ob-s">${esc(v.hint)}</div>` : '') + (v.sub ? `<div class="ob-x">${esc(v.sub)}</div>` : '')
-      + `<div class="ob-p">${Array.from({ length: v.n }, (_, i) => `<i class="${i < v.i ? 'd' : i === v.i ? 'c' : ''}"></i>`).join('')}</div>`;
+      + `<div class="ob-p">${Array.from({ length: v.n }, (_, i) => `<i class="${i < v.i ? 'd' : i === v.i ? 'c' : ''}"></i>`).join('')}</div>`);   // Controller: Tastennamen → Symbole
     if (this.cache['.h-obj'] !== html) {
       const stepChanged = this.cache.objStep !== v.i; this.cache.objStep = v.i;
       this.cache['.h-obj'] = html; box.innerHTML = html;
@@ -938,6 +938,7 @@ export class UI {
     else if (this.tab === 'store') body.innerHTML = this.tabStore();
     else if (this.extTabs?.some(x => x.id === this.tab)) body.innerHTML = this.extTabs.find(x => x.id === this.tab).render();
     else body.innerHTML = this.tabBooks();
+    padDom(body);   // Controller: Tastennamen in Hinweisen → Symbole
     body.scrollTop = y; this.ltTab = this.tab;              // Scrollstand bleibt beim Neuzeichnen
     this.ltSig = this.sig(); this.tour.render();
   }

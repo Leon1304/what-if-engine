@@ -6,12 +6,13 @@
 //     Steuerkreuz ↑ R · ↓ F · ← B · → H, Ansicht = Tab (Laptop), Menü = Pause; LB halten = zweite Belegung (A = L, B = K, X = M, Y = V, ↑ = N)
 //   · Menü, Pause, Laptop, Dialoge: Zeiger (linker Stick), A = klicken, B = zurück (Esc), rechter Stick = scrollen,
 //     Steuerkreuz = zum nächsten Knopf in der Richtung (auf Schiebereglern/Auswahllisten: Wert ändern), LB/RB = Laptop-Reiter
+//   · Textfelder: A öffnet eine Bildschirmtastatur (X löschen, Y Leerzeichen, RB/LB Großbuchstaben, Menü fertig, B schließen)
 //   · Gabelstapler (player.ride): Stick setzt zusätzlich W/A/S/D (vehicles.js liest Tasten), ↑/↓ = Gabel (R/F halten)
 // Ohne Maussperre: solange der Controller benutzt wird, gelten player.locked/ui.locked als gesetzt (forced); Maus/Tastatur übernehmen wieder,
 // sobald sie benutzt werden. Tastenhinweise (ui.js cap, firsttime.js) zeigen dann Controller-Symbole (padCap), Stil nach Controller-Name.
 // Einstellungen: settings.padSens (Umschauen), padInvert (Y-Achse), padRumble (Vibration). Tests: app.pad.fake = { id, buttons:[0..1], axes:[…] }.
 // Test: node crate/tools/pad-test.mjs → PAD OK
-import { t } from './i18n.js';
+import { t, getLang } from './i18n.js';
 
 // Standard-Belegung (https://w3c.github.io/gamepad/#remapping): Knopf-Index → Kürzel
 const BTN = ['fA', 'fB', 'fX', 'fY', 'LB', 'RB', 'LT', 'RT', 'VIEW', 'MENU', 'L3', 'R3', 'DU', 'DD', 'DL', 'DR', 'HOME'];
@@ -66,6 +67,37 @@ export function padManualRows(style = PAD.style) {
   return { play, ui };
 }
 
+// ---------- Tastennamen in Fließtext (Tutorial, Meldungen, Laptop, Hinweise) ----------
+// Nur im Controller-Modus: „[E]“, „(E)“, „Press E“, „mit E“, „E gedrückt halten“, „H = …“, „Tab“, „Esc“, Rechts-/Linksklick → Knopf-Symbole.
+// Gilt nur für Text, nie für Tags/Attribute (padText teilt an Tags, padDom geht über Textknoten).
+const KS = 'E|F|G|Q|T|R|H|B|K|L|M|N|V|C';
+const RX = [
+  [/\[W\]\[A\]\[S\]\[D\]|\bW A S D\b|\bWASD\b/g, () => `<span class="pgc">${padGlyph('LS')}</span>`],
+  [/\[([A-Za-z0-9]{1,6})\]/g, (m, k) => padCap(k) || m],
+  [/\b(LMB|RMB)\b/g, (m, k) => padCap(k)],
+  [new RegExp(`(^|: |\\. |– )(${KS})(?=[ ,/])`, 'g'), (m, pre, k) => pre + (padCap(k) || k)],
+  [/(\/ ?)(Leertaste|Space)\b/g, (m, pre) => pre + padCap('Space')],
+  [new RegExp(`\\((${KS}|Tab|Esc)\\)`, 'g'), (m, k) => '(' + (padCap(k) || k) + ')'],
+  [new RegExp(`\\b(Press|press|Drücke|drücke|Drück|drück|Hold|hold|Halte|halte|Taste|key|with|mit|per|or|oder|then|dann|und|and|reicht)( | / )(${KS})(?![\\wÄÖÜäöüß'’])`, 'g'), (m, w, sp, k) => w + sp + (padCap(k) || k)],
+  [new RegExp(`(^|[\\s(·„“"])(${KS})(?= (?:gedrückt|drücken|halten|=|\\/))`, 'g'), (m, pre, k) => pre + (padCap(k) || k)],
+  [/\bTab\b/g, () => padCap('Tab')], [/\b(Esc|ESC)\b/g, () => padCap('Esc')],
+  [/\b(Rechtsklick|[Rr]ight-click)/g, () => padCap('RMB')], [/\b(Linksklick|[Ll]eft-click)/g, () => padCap('LMB')],
+];
+const padRep = txt => RX.reduce((s, [re, f]) => s.replace(re, f), txt);
+// Html-Text (schon maskiert): Tastennamen ersetzen, Tags bleiben unberührt
+export function padText(html) {
+  if (!PAD.on || !html) return html;
+  return String(html).split(/(<[^>]*>)/).map(p => p.startsWith('<') ? p : padRep(p)).join('');
+}
+// fertiges Element: Textknoten mit Tastennamen durch Symbole ersetzen (Laptop, Meldungen, Führung)
+export function padDom(root) {
+  if (!PAD.on || !root) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), hits = [];
+  for (let n = w.nextNode(); n; n = w.nextNode()) if (n.nodeValue.trim() && !n.parentElement?.closest('input,textarea,select,script,style,.pgc')) { const e = esc(n.nodeValue), r = padRep(e); if (r !== e) hits.push([n, r]); }
+  for (const [n, r] of hits) { const sp = document.createElement('span'); sp.innerHTML = r; n.replaceWith(...sp.childNodes); }
+}
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
 const CSS = `
 .pgc { display: inline-flex; align-items: center; gap: 2px; vertical-align: middle; }
 .pgc > b, .pg-plus { font-size: 10px; opacity: .7; margin: 0 1px; }
@@ -85,6 +117,13 @@ const CSS = `
 #padcur.on { display: block; } #padcur.down { transform: scale(.8); }
 body.pad-ui .pad-hov { outline: 2px solid #e7b21e !important; outline-offset: 2px; }
 body.pad-play #ui .h-lock { display: none !important; }
+#padosk { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 99999; display: none; padding: 12px; gap: 6px; flex-direction: column;
+  background: rgba(16,18,20,.96); border: 1px solid #3a4046; border-top: 3px solid #e7b21e; box-shadow: 0 14px 40px rgba(0,0,0,.6); font: 600 15px/1 system-ui, sans-serif; color: #ebe7dc; }
+#padosk.on { display: flex; } #padosk .ok-r { display: flex; gap: 6px; justify-content: center; }
+#padosk .ok-v { min-height: 22px; padding: 6px 10px; margin-bottom: 4px; background: #0b0c0d; border: 1px solid #333a40; font-family: ui-monospace, monospace; white-space: pre; overflow: hidden; }
+#padosk button { min-width: 40px; height: 40px; padding: 0 10px; background: #24282c; color: inherit; border: 1px solid #3a4046; font: inherit; cursor: pointer; }
+#padosk button.w { min-width: 110px; } #padosk button.hz { background: #e7b21e; color: #17181a; border-color: #e7b21e; } #padosk button.on { background: #4a5058; }
+#padosk .ok-h { display: flex; gap: 14px; justify-content: center; margin-top: 4px; font-size: 12px; color: #9aa1a8; align-items: center; }
 `;
 
 export class Pad {
@@ -96,6 +135,8 @@ export class Pad {
     this.app = app; app.pad = this;
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     this.el = document.createElement('div'); this.el.id = 'padcur'; document.body.appendChild(this.el);
+    this.osk = document.createElement('div'); this.osk.id = 'padosk'; document.body.appendChild(this.osk);
+    this.osk.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) this.oskKey(b.dataset.k); });
     // Maus/Tastatur benutzt → zurück auf Maus (nur echte Ereignisse, die eigenen sind isTrusted = false)
     addEventListener('mousemove', e => { if (e.isTrusted) this.mouseAcc += Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0); }, true);
     addEventListener('mousedown', e => { if (e.isTrusted) this.setOn(false); }, true);
@@ -123,7 +164,7 @@ export class Pad {
   setOn(on) {
     if (PAD.on === on) return;
     PAD.on = on; this.mouseAcc = 0;
-    if (!on) { this.releaseAll(); this.app.player && (this.app.player.axis = null); this.unforce(); this.hover(null); }
+    if (!on) { this.releaseAll(); this.app.player && (this.app.player.axis = null); this.unforce(); this.hover(null); if (this.oskFor) this.oskClose(false); }
     document.body.classList.toggle('pad', on);
   }
   frame(dt) {
@@ -144,7 +185,7 @@ export class Pad {
     if (!PAD.on) { this.prev = btn; this.showCursor(false); return; }
     if (play) this.playFrame(dt, btn, press, release, lx, ly, lm, rx, ry);
     else { this.releaseAll(); a.player.axis = null; this.setDrive({}); }
-    if (uiMode) this.uiFrame(dt, btn, press, release, lx, ly, rx, ry); else { this.showCursor(false); this.hover(null); }
+    if (uiMode) this.uiFrame(dt, btn, press, release, lx, ly, rx, ry); else { this.showCursor(false); this.hover(null); if (this.oskFor) this.oskClose(false); }
     // Vibration bei Rückstoß/Stößen (player.kick steigt: Schuss, Treffer, Gabelstapler-Anstoß)
     const k = a.player.kick || 0; if (k > this.kickLast + .08) this.rumble(Math.min(1, (k - this.kickLast) * .9), Math.min(1, k - this.kickLast), 90); this.kickLast = k;
     this.prev = btn;
@@ -167,8 +208,9 @@ export class Pad {
     }
     // Ansehen: Steuerkreuz ↑/↓ = näher/weiter (statt Mausrad)
     if (H?.inspecting && (press(IDX.DU) || press(IDX.DD))) { H.iz = clamp(H.iz + (press(IDX.DU) ? -.12 : .12), .7, 1.6); return; }
+    if (H?.inspecting && press(IDX.fB)) { H.exit(); return; }   // B = zurück aus dem Ansehen
     // Menü-Knopf: Pause
-    if (press(IDX.MENU)) { this.releaseAll(); a.ui.openPause(); a.player.unlock(); return; }
+    if (press(IDX.MENU)) { this.releaseAll(); if (H?.inspecting) H.exit(); a.ui.openPause(); a.player.unlock(); return; }
     // Knöpfe → Tasten/Maus (LB = zweite Belegung, solange gehalten)
     const alt = btn[IDX.LB];
     for (let i = 0; i < BTN.length; i++) {
@@ -211,6 +253,16 @@ export class Pad {
     if (press(IDX.fA)) this.pressAt(el);
     if (release(IDX.fA)) this.releaseAt();
     this.el.classList.toggle('down', !!btn[IDX.fA]);
+    // Bildschirmtastatur: X = löschen, Y = Leerzeichen, Menü = fertig, B = schließen
+    if (this.oskFor) {
+      if (!this.oskFor.isConnected) this.oskClose(false);
+      else {
+        if (press(IDX.fX)) this.oskKey('⌫'); if (press(IDX.fY)) this.oskKey(' '); if (press(IDX.LB) || press(IDX.RB)) this.oskKey('⇧');
+        if (press(IDX.MENU)) this.oskKey('OK'); if (press(IDX.fB)) this.oskClose(false);
+        for (const [d, dx, dy] of [['DU', 0, -1], ['DD', 0, 1], ['DL', -1, 0], ['DR', 1, 0]]) if (press(IDX[d])) this.dpad(dx, dy);
+        return;
+      }
+    }
     // B = zurück; Menü-Knopf = Esc (Pause → weiter); Ansicht = Tab (Laptop zu)
     if (press(IDX.fB) || press(IDX.MENU)) {
       const f = document.activeElement;
@@ -231,6 +283,7 @@ export class Pad {
     if (f && (f.tagName !== 'INPUT' || !/^(checkbox|radio|button|submit|file)$/.test(f.type))) {
       f.focus();
       if (f.type === 'range') { this.down = { range: f }; this.rangeAt(f); }
+      else if (f.tagName === 'TEXTAREA' || /^(text|search|number|email|url|tel|password|)$/.test(f.type)) this.oskOpen(f);   // Textfeld: Bildschirmtastatur
       return;
     }
     this.mouse(el, 'mousedown', { button: 0, buttons: 1 }); this.down = { el };
@@ -253,7 +306,7 @@ export class Pad {
     const f = document.activeElement;
     if (f?.tagName === 'INPUT' && f.type === 'range' && dx) { dx > 0 ? f.stepUp() : f.stepDown(); f.dispatchEvent(new Event('input', { bubbles: true })); f.dispatchEvent(new Event('change', { bubbles: true })); return; }
     if (f?.tagName === 'SELECT' && dy) { const n = clamp(f.selectedIndex + dy, 0, f.options.length - 1); if (n !== f.selectedIndex) { f.selectedIndex = n; f.dispatchEvent(new Event('change', { bubbles: true })); } return; }
-    if (f && f !== document.body && /INPUT|SELECT/.test(f.tagName)) f.blur();
+    if (f && f !== document.body && /INPUT|SELECT/.test(f.tagName) && f !== this.oskFor) f.blur();
     const to = this.nearest(dx, dy);
     if (to) {
       const b = to.getBoundingClientRect(); this.cur.x = clamp(b.left + b.width / 2, 2, innerWidth - 2); this.cur.y = clamp(b.top + b.height / 2, 2, innerHeight - 2);
@@ -286,6 +339,38 @@ export class Pad {
   showCursor(on) {
     this.el.classList.toggle('on', on);
     if (on) this.el.style.transform = `translate(${this.cur.x}px, ${this.cur.y}px)`;
+  }
+  // ---------- Bildschirmtastatur (Textfelder: Suche, Koop-Code, Name …) ----------
+  // Tasten sind Knöpfe: Zeiger/Steuerkreuz wie überall, A tippt. Fertig: Menü-Knopf oder „OK“ (change + Enter ans Feld), B schließt.
+  oskOpen(f) {
+    this.oskFor = f; this.oskShift = /code/i.test(f.id + f.name + (f.placeholder || '')) || getComputedStyle(f).textTransform === 'uppercase';
+    this.oskRender(); this.osk.classList.add('on');
+    const b = this.osk.querySelector('[data-k]').getBoundingClientRect(); this.cur.x = b.left + b.width / 2; this.cur.y = b.top + b.height / 2;
+  }
+  oskRender() {
+    const sh = this.oskShift, f = this.oskFor, num = f?.type === 'number';
+    const rows = num ? ['789', '456', '123', '0.-'] : getLang() === 'de' ? ['1234567890', 'qwertzuiop', 'asdfghjkl-', 'yxcvbnm_.@'] : ['1234567890', 'qwertyuiop', 'asdfghjkl-', 'zxcvbnm_.@'];
+    const k = c => { const v = sh && !num ? c.toUpperCase() : c; return `<button data-k="${esc(v)}">${esc(v)}</button>`; };
+    this.osk.innerHTML = `<div class="ok-v"></div>${rows.map(r => `<div class="ok-r">${[...r].map(k).join('')}</div>`).join('')}
+      <div class="ok-r">${num ? '' : `<button class="w${sh ? ' on' : ''}" data-k="⇧">⇧</button>`}<button class="w" data-k=" ">␣</button><button class="w" data-k="⌫">⌫</button><button class="w hz" data-k="OK">OK</button></div>
+      <div class="ok-h">${padGlyph('fX')} ⌫ ${padGlyph('fY')} ␣ ${num ? '' : padGlyph('RB') + ' ⇧ '}${padGlyph('MENU')} OK ${padGlyph('fB')} ✕</div>`;
+    this.oskShow();
+  }
+  oskShow() { const v = this.osk.querySelector('.ok-v'); if (v) v.textContent = (this.oskFor?.value || '') + '▏'; }
+  oskKey(k) {
+    const f = this.oskFor; if (!f) return;
+    if (k === 'OK') return this.oskClose(true);
+    if (k === '⇧') { this.oskShift = !this.oskShift; return this.oskRender(); }
+    const max = f.maxLength > 0 ? f.maxLength : 1e9;
+    if (k === '⌫') f.value = f.value.slice(0, -1);
+    else if (f.value.length < max) f.value += k;
+    f.dispatchEvent(new Event('input', { bubbles: true })); this.oskShow();
+  }
+  oskClose(done) {
+    const f = this.oskFor; this.oskFor = null; this.osk.classList.remove('on'); if (!f) return;
+    if (done && f.isConnected) { f.dispatchEvent(new Event('change', { bubbles: true })); f.dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter', key: 'Enter', bubbles: true, cancelable: true })); }
+    if (f.isConnected) { const b = f.getBoundingClientRect(); this.cur.x = b.left + b.width / 2; this.cur.y = b.top + b.height / 2; }
+    f.blur?.();
   }
   // ---------- Vibration ----------
   rumble(strong, weak, ms) {

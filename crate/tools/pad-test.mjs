@@ -41,9 +41,9 @@ let ev = await evs(); ok(ev.includes('keydown:KeyE') && ev.includes('keyup:KeyE'
 // ---------- Laufen / Umschauen ----------
 const pos = () => E(() => ({ x: __cc.player.pos.x, z: __cc.player.pos.z, yaw: __cc.player.yaw, pitch: __cc.player.pitch }));
 const walk = async (ax, ms = 700) => { await E(() => { const sp = __cc.world.spawnPose(); __cc.player.spawn(sp.p, sp.yaw); }); await W(100); const a = await pos(); await pad([], ax); await W(ms); await pad([]); await W(150); const b = await pos(); return { d: Math.hypot(b.x - a.x, b.z - a.z), a, b }; };
-let full = await walk([0, -1, 0, 0]);
-let half = await walk([0, -.5, 0, 0]);
-ok(full.d > .8, `linker Stick voll: läuft ${full.d.toFixed(2)} m`);
+let full = await walk([0, -1, 0, 0], 300);   // kurz: ab ~1,2 m vor dem Startpunkt steht etwas im Weg
+let half = await walk([0, -.5, 0, 0], 300);
+ok(full.d > .6, `linker Stick voll: läuft ${full.d.toFixed(2)} m`);
 ok(half.d > .15 && half.d < full.d * .8, `halber Ausschlag: langsamer (${half.d.toFixed(2)} m)`);
 const dir = Math.atan2(-(full.b.x - full.a.x), -(full.b.z - full.a.z)); ok(Math.abs(Math.atan2(Math.sin(dir - full.a.yaw), Math.cos(dir - full.a.yaw))) < .35, 'läuft in Blickrichtung');
 let dead = await walk([.1, .1, 0, 0], 400); ok(dead.d < .02, 'Totzone: kleiner Ausschlag bewegt nicht');
@@ -79,6 +79,11 @@ const caps = await E(async () => { const m = await import('./js/gamepad.js'); re
 ok(/pg-fA/.test(caps.e) && /pg-xbox/.test(caps.e) && />A</.test(caps.e), 'Hinweis E → A-Knopf (Xbox)');
 ok(/LB/.test(caps.l) && /pg-fA/.test(caps.l), 'Hinweis L → LB + A'); ok(/RT/.test(caps.lmb), 'Hinweis LMB → RT'); ok(caps.x === null, 'unbekannte Taste → Tastenkappe');
 await E(() => { __cc.player.yaw = 0; }); await W(300); await snap('01-hud');
+s = await E(() => ({ obj: document.querySelector('#hud .h-obj')?.hidden === false, g: !!document.querySelector('#hud .h-obj .pgc'), txt: document.querySelector('#hud .h-obj .ob-s')?.textContent }));
+ok(!s.obj || s.g, 'Tutorial-Hinweis: Tasten als Controller-Symbole ' + JSON.stringify(s));
+const tx = await E(async () => { const m = await import('./js/gamepad.js'); return [m.padText('Press E at the desk – or Tab anywhere'), m.padText('<b title="Press E">x</b>'), m.padText('Plan B and a Tabelle')]; });
+ok(/pg-fA/.test(tx[0]) && /⧉/.test(tx[0]) && !/Press E/.test(tx[0]), 'Fließtext: „Press E … Tab“ → Symbole');
+ok(tx[1] === '<b title="Press E">x</b>', 'Attribute bleiben unberührt'); ok(tx[2] === 'Plan B and a Tabelle', 'keine Fehltreffer (Plan B, Tabelle)');
 
 // ---------- Gabelstapler: Stick → W/A/S/D ----------
 await E(() => { __cc.player._rideBak = __cc.player.ride; __cc.player.ride = () => {}; });
@@ -106,6 +111,19 @@ await snap('02-laptop');
 // Steuerkreuz springt zum nächsten Knopf
 const c0 = await E(() => ({ ...__cc.pad.cur })); await tap(['DD']); const c1 = await E(() => ({ ...__cc.pad.cur }));
 ok(c1.y > c0.y + 10, `Steuerkreuz ↓: Zeiger springt zum nächsten Knopf (${Math.round(c0.y)} → ${Math.round(c1.y)})`);
+// Bildschirmtastatur im Suchfeld
+const at = async sel => { const b = await E(sel => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sel);
+  if (b) await E(b => { __cc.pad.cur.x = b.x; __cc.pad.cur.y = b.y; }, b); await W(50); return !!b; };
+ok(await at('#shopQ'), 'Suchfeld gefunden'); await tap(['fA']); await W(150);
+ok(await E(() => document.getElementById('padosk').classList.contains('on')), 'A auf Textfeld: Bildschirmtastatur offen');
+for (const ch of ['v', 'e', 'x', 'q']) { await at(`#padosk [data-k="${ch}"]`); await tap(['fA'], 60); }
+await tap(['fX'], 60);
+s = await E(() => ({ v: document.getElementById('shopQ')?.value, q: __cc.ui.shopQ, shown: document.querySelector('#padosk .ok-v').textContent }));
+ok(s.v === 'vex' && s.q === 'vex' && s.shown.startsWith('vex'), 'getippt „vexq“, X löscht → Suche „vex“ ' + JSON.stringify(s));
+await snap('02b-osk');
+await tap(['MENU']); await W(150);
+ok(await E(() => !document.getElementById('padosk').classList.contains('on') && __cc.ui.mode === 'laptop'), 'Menü-Knopf: Tastatur fertig, Laptop bleibt offen');
+await E(() => { const q = document.getElementById('shopQ'); q.value = ''; q.dispatchEvent(new Event('input', { bubbles: true })); });
 await tap(['fB']); await W(400); ok(await E(() => __cc.ui.mode) === 'play', 'B schließt den Laptop');
 
 // ---------- Pause, Einstellungen, Handbuch ----------

@@ -3,6 +3,8 @@
 // Weiter/Zurück/Überspringen (auch → / Enter / ←). Laptop schließen = Pause, beim nächsten Öffnen geht es dort weiter.
 // „?“ oben rechts startet die Führung jederzeit neu. Stand: eco.S.pcTour (undefined = nie gesehen, Zahl = Schritt, 'done').
 // Texte: 'tour.<id>' (Titel) und 'tour.<id>.1' … (Punkte), Knöpfe 'tour.next' usw. (i18n.js).
+import { padDom } from './gamepad.js';   // Controller: Tastennamen → Symbole
+
 export const TOUR = [
   { id: 'intro', n: 2 },
   { id: 'contracts', tab: 'contracts', n: 3 },
@@ -74,5 +76,6 @@ export class PcTour {
         ${i < TOUR.length - 1 ? `<button class="btn ghost sm" data-act="tourSkip">${esc(t('tour.skip'))}</button>` : ''}
         ${i > 0 ? `<button class="btn ghost sm" data-act="tourBack">${esc(t('tour.back'))}</button>` : ''}
         <button class="btn hz sm" data-act="tourNext">${esc(t(i < TOUR.length - 1 ? 'tour.next' : 'tour.done'))}</button></div>`;
+    padDom(el.querySelector('ul'));
   }
 }

@@ -681,6 +681,7 @@ Object.assign(S, {
   'insp.free': [v => `Frei: ${v.name}`, v => `Free: ${v.name}`], 'insp.value': ['Wert', 'Value'],
   'insp.inHand': [v => `${v.n} in der Hand`, v => `${v.n} in hand`],
   'insp.keys': ['Maus: drehen · Mausrad: Zoom · V / Esc: zurück', 'Mouse: rotate · Wheel: zoom · V / Esc: back'],
+  'insp.pad.rot': ['drehen', 'rotate'], 'insp.pad.zoom': ['Zoom', 'zoom'], 'insp.pad.back': ['zurück', 'back'],   // Controller (hands.js)
 });
 DYN['insp.cat.'] = ['k', 'p', 'm', 'a', 'lab']; DYN['set.'].push('hands');
 // Laptop im Bild, Klemmbrett (laptop3d.js)
