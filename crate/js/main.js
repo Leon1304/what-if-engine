@@ -65,6 +65,7 @@ import { EvInspect } from './ev_inspect.js';
 import { Radio } from './radio.js';
 import { Achievements } from './achievements.js';
 import { EvBoard } from './ev_board.js';
+import { Pad } from './gamepad.js';   // Controller (Gamepad-API): Knöpfe → Tasten/Maus, Zeiger in Menü/Laptop, Symbole in Hinweisen
 
 const app = window.__cc = { t, setLang, getLang, paused: true, time: 0, listeners: [], modules: [], hooks: [] };
 // Erweiterungs-Module (zones, vehicles, automation, staff …): app.use(mod) mit optional
@@ -74,7 +75,7 @@ app.use = m => { app.modules.push(m); m.init?.(app); return m; };
 app.refresh = () => { app.stations.refresh(); for (const m of app.modules) m.refresh?.(); app.warmShaders?.(); };
 // alle Shader im Hintergrund vorübersetzen (nach Laden/Ausbau/Qualität; nachgeladene Modelle kommen etwas später → zweiter Durchgang)
 app.warmShaders = () => { if (!app.lightPool) return; app.lightPool.warm(); clearTimeout(app._warmT); app._warmT = setTimeout(() => app.lightPool.warm(), 2500); };
-app.settings = Object.assign({ sens: 1, vol: .8, music: .4, quality: 'high', fov: 72 }, SAVE.loadSettings());
+app.settings = Object.assign({ sens: 1, vol: .8, music: .4, quality: 'high', fov: 72, padSens: 1, padInvert: false, padRumble: true }, SAVE.loadSettings());
 // Grafik-Schalter (post, rays, life, intro, camBob, dayCycle): eigene Wahl, sonst Standard der Qualitätsstufe
 app.gfx = k => app.settings[k] ?? GFX_DEF[app.settings.quality]?.[k] ?? true;
 
@@ -264,6 +265,7 @@ async function boot() {
   // Hallen-Ereignisse: Ablauf-Schicht zuerst (meldet sie beim Planer events.js an, ev_runner.js), dann die Ereignisse
   app.use(new HallRunner()); app.use(new Visitors()); app.use(new EvHall()); app.evTruck = app.use(new EvTruck()); app.use(new EvWeather()); app.use(new EvStaff());
   app.use(new EvInspect()); app.use(new Radio()); app.use(new Achievements()); app.use(new EvBoard());
+  app.use(new Pad());   // Controller (gamepad.js, setzt app.pad)
   app.eco = new Economy(); app.refresh();   // auch Module (Bauzäune, Anbauwand …) schon im Menü-Hintergrund
   const sp = app.world.spawnPose(); app.player.spawn(sp.p, sp.yaw);
   app.applySettings(); bar(1);

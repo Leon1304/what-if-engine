@@ -1,4 +1,4 @@
-// Spielfigur aus der Ich-Perspektive: WASD, Maus (Pointer Lock), Shift = rennen, Leertaste = springen.
+// Spielfigur aus der Ich-Perspektive: WASD, Maus (Pointer Lock), Shift = rennen, Leertaste = springen; Controller über axis (gamepad.js).
 // Bewegung über Rapiers Character Controller (Stufen, Rampen, schiebt Kisten an). Kopfwippen, Schrittgeräusche über onStep.
 import * as THREE from 'three';
 
@@ -6,7 +6,7 @@ export class Player {
   constructor(camera, phys, dom) {
     this.cam = camera; this.phys = phys; this.dom = dom;
     this.pos = new THREE.Vector3(); this.yaw = 0; this.pitch = 0; this.vy = 0; this.grounded = true;
-    this.keys = {}; this.locked = false; this.enabled = true; this.bob = 0; this.stepAcc = 0; this.slow = 1; this.sens = 1;
+    this.keys = {}; this.axis = null; this.locked = false; this.enabled = true; this.bob = 0; this.stepAcc = 0; this.slow = 1; this.sens = 1;
     this.eye = 1.62; this.onStep = null; this.kick = 0;
     addEventListener('keydown', e => { this.keys[e.code] = true; });
     addEventListener('keyup', e => { this.keys[e.code] = false; });
@@ -25,8 +25,10 @@ export class Player {
   update(dt) {
     if (this.ride) return this.ride(dt);   // fährt (Gabelstapler): Fahrzeug steuert Körper und Kamera (vehicles.js)
     const k = this.enabled ? this.keys : {};
-    const f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0), r = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0);
-    const run = k.ShiftLeft || k.ShiftRight, speed = (run ? 6.2 : 3.7) * this.slow;
+    // Controller (gamepad.js): axis = { f, r, run } stufenlos −1…1, zusätzlich zu den Tasten
+    const ax = this.enabled ? this.axis : null;
+    const f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) + (ax?.f || 0), r = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + (ax?.r || 0);
+    const run = k.ShiftLeft || k.ShiftRight || ax?.run, speed = (run ? 6.2 : 3.7) * this.slow;
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     let mx = -sy * f + cy * r, mz = -cy * f - sy * r; const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
     if (this.grounded) { this.vy = -1; if (k.Space && this.enabled) { this.vy = 4.6; this.grounded = false; } }

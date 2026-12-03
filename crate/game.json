@@ -11,7 +11,8 @@
   ],
   "controls": [
     "Maus",
-    "Tastatur"
+    "Tastatur",
+    "Controller"
   ],
   "status": "neu",
   "added": "2026-11-30",

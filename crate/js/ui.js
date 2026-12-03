@@ -12,6 +12,7 @@ import * as SAVE from './save.js';
 import { itemName, lineName } from './interact.js';
 import { Tutorial } from './tutorial.js';
 import { PcTour } from './pctour.js';
+import { padCap, padManualRows, PAD } from './gamepad.js';
 import { getLang } from './i18n.js';
 import { kindId } from './assets.js';
 const OC_MAX = 4;   // so viele aktive Aufträge als volle Karte oben rechts, weitere als Zeile
@@ -99,7 +100,9 @@ const IC = {
 const ic = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[n] || ''}</svg>`;
 // Maus-Symbol mit hervorgehobener Taste
 const mouse = s => `<svg class="mouse" viewBox="0 0 16 22"><rect x="1.5" y="1.5" width="13" height="19" rx="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 1.5V9M1.5 9h13" stroke="currentColor" stroke-width="1.3"/><path d="${s === 'L' ? 'M7.3 2.3V8.3H2.3A5.6 5.6 0 0 1 7.3 2.3Z' : 'M8.7 2.3V8.3H13.7A5.6 5.6 0 0 0 8.7 2.3Z'}" fill="#e7b21e"/></svg>`;
-const cap = k => k === 'LMB' ? mouse('L') : k === 'RMB' ? mouse('R') : `<kbd${k.length > 1 ? ' class="w"' : ''}>${esc(k)}</kbd>`;
+// mit Controller: Knopf-Symbole (gamepad.js padCap), sonst Maus/Tastenkappe
+const kcap = k => k === 'LMB' ? mouse('L') : k === 'RMB' ? mouse('R') : `<kbd${k.length > 1 ? ' class="w"' : ''}>${esc(k)}</kbd>`;
+const cap = k => padCap(k) || kcap(k);
 
 export class UI {
   constructor(app) {
@@ -272,6 +275,7 @@ export class UI {
       // Einstellungen
       case 'quality': app.settings.quality = ds.v; app.applySettings(); this.renderPage(); break;
       case 'gfx': app.settings[ds.k] = ds.v === '1'; app.applySettings(); this.renderPage(); break;   // Atmosphäre-Schalter (post.js GFX_DEF)
+      case 'padSet': app.settings[ds.k] = ds.v === '1'; SAVE.saveSettings(app.settings); this.renderPage(); if (ds.k === 'padRumble' && ds.v === '1') app.pad?.rumble(.4, .4, 180); break;   // Controller (gamepad.js)
       case 'gfxs': app.settings[ds.k] = ds.v; app.applySettings(); this.renderPage(); break;   // Auswahl-Schalter (z. B. Kantenglättung aa)
       case 'lang': app.setLang(ds.v); app.settings.lang = ds.v; SAVE.saveSettings(app.settings); this.relabel(); break;
       // Laptop
@@ -559,12 +563,15 @@ export class UI {
       : `<button class="btn ghost" data-act="import">${ic('up')}${esc(t('load.import'))}</button>${this.mode === 'pause' ? `<button class="btn ghost" data-act="exportCur">${ic('down')}${esc(t('load.exportCur'))}</button>` : ''}`;
     return `<p class="pg-note">${esc(save ? t('load.saveNote') : t('load.loadNote'))}</p><div class="slots">${rows}</div><div class="pg-foot">${foot}</div>`;
   }
-  setFmt(k, v) { return k === 'fov' ? Math.round(v) + '°' : k === 'sens' ? v.toFixed(2) + '×' : Math.round(v * 100) + ' %'; }
+  setFmt(k, v) { return k === 'fov' ? Math.round(v) + '°' : k === 'sens' || k === 'padSens' ? v.toFixed(2) + '×' : Math.round(v * 100) + ' %'; }
   pageSettings() {
     const t = this.app.t, s = this.app.settings;
     const row = (k, label, min, max, step) => `<label class="set-row"><span>${esc(label)}</span><input type="range" data-set="${k}" min="${min}" max="${max}" step="${step}" value="${s[k]}" style="--p:${((s[k] - min) / (max - min) * 100).toFixed(1)}%"><output>${this.setFmt(k, +s[k])}</output></label>`;
     const seg = (act, cur, opts) => `<div class="seg">${opts.map(([v, l]) => `<button class="${cur === v ? 'on' : ''}" data-act="${act}" data-v="${v}">${esc(l)}</button>`).join('')}</div>`;
     return `<div class="set-grp"><h4>${esc(t('set.control'))}</h4>${row('sens', t('set.sens'), .2, 3, .05)}${row('fov', t('set.fov'), 60, 100, 1)}</div>
+      <div class="set-grp"><h4>${esc(t('set.pad'))}</h4>${row('padSens', t('set.padSens'), .3, 2.5, .05)}
+        ${[['padInvert', false], ['padRumble', true]].map(([k, d]) => `<div class="set-row"><span>${esc(t('set.' + k))}</span><div class="seg">${[[1, t('set.on')], [0, t('set.off')]].map(([v, l]) => `<button class="${+(s[k] ?? d) === v ? 'on' : ''}" data-act="padSet" data-k="${k}" data-v="${v}">${esc(l)}</button>`).join('')}</div></div>`).join('')}
+        <p class="pg-note">${esc(t(PAD.on ? 'set.padOn' : 'set.padHint'))}</p></div>
       ${this.app.hints?.settingsHtml?.() || ''}
       <div class="set-grp"><h4>${esc(t('set.audio'))}</h4>${row('vol', t('set.sfx'), 0, 1, .01)}${row('music', t('set.music'), 0, 1, .01)}</div>
       <div class="set-grp"><h4>${esc(t('set.gfx'))}</h4><div class="set-row"><span>${esc(t('set.quality'))}</span>${seg('quality', s.quality, [['low', t('set.low')], ['mid', t('set.mid')], ['high', t('set.high')]])}</div>
@@ -609,7 +616,9 @@ export class UI {
         ['man.kg.hands', [['LMB', 'man.k.lmb'], ['RMB', 'man.k.rmb'], ['E', 'man.k.e'], ['F', 'man.k.f'], ['G', 'man.k.g'], ['Q', 'man.k.q'], ['T', 'man.k.t'], ['L', 'man.k.l'], ['M', 'man.k.m'], ['V', 'man.k.v']]],
         ['man.kg.gun', [['H', 'man.k.h'], ['R', 'man.k.r'], ['B', 'man.k.b'], ['K', 'man.k.k'], ['N', 'man.k.n']]],
         ['man.kg.ui', [['Tab', 'man.k.tab'], ['Esc', 'man.k.esc']]]];
-      return G.map(([g, keys]) => `${H(g)}<table class="keys">${keys.map(([k, d]) => `<tr><td>${k.split(' ').map(cap).join('')}</td><td>${esc(t(d))}</td></tr>`).join('')}</table>`).join('');
+      const pr = padManualRows(), ptab = rows => `<table class="keys pad-keys">${rows.map(([g, d]) => `<tr><td>${g}</td><td>${esc(t(d))}</td></tr>`).join('')}</table>`;
+      return G.map(([g, keys]) => `${H(g)}<table class="keys">${keys.map(([k, d]) => `<tr><td>${k.split(' ').map(kcap).join('')}</td><td>${esc(t(d))}</td></tr>`).join('')}</table>`).join('')
+        + H('man.kg.pad') + P('pad.note') + ptab(pr.play) + H('man.kg.padUi') + ptab(pr.ui);   // Controller (gamepad.js)
     }
     if (sec === 'flow') return P('man.flowIntro') + OL(['man.s1', 'man.s2', 'man.s3', 'man.s4', 'man.s5', 'man.s6', 'man.s7']) + P('man.flowMore');
     if (sec === 'order') {

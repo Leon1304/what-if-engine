@@ -14,6 +14,7 @@
 // Schnittstelle (Tests): app.hints.state() · seen(id) · reset() · skip() (aktuelle Karte schließen) · HINTS
 import { saveSettings } from './save.js';
 import { TUT_STEPS } from './tutorial.js';
+import { padCap } from './gamepad.js';
 
 // ic = Symbol · tut = Tutorial-Schritt, der dasselbe erklärt · done = Ereignisse, die die Karte vorzeitig schließen · global = Ereignis für alle Spieler
 // basic = gilt bei alten Ständen mit Lieferungen als gesehen · future = Auslöser bindet die zusammengeführte Funktion ein (Texte stehen schon)
@@ -127,7 +128,7 @@ const IC = {
 const ic = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[n] || IC.star}</svg>`;
 // Tasten wie im HUD (ui.js cap): Maus mit hervorgehobener Taste, sonst Tastenkappe
 const mouse = s => `<svg class="mouse" viewBox="0 0 16 22"><rect x="1.5" y="1.5" width="13" height="19" rx="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 1.5V9M1.5 9h13" stroke="currentColor" stroke-width="1.3"/><path d="${s === 'L' ? 'M7.3 2.3V8.3H2.3A5.6 5.6 0 0 1 7.3 2.3Z' : 'M8.7 2.3V8.3H13.7A5.6 5.6 0 0 0 8.7 2.3Z'}" fill="#e7b21e"/></svg>`;
-const cap = k => k === 'LMB' ? mouse('L') : k === 'RMB' ? mouse('R') : `<kbd${k.length > 1 ? ' class="w"' : ''}>${esc(k)}</kbd>`;
+const cap = k => padCap(k) || (k === 'LMB' ? mouse('L') : k === 'RMB' ? mouse('R') : `<kbd${k.length > 1 ? ' class="w"' : ''}>${esc(k)}</kbd>`);   // Controller: gamepad.js
 export const richText = s => esc(s).replace(/\[([A-Za-z0-9]{1,6})\]/g, (_, k) => cap(k));
 
 const CSS = `

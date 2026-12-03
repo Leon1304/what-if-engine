@@ -1,0 +1,306 @@
+// Controller-Steuerung (Gamepad-API, Leon 03.12.2026): Xbox-, PlayStation-, Switch-Pro- und andere Controller mit Standard-Belegung.
+// Grundidee: der Controller „spielt Tastatur und Maus“ – Knöpfe lösen dieselben keydown/keyup- bzw. mousedown/mouseup-Ereignisse aus,
+// auf die interact.js, lab.js, defense.js, vehicles.js, coop.js … schon hören. Neue Tasten in anderen Modulen brauchen nur einen Eintrag in BASE/ALT.
+//   · Spielen: linker Stick = laufen (stufenlos, player.axis), rechter Stick = umschauen (player.yaw/pitch bzw. hands beim Ansehen)
+//     RT = linke Maus, LT = rechte Maus, A = E, B = G, X = T, Y = Q, RB = Leertaste, L3 = rennen (bis zum Stehenbleiben), R3 = C (knien)
+//     Steuerkreuz ↑ R · ↓ F · ← B · → H, Ansicht = Tab (Laptop), Menü = Pause; LB halten = zweite Belegung (A = L, B = K, X = M, Y = V, ↑ = N)
+//   · Menü, Pause, Laptop, Dialoge: Zeiger (linker Stick), A = klicken, B = zurück (Esc), rechter Stick = scrollen,
+//     Steuerkreuz = zum nächsten Knopf in der Richtung (auf Schiebereglern/Auswahllisten: Wert ändern), LB/RB = Laptop-Reiter
+//   · Gabelstapler (player.ride): Stick setzt zusätzlich W/A/S/D (vehicles.js liest Tasten), ↑/↓ = Gabel (R/F halten)
+// Ohne Maussperre: solange der Controller benutzt wird, gelten player.locked/ui.locked als gesetzt (forced); Maus/Tastatur übernehmen wieder,
+// sobald sie benutzt werden. Tastenhinweise (ui.js cap, firsttime.js) zeigen dann Controller-Symbole (padCap), Stil nach Controller-Name.
+// Einstellungen: settings.padSens (Umschauen), padInvert (Y-Achse), padRumble (Vibration). Tests: app.pad.fake = { id, buttons:[0..1], axes:[…] }.
+// Test: node crate/tools/pad-test.mjs → PAD OK
+import { t } from './i18n.js';
+
+// Standard-Belegung (https://w3c.github.io/gamepad/#remapping): Knopf-Index → Kürzel
+const BTN = ['fA', 'fB', 'fX', 'fY', 'LB', 'RB', 'LT', 'RT', 'VIEW', 'MENU', 'L3', 'R3', 'DU', 'DD', 'DL', 'DR', 'HOME'];
+const IDX = Object.fromEntries(BTN.map((b, i) => [b, i]));
+// Spielen: Knopf → Taste (KeyboardEvent.code) bzw. LMB/RMB; ALT = mit gehaltenem LB
+export const BASE = { fA: 'KeyE', fB: 'KeyG', fX: 'KeyT', fY: 'KeyQ', RB: 'Space', LT: 'RMB', RT: 'LMB', R3: 'KeyC', DU: 'KeyR', DD: 'KeyF', DL: 'KeyB', DR: 'KeyH', VIEW: 'Tab' };
+export const ALT = { fA: 'KeyL', fB: 'KeyK', fX: 'KeyM', fY: 'KeyV', DU: 'KeyN' };
+const KEYCHAR = c => c.startsWith('Key') ? c.slice(3).toLowerCase() : c === 'Space' ? ' ' : c;
+// Hinweis-Kürzel (wie in P.keys / Handbuch) → Knopf(e)
+const LABEL = c => c.startsWith('Key') ? c.slice(3) : c;
+const BIND = { Esc: ['MENU'], Shift: ['L3'] };
+for (const [b, c] of Object.entries(BASE)) BIND[LABEL(c)] = [b];
+for (const [b, c] of Object.entries(ALT)) BIND[LABEL(c)] = ['LB', b];
+
+const DEAD = .17, LOOK = 1150, CUR = 1250, SCROLL = 1300;   // Totzone · Umschauen (Maus-Pixel/s bei Vollausschlag) · Zeiger (px/s) · Scrollen (px/s)
+const CLICKABLE = 'button, a[href], input, select, textarea, label, [data-act], [data-sel], [data-tab]';
+const NAV = '[data-act]:not([disabled]), button:not([disabled]), input:not([type=hidden]):not([disabled]), select, [data-sel]';
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const dz = (x, y) => { const m = Math.hypot(x, y); if (m < DEAD) return [0, 0, 0]; const k = Math.min(1, (m - DEAD) / (1 - DEAD)) / m; return [x * k, y * k, Math.min(1, m)]; };
+
+// ---------- Symbole ----------
+// Stil nach Controller-Name: Sony (054c) → PlayStation, Nintendo (057e) → Switch, sonst Xbox-Beschriftung
+export const PAD = { on: false, style: 'xbox' };
+const styleOf = id => /xbox|045e|xinput/i.test(id || '') ? 'xbox' : /054c|sony|playstation|dualsense|dualshock|wireless controller/i.test(id || '') ? 'ps' : /057e|nintendo|switch|joy-con/i.test(id || '') ? 'nin' : 'xbox';
+const FACE = { xbox: { fA: 'A', fB: 'B', fX: 'X', fY: 'Y' }, ps: { fA: '✕', fB: '○', fX: '□', fY: '△' }, nin: { fA: 'B', fB: 'A', fX: 'Y', fY: 'X' } };
+const SHOULDER = { xbox: { LB: 'LB', RB: 'RB', LT: 'LT', RT: 'RT', L3: 'LS', R3: 'RS', LS: 'LS', RS: 'RS' }, ps: { LB: 'L1', RB: 'R1', LT: 'L2', RT: 'R2', L3: 'L3', R3: 'R3', LS: 'L', RS: 'R' },
+  nin: { LB: 'L', RB: 'R', LT: 'ZL', RT: 'ZR', L3: 'L3', R3: 'R3', LS: 'L', RS: 'R' } };
+const dpad = d => `<svg class="pg-dp" viewBox="0 0 20 20"><path d="M7 1h6v6h6v6h-6v6H7v-6H1V7h6z" fill="none" stroke="currentColor" stroke-width="1.4"/>${d ? `<path d="${{ DU: 'M8 2h4v5H8z', DD: 'M8 13h4v5H8z', DL: 'M2 8h5v4H2z', DR: 'M13 8h5v4h-5z' }[d]}" fill="currentColor"/>` : ''}</svg>`;
+// ein Knopf als Symbol (b: Kürzel aus BTN oder LS/RS/DPAD), style: 'xbox' | 'ps' | 'nin'
+export function padGlyph(b, style = PAD.style) {
+  if (b in FACE.xbox) return `<i class="pg pg-f pg-${style} pg-${b}">${FACE[style][b]}</i>`;
+  if (b === 'DPAD' || b.startsWith('D') && b.length === 2) return `<i class="pg pg-d">${dpad(b === 'DPAD' ? '' : b)}</i>`;
+  if (b === 'VIEW' || b === 'MENU') return `<i class="pg pg-s">${b === 'VIEW' ? '⧉' : '☰'}</i>`;
+  if (b === 'LS' || b === 'RS' || b === 'L3' || b === 'R3') return `<i class="pg pg-st">${SHOULDER[style][b]}</i>`;
+  return `<i class="pg pg-sh">${SHOULDER[style][b] || b}</i>`;
+}
+// Hinweis-Kürzel → Symbol(e), wenn gerade mit Controller gespielt wird; sonst null (ui.js/firsttime.js zeigen dann die Taste)
+export function padCap(k, force = false) {
+  if (!PAD.on && !force) return null;
+  const b = BIND[k]; if (!b) return null;
+  return `<span class="pgc">${b.map(x => padGlyph(x)).join('<b>+</b>')}</span>`;
+}
+// Handbuch: Controller-Belegung als Zeilen [Symbol-Html, Text-Schlüssel]
+export function padManualRows(style = PAD.style) {
+  const G = b => padGlyph(b, style), plus = (...a) => a.join('<b class="pg-plus">+</b>');
+  const play = [[G('LS'), 'pad.k.move'], [G('RS'), 'pad.k.look'], [G('L3'), 'pad.k.run'], [G('RB'), 'man.k.jump'], [G('R3'), 'man.k.c'],
+    [G('RT'), 'man.k.lmb'], [G('LT'), 'man.k.rmb'], [G('fA'), 'man.k.e'], [G('fB'), 'man.k.g'], [G('fX'), 'man.k.t'], [G('fY'), 'man.k.q'],
+    [G('DU'), 'man.k.r'], [G('DD'), 'man.k.f'], [G('DL'), 'man.k.b'], [G('DR'), 'man.k.h'],
+    [plus(G('LB'), G('fA')), 'man.k.l'], [plus(G('LB'), G('fB')), 'man.k.k'], [plus(G('LB'), G('fX')), 'man.k.m'], [plus(G('LB'), G('fY')), 'man.k.v'], [plus(G('LB'), G('DU')), 'man.k.n'],
+    [G('VIEW'), 'man.k.tab'], [G('MENU'), 'man.k.esc']];
+  const ui = [[G('LS'), 'pad.u.cursor'], [G('fA'), 'pad.u.click'], [G('fB'), 'pad.u.back'], [G('RS'), 'pad.u.scroll'], [G('DPAD'), 'pad.u.nav'], [plus(G('LB'), G('RB')), 'pad.u.tabs']];
+  return { play, ui };
+}
+
+const CSS = `
+.pgc { display: inline-flex; align-items: center; gap: 2px; vertical-align: middle; }
+.pgc > b, .pg-plus { font-size: 10px; opacity: .7; margin: 0 1px; }
+.pg { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; box-sizing: border-box; font: 700 11px/1 system-ui, sans-serif; font-style: normal;
+  color: #f2efe6; background: #26292c; border: 1.5px solid rgba(255,255,255,.55); border-radius: 6px; vertical-align: middle; }
+.pg-f { border-radius: 50%; width: 22px; padding: 0; font-size: 12px; border-width: 2px; }
+.pg-xbox.pg-fA { border-color: #6ac04a; color: #8de06a; } .pg-xbox.pg-fB { border-color: #e2493d; color: #ff6f63; }
+.pg-xbox.pg-fX { border-color: #3d82e6; color: #6aa6ff; } .pg-xbox.pg-fY { border-color: #e9bd1d; color: #ffd84a; }
+.pg-ps.pg-fA { border-color: #7aa3e6; color: #9cc0ff; } .pg-ps.pg-fB { border-color: #e1645a; color: #ff8a80; }
+.pg-ps.pg-fX { border-color: #d07fc0; color: #f0a2df; } .pg-ps.pg-fY { border-color: #3fbf9c; color: #63e3bf; }
+.pg-nin { border-color: #b9b9b9; color: #eee; }
+.pg-sh { border-radius: 7px 7px 4px 4px; font-size: 10px; min-width: 26px; } .pg-st { border-radius: 50%; min-width: 22px; font-size: 9px; border-style: dashed; }
+.pg-s { font-size: 12px; border-radius: 50%; width: 22px; padding: 0; } .pg-d { padding: 1px; border: 0; background: none; } .pg-dp { width: 20px; height: 20px; }
+#padcur { position: fixed; left: 0; top: 0; z-index: 100000; width: 26px; height: 26px; margin: -13px 0 0 -13px; pointer-events: none; display: none;
+  border: 2.5px solid #e7b21e; border-radius: 50%; box-shadow: 0 0 0 2px rgba(0,0,0,.55), 0 0 12px rgba(231,178,30,.5); }
+#padcur::after { content: ''; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #e7b21e; }
+#padcur.on { display: block; } #padcur.down { transform: scale(.8); }
+body.pad-ui .pad-hov { outline: 2px solid #e7b21e !important; outline-offset: 2px; }
+body.pad-play #ui .h-lock { display: none !important; }
+`;
+
+export class Pad {
+  constructor() {
+    this.name = 'pad'; this.prev = []; this.sent = {}; this.cur = { x: innerWidth / 2, y: innerHeight / 2 }; this.hov = null; this.down = null;
+    this.run = false; this.forced = false; this.mouseAcc = 0; this.drive = {}; this.fake = null; this.gp = null; this.kickLast = 0; this.connected = new Set();
+  }
+  init(app) {
+    this.app = app; app.pad = this;
+    const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+    this.el = document.createElement('div'); this.el.id = 'padcur'; document.body.appendChild(this.el);
+    // Maus/Tastatur benutzt → zurück auf Maus (nur echte Ereignisse, die eigenen sind isTrusted = false)
+    addEventListener('mousemove', e => { if (e.isTrusted) this.mouseAcc += Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0); }, true);
+    addEventListener('mousedown', e => { if (e.isTrusted) this.setOn(false); }, true);
+    addEventListener('keydown', e => { if (e.isTrusted) this.setOn(false); }, true);
+    addEventListener('wheel', e => { if (e.isTrusted) this.setOn(false); }, { capture: true, passive: true });
+    addEventListener('gamepadconnected', e => { this.connected.add(e.gamepad.index); app.ui?.toast?.(t('pad.on', { name: shortName(e.gamepad.id) }), 'info'); });
+    addEventListener('gamepaddisconnected', e => {
+      this.connected.delete(e.gamepad.index); app.ui?.toast?.(t('pad.off'), 'bad');
+      if (PAD.on && app.ui?.mode === 'play') app.ui.openPause();   // Controller weg mitten im Spiel → Pause
+      this.releaseAll(); this.setOn(false);
+    });
+    app.on(name => { const r = RUMBLE[name]; if (r) this.rumble(...r); });
+  }
+  settings() { const s = this.app.settings; return { sens: s.padSens ?? 1, inv: !!s.padInvert, rumble: s.padRumble ?? true }; }
+  // ---------- Controller lesen ----------
+  read() {
+    if (this.fake) return this.fake;
+    const list = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
+    if (!list.length) return null;
+    // der zuletzt benutzte Controller (bei mehreren); sonst der erste
+    const busy = list.find(g => g.buttons.some(b => b.pressed) || g.axes.some(a => Math.abs(a) > .5));
+    if (busy) this.gpIndex = busy.index;
+    return list.find(g => g.index === this.gpIndex) || list[0];
+  }
+  setOn(on) {
+    if (PAD.on === on) return;
+    PAD.on = on; this.mouseAcc = 0;
+    if (!on) { this.releaseAll(); this.app.player && (this.app.player.axis = null); this.unforce(); this.hover(null); }
+    document.body.classList.toggle('pad', on);
+  }
+  frame(dt) {
+    const a = this.app, U = a.ui; if (!U || !a.player) return;
+    if (this.mouseAcc > 50) this.setOn(false); this.mouseAcc = Math.max(0, this.mouseAcc - dt * 200);
+    const gp = this.read(); this.gp = gp;
+    if (!gp) { this.prev = []; this.showCursor(false); return; }
+    const val = i => { const b = gp.buttons[i]; return b == null ? 0 : typeof b === 'number' ? b : (b.value || (b.pressed ? 1 : 0)); };
+    const btn = BTN.map((n, i) => val(i) > (n === 'LT' || n === 'RT' ? (this.prev[i] ? .3 : .45) : .5));   // Abzüge mit etwas Hysterese
+    const ax = gp.axes || [];
+    const [lx, ly, lm] = dz(ax[0] || 0, ax[1] || 0), [rx, ry, rm] = dz(ax[2] || 0, ax[3] || 0);
+    if (btn.some((b, i) => b && !this.prev[i]) || lm > .35 || rm > .35) { this.setOn(true); PAD.style = styleOf(gp.id); }
+    const press = i => btn[i] && !this.prev[i], release = i => !btn[i] && this.prev[i];
+    const uiMode = !!U.modal || U.mode === 'menu' || U.mode === 'pause' || U.mode === 'laptop';
+    const play = U.mode === 'play' && !U.modal && !a.paused;
+    document.body.classList.toggle('pad-ui', PAD.on && uiMode); document.body.classList.toggle('pad-play', PAD.on && play);
+    if (PAD.on && play) this.force(); else this.unforce();
+    if (!PAD.on) { this.prev = btn; this.showCursor(false); return; }
+    if (play) this.playFrame(dt, btn, press, release, lx, ly, lm, rx, ry);
+    else { this.releaseAll(); a.player.axis = null; this.setDrive({}); }
+    if (uiMode) this.uiFrame(dt, btn, press, release, lx, ly, rx, ry); else { this.showCursor(false); this.hover(null); }
+    // Vibration bei Rückstoß/Stößen (player.kick steigt: Schuss, Treffer, Gabelstapler-Anstoß)
+    const k = a.player.kick || 0; if (k > this.kickLast + .08) this.rumble(Math.min(1, (k - this.kickLast) * .9), Math.min(1, k - this.kickLast), 90); this.kickLast = k;
+    this.prev = btn;
+  }
+  // ---------- Spielen ----------
+  playFrame(dt, btn, press, release, lx, ly, lm, rx, ry) {
+    const a = this.app, P = a.player, H = a.hands, s = this.settings();
+    // Laufen: stufenlos; L3 = rennen, bis der Stick losgelassen wird
+    if (press(IDX.L3)) this.run = !this.run;
+    if (lm < .2) this.run = false;
+    P.axis = { f: -ly, r: lx, run: this.run };
+    // Fahrzeug (Gabelstapler/Hubwagen): Tasten-Steuerung → W/A/S/D aus dem Stick
+    this.setDrive(P.ride ? { KeyW: ly < -.35, KeyS: ly > .35, KeyA: lx < -.35, KeyD: lx > .35, ShiftLeft: this.run } : {});
+    // Umschauen (Kurve: feiner in der Mitte), wie Mausbewegung in player.js / hands.js
+    const cx = Math.sign(rx) * rx * rx, cy = Math.sign(ry) * ry * ry * (s.inv ? -1 : 1);
+    const mx = cx * LOOK * s.sens * dt, my = cy * LOOK * s.sens * .8 * dt;
+    if (mx || my) {
+      if (H?.inspecting) { H.iy += mx * .007; H.ip = clamp(H.ip + my * .007, -1.45, 1.45); }
+      else if (P.enabled) { const k = .0022 * P.sens * (a.defense?.S?.()?.ads ? .55 : 1); P.yaw -= mx * k; P.pitch = clamp(P.pitch - my * k, -1.45, 1.45); }
+    }
+    // Ansehen: Steuerkreuz ↑/↓ = näher/weiter (statt Mausrad)
+    if (H?.inspecting && (press(IDX.DU) || press(IDX.DD))) { H.iz = clamp(H.iz + (press(IDX.DU) ? -.12 : .12), .7, 1.6); return; }
+    // Menü-Knopf: Pause
+    if (press(IDX.MENU)) { this.releaseAll(); a.ui.openPause(); a.player.unlock(); return; }
+    // Knöpfe → Tasten/Maus (LB = zweite Belegung, solange gehalten)
+    const alt = btn[IDX.LB];
+    for (let i = 0; i < BTN.length; i++) {
+      const n = BTN[i];
+      if (press(i)) { const code = (alt && ALT[n]) || BASE[n]; if (code) { this.sent[i] = code; this.fire(code, true); } }
+      else if (release(i) && this.sent[i]) { this.fire(this.sent[i], false); delete this.sent[i]; }
+    }
+  }
+  fire(code, down) {
+    const a = this.app;
+    if (code === 'LMB' || code === 'RMB') {
+      const b = code === 'LMB' ? 0 : 2, tgt = down ? a.renderer.domElement : window;
+      tgt.dispatchEvent(new MouseEvent(down ? 'mousedown' : 'mouseup', { button: b, buttons: down ? (b ? 2 : 1) : 0, bubbles: true, cancelable: true, clientX: innerWidth / 2, clientY: innerHeight / 2 }));
+      return;
+    }
+    document.body.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key: KEYCHAR(code), bubbles: true, cancelable: true }));
+  }
+  releaseAll() { for (const [i, code] of Object.entries(this.sent)) { this.fire(code, false); delete this.sent[i]; } this.run = false; this.setDrive({}); }
+  // Stick → Fahrtasten in player.keys (nur die selbst gesetzten wieder löschen)
+  setDrive(want) {
+    const K = this.app.player?.keys; if (!K) return;
+    for (const k of Object.keys(this.drive)) if (!want[k]) { K[k] = false; delete this.drive[k]; }
+    for (const [k, v] of Object.entries(want)) if (v) { K[k] = true; this.drive[k] = true; }
+  }
+  // Maussperre vortäuschen, solange mit Controller gespielt wird
+  force() { const a = this.app; if (!a.player.locked || !a.ui.locked) { a.player.locked = true; a.ui.locked = true; a.ui.lockedOnce = true; this.forced = true; } }
+  unforce() { if (!this.forced) return; this.forced = false; if (!document.pointerLockElement) { this.app.player.locked = false; this.app.ui.locked = false; } }
+  // ---------- Menüs, Laptop, Dialoge: Zeiger ----------
+  uiFrame(dt, btn, press, release, lx, ly, rx, ry) {
+    const c = this.cur, sp = CUR * (.25 + .75 * Math.hypot(lx, ly)) * dt;
+    if (lx || ly) { c.x = clamp(c.x + lx * sp, 2, innerWidth - 2); c.y = clamp(c.y + ly * sp, 2, innerHeight - 2); }
+    this.showCursor(true);
+    const el = document.elementFromPoint(c.x, c.y);
+    if (el !== this.under) { if (this.under) this.mouse(this.under, 'mouseout'); if (el) { this.mouse(el, 'mouseover'); } this.under = el; }
+    if (lx || ly) { if (el) this.mouse(el, 'mousemove'); if (this.down?.range) this.rangeAt(this.down.range); }
+    this.hover(el?.closest?.(CLICKABLE) || null);
+    // Scrollen: rechter Stick
+    if (ry || rx) { const sc = scrollable(el); if (sc) { sc.scrollTop += Math.sign(ry) * ry * ry * SCROLL * dt; sc.scrollLeft += Math.sign(rx) * rx * rx * SCROLL * dt; } }
+    // A = klicken (drücken → mousedown, loslassen → mouseup + click)
+    if (press(IDX.fA)) this.pressAt(el);
+    if (release(IDX.fA)) this.releaseAt();
+    this.el.classList.toggle('down', !!btn[IDX.fA]);
+    // B = zurück; Menü-Knopf = Esc (Pause → weiter); Ansicht = Tab (Laptop zu)
+    if (press(IDX.fB) || press(IDX.MENU)) {
+      const f = document.activeElement;
+      if (f && /INPUT|SELECT|TEXTAREA/.test(f.tagName) && press(IDX.fB)) f.blur();
+      else this.key('Escape');
+    }
+    if (press(IDX.VIEW)) this.key('Tab');
+    // LB/RB = Laptop-Reiter wechseln
+    if (press(IDX.LB) || press(IDX.RB)) this.tabStep(press(IDX.RB) ? 1 : -1);
+    // Steuerkreuz: Werte auf Reglern/Listen, sonst nächster Knopf
+    for (const [d, dx, dy] of [['DU', 0, -1], ['DD', 0, 1], ['DL', -1, 0], ['DR', 1, 0]]) if (press(IDX[d])) this.dpad(dx, dy);
+  }
+  key(code) { (document.activeElement && document.activeElement !== document.body ? document.activeElement : document.body).dispatchEvent(new KeyboardEvent('keydown', { code, key: code, bubbles: true, cancelable: true })); }
+  mouse(el, type, extra = {}) { el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: this.cur.x, clientY: this.cur.y, view: window, ...extra })); }
+  pressAt(el) {
+    if (!el) return;
+    const f = el.closest('input, select, textarea');
+    if (f && (f.tagName !== 'INPUT' || !/^(checkbox|radio|button|submit|file)$/.test(f.type))) {
+      f.focus();
+      if (f.type === 'range') { this.down = { range: f }; this.rangeAt(f); }
+      return;
+    }
+    this.mouse(el, 'mousedown', { button: 0, buttons: 1 }); this.down = { el };
+  }
+  releaseAt() {
+    const d = this.down; this.down = null; if (!d) return;
+    if (d.range) { d.range.dispatchEvent(new Event('change', { bubbles: true })); return; }
+    const el = document.elementFromPoint(this.cur.x, this.cur.y) || d.el;
+    this.mouse(el, 'mouseup', { button: 0 });
+    if (d.el.isConnected && (d.el === el || d.el.contains(el) || el.contains(d.el))) this.mouse(el, 'click', { button: 0, detail: 1 });
+  }
+  // Schieberegler: Wert aus der Zeigerposition
+  rangeAt(r) {
+    const b = r.getBoundingClientRect(); if (!b.width) return;
+    const k = clamp((this.cur.x - b.left) / b.width, 0, 1), min = +r.min || 0, max = +(r.max || 100), step = +r.step || 1;
+    const v = clamp(Math.round((min + k * (max - min)) / step) * step, min, max);
+    if (+r.value !== v) { r.value = v; r.dispatchEvent(new Event('input', { bubbles: true })); }
+  }
+  dpad(dx, dy) {
+    const f = document.activeElement;
+    if (f?.tagName === 'INPUT' && f.type === 'range' && dx) { dx > 0 ? f.stepUp() : f.stepDown(); f.dispatchEvent(new Event('input', { bubbles: true })); f.dispatchEvent(new Event('change', { bubbles: true })); return; }
+    if (f?.tagName === 'SELECT' && dy) { const n = clamp(f.selectedIndex + dy, 0, f.options.length - 1); if (n !== f.selectedIndex) { f.selectedIndex = n; f.dispatchEvent(new Event('change', { bubbles: true })); } return; }
+    if (f && f !== document.body && /INPUT|SELECT/.test(f.tagName)) f.blur();
+    const to = this.nearest(dx, dy);
+    if (to) {
+      const b = to.getBoundingClientRect(); this.cur.x = clamp(b.left + b.width / 2, 2, innerWidth - 2); this.cur.y = clamp(b.top + b.height / 2, 2, innerHeight - 2);
+      to.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      const nb = to.getBoundingClientRect(); this.cur.x = clamp(nb.left + nb.width / 2, 2, innerWidth - 2); this.cur.y = clamp(nb.top + nb.height / 2, 2, innerHeight - 2);
+    }
+  }
+  // nächstes sichtbares, anklickbares Element in Richtung (dx, dy)
+  nearest(dx, dy) {
+    const c = this.cur, hit = document.elementFromPoint(c.x, c.y)?.closest?.(NAV);
+    let best = null, bs = Infinity;
+    for (const el of document.querySelectorAll(NAV)) {
+      if (el === hit || el.closest('[hidden]')) continue;
+      const b = el.getBoundingClientRect(); if (b.width < 4 || b.height < 4 || b.bottom < 0 || b.top > innerHeight || b.right < 0 || b.left > innerWidth) continue;
+      const x = b.left + b.width / 2, y = b.top + b.height / 2, top = document.elementFromPoint(clamp(x, 1, innerWidth - 1), clamp(y, 1, innerHeight - 1));
+      if (!top || !(el === top || el.contains(top) || top.contains(el))) continue;   // verdeckt (Menü hinter dem Laptop …)
+      const ex = x - c.x, ey = y - c.y, along = ex * dx + ey * dy, side = Math.abs(ex * dy - ey * dx);
+      if (along < 6) continue;
+      const sc = along + side * 2.2; if (sc < bs) { bs = sc; best = el; }
+    }
+    return best;
+  }
+  tabStep(d) {
+    const tabs = [...document.querySelectorAll('#laptop .lt-tabs [data-tab]')].filter(b => b.offsetParent);
+    if (!tabs.length) return;
+    const i = tabs.findIndex(b => b.classList.contains('on') || b.classList.contains('act') || b.dataset.tab === this.app.ui.tab);
+    tabs[(Math.max(0, i) + d + tabs.length) % tabs.length].click();
+  }
+  hover(el) { if (el === this.hov) return; this.hov?.classList.remove('pad-hov'); this.hov = el; el?.classList.add('pad-hov'); }
+  showCursor(on) {
+    this.el.classList.toggle('on', on);
+    if (on) this.el.style.transform = `translate(${this.cur.x}px, ${this.cur.y}px)`;
+  }
+  // ---------- Vibration ----------
+  rumble(strong, weak, ms) {
+    if (!PAD.on || !this.settings().rumble) return;
+    const v = this.gp?.vibrationActuator; this.lastRumble = { strong, weak, ms };
+    try { v?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: clamp(strong, 0, 1), weakMagnitude: clamp(weak, 0, 1) })?.catch?.(() => {}); } catch (e) { /* nicht unterstützt */ }
+  }
+}
+const RUMBLE = { pick: [0, .18, 40], put: [0, .15, 40], throw: [.2, .35, 80], carry: [.35, .3, 120], placeCase: [.4, .3, 110], lid: [.2, .3, 90], asmStep: [.1, .3, 60],
+  attach: [.15, .3, 70], lever: [.3, .2, 120], truckArrived: [.25, .1, 160], levelUp: [.3, .5, 260] };
+const shortName = id => String(id || 'Gamepad').replace(/\s*\(.*?\)\s*/g, ' ').replace(/Vendor:.*$/i, '').trim().slice(0, 40) || 'Gamepad';
+function scrollable(el) {
+  for (let e = el; e && e !== document.body; e = e.parentElement) {
+    const s = getComputedStyle(e);
+    if ((/(auto|scroll)/.test(s.overflowY) && e.scrollHeight > e.clientHeight + 2) || (/(auto|scroll)/.test(s.overflowX) && e.scrollWidth > e.clientWidth + 2)) return e;
+  }
+  return null;
+}
