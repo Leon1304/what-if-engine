@@ -1334,3 +1334,29 @@ Object.assign(S, {
   'man.t10': ['Vor der ersten Nacht ab Stufe 2: eine Waffe, gefüllte Magazine am Gürtel und eine Weste bereithalten.', 'Before your first night from level 2: have a gun, filled mags on the belt and a vest ready.'],
 });
 Object.assign(DYN, { 'man.sec.': ['keys', 'flow', 'order', 'bench', 'lab', 'shop', 'storage', 'staff', 'defense', 'vault', 'tips'], 'man.cls.': ['pistol', 'smg', 'rifle', 'shotgun', 'precision', 'heavy'] });
+
+// ---------- Gestaltung (custom.js, Laptop-Reiter „Gestalten“) ----------
+Object.assign(S, {
+  'lt.tab.style': ['Gestalten', 'Customize'],
+  'sty.sub': ['Farben und Licht für Halle 1, Halle 2 und Labor', 'Colours and lighting for hall 1, hall 2 and the lab'],
+  'sty.area.hall': ['Halle 1', 'Hall 1'], 'sty.area.hall2': ['Halle 2', 'Hall 2'], 'sty.area.lab': ['Labor', 'Lab'],
+  'sty.areaSub': [v => v.n ? `${v.n} geändert` : 'wie gebaut', v => v.n ? `${v.n} changed` : 'as built'],
+  'sty.areaLock': [v => `braucht ${v.up}`, v => `needs ${v.up}`],
+  'sty.slot.wall': ['Wände', 'Walls'], 'sty.slot.brick': ['Ziegel & Sockel', 'Brick & base'], 'sty.slot.beam': ['Stahlträger', 'Steel beams'],
+  'sty.slot.floor': ['Boden', 'Floor'], 'sty.slot.accent': ['Akzentfarbe', 'Accent colour'], 'sty.slot.panel': ['Holzverkleidung', 'Wood panels'], 'sty.slot.light': ['Lichtfarbe', 'Light colour'],
+  'sty.c.orig': ['Original', 'Original'], 'sty.c.graphite': ['Graphit', 'Graphite'], 'sty.c.grey': ['Grau', 'Grey'], 'sty.c.white': ['Weiß', 'White'], 'sty.c.petrol': ['Petrol', 'Petrol'],
+  'sty.c.olive': ['Oliv', 'Olive'], 'sty.c.navy': ['Marineblau', 'Navy'], 'sty.c.mustard': ['Senfgelb', 'Mustard'], 'sty.c.bordeaux': ['Bordeaux', 'Bordeaux'], 'sty.c.black': ['Schwarz', 'Black'],
+  'sty.c.dark': ['Dunkel', 'Dark'], 'sty.c.yellow': ['Gelb', 'Yellow'], 'sty.c.red': ['Rot', 'Red'], 'sty.c.green': ['Grün', 'Green'], 'sty.c.orange': ['Orange', 'Orange'],
+  'sty.c.epoxy_grey': ['Epoxid grau', 'Grey epoxy'], 'sty.c.epoxy_green': ['Epoxid grün', 'Green epoxy'], 'sty.c.epoxy_blue': ['Epoxid blau', 'Blue epoxy'],
+  'sty.c.polished': ['Geschliffener Beton', 'Polished concrete'], 'sty.c.sand': ['Sandstein', 'Sandstone'], 'sty.c.blue': ['Blau', 'Blue'], 'sty.c.pink': ['Pink', 'Pink'],
+  'sty.c.neutral': ['Neutralweiß', 'Neutral white'], 'sty.c.cool': ['Tageslicht', 'Daylight'], 'sty.c.amber': ['Bernstein', 'Amber'], 'sty.c.rose': ['Club-Rosa', 'Club pink'], 'sty.c.mint': ['Mint', 'Mint'],
+  'sty.preview': ['Vorschau', 'Preview'], 'sty.buy': [v => `Kaufen ${v.n}`, v => `Buy ${v.n}`], 'sty.drop': ['Verwerfen', 'Discard'],
+  'sty.lvl': [v => `Stufe ${v.n}`, v => `Level ${v.n}`], 'sty.bought': [v => `Gekauft (${v.n}) – gilt jetzt in allen Bereichen`, v => `Bought (${v.n}) – now usable in every area`],
+  'sty.errLvl': [v => `Erst ab Ruf-Stufe ${v.n}`, v => `Needs reputation level ${v.n}`], 'sty.errX': ['Geht gerade nicht', 'Not possible right now'],
+  'sty.note': ['Gekaufte Farben gelten in allen Bereichen und lassen sich jederzeit kostenlos wechseln. Nicht gekaufte zeigt ein Klick als Vorschau.',
+    'Bought colours work in every area and can be switched for free at any time. Click one you do not own to preview it.'],
+  'sty.reset': ['Bereich zurücksetzen', 'Reset area'],
+  'why.style': ['Gestaltung', 'Customizing'],
+});
+DYN['lt.tab.'].push('style'); DYN['why.'].push('style');
+Object.assign(DYN, { 'sty.c.': ['orig', 'graphite', 'grey', 'white', 'petrol', 'olive', 'navy', 'mustard', 'bordeaux', 'black', 'dark', 'yellow', 'red', 'green', 'orange', 'epoxy_grey', 'epoxy_green', 'epoxy_blue', 'polished', 'sand', 'blue', 'pink', 'neutral', 'cool', 'amber', 'rose', 'mint'], 'sty.area.': ['hall', 'hall2', 'lab'], 'sty.slot.': ['wall', 'brick', 'beam', 'floor', 'accent', 'panel', 'light'] });

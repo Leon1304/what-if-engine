@@ -42,6 +42,7 @@ const HOLD_IC = { customs: 'idcard', breakdown: 'wrench', robbery: 'warn', hold:
 
 // Strich-Symbole (24er Raster)
 const IC = {
+  brush: '<rect x="3" y="3" width="14" height="6" rx="1.5"/><path d="M17 6h3v6h-9v3"/><rect x="9.5" y="15" width="3" height="6" rx="1"/>',
   truck: '<path d="M2 6h11v10H2zM13 9h4.5L21 12.5V16h-8z"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
   crate: '<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>',
   cart: '<path d="M2 3h3l2.5 11h11L21 6H6.2"/><circle cx="9" cy="19" r="1.6"/><circle cx="17" cy="19" r="1.6"/>',
@@ -1423,7 +1424,7 @@ export class UI {
     const P = pts.map((v, i) => [(i / Math.max(1, pts.length - 1)) * W, Hh - ((v - mn) / (mx - mn || 1)) * (Hh - 8) - 4]);
     const chart = `<svg class="chart" viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none"><path class="area" d="M0 ${Hh}L${P.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L')}L${W} ${Hh}Z"/><polyline points="${P.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')}"/></svg>`;
     const why = w => { const [k, id] = String(w || '').split(':'); if (k === 'event' && id) { const e = t('why.ev.' + id); return e === 'why.ev.' + id ? t('why.event') : e; }
-      const s = t('why.' + k); return (s === 'why.' + k ? (w || '—') : s) + (id ? ' · ' + (k === 'hire' ? t('staff.role.' + id) : t('up.' + id)) : ''); };
+      const s = t('why.' + k); return (s === 'why.' + k ? (w || '—') : s) + (id ? ' · ' + (k === 'hire' ? t('staff.role.' + id) : k === 'style' ? t('sty.c.' + id.replace(/^[a-z]+\W/, '')) : t('up.' + id)) : ''); };
     // Buchungen + Vorfälle unterwegs (Zoll, Panne, Überfall) nach Zeit gemischt
     const ent = [...S.log.map(e => ({ t: e.t, html: `<tr><td>${clock(e.t)}</td><td>${esc(why(e.why))}</td><td class="${e.n >= 0 ? 'pos' : 'neg'}">${signed(e.n)}</td></tr>` })),
       ...this.tripLog.map(e => ({ t: e.t, html: `<tr class="ev ${e.kind}"><td>${clock(e.t)}</td><td>${ic(HOLD_IC[e.kind] || 'warn')}${esc(this.evText(e))}</td><td class="${e.kind === 'robbery' ? 'neg lost' : ''}">${e.kind === 'robbery' ? `<s>${money(e.value)}</s>` : `+${e.delay} s`}</td></tr>` }))];

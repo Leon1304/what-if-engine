@@ -519,3 +519,38 @@ export const POWER = {
   extractor: 4200, shroom: 1500, mixer: 1800, sprinkler: 300, vacuum: 300, analyzer: 600, climate: 2400,
   alarm: 300, cams: 600,
 };
+
+// ---------- Gestaltung von Halle 1, Halle 2 und Labor (js/custom.js, Laptop-Reiter „Gestalten“; Leon 03.12.2026) ----------
+// Bereiche wie die Spiegel-Räume in surface.js. Flächen: Platz → [RegExp auf den Teilstück-Namen der Vorlage, Materialnamen, Farbart].
+// assets.js gibt diesen Teilstücken ein eigenes Material je Bereich (Hof, Nachbarhäuser und andere Modelle behalten ihre Farbe).
+export const STYLE_AREAS = {
+  hall:  { box: [[-16.3, -.05, -11.3], [16.3, 6.5, 11.3]], need: null },
+  hall2: { box: [[-36.5, -.05, -11.3], [-15.9, 6.2, 11.3]], need: 'hall2' },
+  lab:   { box: [[-48.3, -.05, -4.3], [-36.6, 3.2, 4.3]], need: 'z_lab' },
+};
+export const STYLE_SURF = {
+  hall:  { wall: [/^hall_shell_/, ['tin_red'], 'paint'], brick: [/^hall_shell_/, ['brick'], 'brick'], beam: [/^hall_(shell|in|roof)_/, ['steel_blue'], 'metal'],
+           floor: [/^hall_shell_/, ['concrete'], 'floor'], accent: [/^hall_(in|shell|roof)_/, ['hazard_y'], 'accent'] },
+  hall2: { wall: [/^hall2_shell_/, ['tin_red'], 'paint'], brick: [/^hall2_shell_/, ['brick'], 'brick'], beam: [/^hall2_(shell|in|roof)_/, ['steel_blue'], 'metal'],
+           floor: [/^hall2_shell_/, ['concrete'], 'floor'], accent: [/^hall2_(in|cs|shell)_/, ['hazard_y'], 'accent'] },
+  lab:   { wall: [/^lab(wing|shell|gang)/, ['labr_foil', 'labr_block', 'labr_white'], 'paint'], panel: [/^lab(wing|shell|gang)/, ['labr_ply', 'labr_batten'], 'wood'],
+           floor: [/^lab(shell|wing|ext|gang)/, ['concrete_d', 'labr_floor', 'labr_floor2', 'labr_floor_d'], 'floor'] },   // sichtbarer Laborboden ist concrete_d
+};
+// Farben je Art: id → [Farbe, Rauheit|null, Metall|null, Preis, Ruf-Stufe]; 'orig' = wie gebaut (immer frei). Einmal gekauft gilt eine Farbe in allen Bereichen.
+// Licht: Farbton der weißen Hallenlampen (bunte Lampen wie Grow-Licht bleiben).
+export const STYLE_KINDS = {
+  paint:  { orig: [null, null, null, 0, 1], graphite: ['#3b3f44', null, null, 1800, 1], grey: ['#8d9297', null, null, 1800, 1], white: ['#d6d3cb', null, null, 2200, 2],
+            petrol: ['#1f5661', null, null, 2600, 2], olive: ['#59623a', null, null, 2600, 2], navy: ['#24385a', null, null, 2600, 3], mustard: ['#b8892a', null, null, 3000, 3],
+            bordeaux: ['#5c1f26', null, null, 3000, 4], black: ['#1d1e20', null, null, 3400, 5] },
+  brick:  { orig: [null, null, null, 0, 1], dark: ['#4a2a22', null, null, 1200, 1], white: ['#cfc8bb', .75, null, 1600, 2], grey: ['#6f6c68', null, null, 1600, 2], black: ['#2a2726', null, null, 2200, 4] },
+  metal:  { orig: [null, null, null, 0, 1], black: ['#1e2024', null, null, 900, 1], yellow: ['#d9a521', null, null, 1200, 2], red: ['#9c2b25', null, null, 1200, 2],
+            white: ['#d6d4ce', null, null, 1200, 2], green: ['#2f5a3c', null, null, 1500, 3], orange: ['#c8641e', null, null, 1500, 3] },
+  floor:  { orig: [null, null, null, 0, 1], epoxy_grey: ['#7d8288', .34, null, 3500, 2], epoxy_green: ['#4f6b55', .34, null, 3800, 2], epoxy_blue: ['#3f5c78', .34, null, 3800, 3],
+            polished: ['#a29f97', .22, null, 4500, 3], dark: ['#3a3c3e', .45, null, 4200, 4], red: ['#7a3a30', .38, null, 4500, 4], sand: ['#c2ae86', .6, null, 3200, 2] },
+  accent: { orig: [null, null, null, 0, 1], orange: ['#e0701c', null, null, 800, 1], red: ['#c4302a', null, null, 800, 2], green: ['#3fa34d', null, null, 900, 2],
+            blue: ['#2f7fd0', null, null, 900, 3], pink: ['#e04f9a', null, null, 1200, 4], white: ['#e8e6df', null, null, 700, 1] },
+  wood:   { orig: [null, null, null, 0, 1], dark: ['#6b4a2e', null, null, 900, 1], white: ['#d8d2c4', .7, null, 1100, 2], black: ['#26221f', null, null, 1400, 3], green: ['#3f5a45', null, null, 1400, 3] },
+  light:  { orig: [null, null, null, 0, 1], neutral: ['#fff2de', null, null, 700, 1], cool: ['#dde9ff', null, null, 900, 2], amber: ['#ffb45e', null, null, 900, 2],
+            rose: ['#ffb3cf', null, null, 1500, 4], mint: ['#c6ffe0', null, null, 1500, 4] },
+};
+export const STYLE0 = () => ({ own: {}, sel: { hall: {}, hall2: {}, lab: {} }, name: '', logo: null, decor: [], nid: 1 });

@@ -281,7 +281,8 @@ export class Sync {
       hire: role => { const r = eco.hire(String(role)); if (r.ok) { a.refresh(); a.events('hire', { role }); } return r; },
       fire: role => { const r = eco.fire(String(role)); if (r.ok) { a.refresh(); a.events('fire', { role }); } return r; },
       setRule: (n, v) => eco.setRule(String(n), v),
-      evAct: (n, x) => (a.evAct ? a.evAct(String(n), x) : { ok: false }),   // Hallen-Ereignisse: Knöpfe der Pinnwand (ev_board.js)
+      evAct: (n, x) => (a.evAct ? a.evAct(String(n), x) : { ok: false }),
+      styleAct: (n, ar, sl, id) => (a.styleAct ? a.styleAct(String(n), String(ar), String(sl ?? ''), String(id ?? '')) : { ok: false }),   // Gestaltung (custom.js)   // Hallen-Ereignisse: Knöpfe der Pinnwand (ev_board.js)
       setShopPrice: (k, f) => { const r = eco.setShopPrice(String(k), +f); if (r?.ok) a.events('shopPrice', { key: k, f: r.f }); return r; },
     };
     let r = { ok: false, err: 'x' };
