@@ -21,7 +21,7 @@ import { kindOf, WEAPONS, MODS, MAGS, AMMO, AMMO_BOX, gunOf, VESTS, PLAYER_HP, B
 import { itemName } from './interact.js';
 
 const BELT = 4, FILL_RATE = 7, REACH = 3.2, RAY = ((0xffff) << 16) | (G.STATIC | G.ITEM | G.CASE | G.TRUCK);
-const UP = new THREE.Vector3(0, 1, 0), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion();
+const UP = new THREE.Vector3(0, 1, 0), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const OPTIC = { rmr: [.7, .8], reddot: [.65, .78], holo: [.62, .75], scope4: [.4, .45], scope8: [.28, .3], scope12: [.2, .22] };   // [Streuung ×, Sichtfeld ×]
 export const isGun = it => !!it && it.key.startsWith('w:');
@@ -118,7 +118,7 @@ export class Defense {
   // Anschlag: eigene Waffe gezogen (hands.js legt sie dann nach vorn statt quer) – Gast: aus dem Spiegel
   aims() {
     const app = this.app, ia = app.interact; if (!ia) return false;
-    if (app.coop?.guest) return !!this.mir?.p?.[app.coop.myId]?.g && ia.hand.length === 1 && isGun(ia.hand[0]);
+    if (app.coop?.guest) return !!this.mir?.P?.[app.coop.myId]?.g && ia.hand.length === 1 && isGun(ia.hand[0]);
     const s = this.st.get(0); return !!s?.armed && ia.hand.length === 1 && isGun(ia.hand[0]);
   }
   _relayout(ia) { if (ia === this.app.interact && !this.app.remoteActor) {   // Koop: im Namen eines Gasts nie die eigene Ansicht umbauen
@@ -439,6 +439,11 @@ export class Defense {
     const app = this.app, t = app.t, s = this.S();
     if (app.burglars?.prompt(ia, P)) return true;
     if (app.blood?.prompt(ia, P)) return true;
+    // Koop-Gast: gezogene Waffe steht im Spiegel des Hosts (kein eigener Zustand) → Tafel aus dem Spiegel (Leon 04.12.2026 „hält sie falsch“)
+    if (app.coop?.guest) { const me = this._me(), gw = me.gun, m = me.mir || {};
+      if (gw) { const g = gunOf(gw.key.slice(2)), want = g.tube ? 'a:' + g.ammo : 'g:' + g.mag, mags = (m.b || []).filter(k => k && k.split(':').slice(0, 2).join(':') === want).length;
+        P.title = itemName(t, gw); P.sub = t('df.ammo', { n: m.n ?? 0, cap: m.c ?? this.capOf(gw) }) + ' · ' + t(g.tube ? 'df.beltBoxes' : 'df.beltMags', { n: mags });
+        P.keys.push(['LMB', t('key.shoot')], ['RMB', t(me.s.ads ? 'df.k.hip' : 'df.k.aim')], ['R', t('df.k.reload')], ['H', t('df.k.holster')]); P.low = true; return true; } }
     const w = this.gun(ia, s), top = ia.hand[ia.hand.length - 1], it = ia.tItem();
     if (w) {
       const g = gunOf(w.key.slice(2)), mags = this.beltItems(s).filter(x => x && (g.tube ? x.key === 'a:' + g.ammo : x.key === 'g:' + g.mag));
@@ -488,6 +493,7 @@ export class Defense {
   frame(dt) {
     const app = this.app, ia = app.interact, cam = app.camera, p = app.player; if (!ia || !p) return;
     if (!app.remoteActor) (this.hostPos ||= new THREE.Vector3()).copy(p.pos);
+    this._avatarGuns();
     const me = this._me(), s = me.s, playing = app.ui?.mode === 'play' && !app.paused;
     const w = me.gun;
     // Zielen: Sichtfeld je Visier
@@ -523,10 +529,28 @@ export class Defense {
     this.tracers = this.tracers.filter(T => { if (T.t > .12) { app.scene.remove(T.m); T.m.geometry.dispose(); return false; } return true; });
     this._hudFrame(me, playing, dt);
   }
+  // Koop-Figuren mit gezogener Waffe: Waffe in der rechten Hand statt im Ware-Stapel, Arme im Anschlag (nach coop.frame → überschreibt die Lauf-Pose)
+  // Host: eigener Zustand je Spieler; Gast: Spiegel (mir.P[id].g). Waffe = einzige Ware in der Hand (w.carry, mit Aufsätzen)
+  _avatarGuns() {
+    const C = this.app.coop; if (!C?.players?.size) return;
+    for (const P of C.players.values()) {
+      const w = P.w; if (!w?.parts) continue;
+      const on = C.guest ? !!this.mir?.P?.[P.id]?.g : !!this.st.get(P.id)?.armed, it = on && w.carry?.length === 1 && isGun(w.carry[0]) ? w.carry[0] : null;
+      const key = it ? it.key + '|' + (it.mods || []).join('+') : '';
+      if (key !== (w.dfGunKey || '')) {
+        w.dfGunKey = key; if (w.dfGun) { w.dfGun.parent?.remove(w.dfGun); w.dfGun = null; }
+        if (it) { const m = A.kindMesh(it.K || A.kind(it.key, it.mods || [])); m.rotation.set(0, -Math.PI / 2, 0); m.position.set(0, -.04, .05); (w.marks?.m_hand_r || w.parts.forearm_r || w.obj).add(m); w.dfGun = m; }
+      }
+      if (w.carryGrp) w.carryGrp.visible = !it;
+      if (!it) continue;
+      const pr = (n, x, y, z) => { const b = w.parts[n]; if (b?.userData.rest) b.quaternion.copy(b.userData.rest).multiply(_q.setFromEuler(_e.set(x, y, z))); };
+      pr('arm_r', -1.45, 0, -.1); pr('forearm_r', -.05, 0, 0); pr('arm_l', -1.3, 0, .5); pr('forearm_l', -.35, 0, 0);   // beidhändig, linke Hand stützt
+    }
+  }
   // eigener Zustand (Host: st[0]; Gast: Spiegel)
   _me() {
     const app = this.app;
-    if (app.coop?.guest) { const m = this.mir?.p?.[app.coop.myId] || {}; return { s: { hp: m.hp ?? 100, vest: m.v ? { id: m.v, ap: m.ap } : null, ads: !!m.ads, reload: m.rl ? { kind: 'mag', t: .5, dur: 1 } : null, lowT: -9, ko: m.ko ? { t: m.ko } : null, belt: [] }, gun: m.g ? app.interact.hand.find(isGun) || null : null, mir: m }; }
+    if (app.coop?.guest) { const m = this.mir?.P?.[app.coop.myId] || {}; return { s: { hp: m.hp ?? 100, vest: m.v ? { id: m.v, ap: m.ap } : null, ads: !!m.ads, reload: m.rl ? { kind: 'mag', t: .5, dur: 1 } : null, lowT: -9, ko: m.ko ? { t: m.ko } : null, belt: [] }, gun: m.g ? app.interact.hand.find(isGun) || null : null, mir: m }; }
     const s = this.S(0); return { s, gun: this.gun(app.interact, s) };
   }
   _attachFx(w, s) {
@@ -544,8 +568,8 @@ export class Defense {
     const app = this.app, p = app.player, show = playing && !p.ride && !app.cine?.run;
     this.body.visible = show; if (!show) return;
     this.body.position.set(p.pos.x, p.pos.y, p.pos.z); this.body.rotation.set(0, p.yaw, 0);
-    const belt = app.coop?.guest ? (this.mir?.p?.[app.coop.myId]?.b || []) : this.beltItems(s).map(it => it ? it.key + ':' + Math.min(9, Math.round(this.rounds(it) / Math.max(1, kindOf(it.key).cap || AMMO_BOX[it.key.slice(2)] || 1) * 9)) : '');
-    const hol = app.coop?.guest ? (this.mir?.p?.[app.coop.myId]?.h || '') : (this.item(s.holster)?.key || '');
+    const belt = app.coop?.guest ? (this.mir?.P?.[app.coop.myId]?.b || []) : this.beltItems(s).map(it => it ? it.key + ':' + Math.min(9, Math.round(this.rounds(it) / Math.max(1, kindOf(it.key).cap || AMMO_BOX[it.key.slice(2)] || 1) * 9)) : '');
+    const hol = app.coop?.guest ? (this.mir?.P?.[app.coop.myId]?.h || '') : (this.item(s.holster)?.key || '');
     const key = (s.vest?.id || '') + '|' + belt.join(',') + '|' + hol;
     if (key === this.bodyKey) return; this.bodyKey = key;
     this.vestG.clear(); this.beltG.clear();

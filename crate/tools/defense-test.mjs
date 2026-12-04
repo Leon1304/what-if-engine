@@ -359,9 +359,10 @@ const gs = await Bp.evaluate(async () => { const a = __cc, V = a.camera.position
   await new Promise(r => setTimeout(r, 600));
   const tc = pup.parts.torso.getWorldPosition(new V()).add(new V(0, .12, 0)); P.yaw = Math.atan2(-(tc.x - P.pos.x), -(tc.z - P.pos.z)); P.update(0); const e = a.camera.getWorldPosition(new V());
   P.pitch = Math.atan2(tc.y - e.y, Math.hypot(tc.x - e.x, tc.z - e.z)); P.update(0); a.camera.updateMatrixWorld(true); a.interact.aim(); await new Promise(r => setTimeout(r, 400));
-  a.interact.aim(); a.interact.primary(); await new Promise(r => setTimeout(r, 700)); return { pup: true, mir: a.defense.mir?.P?.[a.coop.myId] || null }; });
+  a.interact.aim(); a.interact.primary(); await new Promise(r => setTimeout(r, 700)); return { pup: true, mir: a.defense.mir?.P?.[a.coop.myId] || null, aims: a.defense.aims(), hud: a.defense._me().gun?.key || null, keys: (() => { const P = { keys: [] }; a.defense._prompt(a.interact, P); return P.keys.map(k => k[0]).join(''); })() }; });
 const hs = await E(id => { const b = __cc.burglars.R?.list[0]; const P = __cc.coop.players.get(id), w = P.hand.find(i => i.key === 'w:vexp9'); return { hp: b?.hp, n: w ? __cc.defense.loaded(w) : -1 }; }, gid);
 ok(gs.pup && hs.n === 14 && hs.hp < 100, 'Koop-Gast schießt: Treffer beim Host (LP ' + hs.hp + '), Patrone verbraucht');
+ok(gs.aims && gs.hud === 'w:vexp9' && gs.keys === 'LMBRMBRH', 'Gast hält die gezogene Waffe im Anschlag (nicht quer wie Ware) und sieht Waffenanzeige + Schieß-Tasten ' + JSON.stringify([gs.aims, gs.hud, gs.keys]));
 ok(gs.mir && gs.mir.g === 1 && gs.mir.n === 14 && gs.mir.hp > 0, 'Gast sieht eigenen Zustand gespiegelt ' + JSON.stringify(gs.mir && { g: gs.mir.g, n: gs.mir.n, hp: gs.mir.hp }));
 await E(id => { const a = __cc, b = a.burglars.R.list[0]; a.burglars.damage(b, 500, { part: 'torso', local: new T.V(0, .2, .1), normal: new T.V(0, 0, 1), point: T.partW(b, 'torso') }, new T.V(1, 0, 0), id); }, gid);
 await W(1500);
