@@ -92,6 +92,9 @@ Für diese Funktionen aus anderen Zweigen stehen Eintrag und Texte schon bereit 
 | `woodcrate` / `wcStore` | erste Ware in eine Holzkiste (`wcPut`) / erste Holzkiste eingelagert (`wcStored`) |
 | `buyer` | erste Holzkiste für den Großabnehmer markiert (`wcMark`, Taste M) |
 | `handTruck` / `palletJack` / `forklift` | Sackkarre / Hubwagen geschoben (`vehicleGrab`, `cartLoad`, `palletLift`) / in den Stapler gestiegen (`forkliftIn`) |
+| `logiLights` / `logiGuide` | erstes Fach leuchtet für einen Auftrag (`logistics._scan`) / Wegweiser zum Etikett-Fach für die Ware in der Hand |
+| `logiBoard` / `logiSheet` | Blick auf die Bau-Tafel über der Werkbank / offene Kiste mit Lieferschein im Deckel in der Nähe |
+| `directpack` | Ausbau „Direkt in die Kiste“ gekauft (`UP_HINT`) |
 | `range` | mit Waffe in der Hand am Schießstand (Abfrage `canShoot`) |
 | `safe` | Tresor zum ersten Mal angesehen (Abfrage Ziel `safe`) |
 | `moneyButton` | geheimer Geldknopf gefunden und gedrückt (`secret`) |

@@ -54,6 +54,12 @@ export const HINTS = {
   handTruck: { ic: 'dolly', done: ['cartLoad'] },
   palletJack: { ic: 'dolly', done: ['palletLift'] },
   forklift: { ic: 'dolly', done: ['palletLift', 'forkliftOut'] },
+  // Logistik-Hilfen (logistics.js)
+  logiLights: { ic: 'rack' },   // erstes Fach leuchtet grün/gelb für einen Auftrag
+  logiGuide: { ic: 'rack', done: ['put'] },   // Wegweiser zum Etikett-Fach für die Ware in der Hand
+  logiBoard: { ic: 'wrench' },   // Blick auf die Bau-Tafel über der Werkbank
+  logiSheet: { ic: 'doc', done: ['sealed'] },   // Lieferschein im offenen Kistendeckel
+  directpack: { ic: 'crate' },   // Ausbau „Direkt in die Kiste“ gekauft
   // Automaten
   belt: { ic: 'robot' },
   drone: { ic: 'robot' },
@@ -93,7 +99,7 @@ export const HINTS = {
 export const HINT_IDS = Object.keys(HINTS);
 const MIN = 3, GAP = .7, QMAX = 5;
 // Ausbau → Hinweis (beim Kauf; erscheint nach dem Schließen des Laptops)
-const UP_HINT = { assembler: 'assembler', sorter: 'drone', modbot: 'robot', packbot: 'robot', belt: 'belt', sw_dispatch: 'software', sw_reorder: 'software', sw_accept: 'software' };
+const UP_HINT = { assembler: 'assembler', sorter: 'drone', modbot: 'robot', packbot: 'robot', belt: 'belt', sw_dispatch: 'software', sw_reorder: 'software', sw_accept: 'software', directpack: 'directpack' };
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const IC = {

@@ -52,7 +52,7 @@ export class Logistics {
     document.addEventListener('input', e => { if (e.target?.id === 'stQ') { this.q = e.target.value; const L = document.querySelector('#laptop .st-list'); if (L) { L.innerHTML = this.listHtml(); padDom(L); } } });
     // Werkbank-Tafel: E = Fehlendes in den Warenkorb
     app.hooks.push({ owner: 'logi', use: ia => this._boardUse(ia), prompt: (ia, P) => this._boardPrompt(ia, P) });
-    app.on((name, d) => { if (name === 'newGame' || name === 'loaded') { this.find = null; this.clearSheets(); } if (name === 'upgrade' && d?.id === 'directpack') app.ui?.toast(app.t('logi.directOn'), 'good'); });
+    app.on((name, d) => { if (name === 'newGame' || name === 'loaded') { this.find = null; this.clearSheets(); this.t = this.boardT = this.sheetT = 0; } if (name === 'upgrade' && d?.id === 'directpack' && app.settings.hints === false) app.ui?.toast(app.t('logi.directOn'), 'good'); });   // Toast nur ohne Erstmals-Hinweise
   }
   t_(k, v) { return this.app.t(k, v); }
   // ---------- Fächer: Namen ----------
@@ -130,6 +130,7 @@ export class Logistics {
       if (x) st.set(s.id, x);
     }
     this.info = info; this.state = st; this.slotList = Z.slots();
+    if ([...st.values()].some(x => x === 'pick' || x === 'raw')) a.firstTime?.('logiLights');
   }
   emptyLabeled() { return [...(this.info?.values() || [])].filter(x => x.s.label && !x.n && x.s.kind !== 'xshelf').map(x => x.s); }
   // Leuchtleiste je Fach (Vorderkante unten) + Fachlicht einfärben
@@ -187,6 +188,7 @@ export class Logistics {
     const html = `<i style="transform:rotate(${deg}deg)">➤</i><span><b>${esc(a.t(T.why === 'find' ? 'logi.dir.find' : 'logi.dir.sort'))}</b>${esc(this.slotName(T.s))} · ${d.toFixed(0)} m</span>`;
     if (this.dir._h !== html) { this.dir._h = html; this.dir.innerHTML = html; this.dir.querySelector('i').style.transform = `rotate(${deg - 90}deg)`; }
     this.dir.className = 'h-dir ' + T.why; this.dir.hidden = false;
+    if (T.why === 'sort') a.firstTime?.('logiGuide');
   }
   _markerAt(s) {
     const y = Math.sin(performance.now() / 300) * .05;
@@ -229,7 +231,7 @@ export class Logistics {
     return null;
   }
   _boardUse(ia) { if (ia.carry || !this._boardAt(ia)) return false; this.toCart(); return true; }
-  _boardPrompt(ia, P) { if (ia.carry || !this._boardAt(ia)) return false; P.title = this.app.t('logi.boardT'); P.sub = this.app.t('logi.boardS'); P.keys.push(['E', this.app.t('logi.key.cart')]); return true; }
+  _boardPrompt(ia, P) { if (ia.carry || !this._boardAt(ia)) return false; this.app.firstTime?.('logiBoard'); P.title = this.app.t('logi.boardT'); P.sub = this.app.t('logi.boardS'); P.keys.push(['E', this.app.t('logi.key.cart')]); return true; }
   // ---------- 7 Direkt in die Kiste ----------
   // stations.finishKit fragt hier: passende offene Kiste? → Waffe hineinlegen, true
   directPack(it) {
@@ -254,6 +256,7 @@ export class Logistics {
         this._onLid(C, mesh);
         S = { obj: C.obj, mesh, cv, tex, sig: '' }; this.sheets.set(C.id, S);
       }
+      if (C.state === 'world' && C.open > .8 && C.obj.position.distanceTo(a.player.pos) < 2.6) a.firstTime?.('logiSheet');
       const v = this.sheetView(C), sig = JSON.stringify(v);
       if (sig !== S.sig) { S.sig = sig; drawSheet(S.cv, v); S.tex.needsUpdate = true; }
     }

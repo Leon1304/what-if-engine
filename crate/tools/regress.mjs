@@ -43,6 +43,7 @@ await E(() => __cc.load('3')); await W(400);
 const L1 = await E(() => __probe());
 for (let i = 0; i < 3; i++) { await E(() => __cc.load('3')); await W(400); }
 const L3 = await E(() => __probe());
+if (process.env.RDBG) console.log('L1', JSON.stringify(L1));
 ok(same(L1, L3, KS), 'Laden ×3: Szene, Lichter, Materialien, Ereignis-Empfänger, Kollision gleich ' + JSON.stringify(L3));
 ok(L3.lights0 === 0, `keine sichtbare Lampe mit Stärke 0 (außer Mündungsblitz): ${L3.lights0}`);
 for (const q of ['low', 'mid', 'high', 'low', 'high']) { await E(q => { __cc.settings.quality = q; __cc.applySettings(); }, q); await W(250); }

@@ -701,6 +701,7 @@ export class UI {
       return H('man.st.goods') + UL(['man.st.g1', 'man.st.g2', 'man.st.g3', ['man.st.g4', { a: money(EMPTIES.tray.deposit), b: money(EMPTIES.tray_long.deposit) }],
           ['man.st.g5', { p: pct(SCRAP_RATE) }], ['man.st.g6', { a: HAND_CAP[0], b: HAND_CAP[HAND_CAP.length - 1] }]])
         + upTable(['carry1', 'carry2', 'carry3', 'cart', 'jack', 'forklift', 'cratestore'])
+        + H('man.st.logi') + UL(['man.st.l1', 'man.st.l2', 'man.st.l3', 'man.st.l4', 'man.st.l5', ['man.st.l6', { up: up('directpack'), sw: up('sw_reorder') }]])   // Logistik-Hilfen (logistics.js)
         + H('man.st.ship') + UL([['man.st.s1', { big: up('bigtruck'), heavy: up('heavytruck') }], 'man.st.s2',
           ['man.st.s3', { c: pct(ev('customs').p), cd: ev('customs').delay, b: pct(ev('breakdown').p), bd: ev('breakdown').delay, r: pct(ev('robbery').p) }],
           ['man.st.s4', { p: pct(INSURE_PREMIUM), r: pct(INSURE_REFUND), ins: up('insurance'), arm: up('armor') }]])

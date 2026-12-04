@@ -36,7 +36,7 @@ let s = await E(() => {
   return { ok: r.ok, okP, line: l, n: sl.length };
 });
 ok(s.ok && s.okP, 'Auftrag angenommen, Auftragsware im Regal ' + JSON.stringify(s.line));
-await W(800);
+await page.waitForFunction(() => __cc.logi.state.get(__T.slot0) === 'pick', null, { timeout: 8000 }).catch(() => {}); await W(300);   // Abtastung alle 0,5 s Spielzeit (unter Last langsamer)
 s = await E(() => { const L = __cc.logi, T = __T; return { a: L.state.get(T.slot0), b: L.state.get(T.slot3), bar: L.bars.get(T.slot0)?.visible, col: L.bars.get(T.slot0)?.material.color.getHexString() }; });
 ok(s.a === 'pick' && s.bar, 'Pick-to-Light: Fach mit Auftragsware leuchtet grün ' + JSON.stringify(s));
 ok(s.b === 'empty', 'Etikett ohne Ware: Fach rot');
@@ -95,6 +95,12 @@ await E(() => { const b = __cc.stations.benches[0].st.obj, p = b.localToWorld(__
 const lb = await E(() => window.__look); await look(...lb); await W(900);
 s = await E(() => { const ia = __cc.interact, L = __cc.logi; ia.aim?.(); const bp = L.boards[0]?.mesh.getWorldPosition(__cc.player.pos.clone()); return { hit: !!L._boardAt(ia), p: ia.prompt?.()?.title, pt: ia.target?.point && [ia.target.point.x, ia.target.point.y, ia.target.point.z].map(v => +v.toFixed(2)), bp: bp && [bp.x, bp.y, bp.z].map(v => +v.toFixed(2)), cam: [__cc.player.pos.x, __cc.player.pos.y, __cc.player.pos.z].map(v => +v.toFixed(2)) }; });
 ok(s.hit, 'Blick auf die Tafel: E-Hinweis ' + JSON.stringify(s));
+// Erstmals-Hinweise (im Test sonst aus) und Koop-Gast: E an der Tafel füllt den eigenen Warenkorb (coop._guestUse)
+s = await E(() => { const A = __cc, H = A.hints, ia = A.interact; A.settings.hints = true; H.reset(); ia.prompt?.(); A.logi._scan();
+  const q = [...H.queue.map(x => x.id), H.cur?.id].filter(Boolean); A.settings.hints = false; H.drop();
+  A.ui.cart = {}; const g = A.coop._guestUse(ia); return { q, g, cart: Object.keys(A.ui.cart).length, need: Object.keys(A.logi.shortfall(true)).length }; });
+ok(s.q.includes('logiBoard') && s.q.includes('logiLights'), 'Erstmals-Hinweise Bau-Tafel + Fachleuchten: ' + s.q.join(', '));
+ok(s.g === true && s.cart === s.need, 'Koop-Gast: E an der Tafel → eigener Warenkorb ' + JSON.stringify(s));
 await snap('05-bau-tafel');
 
 // ---------- Direkt in die Kiste ----------
@@ -117,6 +123,9 @@ await look(...await E(() => __look)); await W(700);
 if (process.env.LOGI_DEBUG) console.log(JSON.stringify(await E(() => { const A = __cc, T = A.stations.trucks[0], G = A.logi.ghosts[0]; return { scale: T.obj.scale.toArray(), marks: Object.entries(T.marks).filter(([n]) => n.startsWith('bed_')).map(([n, m]) => n + ':' + m.p.toArray().map(v => v.toFixed(2))), g: G.map(g => ({ v: g.visible, y: g.userData.y, w: g.getWorldPosition(A.player.pos.clone()).toArray().map(v => +v.toFixed(2)), op: g.material.opacity.toFixed(2) })), cam: A.camera.getWorldPosition(A.player.pos.clone()).toArray().map(v => +v.toFixed(2)) }; })));
 await snap('06-lkw-ladeplan');
 
+// ---------- Handbuch › Lager ----------
+s = await E(() => { const A = __cc, h = A.ui.manSection('storage'); return { has: h.includes(A.t('man.st.logi')) && h.includes(A.t('up.directpack')) && h.includes(A.t('up.sw_reorder')), bad: /undefined|\[object|NaN/.test(h), n: (h.match(/<li>/g) || []).length }; });
+ok(s.has && !s.bad, 'Handbuch › Lager: Abschnitt Logistik-Hilfen ' + JSON.stringify(s));
 // ---------- Sprache ----------
 s = await E(() => { const A = __cc; A.settings.lang = 'en'; A.applySettings?.(); return { n: A.logi.slotName(A.zones.slot(__T.slot0)), b: A.t('logi.board', { n: 1 }) }; });
 ok(/Rack/.test(s.n) && s.b === 'Workbench 1', 'Englisch: ' + s.n);

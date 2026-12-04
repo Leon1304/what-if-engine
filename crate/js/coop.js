@@ -150,6 +150,7 @@ export class Coop {
   _guestUse(ia) {
     ia.aim(); const st = ia.tStation();
     if (st?.type === 'desk' || (st && this.app.automation?._mine?.(ia)?.type === 'server')) { this.app.ui?.openLaptop(); return true; }
+    if (!ia.carry && this.app.logi?._boardAt(ia)) { this.app.logi.toCart(); return true; }   // Bau-Tafel: eigener Warenkorb (beim Host landete es in dessen Korb)
     return false;
   }
   saveFix(d) { if (this.host) this.sync.saveFix(d); }
