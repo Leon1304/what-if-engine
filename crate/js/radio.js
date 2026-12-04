@@ -143,8 +143,9 @@ export class Radio {
       const d = st.obj.position.distanceTo(cam); if (d < bd) { bd = d; best = { k, st, s }; }
     }
     this._drawBoard();
-    if (!best || bd > 22 || app.paused || app.ui?.mode === 'menu') { this.nextBar = 0; return; }
+    if (!best || bd > 22 || app.paused || app.ui?.mode === 'menu') { this.nextBar = 0; this.heard = 0; return; }
     const loud = best.k === 'break' && R.loud ? 2.4 : 1, vol = Math.max(0, 1 - bd / 22) ** 1.5 * loud;
+    this.heard = Math.min(1, vol * 2.5);   // audiodir.js: Hintergrundmusik weicht dem Radio
     // Musik: Takt für Takt (Dauer aus der Funktion), leise je Entfernung
     const at = performance.now() / 1000;
     if (at >= this.nextBar - .05) { const d = app.audio?.play?.('radiobar', { st: best.s, bar: this.bars++, vol }) || [1.8, 2, 2][best.s]; this.nextBar = at + (typeof d === 'number' ? d - .1 : 1.8); }

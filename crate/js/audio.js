@@ -1,12 +1,18 @@
-// Klänge rein synthetisch (WebAudio, keine Dateien): Effekte, Hallen-Ambiente, prozedurale Lo-Fi-Musik.
-// Schnittstelle: new Audio() · play(name, opt) · setVolume(sfx, music) · mood('menu'|'play') · unlock()
+// Klänge rein synthetisch (WebAudio, keine Dateien): Effekte, Hallen-Ambiente + Hof-Ambiente, Musik (music.js, vier Stimmungen).
+// Schnittstelle: new Audio() · play(name, opt) · setVolume(sfx, music) · mood('menu'|'play') · unlock() · setMusic(stimmung) · muffle(an) · radioNear(0..1)
+//   listen(x, y, z, yaw) · setRoom(draußen, größe) · night (0..1) · carry (trägt Schweres) – gesteuert von audiodir.js
+// Raumklang (Leon 04.12.2026): play(name, { pos }) → Richtung (Stereo), Lautstärke und Dumpfheit nach Entfernung (opt.range, Standard 18 m);
+//   mit opt.vol bleibt die Lautstärke, nur die Richtung kommt dazu. Draußen wenig Hall, dafür Echo von den Wänden; Schritte je Untergrund;
+//   pick/put klingen je Ware (opt.key: Waffe, Munition, Aufsatz, Tablett/Teile). Offline-Test: _build(ctx) auf einem OfflineAudioContext (tools/audio-test.mjs)
 // AudioContext entsteht erst nach dem ersten Klick/Tastendruck (Browser-Regel). Mehrfach-Abspielen je Klang begrenzt (LIMIT).
 const LIMIT = { vend: 2, lighter: 1, drink: 2, canopen: 1, eat: 2, cough: 1, dart: 4, moped: 1, spark: 2, steam: 2, buzz: 2, flap: 3, coo: 2, passby: 2, rattle: 6, step: 2, shot: 4, click: 6, clack: 4, pick: 5, put: 5, truck: 1, bell: 2, cash: 2, level: 1, upgrade: 1, beep: 1, hydraulic: 2, cart: 2, forklift_engine: 1, siren: 2, bubble: 2, hiss: 2, till: 2, shopbell: 1, water: 2, secret_door: 1 };
 const mtof = m => 440 * 2 ** ((m - 69) / 12);
+import { Music } from './music.js';
 
 export class Audio {
   constructor() {
     this.ctx = null; this.vol = .8; this.music = .4; this.active = {}; this.musicOn = false; this.state = 'menu';
+    this.room = 'hall'; this.night = 0; this.L = null; this._sp = null; this.carry = false; this.M = new Music(this);
     const go = () => this.unlock();
     addEventListener('pointerdown', go, true); addEventListener('keydown', go, true);
   }
@@ -14,27 +20,49 @@ export class Audio {
   unlock() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-    const c = this.ctx = new AC();
+    this._build(new AC());
+    this.timer = setInterval(() => this._schedule(), 60);
+  }
+  // Klangkette auf einem (auch Offline-)Kontext aufbauen
+  _build(c) {
+    this.ctx = c;
     this.out = c.createDynamicsCompressor(); this.out.threshold.value = -14; this.out.ratio.value = 4; this.out.connect(c.destination);
     this.sfx = c.createGain(); this.sfx.gain.value = this.vol; this.sfx.connect(this.out);
-    this.mus = c.createGain(); this.mus.gain.value = this.music * .55;
-    // Musik: leicht dumpf (Lo-Fi) über Tiefpass
-    this.musLP = c.createBiquadFilter(); this.musLP.type = 'lowpass'; this.musLP.frequency.value = 3800; this.musLP.Q.value = .5;
-    this.mus.connect(this.musLP); this.musLP.connect(this.out);
-    // Hall (Lagerhalle): erzeugte Impulsantwort
+    this.mus = c.createGain(); this.mus.gain.value = this.music * .55; this.mus.connect(this.out);
+    // Hall (Lagerhalle): erzeugte Impulsantwort; draußen fast trocken, dafür Echo (slap) von Hallenwand/Zaun
     this.verb = c.createConvolver(); this.verb.buffer = this._impulse(2.6, 2.4);
     this.wet = c.createGain(); this.wet.gain.value = .9; this.verb.connect(this.wet); this.wet.connect(this.sfx);
+    this.slap = c.createDelay(.6); this.slap.delayTime.value = .23; const sl = c.createBiquadFilter(); sl.type = 'lowpass'; sl.frequency.value = 1700; this.slapG = c.createGain(); this.slapG.gain.value = 0;
+    this.slap.connect(sl); sl.connect(this.slapG); this.slapG.connect(this.sfx);
     this.noiseBuf = this._noise(2); this.brownBuf = this._brown(4);
-    this._ambience();
-    this.musicT = c.currentTime + .3; this.bar = 0; this.prog = 0;
-    this.timer = setInterval(() => this._schedule(), 60);
+    this._ambience(); this._outdoor();
+    this.M.build(c, this.mus);
   }
   setVolume(sfx, music) {
     this.vol = sfx ?? this.vol; this.music = music ?? this.music;
     if (!this.ctx) return; const t = this.ctx.currentTime;
     this.sfx.gain.setTargetAtTime(this.vol, t, .05); this.mus.gain.setTargetAtTime(this.music * .55, t, .1);
   }
-  mood(m) { this.state = m; if (this.amb) this.amb.gain.setTargetAtTime(m === 'play' ? .9 : .45, this.ctx.currentTime, .8); }
+  mood(m) { if (this.state === m) return; this.state = m; this._ambLevels(); }
+  setMusic(m) { this.M.set(m); }
+  muffle(on) { if (this.ctx) this.M.muffle(on); }
+  radioNear(v) { if (this.ctx) this.M.near(v); }
+  listen(x, y, z, yaw) { const L = this.L || (this.L = {}); L.x = x; L.y = y; L.z = z; L.yaw = yaw; }
+  // Raum: draußen (Hof) oder drinnen, size = mittlere Entfernung zu den Wänden (m) → Hallanteil
+  setRoom(out, size = 14, now = false) {
+    const r = out ? 'out' : 'hall'; this.room = r; this.roomSize = size; if (!this.ctx) return;
+    const t = this.ctx.currentTime, set = (p, v) => now ? p.setValueAtTime(v, t) : p.setTargetAtTime(v, t, .4);
+    set(this.wet.gain, out ? .18 : Math.min(1, .45 + size / 25)); set(this.slapG.gain, out ? .32 : 0);
+    this._ambLevels();
+  }
+  setNight(n) { if (Math.abs(n - this.night) < .05) return; this.night = n; this._ambLevels(); }
+  _ambLevels() {
+    if (!this.ctx) return; const t = this.ctx.currentTime, play = this.state === 'play', out = this.room === 'out', n = this.night;
+    this.amb.gain.setTargetAtTime((play ? .65 : .45) * (out ? .25 : 1), t, .8);
+    this.outG.gain.setTargetAtTime((play ? 1 : .5) * (out ? 1 : .14), t, .8);
+    this.crk.gain.setTargetAtTime(n * (out ? 1 : .12), t, 1.5);
+    this.city.gain.setTargetAtTime(.06 * (1 - n * .5), t, 2);
+  }
   _noise(sec) { const c = this.ctx, b = c.createBuffer(1, c.sampleRate * sec, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; }
   _brown(sec) { const c = this.ctx, b = c.createBuffer(1, c.sampleRate * sec, c.sampleRate), d = b.getChannelData(0); let l = 0; for (let i = 0; i < d.length; i++) { l = (l + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = l * 3.5; } return b; }
   _impulse(sec, decay) {
@@ -47,11 +75,15 @@ export class Audio {
   // ---------- Bausteine ----------
   // Ausgang mit Hallanteil
   _bus(gain = 1, wet = .25, pan = 0) {
-    const c = this.ctx, g = c.createGain(); g.gain.value = gain;
+    const c = this.ctx, g = c.createGain(), S = this._sp; g.gain.value = gain;
     let node = g;
-    if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; g.connect(p); node = p; }
+    if (S) {   // Raumklang: Richtung, in der Ferne dumpfer und halliger
+      pan = pan || S.pan; wet *= 1 + S.far * .9; g.gain.value = gain * S.k;
+      if (S.far > .12) { const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900 + 16000 * (1 - S.far) ** 2.2; node.connect(lp); node = lp; }
+    }
+    if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); node.connect(p); node = p; }
     node.connect(this.sfx);
-    if (wet > 0) { const s = c.createGain(); s.gain.value = wet; node.connect(s); s.connect(this.verb); }
+    if (wet > 0) { const s = c.createGain(); s.gain.value = wet; node.connect(s); s.connect(this.verb); if (this.room === 'out') s.connect(this.slap); }
     return g;
   }
   _osc(out, type, f, t, dur, { gain = .3, f2 = null, a = .003, curve = 'exp', detune = 0 } = {}) {
@@ -78,27 +110,54 @@ export class Audio {
     if (!this.ctx || this.ctx.state !== 'running' || this.vol <= 0) return;
     const lim = LIMIT[name] ?? 4; if ((this.active[name] || 0) >= lim) return;
     const f = this['s_' + name]; if (!f) return;
-    const dur = f.call(this, this.ctx.currentTime + .005, opt) || .5;
+    const sp = this._spatial(opt); if (sp === false) return; if (sp) opt = sp.opt;
+    let dur; this._sp = sp ? sp.S : null;
+    try { dur = f.call(this, this.ctx.currentTime + .005, opt || {}) || .5; } finally { this._sp = null; }
     this.active[name] = (this.active[name] || 0) + 1;
     setTimeout(() => { this.active[name]--; }, dur * 1000);
+    return dur;
+  }
+  // opt.pos (x/y/z) relativ zum Hörer: Richtung + Entfernung; false = zu weit weg
+  _spatial(opt) {
+    const p = opt?.pos, L = this.L; if (!p || !L) return null;
+    const dx = p.x - L.x, dy = (p.y ?? L.y) - L.y, dz = p.z - L.z, d = Math.hypot(dx, dy, dz), r = opt.range || 18;
+    let k = 1; if (opt.vol == null) { k = Math.max(0, 1 - d / r) ** 1.4; if (k < .015) return false; }   // ohne vol: Entfernung regelt den Pegel (in _bus, gilt für jeden Klang)
+    const rx = Math.cos(L.yaw), rz = -Math.sin(L.yaw), pan = d > .3 ? (dx * rx + dz * rz) / Math.hypot(dx, dz) * .8 : 0;
+    return { opt, S: { pan, far: Math.min(1, d / r), k } };
   }
   // ---------- Effekte (geben die Dauer zurück) ----------
+  // Schritt: Ferse + Ballen; Hof = Asphalt mit Splitt (knirscht), Halle = Beton (leichtes Schaben); schwer beladen dumpfer, Landung mit Wumms
   s_step(t, o) {
-    const v = Math.min(1.5, o.vol ?? .8), b = this._bus(.35 * v, .08);
-    this._nz(b, t, .09, { type: 'lowpass', f: 380 + Math.random() * 160, gain: .9 });
-    this._nz(b, t + .01, .05, { type: 'bandpass', f: 2400 + Math.random() * 900, q: 1.4, gain: .12 });
+    const v = Math.min(1.5, o.vol ?? .8), out = (o.surf || (this.room === 'out' ? 'out' : 'hall')) === 'out', heavy = this.carry && !o.pos;
+    const b = this._bus(.35 * v * (heavy ? 1.15 : 1), out ? .05 : .09, (Math.random() - .5) * .08);
+    this._nz(b, t, .075, { type: 'lowpass', f: (heavy ? 260 : 340) + Math.random() * 140, gain: .85 });
+    this._nz(b, t + .026 + Math.random() * .012, .06, { type: 'lowpass', f: 520 + Math.random() * 180, gain: .42 });
+    if (out) for (let i = 0; i < 4; i++) this._nz(b, t + .01 + Math.random() * .07, .012 + Math.random() * .015, { type: 'bandpass', f: 3800 + Math.random() * 3500, q: 1.5, gain: .14 + Math.random() * .1 });
+    else this._nz(b, t + .02, .05, { type: 'bandpass', f: 2400 + Math.random() * 900, q: 1.4, gain: .1 });
+    if (v > 1.3) { this._osc(b, 'sine', 85, t, .22, { gain: .5, f2: 40 }); this._nz(b, t, .12, { type: 'lowpass', f: 600, f2: 150, gain: .4 }); }
     return .15;
   }
-  s_pick(t, o = {}) {   // o.n: Sammeln (LMB gehalten) – jedes weitere Stück etwas heller
-    const b = this._bus(.5, .12, (Math.random() - .5) * .3), f = (700 + Math.random() * 300) * (1 + Math.min(o.n || 0, 10) * .035);
-    this._nz(b, t, .05, { f: 3200, q: 2, gain: .4 }); this._osc(b, 'triangle', f, t, .08, { gain: .22, f2: f * 1.5 });
-    return .12;
+  // Ware → Material (Klangfarbe beim Greifen/Ablegen)
+  _mat(key) { const c = String(key || '')[0]; return c === 'w' ? 'gun' : c === 'a' ? 'ammo' : c === 'm' ? 'mod' : c === 'k' || c === 'p' ? 'case' : 'misc'; }
+  s_pick(t, o = {}) {   // o.n: Sammeln (LMB gehalten) – jedes weitere Stück etwas heller; o.key: Ware
+    const b = this._bus(.5, .12, (Math.random() - .5) * .3), up = 1 + Math.min(o.n || 0, 10) * .035, m = this._mat(o.key);
+    this._nz(b, t, .04, { f: 2600 * up, q: 1.2, gain: .2 });   // Hand greift
+    if (m === 'gun') { this._metal(b, t + .01, (1150 + Math.random() * 250) * up, .16, .09, [1, 2.31, 3.9, 6.2]); this._nz(b, t + .012, .03, { type: 'highpass', f: 3800, gain: .32 }); this._osc(b, 'sine', 210, t, .08, { gain: .2, f2: 150 }); }
+    else if (m === 'ammo') { this._nz(b, t + .005, .07, { f: 650, q: 1.4, gain: .42 }); for (let i = 0; i < 3; i++) this._metal(b, t + .02 + i * .022 + Math.random() * .012, (3400 + Math.random() * 1500) * up, .05, .035, [1, 2.7]); }   // Pappe, Patronen klimpern
+    else if (m === 'mod') { this._nz(b, t, .02, { type: 'highpass', f: 4200, gain: .38 }); this._osc(b, 'triangle', 1900 * up, t, .05, { gain: .08, f2: 2400 }); this._metal(b, t + .004, 2900 * up, .07, .03); }
+    else if (m === 'case') { this._osc(b, 'sine', 240 * up, t, .09, { gain: .3, f2: 180 }); this._nz(b, t, .06, { f: 1100, q: 3, gain: .3 }); this._nz(b, t + .05, .015, { type: 'highpass', f: 3500, gain: .28 }); }   // Kunststoffkoffer, Verschluss
+    else { const f = (700 + Math.random() * 300) * up; this._nz(b, t, .05, { f: 3200, q: 2, gain: .4 }); this._osc(b, 'triangle', f, t, .08, { gain: .22, f2: f * 1.5 }); }
+    return .14;
   }
-  s_put(t) {
-    const b = this._bus(.55, .18);
-    this._osc(b, 'sine', 140, t, .12, { gain: .5, f2: 70 }); this._nz(b, t, .07, { f: 1800 + Math.random() * 800, q: 1.5, gain: .35 });
-    this._metal(b, t + .005, 900 + Math.random() * 500, .12, .06);
-    return .2;
+  s_put(t, o = {}) {
+    const b = this._bus(.55, .18), m = this._mat(o.key);
+    this._osc(b, 'sine', m === 'mod' ? 220 : 140, t, .12, { gain: m === 'mod' ? .25 : .5, f2: 70 });   // Aufsetzen
+    if (m === 'gun') { this._metal(b, t + .005, 700 + Math.random() * 300, .2, .1, [1, 2.4, 3.7, 5.9]); this._nz(b, t, .05, { type: 'highpass', f: 3000, gain: .3 }); this._metal(b, t + .06, 1300 + Math.random() * 200, .08, .04); }   // klappert nach
+    else if (m === 'ammo') { this._nz(b, t, .09, { f: 500, q: 1.2, gain: .5 }); for (let i = 0; i < 4; i++) this._metal(b, t + .015 + Math.random() * .06, 3200 + Math.random() * 1800, .05, .03, [1, 2.7]); }
+    else if (m === 'mod') { this._nz(b, t, .025, { type: 'highpass', f: 3600, gain: .35 }); this._metal(b, t + .003, 2400 + Math.random() * 400, .08, .04); }
+    else if (m === 'case') { this._nz(b, t, .08, { f: 900, q: 2.5, gain: .4 }); this._osc(b, 'sine', 190, t, .14, { gain: .3, f2: 120 }); }
+    else { this._nz(b, t, .07, { f: 1800 + Math.random() * 800, q: 1.5, gain: .35 }); this._metal(b, t + .005, 900 + Math.random() * 500, .12, .06); }
+    return .22;
   }
   s_throw(t) { return this.s_whoosh(t); }
   s_whoosh(t) { const b = this._bus(.4, .1); this._nz(b, t, .28, { f: 600, f2: 2600, q: 1.8, gain: .5, a: .08 }); return .3; }
@@ -161,7 +220,8 @@ export class Audio {
       rifle: { body: 120, crack: 2200, len: .26, g: 1, tail: 1.1, low: .6 }, shotgun: { body: 85, crack: 1300, len: .38, g: 1.1, tail: 1.2, low: .9 },
       precision: { body: 95, crack: 2000, len: .42, g: 1.15, tail: 1.5, low: .9 }, heavy: { body: 60, crack: 900, len: .55, g: 1.2, tail: 1.6, low: 1.2 },
     }[o.cls] || { body: 130, crack: 2400, len: .22, g: .9, tail: 1, low: .5 };
-    const b = this._bus(.7 * P.g, .55 * P.tail);
+    const b = this._bus(.7 * P.g * Math.min(1.3, o.vol ?? 1), .55 * P.tail);
+    if ((o.vol ?? 1) * (this._sp?.k ?? 1) > .4) this.M.duck(.55 * Math.min(1, o.vol ?? 1), P.len + .25);   // Musik weicht dem Knall
     this._nz(b, t, .025, { type: 'highpass', f: 1800, gain: 1 });
     this._nz(b, t, P.len, { type: 'lowpass', f: P.crack * 2, f2: 300, gain: .9 });
     this._nz(b, t, P.len * .6, { f: P.crack, q: .8, gain: .5 });
@@ -436,13 +496,19 @@ export class Audio {
         const lfo2 = c.createOscillator(), lg2 = c.createGain(); lfo2.frequency.value = .23; lg2.gain.value = .12; lfo2.connect(lg2); lg2.connect(wg.gain); lfo2.start();
         noise('lowpass', 160, .9);
       }
+      else if (id === 'wind') {   // Wind/Sturm: Rauschen, Böen über langsame Schwankung von Lautstärke und Tonhöhe
+        const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 520; bp.Q.value = .7; bp.connect(g); h.lp = bp;
+        const w = c.createBufferSource(); w.buffer = this.brownBuf; w.loop = true; const wg = c.createGain(); wg.gain.value = 1.1; w.connect(wg); wg.connect(bp); w.start();
+        for (const [f, a] of [[.09, .5], [.23, .3]]) { const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = f; lg.gain.value = a; l.connect(lg); lg.connect(wg.gain); l.start(); }
+        const wh = c.createBufferSource(); wh.buffer = this.noiseBuf; wh.loop = true; const hp = c.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = 1900; hp.Q.value = 6; const hg = c.createGain(); hg.gain.value = .05; wh.connect(hp); hp.connect(hg); hg.connect(g); wh.start();   // Pfeifen an Kanten
+      }
       else { noise('bandpass', 380, 1.2, 1.2); noise('highpass', 2200, .12); }
       setInterval(() => { if (performance.now() - h.last > 200) h.g.gain.setTargetAtTime(0, this.ctx.currentTime, .08); }, 100);
     }
     h.last = performance.now();
     h.g.gain.setTargetAtTime(Math.max(0, level) * (id === 'forklift_engine' ? .3 : id === 'hydraulic' ? .18 : id === 'rain' ? .3 : .35), t, id === 'rain' ? .6 : .08);
     h.osc.forEach((o, i) => o.frequency.setTargetAtTime(h.f[i] * rate, t, .12));
-    if (h.lp) h.lp.frequency.setTargetAtTime(380 * rate, t, id === 'rain' ? .8 : .12);
+    if (h.lp) h.lp.frequency.setTargetAtTime(id === 'wind' ? 300 + 90 * rate : 380 * rate, t, id === 'rain' || id === 'wind' ? .8 : .12);
   }
   // ---------- Hallen-Ambiente ----------
   _ambience() {
@@ -453,11 +519,35 @@ export class Audio {
     s.connect(lp); lp.connect(ng); ng.connect(g); s.start();
     this.ambT = c.currentTime + 3;
   }
-  _ambEvent() {
-    const c = this.ctx, t = c.currentTime + .05, far = c.createBiquadFilter(); far.type = 'lowpass'; far.frequency.value = 1400;
+  // Hof: Wind, ferne Stadt, nachts Grillen (Pegel über _ambLevels nach Raum/Nacht)
+  _outdoor() {
+    const c = this.ctx, g = this.outG = c.createGain(); g.gain.value = 0; g.connect(this.sfx);
+    const s = c.createBufferSource(); s.buffer = this.brownBuf; s.loop = true; const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 420; bp.Q.value = .6;
+    const wg = c.createGain(); wg.gain.value = .1; s.connect(bp); bp.connect(wg); wg.connect(g); s.start();
+    const l1 = c.createOscillator(), l1g = c.createGain(); l1.frequency.value = .07; l1g.gain.value = .06; l1.connect(l1g); l1g.connect(wg.gain); l1.start();
+    const l2 = c.createOscillator(), l2g = c.createGain(); l2.frequency.value = .11; l2g.gain.value = 160; l2.connect(l2g); l2g.connect(bp.frequency); l2.start();
+    const cs = c.createBufferSource(); cs.buffer = this.brownBuf; cs.loop = true; const clp = c.createBiquadFilter(); clp.type = 'lowpass'; clp.frequency.value = 150;
+    this.city = c.createGain(); this.city.gain.value = .06; cs.connect(clp); clp.connect(this.city); this.city.connect(g); cs.start(1.3);
+    this.crk = c.createGain(); this.crk.gain.value = 0; this.crk.connect(g);
+    for (const [f, am, pulse, pan] of [[4350, 31, 1.7, -.5], [4720, 27, 2.3, .55]]) {   // Grillen: Ton, schnell zerhackt, in Pulsen
+      const o = c.createOscillator(); o.frequency.value = f; const a = c.createGain(); a.gain.value = 0; const p = c.createGain(); p.gain.value = 0; const v = c.createGain(); v.gain.value = .012;
+      const l = c.createOscillator(); l.frequency.value = am; const lg = c.createGain(); lg.gain.value = 1; l.connect(lg); lg.connect(a.gain);
+      const q = c.createOscillator(); q.type = 'square'; q.frequency.value = pulse; const qg = c.createGain(); qg.gain.value = .5; q.connect(qg); qg.connect(p.gain); const off = c.createConstantSource ? c.createConstantSource() : null; if (off) { off.offset.value = .5; off.connect(p.gain); off.start(); }
+      o.connect(a); a.connect(p); p.connect(v);
+      if (c.createStereoPanner) { const pn = c.createStereoPanner(); pn.pan.value = pan; v.connect(pn); pn.connect(this.crk); } else v.connect(this.crk);
+      o.start(); l.start(); q.start();
+    }
+  }
+  _ambEvent(at) {
+    const c = this.ctx, t = (at ?? c.currentTime) + .05, far = c.createBiquadFilter(); far.type = 'lowpass'; far.frequency.value = 1400;
     const out = c.createGain(); out.gain.value = this.state === 'play' ? .22 : .12; far.connect(out);
     const pan = c.createStereoPanner ? c.createStereoPanner() : null; if (pan) { pan.pan.value = Math.random() * 1.6 - .8; out.connect(pan); pan.connect(this.verb); pan.connect(this.amb); } else { out.connect(this.verb); out.connect(this.amb); }
     const r = Math.random();
+    if (this.room === 'out') {   // Hof: tags Vögel, nachts Hund/Auto in der Ferne
+      if (this.night < .5 && r < .7) { const n = 3 + Math.floor(Math.random() * 5), f0 = 2600 + Math.random() * 1400; for (let i = 0; i < n; i++) this._osc(far, 'sine', f0 * (1 + Math.random() * .15), t + i * (.09 + Math.random() * .06), .07, { gain: .18, f2: f0 * (1.25 + Math.random() * .3), a: .01 }); far.frequency.value = 9000; return; }
+      if (r < .5) { for (let i = 0; i < 2; i++) { this._osc(far, 'sawtooth', 420 - i * 30, t + i * .38, .16, { gain: .1, f2: 300, a: .01 }); this._nz(far, t + i * .38, .14, { f: 900, q: 2, gain: .2 }); } return; }   // Hund bellt
+      this._nz(far, t, 2.5, { type: 'lowpass', f: 500, f2: 200, gain: .3, a: 1, brown: true }); return;   // Auto fährt vorbei
+    }
     if (r < .3) this._metal(far, t, 180 + Math.random() * 200, 1.4, .5);                                  // fernes Klonk
     else if (r < .5) for (let i = 0; i < 3; i++) this._osc(far, 'square', 1030, t + i * .55, .3, { gain: .08, curve: 'lin' });   // Stapler rückwärts
     else if (r < .7) for (let i = 0; i < 3 + Math.floor(Math.random() * 3); i++) this._metal(far, t + i * .32, 700 + Math.random() * 80, .25, .25);   // Hämmern
@@ -468,43 +558,7 @@ export class Audio {
   _schedule() {
     const c = this.ctx; if (!c || c.state !== 'running') return;
     if (c.currentTime > this.ambT) { this._ambEvent(); this.ambT = c.currentTime + 6 + Math.random() * 10; }
-    if (this.music <= .001) { this.musicT = c.currentTime + .2; return; }
-    while (this.musicT < c.currentTime + .4) { this._musicBar(this.musicT); this.musicT += this.barLen(); }
-  }
-  barLen() { return 4 * 60 / 76; }
-  _musicBar(t0) {
-    const PROGS = [
-      [[57, 60, 64, 67, 71], [53, 57, 60, 64, 67], [48, 52, 55, 59, 62], [52, 55, 59, 62]],     // Am9 · Fmaj9 · Cmaj9 · Em7
-      [[50, 53, 57, 60, 64], [55, 59, 62, 65, 69], [48, 52, 55, 59, 64], [57, 60, 64, 67]],     // Dm9 · G13 · Cmaj9 · Am7
-      [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60], [55, 59, 62, 65]],                 // Fmaj7 · Em7 · Dm7 · G7
-    ];
-    if (this.bar % 8 === 0) this.prog = this.bar === 0 ? 0 : Math.floor(Math.random() * PROGS.length);
-    const ch = PROGS[this.prog][this.bar % 4], beat = 60 / 76, sw = beat * .5 * .58, m = this.mus, c = this.ctx;
-    const drums = !(this.bar % 16 >= 12 && this.bar % 16 < 14), sec = this.bar % 8;
-    // E-Piano-Akkord (weicher Anschlag)
-    const pad = c.createGain(); pad.gain.value = .5; pad.connect(m);
-    const hit = (d, len, vel) => ch.forEach((n, i) => { const tt = t0 + d + i * .012; this._osc(pad, 'sine', mtof(n), tt, len, { gain: .09 * vel, a: .015 }); this._osc(pad, 'triangle', mtof(n + 12), tt, len * .5, { gain: .012 * vel, a: .01 }); });
-    hit(0, beat * 3, 1); if (Math.random() < .6) hit(beat * 2 + sw, beat * 1.6, .7);
-    // Bass
-    const root = mtof(ch[0] - 24);
-    this._osc(m, 'triangle', root, t0, beat * 1.4, { gain: .32, a: .01 }); this._osc(m, 'sine', root, t0 + beat * 2 + sw, beat * .9, { gain: .3, a: .01 });
-    if (Math.random() < .5) this._osc(m, 'sine', root * 1.5, t0 + beat * 3 + sw, beat * .5, { gain: .2, a: .01 });
-    // Schlagzeug
-    if (drums) {
-      for (const d of [0, beat * 2 + sw]) this._osc(m, 'sine', 120, t0 + d, .25, { gain: .5, f2: 42 });
-      for (const d of [beat, beat * 3]) { this._nz(m, t0 + d, .14, { f: 1900, q: .9, gain: .18 }); this._osc(m, 'triangle', 190, t0 + d, .07, { gain: .08 }); }
-      for (let i = 0; i < 8; i++) { const d = i * beat / 2 + (i % 2 ? sw - beat / 2 : 0); this._nz(m, t0 + d, .04, { type: 'highpass', f: 7000, gain: .05 + Math.random() * .04 }); }
-    }
-    // Melodie (Glocke, pentatonisch) in der zweiten Hälfte jeder Phrase
-    if (sec >= 4) {
-      const pent = [69, 72, 74, 76, 79, 81];
-      for (let i = 0; i < 8; i++) if (Math.random() < .28) {
-        const d = i * beat / 2 + (i % 2 ? sw - beat / 2 : 0), n = pent[Math.floor(Math.random() * pent.length)];
-        this._osc(m, 'sine', mtof(n), t0 + d, .9, { gain: .05, a: .005 }); this._osc(m, 'sine', mtof(n) * 3.01, t0 + d, .25, { gain: .012, a: .002 });
-      }
-    }
-    // Plattenknistern
-    for (let i = 0; i < 6; i++) this._nz(m, t0 + Math.random() * beat * 4, .012, { type: 'highpass', f: 3000, gain: .025 + Math.random() * .03 });
-    this.bar++;
+    if (this.music <= .001) { this.M.nextT = 0; return; }
+    this.M.tick(c.currentTime);
   }
 }

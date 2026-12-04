@@ -692,7 +692,7 @@ export class Defense {
       const mz = new THREE.Vector3(f[1], f[2], f[3]); app.fx?.flash(mz);
       if (+f[f.length - 1] === app.coop.myId) { this.flashT = .05; continue; }
       for (let k = 4; k + 2 < f.length - 2; k += 3) this._tracer(mz, new THREE.Vector3(f[k], f[k + 1], f[k + 2]));
-      app.audio?.play(f[f.length - 2] ? 'df_shot_sup' : 'shot', { cls: 'pistol', vol: .7 });
+      app.audio?.play(f[f.length - 2] ? 'df_shot_sup' : 'shot', { cls: 'pistol', vol: .7, pos: mz });
     }
     for (const [aid, pm] of Object.entries(m.P || {})) {
       if (+aid === app.coop.myId) { if (pm.rep && !this.rep) this.report(pm.rep); continue; }

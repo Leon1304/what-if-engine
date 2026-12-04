@@ -17,6 +17,7 @@ import { t, setLang, getLang } from './i18n.js';
 import * as SAVE from './save.js';
 import { UI } from './ui.js';
 import { Audio } from './audio.js';
+import { AudioDirector } from './audiodir.js';
 import { SAVE_VERSION } from './data.js';
 import { Zones } from './zones.js';
 import { Vehicles } from './vehicles.js';
@@ -268,9 +269,10 @@ async function boot() {
   app.laptop3d = app.use(new Laptop3D()); app.clipboard = app.use(new Clipboard());   // Laptop auf dem Büro-Bildschirm (zuletzt: setzt die Kamera), Auftrags-Klemmbrett
   // Hallen-Ereignisse: Ablauf-Schicht zuerst (meldet sie beim Planer events.js an, ev_runner.js), dann die Ereignisse
   app.use(new HallRunner()); app.use(new Visitors()); app.use(new EvHall()); app.evTruck = app.use(new EvTruck()); app.use(new EvWeather()); app.use(new EvStaff());
-  app.use(new EvInspect()); app.use(new Radio()); app.use(new Achievements()); app.use(new EvBoard());
+  app.use(new EvInspect()); app.radio = app.use(new Radio()); app.use(new Achievements()); app.use(new EvBoard());
   app.use(new Pad());   // Controller (gamepad.js, setzt app.pad)
   app.use(new Logistics());
+  app.use(new AudioDirector());   // Klang-Regie: Musik-Stimmung, Raum (Halle/Hof), Hörer, Radio (audiodir.js)
   app.use(new CoopMark());   // Koop: Stelle markieren (X / LB + ↓), coopmark.js   // Lager-Reiter, Fachleuchten, Bau-Tafel, Lieferschein, Lkw-Ladeplan, Wegweiser (logistics.js, setzt app.logi)
   app.eco = new Economy(); app.refresh();   // auch Module (Bauzäune, Anbauwand …) schon im Menü-Hintergrund
   const sp = app.world.spawnPose(); app.player.spawn(sp.p, sp.yaw);

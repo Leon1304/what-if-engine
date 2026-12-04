@@ -256,7 +256,7 @@ export class Burglars {
     const tgt = new THREE.Vector3(P.p.x, P.p.y + 1.3, P.p.z); if (!hit) tgt.add(new THREE.Vector3((Math.random() - .5) * 1.6, (Math.random() - .3) * .9, (Math.random() - .5) * 1.6));
     app.fx?.flash(hand); app.defense?._tracer(hand, tgt);
     const vol = clamp(1 - app.player.pos.distanceTo(hand) / 40, .15, 1);
-    app.audio?.play('shot', { cls: 'pistol', vol });
+    app.audio?.play('shot', { cls: 'pistol', vol, pos: hand });
     app.defense?.fxq.push(['s', ...hand.toArray().map(v => Math.round(v * 100) / 100), ...tgt.toArray().map(v => Math.round(v * 100) / 100), 0, -1]);
     if (hit) app.defense?.hurt(P.aid, BURGLARY.dmg[0] + Math.random() * (BURGLARY.dmg[1] - BURGLARY.dmg[0]), hand);
     else { const h = app.phys.ray(hand, tgt.clone().sub(hand).normalize(), 40, ((0xffff) << 16) | G.STATIC); if (h) app.defense?._impact(h.point, h.normal || UP, false); }
@@ -288,9 +288,9 @@ export class Burglars {
     this._dumpFrame(dt);
     const R = this.R; if (!R) return;
     R.t += dt;
-    if (app.eco.has('alarm') && R.t < R.warn + 20) { this.alarmT -= dt; if (this.alarmT <= 0) { this.alarmT = .55; app.audio?.play('alarm', { vol: .5 }); } }
-    if (R.phase === 'warn') { if (R.t >= R.warn) { R.phase = 'pry'; R.t0 = R.t; app.audio?.play('df_pry'); } return; }
-    if (R.phase === 'pry') { this._shutter(Math.min(1, (R.t - R.t0) / R.pry) * .75); if (R.t - R.t0 >= R.pry) { R.phase = 'in'; app.audio?.play('df_glass', { vol: .7 }); } return; }
+    if (app.eco.has('alarm') && R.t < R.warn + 20) { this.alarmT -= dt; if (this.alarmT <= 0) { this.alarmT = .55; app.audio?.play('alarm', { vol: .5, pos: R.inP }); } }
+    if (R.phase === 'warn') { if (R.t >= R.warn) { R.phase = 'pry'; R.t0 = R.t; app.audio?.play('df_pry', { vol: 1, pos: R.inP, range: 40 }); } return; }
+    if (R.phase === 'pry') { this._shutter(Math.min(1, (R.t - R.t0) / R.pry) * .75); if (R.t - R.t0 >= R.pry) { R.phase = 'in'; app.audio?.play('df_glass', { vol: .7, pos: R.inP }); } return; }
     this._shutter(.75);
     if (R.spawned < R.n && R.t > (R.spawnT || 0)) { this._spawn(R.spawned++); R.spawnT = R.t + .9; }
     const players = this._players();
