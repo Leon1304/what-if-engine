@@ -11,6 +11,8 @@ Hallenzonen + Halle 2, Tragen & Transport, Werkzeuge + Automaten, Personal + Flo
 | z_racks | hall | 1 500 | 1 | – | Regalgasse freiräumen (Bauzaun weg) → rack3…6 kaufbar |
 | rack3 / rack4 / rack5 / rack6 | hall | 700 / 1 100 / 1 600 / 2 200 | 1/2/3/4 | z_racks (+ vorheriges Regal) | weiteres Regal |
 | pnet | hall | 2 400 | 2 | – | Taubenschutz-Netz vor den Rolltoren: keine Tauben-Ereignisse mehr (EVENTS-HALL.md) |
+| breakroom | hall | 2 500 | 2 | – | Pausenecke: Zigaretten-, Getränke-, Snackautomat + Protein-Kühlschrank (CONSUME.md) |
+| humidor | hall | 3 000 | 4 | – | Humidor im Geheimraum: Zigarren, VIP/Großabnehmer zahlen 15 % mehr (CONSUME.md) |
 | z_workshop | hall | 3 000 | 2 | – | Werkstatt-Ecke frei → bench2, Werkzeuge |
 | bench2 | hall | 1 500 | 2 | z_workshop | 2. Werkbank |
 | z_dock2 | hall | 5 000 | 2 | – | Tor 2 + Packplatz 2 frei |

@@ -343,7 +343,7 @@ export class Interact {
   // ---------- pro Bild ----------
   update(dt) {
     this.aim();
-    this.rep += dt;
+    this.rep += dt * (this.app.consume ? this.app.consume.fx('work', 0, 1) : 1);   // Kaffee: Einsammeln/Ablegen beim Halten 25 % schneller
     if (this.lmb && this.app.coop?.guest) { if (this.rep > GATHER_T) { this.rep = 0; this.app.coop.sync?.send('lhold'); } }   // Koop-Gast: Host sammelt/wiederholt
     else if (this.lmb && this.holdMode === 'gather') { if (this.rep > GATHER_T) { this.rep = 0; this.gatherStep(); } }
     else if (this.rep > .14) {
@@ -358,7 +358,8 @@ export class Interact {
     if (this.carry) this.carry.obj.position.set(0, -.72 + bob, -1.05);
   }
   // Text für die Hinweiszeile: {title, sub, keys:[[taste, text]]}
-  prompt() {
+  prompt() { const P = this._prompt(); for (const hk of this.app.hooks) hk.promptAdd?.(this, P); return P; }   // promptAdd: Zusatztasten anderer Module (consume.js: F essen)
+  _prompt() {
     const t = this.app.t, S = this.app.stations, h = this.handKind(), it = this.tItem(), C = this.tCase(), T = this.tTruck(), st = this.tStation(), b = this.benchFor();
     const keys = [], P = { title: '', sub: '', keys };
     for (const hk of this.app.hooks) if (hk.prompt && hk.prompt(this, P)) return P;
@@ -414,7 +415,7 @@ export class Interact {
 const p = app => app.player.pos;
 export function itemName(t, it) {
   const k = kindOf(it.key);
-  const base = k.t === 'w' ? WEAPONS[k.id].name : k.t === 'p' ? (k.part ? t('partName', { name: WEAPONS[k.wid].name, part: t('part.' + k.part) }) : t('partSet', { name: WEAPONS[k.wid].name })) : k.t === 'k' ? t('kit', { name: WEAPONS[k.id].name }) : k.t === 'e' ? t('empty.' + k.id) : k.t === 'm' ? t('mod.' + k.id) : k.t === 'g' ? t('mag.' + k.id) : k.t === 'v' ? t('vest.' + k.id) : k.t === 'c' ? t('clean.' + k.id) : k.ev ? t('evgood.' + k.id) : k.lab ? t('good.' + k.t + '_' + k.id) : t('ammo', { name: k.name });
+  const base = k.t === 'w' ? WEAPONS[k.id].name : k.t === 'p' ? (k.part ? t('partName', { name: WEAPONS[k.wid].name, part: t('part.' + k.part) }) : t('partSet', { name: WEAPONS[k.wid].name })) : k.t === 'k' ? t('kit', { name: WEAPONS[k.id].name }) : k.t === 'e' ? t('empty.' + k.id) : k.t === 'm' ? t('mod.' + k.id) : k.t === 'g' ? t('mag.' + k.id) : k.t === 'v' ? t('vest.' + k.id) : k.t === 'c' ? t('clean.' + k.id) : k.t === 'f' ? t('cons.name.' + k.id) : k.t === 'r' ? t('cons.refillName', { name: t('cons.st.' + k.at) }) : k.ev ? t('evgood.' + k.id) : k.lab ? t('good.' + k.t + '_' + k.id) : t('ammo', { name: k.name });
   return base + (it.mods?.length ? ' + ' + it.mods.map(m => t('mod.' + m)).join(' + ') : '');
 }
 // Hinweis an der Lochwand: freie, passende Mod-Plätze der Waffe

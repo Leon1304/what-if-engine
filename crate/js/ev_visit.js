@@ -9,6 +9,7 @@ const KIT = {   // Figur + Ausrüstung
   inspector: { role: 'cust_3', hat: true, clip: true },
   roofer: { role: 'cust_2', hat: true, hammer: true },
   mechanic: { role: 'cust_4', hat: false, cables: true },
+  courier: { role: 'cust_1', moto: true },   // Pizza-/Döner-Kurier (consume.js), Motorradhelm aus consume.glb
 };
 export class Visitors {
   constructor(app) { this.name = 'evvisit'; this.app = app; this.figs = new Map(); }
@@ -25,6 +26,7 @@ export class Visitors {
     if (K.hat) {   // Schutzhelm (events_hall.glb p_hardhat) auf dem Kopf
       const hat = W._meshOf('p_hardhat'); if (hat && w.parts.head) { hat.position.set(0, .2, 0.0); hat.scale.setScalar(1); w.parts.head.add(hat); }
     }
+    if (K.moto) { const h = W._meshOf('p_moto_helmet'); if (h && w.parts.head) { h.position.set(0, .12, 0); w.parts.head.add(h); } }
     const hand = w.marks.m_hand_l || w.parts.forearm_l;
     if (K.clip && hand) { const c = W._meshOf('p_clipboard'); if (c) { c.rotation.set(-1.2, 0, Math.PI / 2); c.position.set(.02, -.06, .08); hand.add(c); w.clip = c; } }
     if (K.hammer) {

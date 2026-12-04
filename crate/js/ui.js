@@ -8,6 +8,7 @@ import { WEAPONS, MODS, AMMO, MOD_IDS, CLASSES, REGIONS, REGION_IDS, HOME, UPGRA
   LAB_STATIONS, CUT_Q, EMPTIES, HAND_CAP, BURGLARY, PLAYER_HP, TRUCK_EVENTS, DELIVERY_DELAY, ALL_KEYS, UPGRADE_IDS, needsOf, BUYER } from './data.js';
 import { BIG } from './bulk.js';
 import { SCRAP_RATE } from './recycle.js';
+import { CONSUME, REFILL, DELIVERY } from './data.js';   // Handbuch „Pause“ (consume.js)
 import * as SAVE from './save.js';
 import { itemName, lineName } from './interact.js';
 import { Tutorial } from './tutorial.js';
@@ -38,7 +39,7 @@ const ST_IC = { growbox: 'leaf', dryrack: 'dry', reactor: 'flask', press: 'press
 const isLabKey = k => /^[ibd]:/.test(k);
 // Handbuch: Abschnitte [id, Symbol] (Texte man.sec.<id>)
 const MAN_SECS = [['keys', 'keyb'], ['flow', 'doc'], ['order', 'cart'], ['bench', 'wrench'], ['lab', 'flask'], ['shop', 'store'], ['storage', 'crate'],
-  ['staff', 'user'], ['defense', 'shield'], ['vault', 'lock'], ['tips', 'star']];
+  ['staff', 'user'], ['defense', 'shield'], ['vault', 'lock'], ['break', 'coffee'], ['tips', 'star']];   // break: Pausenecke (consume.js)
 const HOLD_IC = { customs: 'idcard', breakdown: 'wrench', robbery: 'warn', hold: 'clock' };
 
 // Strich-Symbole (24er Raster)
@@ -731,6 +732,16 @@ export class UI {
     }
     if (sec === 'vault') return H('man.v.armory') + UL(['man.v.1', 'man.v.2', 'man.v.3', 'man.v.4', 'man.v.5', 'man.v.6'])
       + H('man.v.lab') + UL(['man.v.l1', 'man.v.l2', 'man.v.l3']);
+    if (sec === 'break') {   // Konsumgüter, Pausenecke, Dart (consume.js, CONSUME.md)
+      const goods = Object.entries(CONSUME).map(([id, x]) => TR([NM(t('cons.name.' + id)), esc(x.from === 'delivery' ? t('cons.tab.food') : t('cons.st.' + x.from)),
+        x.from === 'delivery' ? money(x.buy + DELIVERY.fee) : x.buy ? money(x.buy) : esc(t('man.b.free')), esc(t('cons.eff.' + x.buff))]));
+      const refills = Object.entries(REFILL).map(([id, r]) => TR([NM(t('cons.refillName', { name: t('cons.st.' + r.at) })), money(r.buy), LV(r.lvl)], r.lvl));
+      return H('man.b.how') + UL(['man.b.1', 'man.b.2', 'man.b.3', 'man.b.4'])
+        + H('man.b.goods') + TB(['man.th.good', 'man.th.from', 'man.th.price', 'man.th.effect'], goods)
+        + H('man.b.refill') + P('man.b.refillP') + TB(['man.th.good', 'man.th.price', 'man.th.lvl'], refills)
+        + H('man.b.dart') + UL(['man.b.d1', 'man.b.d2', 'man.b.d3', 'man.b.d4'])
+        + H('man.b.ups') + upTable(['breakroom', 'humidor']);
+    }
     return UL(['man.t1', 'man.t2', 'man.t3', 'man.t4', 'man.t5', 'man.t6', 'man.t7', 'man.t8', 'man.t9', 'man.t10']);
   }
 
@@ -1016,7 +1027,7 @@ export class UI {
 
   // ---------- b) Großhandel ----------
   tabShop() {
-    const t = this.app.t, eco = this.app.eco, cats = [['w', 'lt.cat.w'], ['k', 'lt.cat.k'], ['m', 'lt.cat.m'], ['a', 'lt.cat.a'], ['g', 'lt.cat.g'], ['v', 'lt.cat.v'], ['c', 'lt.cat.c'], ['i', 'lt.cat.i']];   // g/v/c: Magazine, Westen, Putzzeug (defense)
+    const t = this.app.t, eco = this.app.eco, cats = [['w', 'lt.cat.w'], ['k', 'lt.cat.k'], ['m', 'lt.cat.m'], ['a', 'lt.cat.a'], ['g', 'lt.cat.g'], ['v', 'lt.cat.v'], ['c', 'lt.cat.c'], ['r', 'lt.cat.r'], ['i', 'lt.cat.i']];   // g/v/c: Magazine, Westen, Putzzeug (defense) · r: Nachfüllsets (consume.js)
     // lab-ui: Labor-Bedarf vom Schattenlieferanten (gesperrt ohne Laborraum)
     const sup = this.shopCat !== 'i' ? '' : eco.has('z_lab') ? `<div class="supbar">${ic('flask')}<b>${esc(t('lu.supplier'))}</b><span>${esc(t('lu.supplierD'))}</span></div>`
       : `<div class="warnbar">${ic('lock')}<span><b>${esc(t('lu.supplier'))}</b> · ${esc(t('lu.supplierLock'))}</span><button class="btn ghost sm" data-act="gotoTab" data-tab="upgrades" data-c="lab">${ic('wrench')}${esc(t('lu.toUp'))}</button></div>`;
@@ -1035,6 +1046,7 @@ export class UI {
     if (k.t === 'g') return t('lt.magSub', { n: k.cap, cal: AMMO[k.cal].name });   // defense
     if (k.t === 'v') return t('lt.vestSub', { n: k.ap });
     if (k.t === 'c') return t('lt.cleanSub');
+    if (k.t === 'r') return t('cons.rSub', { name: t('cons.st.' + k.at), n: Object.values(k.fill).reduce((x, y) => x + y, 0) });   // Nachfüllset (consume.js)
     return t('lt.ammoBox');
   }
   // Stationen, die eine Labor-Ware verbrauchen (Zutat/Zwischenprodukt) bzw. herstellen (Ware: Packtisch)

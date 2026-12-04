@@ -512,8 +512,10 @@ export class Vehicles {
     else if (thr) V.v += thr * 5 * dt;
     else V.v -= Math.sign(V.v) * Math.min(Math.abs(V.v), 1.4 * dt);
     V.v = clamp(V.v, -2.2, V.carry ? 2.8 : 3.6);
-    const sT = st * .9 * (1 - Math.min(.4, Math.abs(V.v) / 9));
-    V.steer += clamp(sT - V.steer, -1.8 * dt, 1.8 * dt);
+    // Whisky (consume.js fx steer < 1): Lenkung träger und leicht schlingernd (Funktion der Uhr)
+    const dr = this.app.consume ? this.app.consume.fx('steer', 0, 1) : 1, wob = dr < 1 ? (1 - dr) * .35 * Math.sin((this.app.time || 0) * 1.7) * Math.min(1, Math.abs(V.v)) : 0;
+    const sT = st * .9 * (1 - Math.min(.4, Math.abs(V.v) / 9)) + wob;
+    V.steer += clamp(sT - V.steer, -1.8 * dr * dt, 1.8 * dr * dt);
     // Heckschwenk-Lenkung: Drehpunkt Vorderachse, Hinterräder lenken
     const fz = V.frontZ ?? (V.frontZ = Math.min(0, ...V.wheels.filter(w => !w.steer).map(w => w.hub.z), 0) || -.1);
     const L = V.wheelbase ?? (V.wheelbase = Math.max(.8, Math.max(...V.wheels.map(w => w.hub.z), .6) - fz));

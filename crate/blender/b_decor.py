@@ -454,8 +454,8 @@ def build_ne():
 # ================================================================ 4) Pausenecke: Bier-Neon, Radio-Regal, Wanduhr, Pizza + Müllsack
 def build_break():
     k = Kit('break')
-    # Neon „BEER“ auf schwarzer Platte (Westwand, y −3,5…−2,4, z 2,1…2,6)
-    s0, z0 = -2.93, 2.38; d0 = front('W', s0, z0, .56, .27)          # über dem Whiteboard der Hallen-Ereignisse (spot_whiteboard, z 1,0…1,8)
+    # Neon „BEER“ auf schwarzer Platte (Westwand über dem Spind, y −3,94…−2,86, z 2,1…2,6; Whiteboard seit 04.12.2026 bei y −2,8…−1,6, z 1,6…2,4)
+    s0, z0 = -3.4, 2.38; d0 = front('W', s0, z0, .56, .27)
     bd = BX(-.54, .54, -.03, 0, z0 - .25, z0 + .25); recess(bd, (0, -1, 0), .03, .008); k(onwall(bd, 'W', s0, d0), 'decor_board', bev=(.01, 2))
     tb = text_bm('BEER', height=.18, width=.6, font='marker', extrude=.012, bevel_d=.004); move(tb, (-.12, -.05, z0 + .05)); k(onwall(tb, 'W', s0, d0), 'neon')
     tb = text_bm('COLD  ·  OPEN 24/7', height=.05, width=.7, font='din', extrude=.006, bevel_d=.002); move(tb, (0, -.05, z0 - .16)); k(onwall(tb, 'W', s0, d0), 'decor_neon_b')
@@ -465,7 +465,7 @@ def build_break():
     k(onwall(loft([[Vector((.32, -.05, z0 - .1)), Vector((.52, -.05, z0 - .1)), Vector((.52, -.05, z0 + .14)), Vector((.32, -.05, z0 + .14))]], recalc=False) if False else tube([(.25, -.05, z0 - .08), (.25, -.05, z0 + .12), (.4, -.05, z0 + .12), (.4, -.05, z0 - .08), (.25, -.05, z0 - .08)], .009, 6), 'W', s0, d0), 'decor_neon_y')
     k(onwall(tube([(.4, -.05, z0 + .07), (.46, -.05, z0 + .07), (.46, -.05, z0 - .03), (.4, -.05, z0 - .03)], .009, 6), 'W', s0, d0), 'decor_neon_y')
     for x in (-.45, -.15, .15, .45): k(onwall(CY(.006, .045, (x, -.035, z0 + .06), 'Y', seg=6), 'W', s0, d0), 'frame_dark')
-    k(onwall(tube([(-.5, -.02, z0 - .2), (-.53, -.03, z0 - .4), (-.5, -.03, 1.0), (-.5, -.03, .45)], .006), 'W', s0, d0), 'rubber')
+    k(onwall(tube([(-.5, -.02, z0 - .2), (-.53, -.03, z0 - .1), (-.53, -.03, z0 + .5), (-.5, -.03, z0 + 1.2)], .006), 'W', s0, d0), 'rubber')   # Kabel nach oben zur Dachleitung
     mark('light_neon_beer', tuple(wpos('W', s0, z0, d0 + .25)), ROOT, color='#ff5a3c', power=35, kind='point')
     # Regal mit Radio über der Küchenzeile (y −1,5…−0,6)
     s1, z1 = -1.05, 2.12; d1 = front('W', s1, z1 - .08, .47, .1)
@@ -500,13 +500,7 @@ def build_break():
         h = hk.done(f'decor.clock.{nm}', ROOT, pivot=tuple(cpiv))
         h['part'] = nm; h['axis'] = 'x'; h['axis3'] = json.dumps([1, 0, 0]); h['cw'] = -1
         GROUPS[f'clock_{nm}'] = (h, False, False)
-    # Pizza-Kartons + Müllsack am Boden (zwischen Mülleimer und Küchenzeile)
-    k = Kit('break_floor')
-    for i in range(3): pizza_box(k, -15.66, -1.775, i * .046, .03 * i - .03, w=.34)
-    trash_bag(k, -15.5, -4.85, .8, seed=3) if False else None
-    can(k, -15.7, -1.48, 'decor_can_g') if False else None
-    o2 = done(k, 'break_floor', True)
-    colw(-15.84, -15.48, -1.955, -1.595, 0, .14, 'Pizza')
+    # (Pizza-Kartons am Boden entfallen: dort steht seit 04.12.2026 der Wasserspender p_water, consume.glb)
     return o
 
 # ================================================================ 5) Büro: Monitorwand mit Kamerabildern (Südwand innen, x −12,8…−11,2)

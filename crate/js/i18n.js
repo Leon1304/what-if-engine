@@ -1,4 +1,5 @@
 import { HALL_S, HALL_DYN } from './i18n_hall.js';   // Hallen-Ereignisse
+import { CONS_S, CONS_DYN } from './i18n_consume.js';   // Konsumgüter, Pausenecke, Dart (consume.js)
 // Sprachen Deutsch/Englisch. t(key, vars) → Text der aktuellen Sprache; {name} wird ersetzt. Einträge: [de, en] (String oder v => String).
 // Standard: Englisch; gespeicherte Wahl in localStorage 'crate.lang'. Waffennamen sind Eigennamen (data.js) und werden nicht übersetzt.
 export const LANGS = ['en', 'de'];
@@ -99,7 +100,7 @@ Object.assign(S, {
   'man.k.move': ['Laufen', 'Walk'], 'man.k.run': ['Rennen', 'Run'], 'man.k.jump': ['Springen', 'Jump'],
   'man.k.lmb': ['Aufheben (1 Stück) · halten: gleiche Ware aus Fach, Kiste oder Haufen nachsammeln · Kiste tragen', 'Pick up (1 item) · hold: gather more of the same from the shelf, crate or pile · carry case'],
   'man.k.rmb': ['Ablegen, einsetzen, Mod anbauen · halten: weiter', 'Put down, insert, attach mod · hold: keep going'],
-  'man.k.e': ['Benutzen: PC, Hebel, Deckel, Montage, Lkw', 'Use: PC, lever, lid, assembly, truck'], 'man.k.f': ['Mod abnehmen (Waffe im Schraubstock)', 'Remove mod (weapon in the vise)'],
+  'man.k.e': ['Benutzen: PC, Hebel, Deckel, Montage, Lkw', 'Use: PC, lever, lid, assembly, truck'], 'man.k.f': ['Mod abnehmen (Waffe im Schraubstock) · Ware aus der Pausenecke verzehren', 'Remove mod (weapon in the vise) · consume food and drinks'],
   'man.k.g': ['Ein Teil werfen', 'Throw one item'], 'man.k.q': ['Alles aus der Hand ausschütten', 'Pour out everything in hand'], 'man.k.t': ['Kiste ordentlich einräumen', 'Tidy up the case'],
   'man.k.tab': ['Laptop öffnen / schließen', 'Open / close laptop'], 'man.k.esc': ['Pause', 'Pause'],
   'man.s1': ['Am Büro-PC (E) oder mit Tab einen Auftrag annehmen. Auf dem Packplatz erscheint die Auftragskiste.', 'Accept an order at the office PC (E) or with Tab. The order case appears on the packing station.'],
@@ -1189,6 +1190,7 @@ Object.assign(DYN, { 'ev.line.': ['oneMod', 'laser', 'anyAmmo'], 'ev.hud.': ['vi
 DYN['why.ev.'].push('oddCustomer', 'vip', 'vipFee', 'counterfeit', 'blackmarket', 'protection', 'rivalDeal', 'sabotage'); DYN['ui2.ev.'].push('sabotage');
 // Hallen-Ereignisse (i18n_hall.js): Texte + dynamische Listen; überschreibt ein paar alte Meldungen mit Augenzwinkern
 Object.assign(S, HALL_S); for (const [k, l] of Object.entries(HALL_DYN)) { if (DYN[k]) DYN[k].push(...l.filter(x => !DYN[k].includes(x))); else DYN[k] = l.slice(); }
+Object.assign(S, CONS_S); Object.assign(DYN, CONS_DYN); DYN['lt.tab.'].push('pause'); DYN['why.'].push('consume'); DYN['lt.cat.'].push('r');
 export function t(key, v = {}) {
   const e = S[key]; if (!e) return key;
   const x = e[lang === 'de' ? 0 : 1]; return typeof x === 'function' ? x(v) : x;
@@ -1406,4 +1408,4 @@ Object.assign(S, {
   'man.t9': ['Das Konto nie ins Minus laufen lassen: sonst streikt das Personal.', "Never let the account go into the red: the staff would strike."],
   'man.t10': ['Vor der ersten Nacht ab Stufe 2: eine Waffe, gefüllte Magazine am Gürtel und eine Weste bereithalten.', 'Before your first night from level 2: have a gun, filled mags on the belt and a vest ready.'],
 });
-Object.assign(DYN, { 'man.sec.': ['keys', 'flow', 'order', 'bench', 'lab', 'shop', 'storage', 'staff', 'defense', 'vault', 'tips'], 'man.cls.': ['pistol', 'smg', 'rifle', 'shotgun', 'precision', 'heavy'] });
+Object.assign(DYN, { 'man.sec.': ['keys', 'flow', 'order', 'bench', 'lab', 'shop', 'storage', 'staff', 'defense', 'vault', 'break', 'tips'], 'man.cls.': ['pistol', 'smg', 'rifle', 'shotgun', 'precision', 'heavy'] });

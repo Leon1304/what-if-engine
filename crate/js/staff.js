@@ -33,7 +33,10 @@ const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 export class Staff {
-  constructor() { this.name = 'staff'; this.workers = []; this.res = new Map(); this.slotIn = new Map(); this.loose = new Set(); this.stats = { maxStuck: 0, inside: 0 }; this.nextId = 1; }
+  constructor() { this.name = 'staff'; this.workers = []; this.res = new Map(); this.slotIn = new Map(); this.loose = new Set(); this.stats = { maxStuck: 0, inside: 0 }; this.nextId = 1;
+    // Erweiterungen anderer Module (consume.js): { pre(w) → Auftrag vor der Rollenarbeit, post(w) → Auftrag, wenn die Rolle nichts zu tun hat,
+    //   owns(it) → Ware gehört dieser Erweiterung (Lagerist räumt sie nicht ins Regal) }; Auftrag = { kind, gen } wie _plan
+    this.ext = []; }
   init(app) {
     this.app = app; this.nav = new Nav(app);
     app.hooks.push({ prompt: (ia, P) => this._prompt(ia, P) });
@@ -466,11 +469,13 @@ export class Staff {
   }
   // ---------- Aufgaben ----------
   _plan(w) {
-    if (w.role === 'chemist') return this._planChemist(w);
+    if (w.role === 'chemist') return this._planChemist(w);   // Laborant bleibt im Labor (keine Erweiterungen)
     if (w.carry.length || w.case) return { kind: 'putaway', gen: this._jobPutAway(w) };
+    for (const x of this.ext) { const j = x.pre?.(w); if (j) return j; }
     const f = { stocker: this._planStocker, fitter: this._planFitter, packer: this._planPacker, trucker: this._planTrucker }[w.role];
-    return f ? f.call(this, w) : null;
+    return (f ? f.call(this, w) : null) || this._planPost(w);
   }
+  _planPost(w) { if (w.jobKind !== 'idle') return null; for (const x of this.ext) { const j = x.post?.(w); if (j) return j; } return null; }   // nur aus der Pause heraus
   _setJob(w, kind, gen) {
     if (w.job) { try { w.job.return(); } catch (e) { /* egal */ } }
     this._release(w); w.buildWid = null; w.act = null; w.path = null; w.arrived = false; w.goal = null; w.detour = null;
@@ -491,7 +496,7 @@ export class Staff {
     return out;
   }
   _planStocker(w) {
-    const pile = this._padItems(w); if (!pile.length) { w.note = null; return null; }
+    const pile = this._padItems(w).filter(it => !this.ext.some(x => x.owns?.(it))); if (!pile.length) { w.note = null; return null; }
     const groups = new Map(); for (const it of pile) { const k = slotKind(it.key, it.mods); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(it); }   // Teile einer Waffe zusammen
     const isK = k => k.startsWith('k:') || k.startsWith('p:'), order = [...groups.entries()].sort((a, b) => (isK(b[0]) - isK(a[0])) || (b[1].length - a[1].length));
     for (const [, its] of order) {

@@ -49,6 +49,7 @@ import { Defense } from './defense.js';
 import { AmmoBox } from './ammobox.js';   // offene Munitionsschachteln beim Magazinfüllen (Deckel, Patronen werden weniger)
 import { Burglars } from './burglars.js';
 import { Blood } from './blood.js';
+import { Consume } from './consume.js';   // Konsumgüter, Pausenecke, Dart, Lieferdienst (consume.js)
 import { Recycle } from './recycle.js';   // Recycling-Station (Schredder) für übrige Teile, Aufsätze, Munition
 import { FirstTime } from './firsttime.js';
 import { Vault } from './vault.js';   // geheimer Waffenraum hinter dem Büro (Bücherregal-Tür, Schränke, Geldlager)
@@ -244,6 +245,7 @@ async function boot() {
   app.use(new HallDoor());   // Personentür zum Lkw-Hof (halldoor.js, automatisch; vor staff: Laufwege sehen die Tür nicht als Wand)
   app.use(new Returns());   // Leergut-Rückgabe neben dem Schaltpult (returns.js, setzt app.returns; vor staff: Laufwege sehen die Box)
   app.use(new Recycle());   // Recycling-Station nahe der Werkstatt (recycle.js, setzt app.recycle; vor staff wie die Leergut-Box)
+  app.use(new Consume());   // Konsumgüter & Pausenecke (consume.js, setzt app.consume; vor staff: Laufwege sehen die Automaten)
   app.zones = app.use(new Zones()); app.vehicles = app.use(new Vehicles()); app.use(new Bulk()); app.automation = app.use(new Automation()); app.staff = app.use(new Staff()); app.tote = app.use(new Tote());
   app.woodcrate = app.use(new WoodCrate());   // Holzkisten (nach tote: eigener Haken davor; nach vehicles: Gabeln kennen die Kisten)
   app.icons = new Icons(app);   // Warenbilder (Etiketten, HUD, Laptop)

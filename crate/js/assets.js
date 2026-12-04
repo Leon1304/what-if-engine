@@ -9,7 +9,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';   
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { kindOf, MODS, WEAPONS, setWeaponParts } from './data.js';
 
-const FILES = ['hall', 'props', 'weapons', 'mods', 'auto', 'hall2', 'vehicles', 'staff', 'bench', 'decor', 'lab', 'labkit', 'labgoods', 'shop', 'people', 'traffic', 'hands', 'woodcrate', 'recycle', 'vault', 'events', 'events_hall', 'defense'];   // bench/decor/lab*/shop/people/traffic/hands dürfen (noch) fehlen · defense: Magazine, Westen, Putzzeug, Müllcontainer, Waschbecken, Gürtel (b_defense.py)
+const FILES = ['hall', 'props', 'weapons', 'mods', 'auto', 'hall2', 'vehicles', 'staff', 'bench', 'decor', 'lab', 'labkit', 'labgoods', 'shop', 'people', 'traffic', 'hands', 'woodcrate', 'recycle', 'vault', 'events', 'events_hall', 'defense', 'consume'];   // bench/decor/lab*/shop/people/traffic/hands dürfen (noch) fehlen · defense: Magazine, Westen, Putzzeug, Müllcontainer, Waschbecken, Gürtel (b_defense.py)
 const roots = new Map();          // Name → Object3D (Wurzel aus dem GLB)
 const mats = new Map();           // Palettenname → gemeinsames Material
 const kinds = new Map();          // 'w:falcon|reddot,supp_r' → Darstellung
@@ -195,7 +195,7 @@ export function kind(key, mods = []) {
   const id = kindId(key, mods); if (kinds.has(id)) return kinds.get(id);
   const k = kindOf(key), groups = new Map(); let boxes = [], mk = {}, rootName;
   if (k.t === 'w') rootName = 'w_' + k.id; else if (k.t === 'p') rootName = 'w_' + k.wid; else if (k.t === 'k') rootName = 'kit_' + k.tray; else if (k.t === 'e') rootName = 'kit_' + k.id;
-  else if (k.t === 'm') rootName = 'mod_' + k.id; else if (k.t === 'g') rootName = 'mag_' + k.id; else if (k.t === 'v') rootName = 'vest_' + k.id; else if (k.t === 'c') rootName = 'clean_' + k.id; else if (k.ev) rootName = k.t + '_' + k.id;   /* Ereignis-Ware (events_hall.glb: x_rubberchicken, t_bucket) */ else if (k.lab) rootName = labRoot(k); else rootName = 'ammo_' + k.id;
+  else if (k.t === 'm') rootName = 'mod_' + k.id; else if (k.t === 'g') rootName = 'mag_' + k.id; else if (k.t === 'v') rootName = 'vest_' + k.id; else if (k.t === 'c') rootName = 'clean_' + k.id; else if (k.t === 'f') rootName = 'food_' + k.id; else if (k.t === 'r') rootName = 'refill_' + k.id;   /* Konsumgüter/Nachfüllsets (consume.glb) */ else if (k.ev) rootName = k.t + '_' + k.id;   /* Ereignis-Ware (events_hall.glb: x_rubberchicken, t_bucket) */ else if (k.lab) rootName = labRoot(k); else rootName = 'ammo_' + k.id;
   const r = roots.get(rootName);
   if (r) {
     mk = marks(r);

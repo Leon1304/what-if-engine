@@ -426,8 +426,10 @@ def build_bench(r):
     for i in range(3): k(rod((x1 - .06 - i * .03, y0 + .08, T + .008), (x1 - .07 - i * .03, y0 + .55, T + .008), .0035, 5), 'chrome')
     k(CY(.025, .12, (x1 - .09, y1 - .08, T + .064), seg=10), 'vault_oil', bev=(.004, 1)); k(CY(.008, .04, (x1 - .09, y1 - .08, T + .14), seg=6), 'sign_red')
     k(CY(.04, .14, (x1 - .17, y1 - .1, T + .074), seg=12), 'steel_blue', bev=(.006, 1)); k(CY(.015, .02, (x1 - .17, y1 - .1, T + .154), seg=8), 'frame_dark')
-    for i in range(5): k(disc(.04, T + .0045 + i * .0004, 8, x0 + .1 + rnd.uniform(0, .08), y1 - .2 + rnd.uniform(-.05, .05), .8, .25, seed=200 + i), 'paint_w')
-    k(BX(x0 + .1, x0 + .3, y1 - .35, y1 - .2, T + .004, T + .03), 'vault_rag', bev=(.012, 2))
+    for i in range(5): k(disc(.04, T + .0045 + i * .0004, 8, x0 + .1 + rnd.uniform(0, .08), y0 + .33 + rnd.uniform(-.04, .04), .8, .25, seed=200 + i), 'paint_w')
+    k(BX(x1 - .2, x1 - .03, y1 - .32, y1 - .19, T + .004, T + .03), 'vault_rag', bev=(.012, 2))
+    # Platz für den Humidor (Ausbau „Humidor“, consume.js stellt p_humidor auf m_humidor; Front zum Raum −x)
+    mark('m_humidor', (x0 + .14, y1 - .165, T + .004), r, -PI / 2)
     for i in range(4): k(disc(.05, T + .0042, 9, x0 + rnd.uniform(.1, .4), rnd.uniform(y0 + .1, y1 - .1), .7, .4, seed=300 + i), 'bench_burn' if 'bench_burn' in PAL else 'vault_scuff')
     # Lupenleuchte an der Wand
     lb = Vector((x1 - .01, y0 + .45, 1.3))

@@ -1,7 +1,7 @@
 // Klänge rein synthetisch (WebAudio, keine Dateien): Effekte, Hallen-Ambiente, prozedurale Lo-Fi-Musik.
 // Schnittstelle: new Audio() · play(name, opt) · setVolume(sfx, music) · mood('menu'|'play') · unlock()
 // AudioContext entsteht erst nach dem ersten Klick/Tastendruck (Browser-Regel). Mehrfach-Abspielen je Klang begrenzt (LIMIT).
-const LIMIT = { spark: 2, steam: 2, buzz: 2, flap: 3, coo: 2, passby: 2, rattle: 6, step: 2, shot: 4, click: 6, clack: 4, pick: 5, put: 5, truck: 1, bell: 2, cash: 2, level: 1, upgrade: 1, beep: 1, hydraulic: 2, cart: 2, forklift_engine: 1, siren: 2, bubble: 2, hiss: 2, till: 2, shopbell: 1, water: 2, secret_door: 1 };
+const LIMIT = { vend: 2, lighter: 1, drink: 2, canopen: 1, eat: 2, cough: 1, dart: 4, moped: 1, spark: 2, steam: 2, buzz: 2, flap: 3, coo: 2, passby: 2, rattle: 6, step: 2, shot: 4, click: 6, clack: 4, pick: 5, put: 5, truck: 1, bell: 2, cash: 2, level: 1, upgrade: 1, beep: 1, hydraulic: 2, cart: 2, forklift_engine: 1, siren: 2, bubble: 2, hiss: 2, till: 2, shopbell: 1, water: 2, secret_door: 1 };
 const mtof = m => 440 * 2 ** ((m - 69) / 12);
 
 export class Audio {
@@ -361,6 +361,53 @@ export class Audio {
     this._metal(b, t, 300, .25, .15); this._osc(b, 'sawtooth', 95, t + .08, .7, { gain: .06, f2: 70, curve: 'lin' });
     this._nz(b, t + .1, .8, { type: 'lowpass', f: 500, f2: 250, gain: .35, a: .1, brown: true }); this._nz(b, t + .15, .5, { f: 1800, q: 6, gain: .05 });
     return 1;
+  }
+  // ---------- Konsumgüter & Pausenecke (consume.js) ----------
+  s_vend(t, o = {}) {   // Automat: Spirale dreht, Ware fällt ins Ausgabefach
+    const b = this._bus(.5 * (o.vol ?? 1), .25);
+    for (let i = 0; i < 6; i++) this._osc(b, 'square', 70 + i * 3, t + i * .09, .07, { gain: .05 });
+    this._nz(b, t, .55, { type: 'lowpass', f: 420, gain: .14, a: .05 });
+    this._osc(b, 'sine', 120, t + .62, .14, { gain: .5, f2: 55 }); this._metal(b, t + .62, 520, .22, .09); this._nz(b, t + .62, .06, { f: 1300, q: 1.2, gain: .28 });
+    return .95;
+  }
+  s_lighter(t) {   // Reibrad, Flamme, erster Zug
+    const b = this._bus(.45, .15);
+    this._nz(b, t, .06, { type: 'highpass', f: 3500, gain: .35 }); this._metal(b, t + .005, 2600, .05, .05);
+    this._nz(b, t + .1, .5, { f: 900, q: .6, gain: .1, a: .05 }); this._nz(b, t + .7, .9, { type: 'lowpass', f: 700, gain: .09, a: .3 });
+    return 1.6;
+  }
+  s_drink(t) {   // Schluck aus Becher/Flasche
+    const b = this._bus(.4, .1);
+    for (let i = 0; i < 3; i++) { const d = t + .08 + i * .32; this._osc(b, 'sine', 210 + Math.random() * 30, d, .12, { gain: .3, f2: 120 }); this._nz(b, d, .09, { type: 'lowpass', f: 600, gain: .12 }); }
+    this._osc(b, 'sine', 140, t + 1.05, .1, { gain: .12, f2: 90 });
+    return 1.2;
+  }
+  s_canopen(t) {   // Dose: Lasche + Zischen
+    const b = this._bus(.5, .12);
+    this._metal(b, t, 1800, .06, .08); this._nz(b, t + .01, .03, { type: 'highpass', f: 4000, gain: .4 });
+    this._nz(b, t + .03, .45, { type: 'highpass', f: 5200, f2: 2600, gain: .22, a: .01 });
+    return .55;
+  }
+  s_eat(t) {   // Kauen/Knistern
+    const b = this._bus(.4, .08);
+    for (let i = 0; i < 5; i++) { const d = t + i * .19 + Math.random() * .04; this._nz(b, d, .07, { f: 1700 + Math.random() * 1500, q: 1.3, gain: .17 }); this._nz(b, d, .09, { type: 'lowpass', f: 300, gain: .12, brown: true }); }
+    return 1.0;
+  }
+  s_cough(t) {   // Husten (Zigarette + Sprint)
+    const b = this._bus(.55, .2);
+    for (let i = 0; i < 3; i++) { const d = t + i * .27; this._nz(b, d, .18, { f: 520 + i * 40, q: .9, gain: .45 - i * .08, a: .008 }); this._osc(b, 'sawtooth', 150 - i * 12, d, .12, { gain: .08, f2: 95 }); }
+    return .9;
+  }
+  s_dart(t, o = {}) {   // Pfeil schlägt in die Sisalscheibe
+    const b = this._bus(.55 * (o.vol ?? 1), .2);
+    this._nz(b, t, .04, { type: 'lowpass', f: 900, gain: .5, brown: true }); this._osc(b, 'sine', 230, t, .07, { gain: .3, f2: 120 }); this._nz(b, t, .02, { f: 2800, q: 2, gain: .15 });
+    return .2;
+  }
+  s_moped(t, o = {}) {   // Roller (Lieferdienst): kurzes Motorbrummen
+    const b = this._bus(.3 * (o.vol ?? 1), .15);
+    const f = 62 + Math.random() * 8; this._osc(b, 'sawtooth', f, t, 1.0, { gain: .1, f2: f * 1.15, curve: 'lin', a: .08 });
+    this._osc(b, 'square', f * 2, t, 1.0, { gain: .03, f2: f * 2.3, curve: 'lin', a: .08 }); this._nz(b, t, 1.0, { type: 'lowpass', f: 380, gain: .08, a: .1 });
+    return 1.0;
   }
   s_passby(t, o) {   // Lkw fährt auf der Straße vorbei: Anschwellen und Abklingen
     const b = this._bus(.4 * (o.vol ?? 1), .2, o.pan || 0), c = this.ctx, g = c.createGain(); g.connect(b);

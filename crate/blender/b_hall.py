@@ -1460,8 +1460,12 @@ for xs, rot in ((-1, -pi / 2), (1, pi / 2)):    # Schablonenschrift beidseitig (
         add('annex', 'sign_red', bx(-16.0 + xs * .025, -16.0 + xs * .027, yy - .18, yy + .18, 1.6, 1.96))
 
 # ---------------------------------------------------------------- Pausenecke (Nische zwischen Abladefläche und Büro, an der Westwand)
-TB = Vector((-13.9, -2.4))                        # Tischmitte (lang in y)
-add('in', 'hall_carpet_b', bx(-15.2, -12.65, -3.35, -1.45, 0, .008), (.003, 1))
+# Aufteilung (Konsumgüter, 04.12.2026): Nordrand am Geländer = Automatenreihe (spot_vend_*, kommen mit dem Ausbau „Pausenecke“,
+# Rücken bei y −0,62 vor der Abladefläche), Mitte = Tisch, Westwand = Protein-Kühlschrank (spot_fridge, Front nach Osten) · kurze Küchenzeile
+# mit Kaffeemaschine · Wasserspender · Mülleimer/Whiteboard · Spind,
+# Südrand an der Bürowand = Dartbahn (Scheibe an der Westwand, Abwurflinie 2,37 m davor), Katzenkorb am Ostende.
+TB = Vector((-13.9, -2.85))                       # Tischmitte (lang in y)
+add('in', 'hall_carpet_b', bx(-15.2, -12.65, TB.y - .93, TB.y + .93, 0, .008), (.003, 1))
 add('in', 'wood', bx(TB.x - .4, TB.x + .4, TB.y - .6, TB.y + .6, .72, .76), (.012, 2))
 add('in', 'frame_dark', bx(TB.x - .36, TB.x + .36, TB.y - .56, TB.y + .56, .68, .72))
 for sx in (-1, 1):
@@ -1488,11 +1492,11 @@ def chair(x, y, rz, m):
         bev = (.01, 1) if mm == m else None
         add('in', mm, xf(b, rz, (x, y, 0)), bev)
     colr(f'col_chair_{int(-x * 10)}_{int(-y * 10)}', x, y, .46, .46, 0, .88, rz)
-STAFF = [(-14.72, -2.05, pi / 2), (-14.72, -2.75, pi / 2), (-13.08, -2.05, -pi / 2), (-13.08, -2.75, -pi / 2)]
+STAFF = [(-14.72, TB.y + .35, pi / 2), (-14.72, TB.y - .35, pi / 2), (-13.08, TB.y + .35, -pi / 2), (-13.08, TB.y - .35, -pi / 2)]
 for (x, y, rz), m in zip(STAFF, ('hall_drum_b', 'sign_red', 'hall_drum_b', 'hall_drum_g')):
     chair(x, y, rz, m)                    # Sitzrichtung = lokale −y (zum Tisch), Lehne hinten
 # Spind (Westwand)
-LK0, LK1 = -4.45, -3.55
+LK0, LK1 = -3.85, -2.95                          # (vorher −4,45…−3,55; Platz für die Dartbahn)
 add('in', 'hall_cab', bx(-15.94, -15.44, LK0, LK1, .08, 1.88), (.012, 2))
 add('in', 'frame_dark', bx(-15.92, -15.46, LK0 + .02, LK1 - .02, 0, .08))
 for i in range(2):
@@ -1502,37 +1506,29 @@ for i in range(2):
     for k in range(3): add('in', 'frame_dark', bx(-15.432, -15.426, y0 + .1, y0 + .31, .22 + k * .04, .24 + k * .04))
     add('in', 'chrome', bx(-15.43, -15.4, y0 + .33, y0 + .36, .95, 1.15), (.004, 1))
     add('in', 'paint_w', bx(-15.43, -15.427, y0 + .12, y0 + .29, 1.45, 1.52))
-add('in', 'sign_y', dome(.15, at=(-15.7, -3.8, 1.88), seg=12, rings=4, h=.13), (.004, 1))
-add('in', 'sign_y', cyl(.18, .015, at=(-15.7, -3.8, 1.88), seg=12))
+add('in', 'sign_y', dome(.15, at=(-15.7, LK0 + .65, 1.88), seg=12, rings=4, h=.13), (.004, 1))
+add('in', 'sign_y', cyl(.18, .015, at=(-15.7, LK0 + .65, 1.88), seg=12))
 col('col_locker', -15.94, -15.42, LK0, LK1, 0, 1.88)
 # Küchenzeile: Unterschrank mit Kühlschrank, Arbeitsplatte, Kaffeemaschine, Mikrowelle, Tassen
-KC0, KC1 = -1.55, -.55
+KC0, KC1 = -1.62, -1.25                          # (vorher −1,55…−0,55; Nordende jetzt Protein-Kühlschrank spot_fridge, Mikrowelle entfällt)
 add('in', 'hall_panel', bx(-15.94, -15.42, KC0, KC1, .08, .88), (.01, 2))
 add('in', 'frame_dark', bx(-15.92, -15.44, KC0 + .02, KC1 - .02, 0, .08))
-add('in', 'paint_w', bx(-15.425, -15.41, KC0 + .03, KC0 + .5, .1, .86), (.004, 1))
-add('in', 'hall_panel', bx(-15.425, -15.41, KC0 + .52, KC1 - .03, .1, .86), (.004, 1))
-add('in', 'chrome', bx(-15.41, -15.39, KC0 + .42, KC0 + .45, .45, .75)); add('in', 'chrome', bx(-15.41, -15.39, KC0 + .56, KC0 + .59, .7, .8))
+add('in', 'hall_panel', bx(-15.425, -15.41, KC0 + .03, KC1 - .03, .1, .86), (.004, 1))   # eine Schranktür
+add('in', 'chrome', bx(-15.41, -15.39, KC1 - .09, KC1 - .06, .62, .82))
+for k in range(3): add('in', 'frame_dark', bx(-15.413, -15.408, KC0 + .08, KC0 + .22, .2 + k * .03, .21 + k * .03))   # Lüftungsschlitze
 add('in', 'wood_d', bx(-15.94, -15.38, KC0 - .02, KC1 + .02, .88, .92), (.008, 1))
-cm = Vector((-15.72, KC1 - .25))                  # Kaffeemaschine
-add('in', 'frame_dark', bx(cm.x - .14, cm.x + .14, cm.y - .13, cm.y + .13, .92, 1.0), (.01, 1))
-add('in', 'frame_dark', bx(cm.x - .16, cm.x - .04, cm.y - .13, cm.y + .13, 1.0, 1.34), (.01, 1))
-add('in', 'frame_dark', bx(cm.x - .16, cm.x + .14, cm.y - .13, cm.y + .13, 1.3, 1.38), (.012, 1))
-add('in', 'glass', cyl(.075, .16, at=(cm.x + .05, cm.y, 1.0), seg=12, r2=.06))
-add('in', 'wood_d', cyl(.06, .05, at=(cm.x + .05, cm.y, 1.01), seg=12))
-add('in', 'hall_red_lamp', cyl(.012, .01, at=(cm.x + .1, cm.y - .12, .95), seg=6, axis='Y'))
-mw = Vector((-15.7, KC0 + .3))                    # Mikrowelle
-add('in', 'paint_w', bx(mw.x - .19, mw.x + .17, mw.y - .25, mw.y + .23, .92, 1.2), (.012, 1))
-add('in', 'hall_window_d', bx(mw.x + .17, mw.x + .175, mw.y - .2, mw.y + .1, .96, 1.16))
-add('in', 'frame_dark', bx(mw.x + .17, mw.x + .175, mw.y + .13, mw.y + .2, .96, 1.16))
-for i, (dy, m) in enumerate(((-.38, 'paint_w'), (-.3, 'sign_y'), (-.22, 'hall_drum_b'))):
-    add('in', m, cyl(.04, .09, at=(-15.55, KC1 + dy, .92), seg=10), (.006, 1))
-add('in', 'paint_w', cyl(.06, .26, at=(-15.86, KC1 - .08, .92), seg=12))
-col('col_kitchen', -15.94, -15.38, KC0 - .02, KC1 + .02, 0, 1.38)
-sign('in', (-15.92, (KC0 + KC1) / 2, 1.82), pi / 2, .9, .2, 'white', ('BREAK AREA',))
+# Kaffeemaschine: eigenes Modell p_coffee (consume.glb) auf spot_coffee (Mitte der Arbeitsplatte)
+add('in', 'paint_w', cyl(.05, .22, at=(-15.86, KC0 + .07, .92), seg=12))   # Küchenrolle hinter der Maschine
+col('col_kitchen', -15.94, -15.38, KC0 - .02, KC1 + .02, 0, .92)
+sign('in', (-15.92, -1.0, 2.12), pi / 2, .9, .2, 'white', ('BREAK AREA',))   # über dem Kühlschrank
 # Mülleimer
-add('in', 'steel_grey', cyl(.19, .62, at=(-15.62, -2.2, 0), seg=14, r2=.21), (.01, 1))
-add('in', 'frame_dark', cyl(.22, .04, at=(-15.62, -2.2, .62), seg=14), (.006, 1))
-col('col_bin_break', -15.84, -15.4, -2.42, -1.98, 0, .66)
+add('in', 'steel_grey', cyl(.19, .62, at=(-15.62, -2.32, 0), seg=14, r2=.21), (.01, 1))
+add('in', 'frame_dark', cyl(.22, .04, at=(-15.62, -2.32, .62), seg=14), (.006, 1))
+col('col_bin_break', -15.84, -15.4, -2.54, -2.1, 0, .66)
+# Dartbahn: Abwurflinie (Oche) auf dem Boden, 2,37 m vor der Scheibenfläche (Scheibe p_dartboard an der Westwand, Fläche bei x ≈ −15,88)
+DART_Y, OCHE_X = -4.22, -15.88 + 2.37
+add('in', 'hazard_y', bx(OCHE_X - .025, OCHE_X + .025, DART_Y - .3, DART_Y + .3, 0, .004))
+add('in', 'paint_w', bx(OCHE_X + .03, OCHE_X + .2, DART_Y + .2, DART_Y + .28, 0, .003))
 
 # ---------------------------------------------------------------- Dach: Binder, Pfetten, Haut, Oberlichter, Leuchten
 log('Dach')
@@ -2578,9 +2574,20 @@ for n_, at_, rz_ in ((1, (-12.4, 10.88, 2.55), 0.0), (2, (-15.88, -1.3, 2.7), pi
 # Pausenecke: Radio am Nordende des Tisches (Front zu den Stühlen), Torte in der Tischmitte, Whiteboard an der Westwand, Katzenkorb + Napf vor der Bürowand
 SPOTS.append(('spot_radio_break', (TB.x, TB.y + .42, .76), 0.0, {}))
 SPOTS.append(('spot_cake', (TB.x, TB.y - .02, .76), 0.0, {}))
-SPOTS.append(('spot_whiteboard', (-15.93, -2.35, 0), pi / 2, {'w': 1.2, 'h': .8}))
-SPOTS.append(('spot_catbed', (-14.2, -4.12, 0), 0.0, {}))
-SPOTS.append(('spot_catbowl', (-13.45, -4.2, 0), 0.0, {}))
+SPOTS.append(('spot_whiteboard', (-15.93, -2.2, .6), pi / 2, {'w': 1.2, 'h': .8}))       # über Wasserspender und Mülleimer
+SPOTS.append(('spot_catbed', (-12.66, -4.2, 0), 0.0, {}))
+SPOTS.append(('spot_catbowl', (-12.62, -3.62, 0), 0.0, {}))
+# Konsumgüter (consume.js / consume.glb): Automatenreihe am Geländer (Front −y zum Tisch), Küchenzeile, Westwand, Dart
+SPOTS.append(('spot_fridge', (-15.63, -.935, 0), pi / 2, {}))   # an der Westwand, Front nach Osten (Rücken an der Wand)
+SPOTS.append(('spot_vend_cig', (-14.11, -.88, 0), 0.0, {}))
+SPOTS.append(('spot_vend_drink', (-13.19, -1.02, 0), 0.0, {}))
+SPOTS.append(('spot_vend_snack', (-12.2, -1.02, 0), 0.0, {}))
+SPOTS.append(('spot_coffee', (-15.68, (KC0 + KC1) / 2, .92), pi / 2, {}))
+SPOTS.append(('spot_water', (-15.68, -1.88, 0), pi / 2, {}))   # 3 cm Luft zur Küchenzeile
+SPOTS.append(('spot_dartboard', (-15.94, DART_Y, 0), pi / 2, {}))
+SPOTS.append(('spot_oche', (OCHE_X, DART_Y, 0), pi / 2, {}))
+SPOTS.append(('spot_whisky', (-11.4, -10.62, 1.32), pi / 2, {}))
+SPOTS.append(('spot_firstaid', (.45, WS_Y1 + .055, 1.05), pi, {}))         # Erste-Hilfe-Wandschrank außen am Werkstattgitter, zum Fußweg Süd
 # Büro: Radio oben auf dem Tresor
 SPOTS.append(('spot_radio_office', (-15.5, -10.1, 1.5), pi / 2, {}))
 for n_, yc_ in ((1, -3.0), (2, 3.0), (3, -9.4)): SPOTS.append((f'spot_packbot_{n_}', (14.45, yc_, 0), -pi / 2, {'pack': f'spot_pack_{n_}'}))
@@ -2757,6 +2764,7 @@ for bay, y1 in LOAD_Y1.items(): free(f'gate_lane_{bay}', (13.4, y1 + .4, 16.0, y
 for i, (xa, xb) in enumerate(GUARDS): free(f'rack_end_{i}', (xa - .1, GY - .4, xb + .1, GY + .15))
 free('drop_zone', (-15.94, RS - .25, RE + .25, RN + .25)); free('drop_zone_ne', (-10.8, 3.9, -9.4, 5.9))
 free('chute_panel_stand', (-11.45, -2.25, -10.1, -.3))
+free('break_vend', (-15.3, -1.95, -11.72, -1.45)); free('dart_lane', (-15.86, -4.54, -13.1, -3.9))   # vor den Automaten / Wurfbahn freihalten
 free('yard', (16.36, -20.0, 42.0, 20.0)); free('truck_lanes', (16.36, LANES[0][0], LANE_X1, LANES[-1][1]))
 FK = {'rack': (-1.59, 1.59, -.455, .455), 'bench': (-1.7, 1.7, -1.4, .5), 'pack': (-1.05, 1.1, -1.3, .62), 'desk': (-.805, .805, -1.037, .405),
       'safe': (-.467, .485, -1.0, .353), 'pegwall': (-1.6, 1.6, -1.0, .45), 'range': (-.86, .86, -3.87, 3.85), 'bay': (-3.8, 3.8, -1.6, 1.6),

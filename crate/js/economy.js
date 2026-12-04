@@ -173,8 +173,10 @@ export class Economy {
   has(id) { return !!this.S.upgrades[id]; }
   zone(id) { return this.has(id) || this.has('z_' + id); }                 // zone('racks') == zone('z_racks'); hall2 ebenso
   carryLvl() { return ['carry1', 'carry2', 'carry3'].filter(u => this.has(u)).length; }
-  handCap() { return HAND_CAP[this.carryLvl()]; }
-  bundleMax(cls) { return bundleMax(cls, this.carryLvl()); }   // Waffen-Bündel je Hand (data.js BUNDLE_*)
+  // Wirkungen von Konsumgütern (consume.js setzt eco.fx = name => Wert der handelnden Figur bzw. des besten Spielers; ohne: neutral)
+  _fx(name, def) { const v = this.fx ? this.fx(name) : undefined; return Number.isFinite(v) ? v : def; }
+  handCap() { return HAND_CAP[this.carryLvl()] + this._fx('hand', 0); }                      // Pizza/Döner +4, Proteinshake +2
+  bundleMax(cls) { return bundleMax(cls, this.carryLvl() + this._fx('bundle', 0)); }   // Waffen-Bündel je Hand (data.js BUNDLE_*); Proteinshake +1 Stufe
   deliveryDelay() { return DELIVERY_DELAY[this.has('express') ? 1 : 0]; }
   truckCap() { return this.has('heavytruck') ? 6 : this.has('bigtruck') ? 4 : 2; }
   truckKind() { return this.has('heavytruck') ? 'heavy' : this.has('armor') ? 'armor' : 'std'; }   // Modell; Panzerung zählt immer (armored)
@@ -590,7 +592,7 @@ export class Economy {
       this._rep(-SHOP.repRefuse); S.stats.shopRefused++;
       return { ok: false, err: 'price', refused: true, f, maxF: customer.maxF };
     }
-    const unit = this.shopPrice(key), revenue = unit * n;
+    const unit = Math.round(this.shopPrice(key) * this._fx('shop', 1)), revenue = unit * n;   // Kaugummi: Kundschaft zahlt 10 % mehr
     this.earn(revenue, 'shop');
     const q = quality == null ? (k.prime ? .9 : k.t === 'd' ? .6 : .75) : clamp(Number(quality) || 0, 0, 1);
     this._rep(SHOP.repSale * n * (.6 + .8 * q) * (f > 1.2 ? .5 : f < .9 ? 1.3 : 1));
@@ -620,7 +622,7 @@ export class Economy {
   }
   // Angebot für eine Kiste: items [{key, mods}], full = Kiste voll (+BUYER.full)
   buyerQuote(k, items, full = false) {
-    const base = (items || []).reduce((s, it) => s + this.buyerBase(it.key, it.mods), 0), rate = Math.round((this.buyerRate(k) + (full ? BUYER.full : 0)) * 100) / 100;
+    const base = (items || []).reduce((s, it) => s + this.buyerBase(it.key, it.mods), 0), rate = Math.round((this.buyerRate(k) + (full ? BUYER.full : 0)) * this._fx('buyer', 1) * 100) / 100;   // Zigarre: +15 %
     return { pay: Math.round(base * rate), base, rate, n: (items || []).length, full: !!full };
   }
 

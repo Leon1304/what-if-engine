@@ -198,7 +198,7 @@ export class Defense {
   _reloadStep(aid, s, dt) {
     const R = s.reload; if (!R) return;
     const w = this.item(R.w), app = this.app; if (!w || w.state !== 'hand' || !s.armed) { s.reload = null; return; }
-    R.t += dt;
+    R.t += dt * this._cfx(aid, 'reload', 1);   // Zigarette: schneller nachladen
     if (R.kind === 'mag') {
       if (R.t < R.dur) return;
       const nm = this.item(R.mag); if (!nm || nm.state !== 'belt') { s.reload = null; return; }
@@ -223,8 +223,11 @@ export class Defense {
     for (const m of w.mods) if (OPTIC[m]) k *= s.ads ? OPTIC[m][0] : 1;
     if (s.ads) k *= .45; if (hasFx(w.mods, 'laser') && !s.ads) k *= .75;
     if (w.mods.some(m => MODS[m]?.slot === 'under')) k *= .85;
-    return k;
+    return k * this._cfx(this._aidOf(s), 'spread', 1);   // Zigarette: ruhige Hand · Kaffee-Zittern: unruhig
   }
+  // Wirkung eines Konsumguts für Spieler aid (consume.js; ohne Modul neutral)
+  _cfx(aid, name, def) { const c = this.app.consume; return c ? c.fx(name, aid, def) : def; }
+  _aidOf(s) { for (const [a, v] of this.st) if (v === s) return a; return 0; }
   // Blick frei? Polizei/Personal/Kundschaft/Mitspieler in der Schusslinie → Waffe senkt sich
   _friendly(o, d, max) {
     const a = this.app, list = [];
@@ -316,6 +319,7 @@ export class Defense {
   // ---------- Treffer am Spieler ----------
   hurt(aid, dmg, from = null) {
     const s = this.S(aid), app = this.app; if (s.ko || dmg <= 0) return 0;
+    dmg *= this._cfx(aid, 'dmg', 1);   // Whisky: 30 % weniger Schaden
     let rest = dmg;
     if (s.vest && s.vest.ap > 0) { const V = VESTS[s.vest.id], take = Math.min(s.vest.ap, dmg * V.absorb); s.vest.ap -= take; rest -= take; }
     s.hp = Math.max(0, s.hp - rest); s.hurtT = app.time;
@@ -388,7 +392,7 @@ export class Defense {
     const F = s.fill; if (!F) return;
     const box = this.item(F.box);
     if (!box || !ia.eHeld || ia.tItem() !== box) { s.fill = null; return; }
-    F.t += dt;
+    F.t += dt * this._cfx(0, 'work', 1);   // Kaffee: Magazine schneller füllen
     while (F.t > 1 / FILL_RATE) { F.t -= 1 / FILL_RATE; if (!this.fillFrom(box, ia, 1)) { s.fill = null; break; } }
   }
   // ---------- Haken ----------
@@ -464,7 +468,10 @@ export class Defense {
       if (!aid) this._fillStep(s, dt, ia);
       if (s.ko) { s.ko.t += dt; if (s.ko.t > 4.5) this._wake(aid, s); continue; }
       // Erholung: nach regenDelay ohne Treffer, ohne Einbruch schnell
-      if (s.hp < PLAYER_HP.hp && now - s.hurtT > PLAYER_HP.regenDelay) s.hp = Math.min(PLAYER_HP.hp, s.hp + dt * (busy ? PLAYER_HP.regen : 12));
+      // Schmerztabletten: Erholung schon nach 2 s und doppelt so schnell · Snack: +1,5 Leben je s, auch mitten im Kampf
+      const rd = Math.min(PLAYER_HP.regenDelay, this._cfx(aid, 'regenDelay', PLAYER_HP.regenDelay)), rx = this._cfx(aid, 'regenX', 1), sn = this._cfx(aid, 'regen', 0);
+      if (s.hp < PLAYER_HP.hp && now - s.hurtT > rd) s.hp = Math.min(PLAYER_HP.hp, s.hp + dt * (busy ? PLAYER_HP.regen : 12) * rx);
+      if (sn > 0 && s.hp < PLAYER_HP.hp) s.hp = Math.min(PLAYER_HP.hp, s.hp + dt * sn);
     }
     if (!aid0(this)) this.S(0);
     this.sendT += dt;

@@ -38,6 +38,7 @@ export class HallDoor {
     for (const P of app.coop?.players?.values?.() || []) if (P.w?.pos && this.near(P.w.pos)) return 'coop';
     for (const w of app.staff?.workers || []) if (w.pos && this.near(w.pos)) return 'staff';
     for (const C of app.police?.R?.cops || []) if (C.w?.pos && this.near(C.w.pos)) return 'police';
+    for (const F of app.evVisit?.figs?.values?.() || []) if (F.w?.pos && this.near(F.w.pos)) return 'visitor';   // Besucher (z. B. Pizza-Kurier, consume.js)
     return null;
   }
   update(dt) {

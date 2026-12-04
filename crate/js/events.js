@@ -591,8 +591,9 @@ function BUILTIN(M) {
       const cur = ctx.E.cur, r = M._deliver(c, ia); if (!r) return;
       cur.val += r.val; if (!r.done) { app.ui?.toast(t('ev.t.partial', { what: M.linesText(c.lines) }), 'info'); return; }
       const late = Math.max(0, ctx.t - cur.dl), full = Math.max(800, Math.round(cur.val * .6)), bonus = Math.round(full * clamp(1 - late / 60, 0, 1));
-      ctx.eco.earn(cur.val + bonus, 'event:vip'); ctx.eco._rep(late ? 2 : 6); cur.res = late ? 'lateOk' : 'ok';
-      app.ui?.toast(t(late ? 'ev.t.vipPartial' : 'ev.t.vipOk', { money: money(cur.val + bonus), bonus: money(bonus) }), 'money'); app.audio?.play('cash');
+      const cig = ctx.eco._fx ? ctx.eco._fx('vip', 1) : 1, tot = Math.round((cur.val + bonus) * cig);   // Zigarre: VIP zahlt 15 % mehr
+      ctx.eco.earn(tot, 'event:vip'); ctx.eco._rep(late ? 2 : 6); cur.res = late ? 'lateOk' : 'ok';
+      app.ui?.toast(t(late ? 'ev.t.vipPartial' : 'ev.t.vipOk', { money: money(tot), bonus: money(tot - cur.val) }), 'money'); app.audio?.play('cash');
       ctx.say('vip', late ? 'vip.late' : 'vip.done'); M._leave(c, 'happy');
     },
     left(c, mood, ctx) { const cur = ctx.E.cur; if (cur && !cur.res) cur.res = 'left'; },

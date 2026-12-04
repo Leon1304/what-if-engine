@@ -95,6 +95,8 @@ export const HINTS = {
   'ev.pigeons': { ic: 'warn', global: true }, 'ev.cat': { ic: 'star', global: true }, 'ev.power': { ic: 'flame', global: true }, 'ev.leak': { ic: 'drop', global: true },
   'ev.wrongDelivery': { ic: 'truck', global: true }, 'ev.inspector': { ic: 'doc', global: true }, 'ev.truckStuck': { ic: 'truck', global: true }, 'ev.storm': { ic: 'drop', global: true },
   radio: { ic: 'bell' }, achievements: { ic: 'star', global: true },
+  // Konsumgüter & Pausenecke (consume.js; Texte in i18n_consume.js)
+  consume: { ic: 'star' }, darts: { ic: 'target' }, cough: { ic: 'warn' },
 };
 export const HINT_IDS = Object.keys(HINTS);
 const MIN = 3, GAP = .7, QMAX = 5;

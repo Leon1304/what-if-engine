@@ -181,7 +181,7 @@ const xpFor = lvl => LEVELS[lvl - 1];
     'z_range', 'range', 'hall2', ...[1, 2, 3, 4, 5, 6, 7, 8].map(i => 'hrack' + i), 'cratestore', 'carry1', 'carry2', 'carry3', 'cart', 'jack', 'forklift', 'express', 'driver', 'air', 'modjig', 'directpack',
     'belt', 'sorter', 'assembler', 'modbot', 'packbot', 'loader', 'sw_dispatch', 'sw_reorder', 'sw_accept', 'bigtruck', 'heavytruck', 'turbo', 'armor', 'insurance',
     'z_lab', 'growbox1', 'growbox2', 'dryrack', 'packtable', 'stash', 'reactor', 'press', 'z_lab2', 'extractor', 'shroom', 'mixer', 'sprinkler', 'vacuum', 'analyzer', 'climate',
-    'lawyer', 'shop', 'shop_neon', 'shop_case', 'shop_cam', 'shop_uv', 'pnet',   // shop_uv: Geldprüfgerät (EVENTS.md) · pnet: Taubenschutz-Netz (EVENTS-HALL.md)
+    'lawyer', 'shop', 'shop_neon', 'shop_case', 'shop_cam', 'shop_uv', 'pnet', 'breakroom', 'humidor',   // shop_uv: Geldprüfgerät (EVENTS.md) · pnet: Taubenschutz-Netz (EVENTS-HALL.md) · breakroom/humidor: Pausenecke, Zigarren (CONSUME.md)
     'alarm', 'cams', 'gates', 'burg_ins'];   // Sicherheit gegen Einbrecher (defense.js/burglars.js)
   ok(SPEC.every(id => UPGRADES[id]) && UPGRADE_IDS.length === SPEC.length, 'Alle Ausbauten aus AUSBAU.md + LABOR.md vorhanden (' + UPGRADE_IDS.length + ')');
   const LAB_SPEC = { z_lab: [20000, 5], growbox1: [3000, 5], growbox2: [3000, 5], dryrack: [1500, 5], reactor: [12000, 5], press: [8000, 5], packtable: [2000, 5], stash: [6000, 5], lawyer: [8000, 5],

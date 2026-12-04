@@ -318,7 +318,7 @@ export class Stations {
     let all = true;
     for (const s of a.list) {
       if (s.t < 0) { all = false; continue; }
-      if (s.t < 1) { s.t = Math.min(1, s.t + dt * (this.app.eco.has('air') ? 2 : 1) / .38); all = all && s.t >= 1;   // Druckluft: doppelt so schnell
+      if (s.t < 1) { s.t = Math.min(1, s.t + dt * (this.app.eco.has('air') ? 2 : 1) * (this.app.consume ? this.app.consume.fx('work', this.app.consume.near?.(b.st?.obj?.position) ?? 0, 1) : 1) / .38); all = all && s.t >= 1;   // Druckluft: doppelt so schnell
         const e = ease(s.t); s.g.position.lerpVectors(s.start.p, s.end.p, e).addScaledVector(UP, Math.sin(e * Math.PI) * .18); s.g.quaternion.slerpQuaternions(s.start.q, s.end.q, e); s.g.scale.setScalar(s.start.s + (s.end.s - s.start.s) * e);
         if (s.hide && s.t >= .5) s.hide.visible = false;
         if (s.t >= 1) this.app.audio?.play('click');

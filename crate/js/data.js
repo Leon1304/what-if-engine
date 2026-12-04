@@ -271,9 +271,88 @@ export function kindOf(key) {
   if (t === 'i') { const x = INGREDIENTS[id]; return { t, id, name: x.name, L: x.L, H: x.H, D: x.D, rest: 'flat', hand: x.hand, buy: x.buy, lvl: x.lvl, buyable: true, lab: true, need: x.need }; }
   if (t === 'b') { const x = BATCHES[id]; return { t, id, name: x.name, L: x.L, H: x.H, D: x.D, rest: 'flat', hand: x.hand, buy: batchCost(id), lvl: x.lvl, buyable: false, lab: true, ware: x.ware, need: x.need }; }
   if (t === 'x' || t === 't') { const x = EV_GOODS[t + ':' + id]; if (!x) throw new Error('unknown kind ' + key); return { t, id, name: id, L: x.L, H: x.H, D: x.D, rest: 'flat', hand: x.hand, buy: x.buy, sell: x.sell, lvl: 1, buyable: false, ev: true }; }   // Ereignis-Ware (ev_*.js)
+  if (t === 'f') { const x = CONSUME[id]; if (!x) throw new Error('unknown kind ' + key); return { t, id, name: x.name, L: x.L, H: x.H, D: x.D, rest: 'flat', hand: x.hand, buy: x.buy, lvl: 1, buyable: false, food: true, buff: x.buff }; }
+  if (t === 'r') { const x = REFILL[id]; if (!x) throw new Error('unknown kind ' + key); return { t, id, name: x.name, L: x.L, H: x.H, D: x.D, rest: 'flat', hand: x.hand, buy: x.buy, lvl: x.lvl, buyable: true, need: x.need, fill: x.fill, at: x.at }; }
   if (t === 'd') { const x = WARES[id]; return { t, id, name: x.name, L: x.L, H: x.H, D: x.D, rest: 'flat', hand: x.hand, buy: wareCost(id), sell: x.sell, lvl: x.lvl, buyable: false, lab: true, prime: !!x.prime, from: x.from, need: x.need }; }
   throw new Error('unknown kind ' + key);
 }
+// ---------- Konsumgüter (Leon 04.12.2026, consume.js; Modelle consume.glb food_<id> / refill_<id>) ----------
+// f:<id> = eine Portion zum Verzehren (F in der Hand) · buy = Preis am Automaten bzw. beim Lieferdienst (0 = frei: Kaffee, Wasser, Erste Hilfe)
+// buff = Wirkung (BUFFS) · from = Station (Marke/Spot der Halle) · need = Ausbau, ohne den es die Station nicht gibt
+export const CONSUME = {
+  cigs:   { name: 'Cigarette',      L: .088, H: .022, D: .055, hand: .25, buy: 12, buff: 'cig',    from: 'vend_cig',   need: 'breakroom' },
+  coffee: { name: 'Coffee',         L: .12,  H: .09,  D: .084, hand: .5,  buy: 0,  buff: 'coffee', from: 'coffee' },
+  water:  { name: 'Water',          L: .072, H: .092, D: .07,  hand: .5,  buy: 0,  buff: 'water',  from: 'water' },
+  energy: { name: 'VOLT Energy',    L: .065, H: .166, D: .068, hand: .5,  buy: 6,  buff: 'energy', from: 'vend_drink', need: 'breakroom' },
+  choco:  { name: 'Moose Bar',      L: .16,  H: .023, D: .054, hand: .25, buy: 4,  buff: 'snack',  from: 'vend_snack', need: 'breakroom' },
+  chips:  { name: 'Chips',          L: .18,  H: .05,  D: .13,  hand: .5,  buy: 5,  buff: 'snack',  from: 'vend_snack', need: 'breakroom' },
+  pizza:  { name: "Nonna's Pizza",  L: .34,  H: .047, D: .34,  hand: 1,   buy: 38, buff: 'food',   from: 'delivery' },
+  doner:  { name: 'Döner',          L: .2,   H: .065, D: .074, hand: .5,  buy: 14, buff: 'food',   from: 'delivery' },
+  shake:  { name: 'Protein Shake',  L: .066, H: .2,   D: .069, hand: .5,  buy: 0,  buff: 'shake',  from: 'fridge',     need: 'breakroom', stock: 12 },
+  gum:    { name: 'Frost Gum',      L: .078, H: .018, D: .023, hand: .25, buy: 0,  buff: 'gum',    from: 'gum',        need: 'shop',      stock: 12 },
+  cigar:  { name: 'Reserva Cigar',  L: .155, H: .021, D: .022, hand: .25, buy: 0,  buff: 'cigar',  from: 'humidor',    need: 'humidor',   stock: 10 },
+  whisky: { name: 'Old Forge 12',   L: .08,  H: .085, D: .078, hand: .5,  buy: 0,  buff: 'whisky', from: 'whisky',     stock: 12 },
+  medkit: { name: 'First Aid Kit',  L: .204, H: .067, D: .124, hand: 1,   buy: 0,  buff: 'medkit', from: 'firstaid',   stock: 4 },
+  pills:  { name: 'Painkillers',    L: .051, H: .085, D: .049, hand: .25, buy: 0,  buff: 'pills',  from: 'firstaid',   stock: 4 },
+};
+export const CONSUME_IDS = Object.keys(CONSUME);
+// r:<id> = Nachfüllset (Laptop-Bestellung, kommt mit der Lieferung; Lagerist oder Spieler bringt es zur Station, E füllt auf)
+// fill = was es auffüllt ({ Ware: Stück }), need = Ausbau
+export const REFILL = {
+  firstaid: { name: 'First Aid Refill',  L: .4,  H: .2,   D: .28, hand: 2,   buy: 90,  lvl: 1, fill: { medkit: 4, pills: 4 }, at: 'firstaid' },
+  shake:    { name: 'Protein Shake Pack', L: .21, H: .205, D: .14, hand: 1.5, buy: 60,  lvl: 2, fill: { shake: 12 }, at: 'fridge', need: 'breakroom' },
+  cigar:    { name: 'Reserva Cigar Box', L: .26, H: .063, D: .18, hand: 1,   buy: 240, lvl: 4, fill: { cigar: 10 }, at: 'humidor', need: 'humidor' },
+  whisky:   { name: 'Old Forge 12 (Bottle)', L: .11, H: .32, D: .11, hand: 1, buy: 120, lvl: 1, fill: { whisky: 12 }, at: 'whisky' },
+  gum:      { name: 'Frost Gum Carton',  L: .26, H: .1,   D: .16, hand: 1,   buy: 30,  lvl: 3, fill: { gum: 12 }, at: 'gum', need: 'shop' },
+};
+export const REFILL_IDS = Object.keys(REFILL);
+// Wirkungen (Sekunden echte Spielzeit; 1 Spielstunde ≈ 50 s). Gleiche Wirkung erneut = Dauer verlängern (bis max), nie stärker.
+//   fx: Faktoren/Zuschläge, die andere Module abfragen (consume.fx(name)): speed/run (Laufen), spread/reload (Zielen/Nachladen),
+//   work (Werkbank, Packen), regen (Leben je s), dmg (erlittener Schaden), hand/bundle (Tragen), shop/vip/buyer (Preise), steer (Stapler)
+//   instant: sofort (hp = Leben) · side: Nachteil (eigene Wirkung, startet am Ende bzw. bei Überdosis) · clears: hebt diese Wirkungen auf
+export const BUFFS = {
+  cig:    { dur: 150, max: 300, fx: { spread: .7, reload: 1.25 }, cough: true },
+  coffee: { dur: 180, max: 360, fx: { work: 1.25 } },
+  jitter: { dur: 60,  max: 120, fx: { spread: 1.4 }, bad: true, shake: .6 },
+  energy: { dur: 120, max: 240, fx: { run: 1.25, speed: 1.1 }, side: 'crash' },
+  crash:  { dur: 40,  max: 40,  fx: { run: .8, speed: .8 }, bad: true },
+  snack:  { dur: 120, max: 240, fx: { regen: 1.5 }, instant: { hp: 15 } },
+  food:   { dur: 240, max: 480, fx: { hand: 4 }, side0: 'full' },
+  full:   { dur: 30,  max: 30,  fx: { run: .85, speed: .85 }, bad: true },
+  shake:  { dur: 240, max: 480, fx: { bundle: 1, hand: 2 } },
+  gum:    { dur: 180, max: 360, fx: { shop: 1.1 } },
+  cigar:  { dur: 240, max: 480, fx: { vip: 1.15, buyer: 1.15 } },
+  whisky: { dur: 150, max: 300, fx: { dmg: .7, steer: .6 }, sway: 1 },
+  medkit: { dur: 0, instant: { hp: 60 } },
+  pills:  { dur: 120, max: 240, fx: { regenX: 2, regenDelay: 2 } },
+  water:  { dur: 0, clears: ['jitter', 'whisky_sway', 'cough', 'crash'] },
+  sober:   { dur: 0, fx: {}, hidden: true },    // intern (consume.js): Wasser nach Whisky → kein Schwanken bis zum Ende der Whisky-Wirkung
+  nocough: { dur: 0, fx: {}, hidden: true },    // intern: Wasser nach Zigarette → kein Husten
+};
+export const COFFEE_JITTER = { n: 3, win: 240 };     // 3. Tasse innerhalb von 4 Minuten → Zittern
+export const PIZZA_SLICES = 8;                       // eine Pizza = 8 Stück (jedes Stück verlängert die Wirkung, die erste startet sie)
+export const DELIVERY = { eta: 45, fee: 5 };          // Lieferdienst: Ankunft nach ~45 s, Liefergebühr
+// Dart (Scheibe p_dartboard in der Pausenecke): Ringe in m (Standardmaße), Reihenfolge im Uhrzeigersinn ab oben
+export const DART = { order: [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5], bull: .00635, obull: .0159, tri0: .099, tri1: .107, dbl0: .162, dbl1: .17, board: .2255, oche: 2.37, start: 501 };
+// Treffer (x rechts, y oben, Meter vom Mittelpunkt, Blick auf die Scheibe) → { n: Punkte, mul: 1|2|3, seg, ring: 'bull'|'obull'|'single'|'triple'|'double'|'out'|'miss' }
+export function dartScore(x, y) {
+  const r = Math.hypot(x, y), D = DART;
+  if (r > D.board) return { n: 0, mul: 0, seg: 0, ring: 'miss' };
+  if (r <= D.bull) return { n: 50, mul: 2, seg: 25, ring: 'bull' };
+  if (r <= D.obull) return { n: 25, mul: 1, seg: 25, ring: 'obull' };
+  let a = Math.atan2(x, y) * 180 / Math.PI; a = (a + 360 + 9) % 360;   // 0° = oben, im Uhrzeigersinn; Sektor 20 = −9°…9°
+  const seg = D.order[Math.floor(a / 18) % 20];
+  if (r > D.dbl1) return { n: 0, mul: 0, seg, ring: 'out' };
+  const mul = r >= D.dbl0 ? 2 : (r >= D.tri0 && r <= D.tri1) ? 3 : 1;
+  return { n: seg * mul, mul, seg, ring: mul === 2 ? 'double' : mul === 3 ? 'triple' : 'single' };
+}
+// 501 Double-Out: Wurf anrechnen → { left, bust, win }
+export function dart501(left, hit) {
+  const rest = left - hit.n;
+  if (rest < 0 || rest === 1 || (rest === 0 && hit.mul !== 2)) return { left, bust: true, win: false };
+  return { left: rest, bust: false, win: rest === 0 };
+}
+
 // Ereignis-Ware (Hallen-Ereignisse, ev_truck.js/ev_hall.js): x = Fehllieferung (Gummihuhn, im Laden als Gag verkäuflich), t = Werkzeug (Auffangeimer fürs Dachleck)
 export const EV_GOODS = {
   'x:rubberchicken': { L: .42, H: .1, D: .13, hand: .5, buy: 6, sell: 15 },
@@ -281,7 +360,8 @@ export const EV_GOODS = {
 };
 export const ALL_KEYS = [...WEAPON_IDS.map(i => 'w:' + i), ...WEAPON_IDS.map(i => 'k:' + i), ...MOD_IDS.map(i => 'm:' + i), ...AMMO_IDS.map(i => 'a:' + i), ...EMPTY_IDS.map(i => 'e:' + i),
   ...MAG_IDS.map(i => 'g:' + i), ...VEST_IDS.map(i => 'v:' + i), ...CLEAN_IDS.map(i => 'c:' + i),
-  ...INGREDIENT_IDS.map(i => 'i:' + i), ...BATCH_IDS.map(i => 'b:' + i), ...WARE_IDS.map(i => 'd:' + i), ...Object.keys(EV_GOODS)];
+  ...INGREDIENT_IDS.map(i => 'i:' + i), ...BATCH_IDS.map(i => 'b:' + i), ...WARE_IDS.map(i => 'd:' + i), ...Object.keys(EV_GOODS),
+  ...CONSUME_IDS.map(i => 'f:' + i), ...REFILL_IDS.map(i => 'r:' + i)];
 export const fitsMod = (wid, mid) => { const w = WEAPONS[wid], m = MODS[mid]; return !!w && !!m && m.fits.includes(w.cls) && w.mounts.includes(m.slot); };
 
 // Abgelegte Maße: fx (längs), fz (Tiefe), fh (Höhe) nach dem Hinlegen
@@ -350,7 +430,9 @@ export const UPGRADES = {
   range:      { cat: 'hall',  cost: 2000,  lvl: 3, need: 'z_range' },
   hall2:      { cat: 'hall',  cost: 40000, lvl: 5, need: 'z_racks' },
   hrack1: hr(1), hrack2: hr(2), hrack3: hr(3), hrack4: hr(4), hrack5: hr(5), hrack6: hr(6), hrack7: hr(7), hrack8: hr(8),
-  cratestore: { cat: 'hall',  cost: 12000, lvl: 6, need: 'hall2' },   // Kistenlager Halle 2 (Vorschlag A, ersetzt die Galerie): 17 Bodenplätze für Holzkisten
+  cratestore: { cat: 'hall',  cost: 12000, lvl: 6, need: 'hall2' },
+  breakroom:  { cat: 'hall',  cost: 2500,  lvl: 2 },   // Pausenecke (consume.js): Zigaretten-, Getränke-, Snackautomat und Protein-Kühlschrank
+  humidor:    { cat: 'hall',  cost: 3000,  lvl: 4 },   // Humidor im Geheimraum: Zigarren (VIP/Großabnehmer zahlen mehr)   // Kistenlager Halle 2 (Vorschlag A, ersetzt die Galerie): 17 Bodenplätze für Holzkisten
   // ---------- Tragen & Transport ----------
   carry1:     { cat: 'carry', cost: 400,   lvl: 1 },
   carry2:     { cat: 'carry', cost: 1500,  lvl: 2, need: 'carry1' },

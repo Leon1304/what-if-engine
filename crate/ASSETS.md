@@ -196,6 +196,19 @@ Kabel, Ölflecken, Rost, Gebrauchsspuren, AO (~19 600 Dreiecke, 1,63 × 1,43 × 
 Platz: Hallen-Marke `spot_recycle` (lokale +z = Bedienseite); ohne Marke relativ zu `spot_bench_1` (heute (0, 0, 9), Rückseite zur Nordwand
 vor der Kabeltrommel). Von Anfang an da, kostenlos (kein Ausbau). Test: `node crate/tools/recycle-test.mjs`.
 
+## consume.glb – Konsumgüter & Pausenecke (Bauskript `blender/b_consume.py`, Logik `js/consume.js`, Regeln `CONSUME.md`)
+37 Modelle, ~76 700 Dreiecke, volle Detailstufe (Fasen, Kratzer, Aufkleber, Kleinteile, AO), Vorderseite −y in Blender, Ursprung unten Mitte.
+- Stationen: `p_vend_cig` (Zigarettenautomat, Klappe `flap`, Leuchtschild), `p_vend_drink` / `p_vend_snack` (Glasfront, Ausgabeklappe `flap`, Innenlicht),
+  `p_coffee` (Marken `m_cup`, `m_steam`), `p_water` (Teil `water` = Füllstand), `p_fridge` (Glastür `door`, Band rechts, `open` +1,6; 12 Shakes `s_0..11`),
+  `p_firstaid` (Wandschrank, Ursprung hinten, Tür `door`, `kit_0..3`, `pill_0..3`), `p_humidor` (Deckel `lid`, Zigarren `c_0..9`), `p_whisky` (Tablett, Flasche mit
+  Füllstand `fill`), `p_gum` (Thekendisplay, `g_0..11`), `p_dartboard` (Scheibe mit Sektoren/Draht, Lampe, Ablage mit Pfeilen `d_0..2`; Marke `m_face` = Scheibenmitte,
+  `r` = Radius), `p_scooter` (Lieferroller, Räder/Lenker/Box als Teile), `p_moto_helmet` (Kurierhelm).
+- Waren (Wurzel `food_<id>` / `refill_<id>`, Maße wie `data.js` CONSUME/REFILL): 14 Portionen, 5 Nachfüllsets. Ansicht: `v_cig`, `v_cigar` (Teil `ember`), Pfeile `v_dart`, `v_dart_b`, `v_dart_y` (Spitze im Ursprung, Körper entlang +y).
+Plätze (Hallen-Marken in `b_hall.py`): `spot_fridge` (Westwand, Front nach Osten), `spot_coffee` (kurze Küchenzeile), `spot_water`, `spot_vend_cig/drink/snack`
+(Nordrand, Rücken bei y −0,62 vor der Abladefläche, Freihaltefläche `break_vend` davor), `spot_dartboard` + `spot_oche` (Südrand, Freihaltefläche `dart_lane`),
+`spot_whisky` (Büro-Sideboard), `spot_firstaid` (Werkstattgitter am Fußweg Süd); Humidor auf der Vault-Marke `m_humidor`, Kaugummi neben `spot_shop_counter`.
+Test: `node crate/tools/consume-test.mjs` → `CONSUME OK`.
+
 ## vault.glb – geheimer Waffenraum hinter dem Büro (Bauskript `blender/b_vault.py`, Logik `js/vault.js`)
 Zwei Wurzeln, beide Ursprung Mitte unten, lokale +y (Blender) = Richtung Tür bzw. ins Büro.
 | Wurzel | Inhalt |
