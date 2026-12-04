@@ -243,9 +243,9 @@ r = await E(() => ({ last: __H().inspLast, log: __cc.eco.S.log.filter(l => /insp
 ok(r.last && r.last.defects.includes('floor') && r.log.length >= 1 && r.ev, 'Prüfbericht: Mängel (Ware am Boden) mit Strafe im Logbuch', r);
 
 // ---------- Radio ----------
-r = await E(() => { const R2 = __cc.evRadio, ia = { tStation: () => R2.rb }; R2._use(ia); R2._use(ia); R2._use(ia); const heard = R2.R.heard;
+r = await E(() => { const R2 = __cc.evRadio, ia = { tStation: () => R2.rb }; if (R2.R.on.break >= 0) R2._use(ia); R2._use(ia); R2._next('break'); R2._next('break'); const heard = R2.R.heard & 7;   // E an, R Sender 1, 2
   __cc.events('raidStart', { fine: 1 }); __cc.events('vipArrive', {}); const news = R2.R.news.map(n => n.k); const txt = R2._host(2); return { heard, news, txt, on: R2.R.on.break }; });
-ok(r.heard === 7 && r.news.includes('raid') && r.news.includes('vip') && r.txt.length > 10, 'Radio: 3 Sender, Nachrichten reagieren auf das Spiel', r);
+ok(r.heard === 7 && r.news.includes('raid') && r.news.includes('vip') && r.txt.length > 10, 'Radio: E an, R wechselt Sender (0–2 gehört), Nachrichten reagieren auf das Spiel', r);
 r = await E(() => { const ok = __R().force('loudRadio'); const R2 = __cc.evRadio; const loud = R2.R.loud > 0; R2._use({ tStation: () => R2.rb }); return { ok, loud, after: R2.R.loud, down: window.__ev.includes('radioDown') }; });
 ok(r.ok && r.loud && !r.after && r.down, 'Radio zu laut → E dreht leiser', r);
 await shot('break_radio_board', [-12.2, 1.7, 2.6], [-15.5, 1.3, 1.3]);

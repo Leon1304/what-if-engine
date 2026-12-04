@@ -25,7 +25,7 @@ export class Achievements {
       const H = hx(app); if (!H) return;
       if (n === 'randomEvent' && (d?.on || d?.phase === 'start')) { H.seen ||= {}; if (!H.seen[d.id]) { H.seen[d.id] = 1; H.st.eventKinds = Object.keys(H.seen).length; } }
       if (n === 'torch') stat(app, 'torch');
-      if (n === 'radio') { const R = H.radio; H.st.stations = R ? [0, 1, 2].filter(i => R.heard & (1 << i)).length : 0; }
+      if (n === 'radio') { const R = H.radio; H.st.stations = R ? [0, 1, 2, 3, 4, 5].filter(i => R.heard & (1 << i)).length : 0; }
     });
   }
   list() { const H = hx(this.app) || { ach: {}, st: {} }; return ACH.map(([id, k, n, xp]) => ({ id, k, n, xp, have: Math.min(n, H.st[k] || 0), at: H.ach[id] ?? null })); }

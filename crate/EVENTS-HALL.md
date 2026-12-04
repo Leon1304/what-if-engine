@@ -83,11 +83,16 @@ Dazu kommen Sprüche etwa alle 37 s.
 
 ## Radio, Whiteboard, Lieferscheine
 
-**Radios** (`p_radio`) stehen im Pausenraum und im Büro.
-- E schaltet: aus → Warehouse Wave → Radio Forklift → Dockside Talk → aus.
-- Musik kommt aus der Engine (`s_radiobar`).
-- Etwa alle 22 s spricht der Moderator in Hörweite (8 m) nach einem Jingle, als Untertitel.
+**Radios** (`p_radio`) stehen anfangs im Pausenraum und im Büro (Leon, 04.12.2026: Radio mit aktuellen Liedern, mitnehmen, lauter/leiser).
+- Blick aufs Radio: E an/aus · R nächster Sender · Mausrad (oder +/−) lauter/leiser (0–100 %, Start 60 %) · Linksklick mitnehmen (leere Hände).
+- Getragen: Musik läuft in der Hand weiter. Geisterbild grün/rot zeigt den Platz, Linksklick stellt ab (jede ebene, freie Fläche in Halle 1/2 und Labor; steht ganz auf, nicht vor Türen/Arbeitsplätzen), R dreht, Rechtsklick stellt zurück.
+- Sechs Sender (`js/radiomusic.js`): Lagerwelle 88,4 (Pop) · Radio Gabelstapler 101,7 (Country) · Kanal Kai 93,1 (Talk) · Beton FM 104,2 (Hip-Hop) · Rost & Riffs 99,9 (Rock) · Neonwelle 97,3 (Synthwave).
+- Je Musiksender 4 eigene Lieder (frei erfundene Titel/Künstler, im Spiel synthetisiert: Akkorde, Bass, Schlagzeug, Gesang über Formantfilter, Rap). Jeder Sender läuft „live“ weiter, auch wenn niemand zuhört.
+- Raumklang: leiser mit Entfernung, Panorama nach Richtung, Wand dazwischen dämpft (ein Strahl alle 0,25 s), Hall nach Entfernung. Erzeugt wird nur, was hörbar ist (≈ 0,6 ms je Takt). Die Hintergrundmusik wird nahe am Radio leiser.
+- Bei jedem neuen Lied in Hörweite (10 m): Jingle, Moderation als Untertitel und „Jetzt: Titel von Künstler“. Kanal Kai spricht etwa alle 22 s.
 - Er bringt Nachrichten zu dem, was im Spiel passiert: Gummihühner, Razzia, VIP, Einbruch, Prüfung, Sturm, Stromausfall, Katze. Dazu Werbung und Plaudereien.
+- Zustand `hx.radio`: `on`, `vol`, `pos` (`[x, y, z, ry]`, fehlt = Ausgangsplatz), `sel` (zuletzt gehörter Sender). Alte Spielstände laden mit Standardwerten.
+- Test: `node crate/tools/radio-test.mjs [ordner]` → `RADIO OK`.
 
 **Whiteboard** (`p_whiteboard`): Personal-Notizen, die jede Spielstunde wechseln, dazu Notizen zu Ereignissen.
 
