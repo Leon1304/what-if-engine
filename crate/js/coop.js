@@ -123,8 +123,8 @@ export class Coop {
     this.sync = new Sync(this);
     // Gast: Aktionen gehen an den Host (Haken ganz vorn, damit Stapler/Labor/Knopf nicht vorher lokal greifen)
     app.hooks.unshift({ owner: 'coop',
-      primary: () => this.guest && (this.sync.send('primary'), true),
-      secondary: () => this.guest && (this.sync.send('secondary'), true),
+      primary: ia => this.guest && (this._predict(() => this.sync.predictPick(ia)), this.sync.send('primary'), true),     // Vorhersage: sofort in der Hand
+      secondary: ia => this.guest && (this._predict(() => this.sync.predictPut(ia)), this.sync.send('secondary'), true),  // Vorhersage: sofort aus der Hand
       use: ia => this.guest && (this._guestUse(ia) || (this.sync.send('key', 'KeyE'), true)),
       key: (code, ia) => {
         if (!this.guest) return false;
@@ -154,10 +154,11 @@ export class Coop {
     this._ui = () => { const ui = document.getElementById('ui'); if (ui && !this.badge.parentNode) ui.appendChild(this.badge); };
   }
   skip(name) { return this.guest && GUEST_SKIP.has(name); }
+  _predict(f) { if (this.app.settings.coopPredict === false) return; try { f(); } catch (e) { console.warn('[coop pred]', e); } }
   // Laufzeit (Hin und zurück, geglättet); wackelt die Verbindung (> 300 ms oder Lücke), einmal melden
   _rtt(P, s0) {
     if (!P || !(s0 > 0)) return; const ms = performance.now() - s0; if (!(ms >= 0 && ms < 30000)) return;
-    P.rtt = P.rtt ? P.rtt * .7 + ms * .3 : ms;
+    P.rtt = P.rtt != null ? P.rtt * .7 + ms * .3 : ms;
     const bad = P.rtt > LAGGY; if (bad && !P.laggy && this.guest && P.id === 0) this.app.ui?.toast(this.app.t('coop.t.laggy', { ms: Math.round(P.rtt) }), 'bad');
     if (bad !== !!P.laggy) { P.laggy = bad; this._badge(); }
   }
@@ -377,7 +378,7 @@ export class Coop {
     else if (m.t === 'toast') a.ui?.toast(m.text, m.kind || '');
     else if (m.t === 'tk') { a.ui?.toast(a.t(m.k, m.v || {}), m.kind || ''); if (m.s) a.audio?.play(m.s); }
     else if (m.t === 'ft') a.firstTime?.(String(m.id), m.v || undefined);   // Erstmals-Hinweis zur eigenen Aktion (firsttime.js)
-    else if (m.t === 'sfx') a.audio?.play(m.name, m.vol != null ? { vol: m.vol } : undefined);
+    else if (m.t === 'sfx') { if (!this.sync.muted(m.name)) a.audio?.play(m.name, m.vol != null ? { vol: m.vol } : undefined); }
     else if (m.t === 'lt') { if (m.tab && a.ui) a.ui.tab = m.tab; a.ui?.openLaptop(); }
     else if (m.t === 'hb') { const H = this.players.get(0); if (H && !!m.away !== !!H.away) { H.away = !!m.away; a.ui?.toast(a.t(H.away ? 'coop.t.hostAway' : 'coop.t.hostBack'), H.away ? 'info' : 'good'); this._badge(); } }
     else if (m.t === 's') { const S = a.eco?.S; if (S) { S.time = m.time; S.money = m.money; S.xp = m.xp; } for (const [id, ms] of Object.entries(m.r || {})) { const P = this.players.get(+id); if (P && +id !== this.myId) P.rtt = ms; } }
@@ -449,7 +450,7 @@ export class Coop {
     if (this.host) {
       if ([...this.players.values()].some(P => P.name)) { this.sync.hostTick(dt); this.sync.pourStep(dt); }
       this.syncT += dt;
-      if (this.syncT > 1) { this.syncT = 0; const S = a.eco?.S, r = {}; for (const P of this.players.values()) if (P.name && P.rtt) r[P.id] = Math.round(P.rtt); if (S) this._toAll({ t: 's', time: S.time, money: S.money, xp: S.xp, r }); }
+      if (this.syncT > 1) { this.syncT = 0; const S = a.eco?.S, r = {}; for (const P of this.players.values()) if (P.name && P.rtt != null) r[P.id] = Math.max(1, Math.round(P.rtt)); if (S) this._toAll({ t: 's', time: S.time, money: S.money, xp: S.xp, r }); }
     }
     if (this.guest) this.sync.guestFrame(dt);
     // Zeitüberschreitung
@@ -480,7 +481,7 @@ export class Coop {
   list() {
     const a = this.app, out = [];
     if (this.host) out.push({ id: 0, name: a.settings.coopName, look: a.settings.coopLook, me: true, host: true });
-    for (const P of this.players.values()) if (P.name || (P.id === 0 && this.guest)) out.push({ id: P.id, name: P.name || '?', look: P.look, host: P.id === 0, away: !!P.away, ms: P.rtt ? Math.round(P.rtt) : 0, lag: !!P.laggy || (performance.now() - (P.seen || 0) > 3000) });
+    for (const P of this.players.values()) if (P.name || (P.id === 0 && this.guest)) out.push({ id: P.id, name: P.name || '?', look: P.look, host: P.id === 0, away: !!P.away, ms: P.rtt != null ? Math.max(1, Math.round(P.rtt)) : 0, lag: !!P.laggy || (performance.now() - (P.seen || 0) > 3000) });
     if (this.guest) out.push({ id: this.myId, name: this.myName, look: a.settings.coopLook, me: true });
     return out.sort((x, y) => (y.host - x.host) || x.id - y.id);
   }

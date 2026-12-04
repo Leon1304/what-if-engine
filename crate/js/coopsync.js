@@ -38,6 +38,7 @@ export class Sync {
     this.coop = coop; this.app = coop.app;
     this.sent = newSent(); this.t = 0; this.eT = 0; this.figIds = new WeakMap(); this.figN = 1;
     this.mv = new Map();          // Gast: Ware → Ziel-Lage (weich nachführen)
+    this.pred = new Map(); this.mute = {};   // Gast: vorhergesagte eigene Aktionen (Id → {kind, t, row}) · Geräusche, die schon lokal kamen
     this.cmv = new Map();         // Gast: Kiste → Ziel-Lage
     this.puppets = new Map();     // Gast: Figuren-Id → Puppe
     this.vmv = new Map(); this.pmv = new Map(); this.tmv = new Map();   // Gast: Fahrzeug/Palette/Sammelkiste → Ziel-Lage
@@ -333,6 +334,7 @@ export class Sync {
   kin(body) { if (body) body.setBodyType(this.app.phys.R.RigidBodyType.KinematicPositionBased, true); }
   applyItem(row) {
     const a = this.app, I = a.items, [id, key, mods, s, ref] = row, pose = row.length > 5 ? row.slice(5) : null;
+    const PR = this.pred.get(id); if (PR?.kind === 'pick') { PR.row = row; if (s !== 'hand') return; }   // vorhergesagt in der Hand: letzten Host-Stand merken (fürs Zurückspringen)
     let it = I.map.get(id);
     const ms = mods ? mods.split(',') : [];
     if (it && (it.key !== key || it.mods.join(',') !== mods)) { if (it.key !== key) { this.mv.delete(it); I.remove(it); it = null; } else { I.remodel(it, ms); if (it.state === 'free') this.kin(it.body); } }
@@ -465,7 +467,19 @@ export class Sync {
     const items = ids => (ids || []).map(id => a.items.map.get(id)).filter(Boolean);
     // eigene Hände
     const mine = H[this.coop.myId]; if (mine) {
-      const ia = a.interact, hand = items(mine[0]), C = mine[1] >= 0 ? a.cases.list.get(mine[1]) : null;
+      const ia = a.interact, C = mine[1] >= 0 ? a.cases.list.get(mine[1]) : null;
+      let ids = (mine[0] || []).slice();
+      // Host hat's übernommen → bestätigt; sonst bis zur Antwort so zeigen, als wäre es schon passiert.
+      // Host nahm/legte ein anderes Stück derselben Art (Nachbar im Haufen): gilt auch als Antwort – Vorhersage fällt weg, das Stück zurück an seinen Platz
+      const n = (mine[0] || []).length;
+      for (const [id, P] of [...this.pred]) {
+        if (P.kind === 'pick') {
+          if (ids.includes(id)) this.pred.delete(id);
+          else if (n > P.base) { this.pred.delete(id); if (P.row) this.applyItem(P.row); }
+          else ids.push(id);
+        } else if (!ids.includes(id) || n < P.base) this.pred.delete(id); else ids = ids.filter(x => x !== id);
+      }
+      const hand = items(ids);
       const hk = hand.map(it => it.id).join(',');
       if (hk !== this.myHand) { this.myHand = hk; ia.hand = hand; ia.viewKind = null; ia._view(); }
       if (C !== ia.carry) {
@@ -482,6 +496,43 @@ export class Sync {
       this.coop.sync.avatarCarry(P, items(h[0]), C);
     }
   }
+  // ---------- Vorhersage (Gast, Leon 04.12.2026: „Sofort-Reaktion“): Aufheben/Ablegen sofort zeigen statt eine Netz-Rundreise zu warten ----------
+  // Nur die häufigen, sicheren Fälle: ein Stück aufheben (passt in die Hände, keine Waffe im Anschlag, nichts getragen) und ein Stück ablegen
+  // (nicht an der Werkbank – dort entscheidet der Host über Fächer/Schraubstock). Der Host bleibt maßgeblich: seine Hände bestätigen;
+  // kommt in PRED_T nichts, springt es zurück (Ware wieder an den letzten Platz vom Host).
+  predictPick(ia) {
+    const a = this.app; if (ia.carry || a.vehicles?.drive || a.vehicles?.push || a.tote?.carry) return false;
+    if (a.defense?.mir?.P?.[this.coop.myId]?.g) return false;   // Waffe im Anschlag: LMB schießt
+    const it = ia.tItem(); if (!it || this.pred.has(it.id) || !['free', 'display', 'mount'].includes(it.state)) return false;
+    if (it.state === 'mount' && it.ref?.bench == null) return false;
+    if (ia._room(it)) return false;   // passt nicht: Host meldet es
+    const row = [it.id, it.key, it.mods.join(','), it.state, it.ref ? JSON.stringify(it.ref) : '', ...poseOf(it.pose)];
+    this.mv.delete(it); a.items.stash(it, 'hand'); ia._hand.push(it); ia._view(); this.myHand = null;
+    this.pred.set(it.id, { kind: 'pick', t: performance.now(), row, base: this.hostCount() + this.predN('pick') });
+    a.audio?.play('pick'); this.mute.pick = performance.now() + this.predT(); a.events?.('pick', { key: it.key, pred: true });
+    return true;
+  }
+  predictPut(ia) {
+    const a = this.app, h = ia.handKind(); if (!h || ia.carry || a.vehicles?.drive || a.tote?.carry || ia.benchFor() || ia.tStation()?.type === 'pegwall') return false;
+    if (this.pred.has(h.id)) return false;
+    ia._fromHand(h); this.myHand = null;
+    this.pred.set(h.id, { kind: 'put', t: performance.now(), base: this.hostCount() - this.predN('put') });
+    a.audio?.play('put'); this.mute.put = performance.now() + this.predT();
+    return true;
+  }
+  predN(k) { let n = 0; for (const P of this.pred.values()) if (P.kind === k) n++; return n; }   // schnell hintereinander: jede Vorhersage zählt ab dem Stand nach den vorigen
+  hostCount() { return (this.hands?.[this.coop.myId]?.[0] || []).length; }   // so viele Stücke hält man laut Host
+  predT() { const rtt = this.coop.players.get(0)?.rtt || 120; return Math.min(4000, Math.max(1200, rtt * 2.5 + 500)); }
+  predTick() {
+    if (!this.pred.size) return; const now = performance.now(); let changed = false;
+    for (const [id, P] of [...this.pred]) {
+      if (now - P.t < this.predT()) continue;
+      this.pred.delete(id); changed = true;
+      if (P.kind === 'pick' && P.row) { const it = this.app.items.map.get(id); if (it && !(this.hands?.[this.coop.myId]?.[0] || []).includes(id)) this.applyItem(P.row); }   // Host hat nicht mitgemacht → zurück
+    }
+    if (changed) { this.myHand = null; this.applyHands(); if (!this.hands) { const ia = this.app.interact; ia._view(); } }
+  }
+  muted(name) { const u = this.mute[name]; if (u && performance.now() < u) { delete this.mute[name]; return true; } return false; }   // Geräusch vom Host zur schon gezeigten Aktion
   // Puppen für Personal/Kundschaft/Polizei des Hosts
   applyFigs(rows) {
     const a = this.app, seen = new Set();
@@ -505,6 +556,7 @@ export class Sync {
   // pro Bild beim Gast: Ware/Kisten/Puppen weich nachführen, Uhr weiterlaufen lassen
   guestFrame(dt) {
     const a = this.app, k = 1 - Math.exp(-dt * 16);
+    this.predTick();
     if (!a.paused && a.eco) a.eco.S.time += dt;
     for (const [it, T] of this.mv) {
       if (a.items.map.get(it.id) !== it) { this.mv.delete(it); continue; }
@@ -612,7 +664,7 @@ export class Sync {
     for (const [, r] of this.rpcWait) r({ ok: false, err: 'x' }); this.rpcWait.clear();
   }
   // Gast: neue Welt (Beitritt, Host lädt anderen Stand) – alte Fahrzeuge/Paletten/Kisten sind weg
-  resetGuest() { this.pend.clear(); this.lastLb = null; this.mv.clear(); this.cmv.clear(); this.vmv.clear(); this.pmv.clear(); this.tmv.clear(); this.toteIds.clear(); this.hands = null; this.myHand = null; }
+  resetGuest() { this.pred.clear(); this.pend.clear(); this.lastLb = null; this.mv.clear(); this.cmv.clear(); this.vmv.clear(); this.pmv.clear(); this.tmv.clear(); this.toteIds.clear(); this.hands = null; this.myHand = null; }
   // Gast: Koop-Kopie – der gespiegelte Stand als eigener Spielstand (Ware/Kisten der anderen liegen vor ihnen, man selbst behält, was man hält)
   copySnapshot() {
     const a = this.app; let d;

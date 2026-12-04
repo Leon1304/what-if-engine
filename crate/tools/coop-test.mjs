@@ -108,8 +108,9 @@ ok(Math.max(...gd) < .02, `Ware liegt beim Gast an derselben Stelle (max ${(Math
 const target = await A.evaluate(() => { const it = __cc.items.byState('free').find(i => i.key === 'a:a9'); return { id: it.id, p: it.K.center.clone().applyQuaternion(it.pose.q).add(it.pose.p).toArray() }; });
 await B.evaluate(p => { const THREE = __cc.player.pos.constructor; __cc.player.spawn(new THREE(p[0] + 1.3, 0, p[2] + .4), 0); }, target.p); await resume(B); await W(500);
 ok(await aimAt(B, target.p), 'Gast zielt auf Ware');
-await B.evaluate(() => __cc.interact.primary()); await resume(B);
-ok(await wait(B, () => __cc.interact.hand.length === 1), 'Gast hat die Ware in der Hand');
+const inst = await B.evaluate(() => { __cc.interact.primary(); return { n: __cc.interact.hand.length, pred: __cc.coop.sync.pred.size }; }); await resume(B);
+ok(inst.n === 1 && inst.pred === 1, 'Sofort-Reaktion: Ware liegt beim Gast ohne Warten auf den Host in der Hand ' + JSON.stringify(inst));
+ok(await wait(B, () => __cc.interact.hand.length === 1 && __cc.coop.sync.pred.size === 0), 'Gast hat die Ware in der Hand (Host hat bestätigt)');
 const held = await B.evaluate(() => __cc.interact.hand[0]?.id);   // im Haufen kann es auch die Nachbar-Packung sein
 const hostSees = await A.evaluate(id => { const P = [...__cc.coop.players.values()].find(x => x.name === 'Bea'); return { hand: P.hand?.map(i => i.id), st: __cc.items.map.get(id)?.state, carryView: P.w.carry.length }; }, held);
 ok(hostSees.hand?.[0] === held && hostSees.st === 'hand' && hostSees.carryView === 1, 'Host: Ware in der Hand der Gast-Figur ' + JSON.stringify(hostSees));
@@ -118,9 +119,17 @@ ok(await A.evaluate(() => __cc.interact.hand.length === 0), 'Host-Hand bleibt le
 const sv = await A.evaluate(id => { __cc.save('3'); const d = JSON.parse(localStorage.getItem('crate.save.3')); return d.items.find(x => x.id === id)?.s; }, held);
 ok(sv === 'free', 'Spielstand des Hosts: Ware aus Gast-Hand liegt frei (' + sv + ')');
 // Gast legt ab (rechte Maus)
-await aimAt(B, [target.p[0], 0, target.p[2] + .8]); await B.evaluate(() => __cc.interact.secondary()); await resume(B);
-ok(await wait(B, () => __cc.interact.hand.length === 0), 'Gast legt ab');
+await aimAt(B, [target.p[0], 0, target.p[2] + .8]); const instP = await B.evaluate(() => { __cc.interact.secondary(); return __cc.interact.hand.length; }); await resume(B);
+ok(instP === 0, 'Sofort-Reaktion: Hand ist beim Ablegen sofort leer');
+ok(await wait(B, () => __cc.interact.hand.length === 0 && __cc.coop.sync.pred.size === 0), 'Gast legt ab (Host hat bestätigt)');
 ok(await A.evaluate(id => __cc.items.map.get(id).state === 'free', held), 'Host: Ware liegt wieder frei');
+// Vorhersage ohne Antwort (Aktion geht verloren / Host lehnt ab) → nach kurzer Zeit wieder an Ort und Stelle, Hand leer
+const lt = await B.evaluate(() => { const it = __cc.items.byState('free').filter(i => i.key === 'a:a9').sort((x, y) => x.pose.p.distanceTo(__cc.player.pos) - y.pose.p.distanceTo(__cc.player.pos))[0]; return it ? it.K.center.clone().applyQuaternion(it.pose.q).add(it.pose.p).toArray() : null; });
+ok(!!lt && await aimAt(B, lt), 'Gast zielt auf ein freies Stück (für den Ablehnungs-Fall)');
+const lost = await B.evaluate(() => { const S = __cc.coop.sync, f = S.send.bind(S); S.send = (act, c) => { if (act !== 'primary') f(act, c); S.send = f; }; __cc.interact.primary(); const it = __cc.interact.hand[0]; return { n: __cc.interact.hand.length, id: it?.id, p: it ? null : null }; });
+await resume(B); await W(2600);
+const back = await B.evaluate(id => ({ n: __cc.interact.hand.length, st: __cc.items.map.get(id)?.state, pred: __cc.coop.sync.pred.size }), lost.id);
+ok(lost.n === 1 && back.n === 0 && back.st === 'free' && back.pred === 0, 'Ohne Bestätigung springt die Vorhersage zurück (Ware wieder frei) ' + JSON.stringify([lost, back]));
 // Gast sammelt: Klick nimmt 1, LMB gehalten schickt alle 0,2 s 'lhold' an den Host → weitere gleiche Munition von der Abladefläche;
 // nach dem Loslassen keine weitere; der Stapel des Hosts bleibt dabei unberührt
 const hh = await A.evaluate(() => { const A = __cc, I = A.interact, give = k => { const it = A.items.create(k); A.items.free(it, A.player.pos.clone().setY(.4), A.camera.quaternion.clone().identity()); return I.take(it); };
@@ -161,7 +170,8 @@ const cs = await A.evaluate(p => { const a = __cc, THREE = a.player.pos.construc
 await W(600);
 ok(await aimAt(B, [cs.p[0], .35, cs.p[2]]), 'Gast zielt auf die Kiste');
 await B.evaluate(() => __cc.interact.primary()); await resume(B);
-ok(await wait(B, id => __cc.interact.carry?.id === id, cs.id, 3000), 'Gast trägt die Kiste');
+const carried = await wait(B, id => __cc.interact.carry?.id === id, cs.id, 3000);
+ok(carried, 'Gast trägt die Kiste' + (carried ? '' : ' ' + JSON.stringify(await B.evaluate(() => ({ hand: __cc.interact.hand.map(i => i.id), pred: [...__cc.coop.sync.pred.keys()], tgt: __cc.interact.target?.owner?.type || (__cc.interact.tItem()?.key) }))) + ' host ' + JSON.stringify(await A.evaluate(() => { const P = [...__cc.coop.players.values()].find(x => x.name === 'Bea'); return { hand: (P.hand || []).map(i => i.id), carry: P.carry?.id }; }))));
 ok(await A.evaluate(id => { const P = [...__cc.coop.players.values()].find(x => x.name === 'Bea'); return P.carry?.id === id && __cc.interact.carry == null && P.carry.obj.parent === P.w.obj; }, cs.id), 'Host: Kiste an der Gast-Figur');
 await B.evaluate(() => { __cc.player.keys.KeyW = true; }); await W(700); await B.evaluate(() => { __cc.player.keys.KeyW = false; });
 const free = await A.evaluate(g => { const a = __cc, V = a.player.pos.constructor, Q = a.camera.quaternion.constructor; const out = [];   // freien Platz suchen (Spielregel: nicht auf Ware/in Regale)

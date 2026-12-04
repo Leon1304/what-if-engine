@@ -59,7 +59,7 @@ export class CoopMark {
     const cv = document.createElement('canvas'); cv.width = 512; cv.height = 200; drawTag(cv, W, String(m.l || ''));
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
     const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, sizeAttenuation: false }));
-    spr.center.set(.5, 0); spr.scale.set(.2, .078, 1); spr.renderOrder = 10; g.add(spr);
+    spr.center.set(.5, 0); spr.scale.set(.5, .195, 1); spr.renderOrder = 10; g.add(spr);
     // Ring auf der Stelle
     const ring = new THREE.Mesh(new THREE.RingGeometry(.16, .22, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: W.col, transparent: true, opacity: .9, depthTest: false, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
     ring.position.y = .02; ring.renderOrder = 10; g.add(ring);
