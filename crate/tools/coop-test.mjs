@@ -344,6 +344,25 @@ await W(600);
 const gp2 = await B.evaluate(() => __cc.player.pos.toArray());
 ok(r.ok && dist(gp, gp2) < .3, `Gast wieder da, am alten Platz (${dist(gp, gp2).toFixed(2)} m)`);
 
+// Host-Tab im Hintergrund (Alt-Tab): Spielschleife steht, Lebenszeichen laufen per Timer weiter → niemand fliegt raus, Gast sieht „Host weg“
+await A.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => !!window.__hid }); window.__hid = true; document.dispatchEvent(new Event('visibilitychange'));
+  window.__raf = window.requestAnimationFrame; window.requestAnimationFrame = cb => { window.__pend = cb; return 0; }; });
+await W(12500);
+const bg = await B.evaluate(() => ({ g: __cc.coop.guest, away: !!__cc.coop.players.get(0)?.away }));
+await A.evaluate(() => { window.__hid = false; window.requestAnimationFrame = window.__raf; document.dispatchEvent(new Event('visibilitychange')); window.__raf(window.__pend); });
+await W(1500);
+const bg2 = await Promise.all([B.evaluate(() => !__cc.coop.players.get(0)?.away), A.evaluate(() => __cc.coop.list().some(p => p.name === 'Bea'))]);
+ok(bg.g && bg.away && bg2[0] && bg2[1], 'Host 12,5 s im Hintergrund: Gast bleibt, sieht „Host weg“ und danach „zurück“ ' + JSON.stringify([bg, bg2]));
+// Verbindung reißt ab (ohne Abmelden) → Gast verbindet sich selbst neu, gleicher Name, alter Platz
+const gp3 = await B.evaluate(() => __cc.player.pos.toArray());
+await B.evaluate(() => { const C = __cc.coop; C.net.close(); C._gone(0); });
+ok(await B.evaluate(() => !!__cc.coop.retry && __cc.ui.mode === 'menu'), 'Abbruch: Gast versucht neu zu verbinden (Menü › Koop)');
+await B.waitForFunction(() => __cc.coop.guest && __cc.ui.mode === 'play', null, { timeout: 30000 }).catch(() => {});
+await W(600);
+const rj = await B.evaluate(() => ({ g: __cc.coop.guest, name: __cc.coop.myName, p: __cc.player.pos.toArray(), modal: !!document.querySelector('#modal [data-m="0"]') }));
+const names = await A.evaluate(() => __cc.coop.list().map(x => x.name));
+ok(rj.g && rj.name === 'Bea' && names.filter(n => n === 'Bea').length === 1 && dist(gp3, rj.p) < .5 && !rj.modal, `Wiederverbunden als ${rj.name} (${dist(gp3, rj.p).toFixed(2)} m), Host-Liste ${names.join(', ')}`);
+
 // Host lädt einen anderen Stand → Gast bekommt ihn
 await A.evaluate(() => { __cc.save('2'); __cc.load('2'); });
 await W(1000);

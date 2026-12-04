@@ -7,6 +7,8 @@
 //   Gast→Host hello {name, look, v} · Host→Gast welcome {id, snap, spawn, players, code} | reject {why}
 //   join {id, name, look} · leave {id} · p {i, p, y, a, k} (Lage, 15/s in Bewegung, sonst 2/s = Lebenszeichen; k = Staplertasten des Gasts)
 //   s {time, money, xp} (Host, 1/s) · world {snap} (Host hat anderen Stand geladen) · end (Host schließt) · bye (Gast geht)
+//   hb {away} (1/s per Timer, solange keine Bilder laufen: Tab im Hintergrund – sonst Zeitüberschreitung; away = Host/Gast gerade weg)
+// Verbindung weg (Gast): _reconnect versucht 3× neu beizutreten (gleicher Name → Host ersetzt die hängende Verbindung, alter Platz).
 //   gemeinsame Welt: w / a / rpc / rpcR / toast / sfx / tk / lt – siehe coopsync.js
 // Speichern (Host): mods.coop.players[name] = {p, yaw} – kommt ein Gast wieder, steht er da, wo er aufgehört hat.
 // Koop-Kopie (Gast): beim Verlassen auf Wunsch der gespiegelte Stand als eigener Platz „Koop-Kopie“ (save.js 'coop') – solo weiterspielbar.
@@ -141,11 +143,22 @@ export class Coop {
       else if (name === 'upgrade' && [...this.players.values()].some(P => P.name)) this.sync.hostTick(0, true);
     });
     addEventListener('pagehide', () => { if (this.active) this.leave('quiet'); });
+    // Lebenszeichen unabhängig von der Bildschleife: requestAnimationFrame steht in Hintergrund-Tabs still (Alt-Tab zu Discord …) –
+    // vorher kam dann nach 10 s nichts mehr an und der Mitspieler flog raus. Timer laufen im Hintergrund weiter (≥ 1×/s).
+    setInterval(() => this._beat(false), 1000);
+    document.addEventListener('visibilitychange', () => this._beat(true));
     this.badge = document.createElement('div'); this.badge.id = 'coopBadge'; this.badge.hidden = true;
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     this._ui = () => { const ui = document.getElementById('ui'); if (ui && !this.badge.parentNode) ui.appendChild(this.badge); };
   }
   skip(name) { return this.guest && GUEST_SKIP.has(name); }
+  // hb {away}: Lebenszeichen, solange keine Bilder laufen; away = Tab im Hintergrund (Host: die Halle steht still)
+  _beat(force) {
+    if (!this.active || !this.net) return;
+    const away = document.hidden ? 1 : 0;
+    if (!force && !away && performance.now() - (this.txAt || 0) < 900) return;   // Spielschleife läuft: „p“ reicht
+    const m = { t: 'hb', away }; if (this.host) this._toAll(m); else this._send(0, m);
+  }
   // Gast: Büro-PC und Server öffnen den eigenen Laptop (Anzeige lokal, Aktionen gehen an den Host)
   _guestUse(ia) {
     ia.aim(); const st = ia.tStation();
@@ -203,9 +216,11 @@ export class Coop {
     if (was === 'guest') this.sync.unpatchGuest();
     const net = this.net; this.net = null; setTimeout(() => net?.close(), 60);
     for (const id of [...this.players.keys()]) this._removeAvatar(id);
+    const code = this.code;
     this.role = null; this.code = ''; this.status = ''; this.parts.clear();
     if (why === 'quiet') return;
     const a = this.app;
+    if (was === 'guest' && why === 'lost' && code) { a.coopLock = true; this._reconnect(code, copy); a.events('coop', { left: true, why }); return; }
     if (was === 'guest') {
       // Die Welt ist jetzt die Kopie des Hosts: nicht speichern, bis ein eigener Stand geladen ist (main.js: coopLock)
       a.coopLock = true;
@@ -214,6 +229,24 @@ export class Coop {
       if (copy) this._offerCopy(copy);
     }
     a.events('coop', { left: true, why }); this._refresh();
+  }
+  // Gast: Verbindung weg → bis zu 3 neue Versuche (Titelmenü › Koop zeigt den Stand), erst danach Menü + Koop-Kopie wie bisher.
+  // Der Host erkennt den gleichen Namen und gibt den gemerkten Platz zurück (hello: alte Verbindung wird ersetzt).
+  async _reconnect(code, copy) {
+    const a = this.app, ui = a.ui, WAIT = [1200, 3500, 7000];
+    this.retry = { n: 0 }; this.lastCode = code;
+    ui?.showMenu(); if (ui) { ui.page = 'coop'; ui.renderMenu(); }
+    ui?.toast(a.t('coop.t.lost'), 'bad');
+    for (let i = 0; i < WAIT.length; i++) {
+      this.retry.n = i + 1; this._refresh();
+      await new Promise(r => setTimeout(r, WAIT[i]));
+      if (this.active || !this.retry || ui?.mode !== 'menu') { this.retry = null; this._refresh(); return; }   // inzwischen selbst beigetreten / Spiel geladen
+      const r = await this.joinRoom(code, a.settings.coopName, a.settings.coopLook);
+      if (r.ok) { this.retry = null; return; }
+      if (r.err === 'full' || r.err === 'version') break;
+    }
+    this.retry = null; this._refresh();
+    if (copy && ui?.mode === 'menu' && !this.active) this._offerCopy(copy);
   }
   // Gast: Koop-Kopie anbieten (eigener Platz „Koop-Kopie“, solo weiterspielbar; läuft danach getrennt vom Host weiter)
   async _offerCopy(d) {
@@ -235,7 +268,7 @@ export class Coop {
 
   // ---------- Senden (mit Stücken für große Nachrichten) ----------
   _send(id, m) {
-    if (!this.net) return; const s = JSON.stringify(m);
+    if (!this.net) return; const s = JSON.stringify(m); this.txAt = performance.now();
     if (s.length <= CHUNK) return this.net.send(id, s);
     const mid = Math.random().toString(36).slice(2, 8), n = Math.ceil(s.length / CHUNK);
     for (let i = 0; i < n; i++) this.net.send(id, JSON.stringify({ t: '~', m: mid, i, n, s: s.slice(i * CHUNK, (i + 1) * CHUNK) }));
@@ -265,6 +298,9 @@ export class Coop {
     if (m.t === 'hello') {
       if (m.proto !== PROTO || m.v !== SAVE_VERSION) { this._send(id, { t: 'reject', why: 'version' }); setTimeout(() => this.net?.close(id), 300); this.players.delete(id); return; }
       if ([...this.players.values()].filter(x => !x.pending).length >= MAX_GUESTS) { this._send(id, { t: 'reject', why: 'full' }); setTimeout(() => this.net?.close(id), 300); this.players.delete(id); return; }
+      // Wiedereinstieg nach Verbindungsabbruch: alte Verbindung mit gleichem Namen hängt noch → weg damit (gleicher Name, gemerkter Platz)
+      const stale = [...this.players.values()].find(x => x !== P && !x.pending && x.name && x.name === (cleanName(m.name) || 'Player') && performance.now() - (x.seen || 0) > 2500);
+      if (stale) { this.net?.close(stale.id); this._gone(stale.id); }
       let name = cleanName(m.name) || 'Player'; const taken = new Set([a.settings.coopName, ...[...this.players.values()].map(x => x.name)]);
       for (let k = 2; taken.has(name); k++) name = cleanName(m.name).slice(0, 13) + ' ' + k;
       const look = ((m.look | 0) % LOOKS + LOOKS) % LOOKS, spawn = this._spawnFor(name);
@@ -284,6 +320,7 @@ export class Coop {
     } else if (m.t === 'a' && !P.pending) this.sync.act(P, m);
     else if (m.t === 'rpc' && !P.pending) this.sync.rpc(P, m);
     else if (m.t === 'bye') { this.net?.close(id); this._gone(id); }
+    else if (m.t === 'hb') { if (!!m.away !== !!P.away) { P.away = !!m.away; this._badge(); } }
   }
   // Startplatz: gemerkter Platz (wenn frei), sonst neben dem Host
   _spawnFor(name) {
@@ -318,6 +355,7 @@ export class Coop {
     else if (m.t === 'ft') a.firstTime?.(String(m.id), m.v || undefined);   // Erstmals-Hinweis zur eigenen Aktion (firsttime.js)
     else if (m.t === 'sfx') a.audio?.play(m.name, m.vol != null ? { vol: m.vol } : undefined);
     else if (m.t === 'lt') { if (m.tab && a.ui) a.ui.tab = m.tab; a.ui?.openLaptop(); }
+    else if (m.t === 'hb') { const H = this.players.get(0); if (H && !!m.away !== !!H.away) { H.away = !!m.away; a.ui?.toast(a.t(H.away ? 'coop.t.hostAway' : 'coop.t.hostBack'), H.away ? 'info' : 'good'); this._badge(); } }
     else if (m.t === 's') { const S = a.eco?.S; if (S) { S.time = m.time; S.money = m.money; S.xp = m.xp; } }
     else if (m.t === 'tp') { a.player.spawn(new THREE.Vector3().fromArray(m.p), +m.y || a.player.yaw); }
     else if (m.t === 'world') { const me = this._myPose(); this.sync.resetGuest(); a.applySnapshot(m.snap); this.sync.patchEco(); this.sync.hideLocal(); this.sync.kinAll(); a.player.spawn(new THREE.Vector3().fromArray(me.p), me.y); a.ui?.toast(a.t('coop.t.world'), 'info'); }
@@ -415,7 +453,7 @@ export class Coop {
   list() {
     const a = this.app, out = [];
     if (this.host) out.push({ id: 0, name: a.settings.coopName, look: a.settings.coopLook, me: true, host: true });
-    for (const P of this.players.values()) if (P.name) out.push({ id: P.id, name: P.name, look: P.look, host: P.id === 0 });
+    for (const P of this.players.values()) if (P.name || (P.id === 0 && this.guest)) out.push({ id: P.id, name: P.name || '?', look: P.look, host: P.id === 0, away: !!P.away });
     if (this.guest) out.push({ id: this.myId, name: this.myName, look: a.settings.coopLook, me: true });
     return out.sort((x, y) => (y.host - x.host) || x.id - y.id);
   }
@@ -428,7 +466,7 @@ export class Coop {
     const on = this.active && this.app.ui?.mode !== 'menu'; b.hidden = !on; if (!on) return;
     const tl = document.querySelector('.hud-tl')?.getBoundingClientRect(), top = tl && tl.height ? Math.round(tl.bottom + 8) + 'px' : '';   // unter Konto/Uhr/Kosten (Höhe wechselt)
     if (b.style.top !== top) b.style.top = top;
-    const html = `<b>${esc(this.app.t('coop.badge'))} · ${esc(this.code)}</b>` + this.list().map(p => `<span><i style="background:${LOOK_COL[p.look] || '#999'}"></i>${esc(p.name)}${p.me ? ' ·' : ''}</span>`).join('');
+    const html = `<b>${esc(this.app.t('coop.badge'))} · ${esc(this.code)}</b>` + this.list().map(p => `<span><i style="background:${LOOK_COL[p.look] || '#999'}"></i>${esc(p.name)}${p.me ? ' ·' : ''}${p.away ? ` <em>${esc(this.app.t('coop.away'))}</em>` : ''}</span>`).join('');
     if (html !== this.badgeHtml) { this.badgeHtml = html; b.innerHTML = html; }
   }
   page() {
@@ -447,7 +485,7 @@ export class Coop {
       <h4 class="co-h">${esc(t('coop.players', { n: this.list().length, max: MAX_GUESTS + 1 }))}</h4>${list()}
       <p class="pg-note">${esc(t('coop.guestNote'))}</p>
       <div class="pg-foot"><button class="btn red" data-act="coop" data-do="leave">${esc(t('coop.leave'))}</button></div>`;
-    const busy = this.busy ? `<p class="co-busy">${esc(t('coop.st.' + this.status))}</p>` : '';
+    const busy = this.retry ? `<p class="co-busy">${esc(t('coop.st.retry', { n: this.retry.n, max: 3 }))}</p>` : this.busy ? `<p class="co-busy">${esc(t('coop.st.' + this.status))}</p>` : '';
     if (pause) return `${me}<div class="co-box"><h4 class="co-h">${esc(t('coop.hostH'))}</h4><p class="pg-note">${esc(t('coop.hostText'))}</p>${netNote}
       <button class="btn hz" data-act="coop" data-do="open" ${this.busy ? 'disabled' : ''}>${esc(t('coop.open'))}</button>${busy}${err}</div>`;
     return `${me}<div class="co-box"><h4 class="co-h">${esc(t('coop.joinH'))}</h4><p class="pg-note">${esc(t('coop.joinText'))}</p>

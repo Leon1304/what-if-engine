@@ -664,6 +664,10 @@ export class Defense {
     this._avatarVest(null, this.S(0).vest?.id);
     const rounds = {}; for (const [id, d] of this.xd) if (d.n != null) rounds[id] = d.n;
     const m = { t: 'dx', P, fx: this.fxq.splice(0), r: rounds, b: app.burglars?.coopState() || null, bl: app.blood?.coopState() || null };
+    // nur bei Änderung (Schüsse/Treffer immer), sonst 1×/s – vorher 10×/s derselbe Stand (~90 % des Koop-Verkehrs in ruhigen Zeiten)
+    const sig = JSON.stringify([m.P, m.r, m.b, m.bl]), now = performance.now();
+    if (!m.fx.length && sig === this.dxSig && now - (this.dxAt || 0) < 1000) return;
+    this.dxSig = sig; this.dxAt = now;
     app.coop._toAll(m);
   }
   _avatarVest(P, id) {

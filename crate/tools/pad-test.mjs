@@ -64,7 +64,12 @@ ev = await evs(); ok(ev.join() === 'mousedown:0,mouseup:0,mousedown:2,mouseup:2'
 for (const [b, code] of [['fB', 'KeyG'], ['fX', 'KeyT'], ['fY', 'KeyQ'], ['RB', 'Space'], ['DU', 'KeyR'], ['DD', 'KeyF'], ['DL', 'KeyB'], ['DR', 'KeyH']]) {
   await tap([b], 80); ev = await evs(); ok(ev.includes('keydown:' + code), `${b} = ${code}`);
 }
-await pad(['R3']); await W(100); ok(await E(() => __cc.player.keys.KeyC === true), 'R3 halten = C (knien)'); await pad([]); await W(100); ok(await E(() => !__cc.player.keys.KeyC), 'R3 los');
+// R3 = Knien an/aus (vorher nur solange gehalten – mit gedrücktem Stick umschauen ist mühsam)
+await tap(['R3'], 80); ok(await E(() => __cc.player.keys.KeyC === true), 'R3 antippen: kniet (C bleibt gedrückt)');
+await W(300); ok(await E(() => __cc.player.keys.KeyC === true), 'kniet weiter ohne Halten');
+await tap(['R3'], 80); ok(await E(() => !__cc.player.keys.KeyC), 'R3 nochmal: steht auf');
+await tap(['R3'], 80); await tap(['RB'], 80); ok(await E(() => !__cc.player.keys.KeyC), 'Springen (RB) beendet das Knien');
+await evs();
 // LB = zweite Belegung
 for (const [b, code] of [['fA', 'KeyL'], ['fB', 'KeyK'], ['fX', 'KeyM'], ['DU', 'KeyN']]) {
   await pad(['LB']); await W(60); await pad(['LB', b]); await W(80); await pad(['LB']); await W(60); await pad([]); await W(80);
@@ -92,6 +97,23 @@ ok(k.KeyW && !k.KeyS && !k.KeyA, 'im Fahrzeug: Stick vor = W');
 await pad([], [-1, 0, 0, 0]); await W(120); k = await E(() => ({ ...__cc.player.keys })); ok(k.KeyA && !k.KeyW, 'Stick links = A');
 await pad([]); await W(120); k = await E(() => ({ ...__cc.player.keys })); ok(!k.KeyW && !k.KeyA && !k.KeyD && !k.KeyS, 'Stick los: Fahrtasten los');
 await E(() => { __cc.player.ride = __cc.player._rideBak || null; });
+// echter Gabelstapler: halber Stick = langsam (stufenlos statt W an/aus), Stick seitlich = Lenkung anteilig
+const fk = await E(async () => {
+  const A = __cc, VH = A.vehicles; A.eco.S.money = 1e6; A.eco.S.xp = 1e7; for (const u of ['cart', 'jack', 'forklift']) A.eco.buyUpgrade(u); A.refresh?.();
+  await new Promise(r => setTimeout(r, 400)); const V = VH.V.forklift; if (!V) return null;
+  A.player.spawn(V.pos.clone().add({ x: 0, y: 0, z: 1.6 }), 0); await new Promise(r => setTimeout(r, 100));
+  return { in: VH.enter(V) };
+});
+if (fk?.in) {
+  await pad([], [0, -.45, 0, 0]); await W(1800); const vHalf = await E(() => __cc.vehicles.V.forklift.v);
+  await pad([], [0, 0, 0, 0]); await W(1600);
+  await pad([], [.4, 0, 0, 0]); await W(500); const stH = await E(() => __cc.vehicles.V.forklift.steer);
+  await pad([], [1, 0, 0, 0]); await W(900); const stF = await E(() => __cc.vehicles.V.forklift.steer);
+  await pad([]); await W(300);
+  ok(vHalf > .5 && vHalf < 1.95, `Stapler: halber Stick fährt langsam (${vHalf.toFixed(2)} m/s, voll bis 3,6)`);
+  ok(Math.abs(stH) > .05 && Math.abs(stH) < Math.abs(stF) * .8, `Stapler: Lenkung anteilig (${stH.toFixed(2)} / ${stF.toFixed(2)})`);
+  await E(() => __cc.vehicles.exit()); await W(200);
+} else ok(false, 'Stapler zum Testen gekauft/eingestiegen ' + JSON.stringify(fk));
 
 // ---------- Laptop ----------
 await tap(['VIEW']); await W(500);
@@ -111,6 +133,11 @@ await snap('02-laptop');
 // Steuerkreuz springt zum nächsten Knopf
 const c0 = await E(() => ({ ...__cc.pad.cur })); await tap(['DD']); const c1 = await E(() => ({ ...__cc.pad.cur }));
 ok(c1.y > c0.y + 10, `Steuerkreuz ↓: Zeiger springt zum nächsten Knopf (${Math.round(c0.y)} → ${Math.round(c1.y)})`);
+// Steuerkreuz gehalten: wiederholt (lange Listen)
+let jumps = 0; await E(() => { window.__j = 0; const f = __cc.pad.dpad.bind(__cc.pad); __cc.pad.dpad = (x, y) => { __j++; f(x, y); }; });
+await pad(['DD']); await W(1000); await pad([]); await W(100); jumps = await E(() => { const n = __j; delete __cc.pad.dpad; return n; });
+ok(jumps >= 4 && jumps <= 9, `↓ 1 s gehalten: ${jumps} Schritte (wiederholt nach 0,42 s)`);
+await tap(['DU']);
 // Bildschirmtastatur im Suchfeld
 const at = async sel => { const b = await E(sel => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sel);
   if (b) await E(b => { __cc.pad.cur.x = b.x; __cc.pad.cur.y = b.y; }, b); await W(50); return !!b; };

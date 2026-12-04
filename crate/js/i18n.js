@@ -756,6 +756,9 @@ Object.assign(S, {
   'coop.copyQOver': ['Der Stand dieser Runde ersetzt deine bisherige „Koop-Kopie“. Damit kannst du allein weiterspielen oder selbst hosten – er läuft dann getrennt vom Stand des Hosts weiter.', 'This session replaces your previous “Co-op copy”. You can keep playing alone or host it yourself – it then runs separately from the host’s save.'],
   'coop.copyOk': ['Kopie speichern', 'Save copy'], 'coop.copyNo': ['Nein danke', 'No thanks'], 'coop.copySaved': ['Koop-Kopie gespeichert (Laden › Koop-Kopie)', 'Co-op copy saved (Load › Co-op copy)'],
   'coop.badge': ['Koop', 'Co-op'],
+  'coop.t.hostAway': ['Der Host ist gerade nicht im Spiel – die Halle steht still', 'The host is away – the warehouse is on hold'], 'coop.t.hostBack': ['Der Host ist zurück', 'The host is back'],
+  'coop.away': ['weg', 'away'],
+  'coop.st.retry': [v => `Verbindung verloren – neuer Versuch ${v.n} von ${v.max} …`, v => `Connection lost – retry ${v.n} of ${v.max} …`],
 });
 Object.assign(DYN, { 'coop.err.': ['code', 'notfound', 'timeout', 'net', 'version', 'full'], 'coop.st.': ['opening', 'joining'] });
 // ---------- Leergut-Rückgabe (returns.js) ----------
@@ -1240,6 +1243,8 @@ Object.assign(S, {
   'man.kg.pad': ['Controller', 'Controller'], 'man.kg.padUi': ['Controller in Menüs & Laptop', 'Controller in menus & laptop'],
   'pad.note': ['Xbox-, PlayStation- und Switch-Pro-Controller per USB oder Bluetooth. Sobald du den Controller benutzt, zeigen alle Hinweise seine Knöpfe; Maus und Tastatur übernehmen wieder, wenn du sie benutzt.',
     'Xbox, PlayStation and Switch Pro controllers via USB or Bluetooth. As soon as you use the controller, all hints show its buttons; mouse and keyboard take over again when you use them.'],
+  'pad.k.crouch': ['Knien an/aus – unter Tische schauen', 'Crouch on/off – look under tables'],
+  'pad.nonstd': ['Dieser Controller meldet keine Standard-Belegung – Knöpfe können vertauscht sein. Am besten per USB/Bluetooth als Xbox- oder PlayStation-Controller verbinden.', 'This controller reports no standard layout – buttons may be swapped. Connect it via USB/Bluetooth as an Xbox or PlayStation controller if possible.'],
   'pad.k.move': ['Laufen (stufenlos)', 'Walk (analog)'], 'pad.k.look': ['Umschauen', 'Look around'],
   'pad.k.run': ['Rennen (drücken – gilt, bis du stehen bleibst)', 'Sprint (click – lasts until you stop)'],
   'pad.u.cursor': ['Zeiger bewegen', 'Move the pointer'], 'pad.u.click': ['Klicken (halten: Regler ziehen)', 'Click (hold: drag sliders)'],

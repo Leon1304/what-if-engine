@@ -502,13 +502,16 @@ export class Vehicles {
   // keys: Tasten eines Gasts (Koop) – dann ohne Kamera und Klang (die laufen bei ihm)
   _updateDrive(V, dt, keys = null) {
     const k = keys || this.app.player.keys, ui = keys || (!this.app.player.enabled ? {} : k);
-    const thr = (ui.KeyW || ui.ArrowUp ? 1 : 0) - (ui.KeyS || ui.ArrowDown ? 1 : 0), st = (ui.KeyA || ui.ArrowLeft ? 1 : 0) - (ui.KeyD || ui.ArrowRight ? 1 : 0);
+    let thr = (ui.KeyW || ui.ArrowUp ? 1 : 0) - (ui.KeyS || ui.ArrowDown ? 1 : 0), st = (ui.KeyA || ui.ArrowLeft ? 1 : 0) - (ui.KeyD || ui.ArrowRight ? 1 : 0);
+    // Controller (gamepad.js setzt player.axis): stufenlos Gas und Lenkung statt an/aus – halber Stick = langsam rangieren
+    const ax = !keys && this.app.player.enabled ? this.app.player.axis : null;
+    if (ax && (Math.abs(ax.f) > .04 || Math.abs(ax.r) > .04)) { thr = clamp(ax.f, -1, 1); st = clamp(-ax.r, -1, 1); }
     // träge: Gas, Bremse (Gegenrichtung), Ausrollen
-    const vmax = V.carry ? 2.8 : 3.6;
-    if (thr && (Math.sign(thr) === Math.sign(V.v) || Math.abs(V.v) < .05)) V.v += thr * 1.7 * dt;
+    const vmax = (V.carry ? 2.8 : 3.6) * (Math.abs(thr) < 1 && thr ? Math.max(.25, Math.abs(thr)) : 1);
+    if (thr && (Math.sign(thr) === Math.sign(V.v) || Math.abs(V.v) < .05)) V.v += Math.abs(V.v) > vmax ? -Math.sign(V.v) * Math.min(Math.abs(V.v) - vmax, 1.4 * dt) : thr * 1.7 * dt;
     else if (thr) V.v += thr * 5 * dt;
     else V.v -= Math.sign(V.v) * Math.min(Math.abs(V.v), 1.4 * dt);
-    V.v = clamp(V.v, -2.2, vmax);
+    V.v = clamp(V.v, -2.2, V.carry ? 2.8 : 3.6);
     const sT = st * .9 * (1 - Math.min(.4, Math.abs(V.v) / 9));
     V.steer += clamp(sT - V.steer, -1.8 * dt, 1.8 * dt);
     // Heckschwenk-Lenkung: Drehpunkt Vorderachse, Hinterräder lenken
