@@ -74,7 +74,7 @@ export const EMP_S = {
   'emp.log.troph': [v => `Goldene ${v.name} an die Wand`, v => `Golden ${v.name} on the wall`],
   // Ausbau-Karten
   'ui2.cat.lux': ['Luxus', 'Luxury'],
-  'up.guardhouse': ['Wachhaus', 'Guardhouse'], 'upd.guardhouse': ['Wachhaus am Hoftor mit Schranke und Monitoren. Danach kannst du im Imperium Wachleute einstellen.', 'Guardhouse at the yard gate with barrier and monitors. Lets you hire guards in the Empire tab.'],
+  'up.guardhouse': ['Wachhaus', 'Guardhouse'], 'upd.guardhouse': ['Wachhaus am Hoftor mit Monitoren, Funk und Rundumleuchte. Danach kannst du im Imperium Wachleute einstellen.', 'Guardhouse at the yard gate with monitors, radio and beacon. Lets you hire guards in the Empire tab.'],
   'up.lot_south': ['Grundstück Süd', 'South lot'], 'upd.lot_south': ['Die Gasse hinter den Hallen wird dein Privatgelände: Tor vom Hof, neues Pflaster, Zaun, Licht.', 'The alley behind the warehouses becomes your private lot: gate from the yard, new paving, fence, lights.'],
   'up.garage3': ['Garage', 'Garage'], 'upd.garage3': ['Garage mit 3 Stellplätzen auf dem Grundstück Süd. Autos kaufst du im Imperium.', 'Three-car garage on the south lot. Buy cars in the Empire tab.'],
   'up.lounge': ['Chef-Lounge', 'Boss lounge'], 'upd.lounge': ['Eigenes Haus auf dem Grundstück Süd: Bar, Billard, Spielautomat, Sofa mit Fernseher und Trophäenwand.', 'Your own building on the south lot: bar, pool table, slot machine, sofa with TV and trophy wall.'],

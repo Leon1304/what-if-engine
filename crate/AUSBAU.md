@@ -62,6 +62,8 @@ Tragen (Leon 02.12.2026): ein Stapel zwischen beiden Händen, nur eine Warenart.
 | garage3 | lux | 45 000 | 5 | lot_south | Garage mit 3 Stellplätzen, Autos im Imperium |
 | lounge | lux | 120 000 | 6 | lot_south | Chef-Lounge: Bar, Billard, Spielautomat, Sofa/TV, Trophäenwand |
 
+Luxus und Wachhaus im Spiel: `estate.glb` (`js/estate.js`) blendet Grundstück Süd (vorher verwilderte Gasse, Tor + Hallentür `door_lot` abgeschlossen), Garage, Lounge und Wachhaus je Ausbau ein (EMPIRE.md Phase 2).
+
 ## 2. Personal (Laptop-Reiter „Personal“, je Rolle 1 Person, später 2)
 | id | Einstellen | Lohn / min | Stufe | braucht | Tut |
 |---|---|---|---|---|---|

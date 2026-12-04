@@ -37,6 +37,7 @@ import { Lab } from './lab.js';
 import { Shop } from './shop.js';
 import { Police } from './police.js';
 import { Empire } from './empire.js';
+import { Estate } from './estate.js';   // Grundstück Süd, Garage, Lounge, Wachhaus in 3D (estate.glb; Tor, Türen, Spielautomat, TV, Trophäen)
 import { Outdoor } from './outdoor.js';
 import { Laptop3D, Clipboard } from './laptop3d.js';
 import { Hands } from './hands.js';
@@ -222,7 +223,7 @@ function hallMigrate() {
   const W = app.world, boxes = [];
   for (const n of ['hall', 'hall2']) {
     const r = A.tpl(n); if (!r) continue; r.updateMatrixWorld(true);
-    for (const b of A.colBoxes(r, r, p => p.userData?.part === 'annex_wall' || p.userData?.part === 'door_yard')) {
+    for (const b of A.colBoxes(r, r, p => p.userData?.part === 'annex_wall' || /^door_/.test(p.userData?.part || ''))) {
       const m = new THREE.Matrix4().compose(new THREE.Vector3().fromArray(b.c), new THREE.Quaternion().fromArray(b.q), new THREE.Vector3(1, 1, 1)).premultiply(r.matrixWorld);
       boxes.push({ inv: m.clone().invert(), h: b.h });
     }
@@ -306,6 +307,7 @@ async function boot() {
   app.surface = app.use(new Surface());   // Abnutzung/Decals, Oberflächen-Korn, Bodenspiegelung (nach Halle 2/Labor/Laden: braucht deren Böden)
   app.outdoor = app.use(new Outdoor());   // Tauben im Hof, Straßenverkehr, Passanten, Wind
   app.coop = app.use(new Coop());   // Koop: Raum mit Code, Mitspieler-Figuren (Gast: Welt vom Host, speichert nie)
+  app.use(new Estate());   // Grundstück Süd & Luxus in 3D (estate.js; nach coop: eigener Haken vor dem Koop-Haken, damit Automat/TV beim Gast lokal laufen)
   app.blood = app.use(new Blood()); app.burglars = app.use(new Burglars());   // Blut/Putzen, Einbrecher + Container (nach coop: Koop-Spiegel)
   app.defense = app.use(new Defense());   // Waffen ziehen/schießen, Magazine, Gürtel, Weste, Lebenspunkte (Haken direkt nach coop)
   app.egoBody = app.use(new EgoBody());   // nach defense: übernimmt dessen Gürtel/Weste-Lage

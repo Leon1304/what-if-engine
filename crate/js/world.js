@@ -53,8 +53,9 @@ export class World {
     if (r) {
       // Teil annex_wall (Wand zu Halle 2) getrennt: eigene Gruppe + eigene col, zones.js öffnet sie nach dem Kauf
       // Teile mit Prop hide_if (z. B. fence_shop): eigene Gruppe + col, verschwinden mit dem Ausbau (syncOptional)
-      const pn = A.partNodes('hall'), an = pn.annex_wall, dy = pn.door_yard, hid = Object.values(pn).filter(n => n.userData?.hide_if),
-        inA = (an || dy || hid.length) ? (p => p === an || p === dy || hid.includes(p)) : null;   // door_yard: Hoftür, setzt halldoor.js ein
+      const pn = A.partNodes('hall'), an = pn.annex_wall, hid = Object.values(pn).filter(n => n.userData?.hide_if),
+        doors = Object.entries(pn).filter(([k]) => /^door_/.test(k)).map(([, n]) => n),   // door_yard (Hoftür), door_lot (Grundstück Süd): setzt halldoor.js ein
+        inA = (an || doors.length || hid.length) ? (p => p === an || doors.includes(p) || hid.includes(p)) : null;
       const grp = A.staticGroup('hall', inA); this.scene.add(grp); this.hall = grp;
       this.phys.addStatic(A.colBoxes(r, r, inA), grp, { type: 'wall' });
       if (an) {

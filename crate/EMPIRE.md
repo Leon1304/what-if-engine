@@ -61,4 +61,16 @@ Neue Ausbau-Kategorie **Luxus**:
 ## Phasen
 1. Logik, Reiter, Texte, Test (fertig).
 2. Blender-Modelle in voller Detailstufe (Grundstück Süd, Garage, Lounge mit Einrichtung, Wachhaus, 4 Autos, goldene Waffen) – erst Vorschaubilder an Leon, dann Einbau.
-3. Fahrbare Autos (Grundstück + Hof), Wachleute als Figuren, Spielautomat in der Lounge bedienbar.
+   Bauskript `blender/b_estate.py` → `assets/estate.glb` mit Wurzeln `estate_base` (immer), `estate_old` (bis `lot_south`), `estate_lot`, `estate_garage`, `estate_lounge`, `estate_guard` (Prop `upgrade`/`until`).
+   Bewegliche Teile: `lot_gate` (Schiebetor), `gdoor_0..2` (Sektionaltore), `ldoor_l/r` (Glastüren), `slot_reel_0..2` + `slot_lever`. Marken: `car_0..2`, `troph_<waffe>`, `m_tv`, `m_slot_*`, `spot_guard_post`, `light_*`.
+   Umbau `hall.glb` dafür (b_hall.py): Kulissenblock nach Süden (y −54…−38), Kestrel-Halle auf x 18…39 kürzen, Bäume im Grundstück weg,
+   Hofzaun sw mit Lücke y −18,4…−13,2; vor dem Tor im Hof frei räumen: Fässer (17,4/−17,6), Flutlichtmast 3 (17,3/−16,4) nach (17,3/−19,6), Busch (17,0/−16,5), Kübelbaum (17,75/−13,4), Schuttcontainer (23,6/−17,6) nach (25,5/−18,9).
+   Einbau im Spiel (fertig): `js/estate.js` (`app.estate`), Texte `js/i18n_estate.js`, Test `node crate/tools/estate-test.mjs` → `ESTATE OK`.
+   - Gruppen je Ausbau sichtbar/unsichtbar samt Kollision und Lichtern (innen Punktlichter über lightpool, außen Außenlampen von light.js nachts); reine Funktion von `eco.has` → stimmt nach Kauf, Laden, im Koop.
+   - Schiebetor `lot_gate`: vor `lot_south` zu und abgeschlossen (Hinweis „Abgeschlossen – Grundstück Süd kaufen“ am Tor bzw. an der Verschalung davor, E rüttelt), danach automatisch bei Spieler/Mitspieler/Auto (`addOpener`, `app.cars.positions()`), Kollision fährt mit.
+   - Sektionaltore `gdoor_*` und Glastüren `ldoor_*`: Automatik bei Nähe. Hallentür `door_lot` (hall.glb, `lock_until`): `halldoor.js` führt jetzt alle `door_*`-Teile, abgeschlossen bis zum Kauf.
+   - Spielautomat an `m_slot_0`: T = Einsatz 100 / 1 000 / 10 000, E = Hebel → `empAct('slot')` (Koop-Gast per RPC, läuft lokal), Walzen halten auf dem Ergebnis, Klänge `est_*`. `m_slot_1` = Deko.
+   - Fernseher `m_tv`: Canvas „C&C Business News“ (Imperiums-Zahlen, Index, Eilmeldung aus dem Imperiums-Log, Börsenlaufband), E schaltet (kein Spielstand).
+   - Trophäen: goldene Kopie (`#e6b843`, Metall) je gekaufter Waffe mittig in `troph_<waffe>`.
+   - Kein neuer Spielstand-Teil (SAVE_VERSION unverändert). Hooks für Phase 3: `carSpot(i)` (Marken `car_0..2`), `guardPost()` (`spot_guard_post`).
+3. Fahrbare Autos (Grundstück + Hof; Stellplätze über `estate.carSpot`, Tor öffnet über `estate.addOpener`), Wachleute als Figuren (`estate.guardPost`).

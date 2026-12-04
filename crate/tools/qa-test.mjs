@@ -34,7 +34,7 @@ const thr = await E(async () => {
   const A = __cc, I = A.interact, N = A.staff.nav, g = N.grid, V = A.camera.position.constructor;
   // Begehbarkeit wie die Spielfigur: Flutfüllung ab dem Startpunkt auf 0,4-m-Raster, Zelle frei, wenn die Kapsel (r 0,32, 0,1–1,7 m) nichts Festes schneidet
   const RS = .4, RX0 = -90, RZ0 = -70, RNX = 450, RNZ = 350, walk = new Uint8Array(RNX * RNZ), R = A.phys.R, cap = new R.Cuboid(.28, .66, .28);
-  const DOOR = /^(halldoor|labdoor|vaultdoor|shutter)$/, pass = c => !DOOR.test(A.phys.owner.get(c.handle)?.type || '');   // Türen gehen auf
+  const DOOR = /^(halldoor|labdoor|vaultdoor|shutter|estdoor)$/, pass = c => !DOOR.test(A.phys.owner.get(c.handle)?.type || '');   // Türen gehen auf
   const freeAt = (x, z) => { let hit = false; A.phys.world.intersectionsWithShape({ x, y: 1.02, z }, { x: 0, y: 0, z: 0, w: 1 }, cap, () => { hit = true; return false; }, undefined, (0xffff << 16) | (1 | 8 | 16), undefined, undefined, pass); return !hit; };
   { const st = A.world.spots.spot_player?.p || A.player.pos, q = [[Math.floor((st.x - RX0) / RS), Math.floor((st.z - RZ0) / RS)]]; walk[q[0][0] + q[0][1] * RNX] = 1;
     while (q.length) { const [x, z] = q.pop(); for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + dx, Z = z + dz; if (X < 0 || Z < 0 || X >= RNX || Z >= RNZ) continue; const c = X + Z * RNX; if (walk[c]) continue; walk[c] = freeAt(RX0 + (X + .5) * RS, RZ0 + (Z + .5) * RS) ? 1 : 2; if (walk[c] === 1) q.push([X, Z]); } } }

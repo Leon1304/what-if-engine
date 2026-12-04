@@ -1,0 +1,18 @@
+{
+ "info": "Crate & Caliber \u2013 Personent\u00fcren von hall.glb nach au\u00dfen (Blender-Achsen x Ost, y Nord, Meter). x0/x1 = lichte \u00d6ffnung, y = Innenkante S\u00fcdwand, h = lichte H\u00f6he, apron = au\u00dfen freizuhaltende Fl\u00e4che [x0, y0, x1, y1]. Erzeugt von crate/blender/b_hall.py.",
+ "door_lot": {
+  "x0": -14.85,
+  "x1": -13.85,
+  "y": -11.0,
+  "h": 2.1,
+  "apron": [
+   -15.85,
+   -14.36,
+   -12.85,
+   -11.36
+  ],
+  "wall_out": -11.36,
+  "hinge": "east",
+  "opens": "out"
+ }
+}

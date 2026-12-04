@@ -13,7 +13,7 @@ import { G } from './physics.js';
 
 const PER_FRAME = 40, SEE_PER_FRAME = 6, MIN_GAP = .4, UNSEEN_T = 2, REACH = 3.0, EYE = 1.62;
 const SOLID = (0xffff << 16) | G.STATIC, BOXES = (0xffff << 16) | (G.CASE | G.TRUCK), ANY = (0xffff << 16) | (G.STATIC | G.ITEM | G.CASE | G.TRUCK);
-const RS = .4, DOOR = /^(halldoor|labdoor|vaultdoor|shutter)$/, BUILD_PER_FRAME = 2500;
+const RS = .4, DOOR = /^(halldoor|labdoor|vaultdoor|shutter|estdoor)$/, BUILD_PER_FRAME = 2500;
 const _v = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion();
 const SLOTTED = new WeakMap();   // Besitzer (Station) → hat Fächer
 const core = it => it._core || (it._core = it.K.boxes.map(b => ({ c: b.c, q: b.q, h: b.h.map(v => v * .5) })));

@@ -497,9 +497,9 @@ export class Light {
       this.outLamps.push({ p: s.p.clone().add(new THREE.Vector3(0, -.35, 0)), r: Math.sqrt(pw) * .55, c: c.multiplyScalar(pw / 1400 * 4.8) });
     }
   }
-  _outdoorPick() {
+  _outdoorPick() {   // o.off: Lampe eines (noch) nicht gekauften Ausbaus (estate.js)
     const cam = this.app.camera.position, U = this.U;
-    const l = this.outLamps.map(o => ({ o, d: o.p.distanceTo(cam) - o.r })).sort((a, b) => a.d - b.d).slice(0, 12);
+    const l = this.outLamps.filter(o => !o.off).map(o => ({ o, d: o.p.distanceTo(cam) - o.r })).sort((a, b) => a.d - b.d).slice(0, 12);
     l.forEach((x, i) => { U.uLampP.value[i].set(x.o.p.x, x.o.p.y, x.o.p.z, x.o.r); U.uLampC.value[i].set(x.o.c.r, x.o.c.g, x.o.c.b); });
     U.uLampN.value = l.length;
   }
