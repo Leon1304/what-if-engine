@@ -43,7 +43,7 @@ const SDEF = Object.fromEntries(STATIONS.map(s => [s.id, s]));
 const FB = {
   spot_coffee: [-15.68, .92, .865, Math.PI / 2], spot_water: [-15.68, 0, 1.85, Math.PI / 2], spot_firstaid: [.45, 1.05, 4.565, Math.PI],
   spot_whisky: [-11.4, 1.32, 10.62, Math.PI / 2], spot_fridge: [-15.03, 0, .93, 0], spot_vend_cig: [-14.27, 0, .88, 0], spot_vend_drink: [-13.35, 0, 1.02, 0],
-  spot_vend_snack: [-12.36, 0, 1.02, 0], spot_dartboard: [-15.94, 0, 4.22, Math.PI / 2], spot_oche: [-13.51, 0, 4.22, Math.PI / 2],
+  spot_vend_snack: [-12.36, 0, 1.02, 0], spot_dartboard: [-15.94, 0, 5.35, Math.PI / 2], spot_oche: [-13.51, 0, 5.35, Math.PI / 2],
 };
 const MULT = new Set(['speed', 'run', 'spread', 'reload', 'work', 'dmg', 'steer', 'shop', 'vip', 'buyer', 'regenX']);   // Faktoren (sonst Zuschlag; regenDelay = kleinster)
 const BREAK_EVERY = [140, 260];   // s zwischen zwei Pausen-Besuchen einer Figur
@@ -390,7 +390,7 @@ export class Consume {
   }
   _courierRoute() {
     const W = this.app.world.spots, d = W.spot_door_yard, tb = W.spot_cake || W.spot_radio_break;
-    const door = d ? d.p : new THREE.Vector3(16.15, 0, -10.25), table = tb ? tb.p : new THREE.Vector3(-13.9, 0, 2.85);
+    const door = d ? d.p : new THREE.Vector3(16.15, 0, -10.25), table = tb ? tb.p : new THREE.Vector3(-13.9, 0, 3.6);
     // Roller parkt auf dem Asphalt vor der Personentür (Front nach −z); Wege siehe _scootPath
     const scoot = [door.x + 5.25, door.z - .35], park = [scoot[0] - .7, scoot[1]], out = [door.x + .9, door.z], inn = [door.x - 1.2, door.z];
     const stand = [table.x + .95, table.z - .65];

@@ -131,7 +131,7 @@ export class EvStaff {
     if (live(app)) { app.ui?.toast(app.t('ev.cake.toast', { name: w.name }), 'good'); snd(app, 'bday', this.cake?.obj.position || _v.set(-13.9, 1, 2.4), 1, 30); }
     app.events('cake', { name: w.name }); return true;
   }
-  _cakeProp() { if (!this.H?.cake) return; this.cake = placeProp(this.app, 'cake', 'p_cake', 'spot_cake', [-13.9, .76, 2.4, 0]); }
+  _cakeProp() { if (!this.H?.cake) return; this.cake = placeProp(this.app, 'cake', 'p_cake', 'spot_cake', [-13.9, .76, 3.62, 0]); }
   _cakeTick() {
     const C = this.H?.cake; if (!C) return true;
     const app = this.app, now = this._now();

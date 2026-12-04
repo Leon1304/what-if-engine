@@ -11,7 +11,7 @@ import { hx, h01, seedOf, stat, note, sub, first, live, placeProp, pickOf } from
 
 export const STATIONS = [{ f: '88,4', col: '#ffb347' }, { f: '101,7', col: '#d8c27a' }, { f: '93,1', col: '#7fc8ff' }];
 const NEWS = { max: 5, gap: 22, hear: 8 };
-const FB = { spot_radio_break: [-14.15, .76, 1.95, Math.PI / 2], spot_radio_office: [-15.5, 1.5, 10.1, Math.PI / 2], spot_whiteboard: [-15.88, .45, 1.25, Math.PI / 2] };   // Ersatz: über Mikrowelle/Kaffeemaschine, 80 % groß (WB_FB)
+const FB = { spot_radio_break: [-13.9, .76, 3.18, 0], spot_radio_office: [-15.5, 1.5, 10.1, Math.PI / 2], spot_whiteboard: [-15.88, .45, 1.25, Math.PI / 2] };   // Ersatz: über Mikrowelle/Kaffeemaschine, 80 % groß (WB_FB)
 const WB_FB = .8;
 const NOTES = 14, SLIPS = 8, ADS = 6, CHAT = 8;
 const _v = new THREE.Vector3(), _q = new THREE.Quaternion();

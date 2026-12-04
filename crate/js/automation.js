@@ -25,7 +25,7 @@ const yawOf = d => Math.atan2(-d.z, d.x);
 // Ersatz-Plätze, solange hall.glb die Marken nicht hat: [x, y, z, Drehung um y]
 const SPOTS = {
   spot_belt_0: [-12.6, 0, -1.6, 0], spot_belt_1: [-12.6, 0, -4.6, 0], spot_belt_2: [-10.6, 0, -4.6, 0], spot_belt_3: [-10.6, 0, -5.6, 0],
-  spot_sorter: [-10.6, 0, -6.3, Math.PI / 2], spot_assembler: [6.4, 0, 7.6, Math.PI / 2], spot_modbot: [9.75, 0, 10.25, Math.PI], spot_server: [-15.45, 0, 6.1, Math.PI / 2],
+  spot_sorter: [-10.6, 0, -6.3, Math.PI / 2], spot_assembler: [6.4, 0, 7.6, Math.PI / 2], spot_modbot: [9.75, 0, 10.25, Math.PI], spot_server: [-15.45, 0, 6.75, Math.PI / 2],
 };
 const MINE = new Set(['belt', 'sorter', 'assembler', 'modbot', 'packbot', 'loader', 'server']);
 // Halbe Höhe eines Teils in Ruhelage, Mittelpunkt, Lage aus Mittelpunkt

@@ -622,7 +622,7 @@ def build_wallart():
     poster(k, 'S', -5.98, 1.55, 'WANTED', '$ 100,000', seed=3, tilt=.05)
     poster(k, 'S', -4.68, 1.5, 'MISSING', 'CALL 555-0137', seed=4, tilt=-.03)
     poster(k, 'S', 4.7, 1.52, 'WANTED', '$ 75,000', seed=5, tilt=.02)
-    poster(k, 'W', -5.0, 1.85, 'WANTED', '$ 10,000', seed=6, tilt=-.05)
+    poster(k, 'W', -4.55, 1.85, 'WANTED', '$ 10,000', seed=6, tilt=-.05)
     graffiti(k, 'S', -2.75, 3.62, 'C&C', .3, .9, 'decor_spray_p', seed=1, crown=True, drips=4)
     graffiti(k, 'S', -8.0, 3.58, 'NO SNITCHES', .26, 2.3, 'decor_spray_r', shear=.15, seed=2, drips=5)
     graffiti(k, 'S', 9.85, 3.4, 'KINGS', .2, .6, 'decor_spray_y', shear=.25, seed=3, crown=True, drips=3)
@@ -937,7 +937,7 @@ if '--nopreview' not in ARGS:
     V = [('decor-lounge', (-6.6, -3.0, 1.7), (-9.4, -6.3, .9), 26), ('decor-lounge-2', (-9.0, -9.0, 1.6), (-9.6, -5.0, 1.0), 24),
          ('decor-sofa', (-5.3, -7.2, 1.65), (-5.33, -10.6, 1.3), 30), ('decor-break', (-12.2, -.6, 1.7), (-15.9, -2.6, 1.6), 30),
          ('decor-showroom', (-5.0, -5.2, 2.0), (-5.3, -10.9, 2.4), 30), ('decor-workshop', (8.0, -6.0, 1.9), (9.0, -10.9, 2.3), 30),
-         ('decor-h2-camp', (-21.0, 1.6, 1.75), (-24.6, -1.8, .8), 28), ('decor-h2-crates', (-27.6, 3.3, 1.55), (-31.4, .4, .7), 28), ('decor-office', (-12.3, -5.6, 1.6), (-12.2, -10.9, 1.8), 30),
+         ('decor-h2-camp', (-21.0, 1.6, 1.75), (-24.6, -1.8, .8), 28), ('decor-h2-crates', (-27.6, 3.3, 1.55), (-31.4, .4, .7), 28), ('decor-office', (-12.3, -7.0, 1.6), (-12.2, -10.9, 1.8), 30),
          ('decor-pinboard', (.3, -7.8, 1.65), (.1, -10.9, 1.6), 30), ('decor-hall', (12.5, 7.5, 5.5), (-4.0, -4.0, 1.2), 22),
          ('decor-hall-2', (-14.5, 9.8, 2.2), (2.0, -4.0, 2.4), 22),
          ('decor-mid-a', (.6, .9, 1.75), (-2.6, -2.8, .5), 26), ('decor-mid-b', (1.0, -4.6, 1.7), (4.0, -2.0, .6), 26),

@@ -988,13 +988,13 @@ def partition(axis, fixed, u0, u1, gaps=(), name='part'):
         if axis == 'x': col(f'col_{name}_{int(a * 10)}', a, b, fixed - .05, fixed + .05, 0, 2.55)
         else: col(f'col_{name}_{int(a * 10)}', fixed - .05, fixed + .05, a, b, 0, 2.55)
     lb(u0, u1, .1, 2.45, 2.57, 'hall_alu', (.008, 1))
-OFFX, OFFY = -10.6, -4.6
+OFFX, OFFY = -10.6, -6.0                          # Nordwand (vorher −4,6; 1,4 m an die Pausenecke abgegeben, Leon 04.12.2026)
 partition('x', OFFY, -15.94, OFFX, [(-12.3, -11.1)], 'office_n')
 partition('y', OFFX, -10.94, OFFY + .04, (), 'office_e')
 for x in (-12.3, -11.1): add('in', 'hall_alu', bx(x - .05, x + .05, OFFY - .06, OFFY + .06, 0, 2.5), (.006, 1))
 sign('in', (-11.7, OFFY - .07, 2.3), pi, .7, .16, 'white', ('OFFICE',))
-add('in', 'hall_carpet_b', bx(-15.65, -11.35, -9.45, -5.35, 0, .01), (.004, 1))
-add('in', 'hall_carpet', bx(-15.5, -11.5, -9.3, -5.5, .01, .014))
+add('in', 'hall_carpet_b', bx(-15.65, -11.35, -9.85, -6.75, 0, .01), (.004, 1))
+add('in', 'hall_carpet', bx(-15.5, -11.5, -9.7, -6.9, .01, .014))
 # Aktenschrank, Pinnwand, Uhr
 fc = bx(-11.65, -11.15, -10.92, -10.32, 0, 1.32); add('in', 'hall_cab', fc, (.01, 1))
 for i in range(4):
@@ -1010,15 +1010,15 @@ for i in range(7):
     s = 13.6 + rr.uniform(-.55, .55); z = rr.uniform(1.25, 1.85)
     wadd('in', rr.choice(('paper', 'paper', 'sign_y', 'hall_panel')), w, bx(s - .1, s + .1, -.115, -.11, z - .14, z + .14))
 w = 'W'
-P = WP('W', -5.2, 2.05, -.06)
+P = WP('W', -7.85, 2.05, -.06)                    # Bürouhr zwischen Serverplatz und Geheimtür
 add('in', 'paint_w', tube((P.x, P.y, P.z), (P.x + .04, P.y, P.z), .17, 16))
 add('in', 'frame_dark', tube((P.x + .02, P.y, P.z), (P.x + .055, P.y, P.z), .19, 16, caps=False))
 add('in', 'hazard_k', beam((P.x + .045, P.y, P.z), (P.x + .045, P.y - .1, P.z + .03), .012, .012))
 add('in', 'hazard_k', beam((P.x + .045, P.y, P.z), (P.x + .045, P.y + .02, P.z + .14), .01, .01))
 # Bürolampe (Pendel)
-add('roof', 'frame_dark', tube((-13.6, -7.6, 2.95), (-13.6, -7.6, zr(-7.6) + .16), .006, 4, caps=False))
-add('in', 'hall_drum_g', cyl(.3, .2, at=(-13.6, -7.6, 2.75), seg=14, r2=.08))
-add('in', 'light_warm', cyl(.26, .01, at=(-13.6, -7.6, 2.745), seg=14))
+add('roof', 'frame_dark', tube((-13.6, -8.0, 2.95), (-13.6, -8.0, zr(-8.0) + .16), .006, 4, caps=False))
+add('in', 'hall_drum_g', cyl(.3, .2, at=(-13.6, -8.0, 2.75), seg=14, r2=.08))
+add('in', 'light_warm', cyl(.26, .01, at=(-13.6, -8.0, 2.745), seg=14))
 # zweite Bürolampe über Tresor/Geheimtür (Büro war zu dunkel: rote Wände, eine Pendelleuchte)
 add('roof', 'frame_dark', tube((-14.3, -9.9, 2.95), (-14.3, -9.9, zr(-9.9) + .16), .006, 4, caps=False))
 add('in', 'hall_drum_g', cyl(.26, .18, at=(-14.3, -9.9, 2.77), seg=14, r2=.07))
@@ -1463,8 +1463,9 @@ for xs, rot in ((-1, -pi / 2), (1, pi / 2)):    # Schablonenschrift beidseitig (
 # Aufteilung (Konsumgüter, 04.12.2026): Nordrand am Geländer = Automatenreihe (spot_vend_*, kommen mit dem Ausbau „Pausenecke“,
 # Rücken bei y −0,62 vor der Abladefläche), Mitte = Tisch, Westwand = Protein-Kühlschrank (spot_fridge, Front nach Osten) · kurze Küchenzeile
 # mit Kaffeemaschine · Wasserspender · Mülleimer/Whiteboard · Spind,
+# (Pausenecke seit 04.12.2026 1,4 m tiefer: Bürowand bei y −6,0)
 # Südrand an der Bürowand = Dartbahn (Scheibe an der Westwand, Abwurflinie 2,37 m davor), Katzenkorb am Ostende.
-TB = Vector((-13.9, -2.85))                       # Tischmitte (lang in y)
+TB = Vector((-13.9, -3.6))                        # Tischmitte (lang in y; 1,5 m Luft vor den Automaten)
 add('in', 'hall_carpet_b', bx(-15.2, -12.65, TB.y - .93, TB.y + .93, 0, .008), (.003, 1))
 add('in', 'wood', bx(TB.x - .4, TB.x + .4, TB.y - .6, TB.y + .6, .72, .76), (.012, 2))
 add('in', 'frame_dark', bx(TB.x - .36, TB.x + .36, TB.y - .56, TB.y + .56, .68, .72))
@@ -1526,7 +1527,7 @@ add('in', 'steel_grey', cyl(.19, .62, at=(-15.62, -2.32, 0), seg=14, r2=.21), (.
 add('in', 'frame_dark', cyl(.22, .04, at=(-15.62, -2.32, .62), seg=14), (.006, 1))
 col('col_bin_break', -15.84, -15.4, -2.54, -2.1, 0, .66)
 # Dartbahn: Abwurflinie (Oche) auf dem Boden, 2,37 m vor der Scheibenfläche (Scheibe p_dartboard an der Westwand, Fläche bei x ≈ −15,88)
-DART_Y, OCHE_X = -4.22, -15.88 + 2.37
+DART_Y, OCHE_X = -5.35, -15.88 + 2.37
 add('in', 'hazard_y', bx(OCHE_X - .025, OCHE_X + .025, DART_Y - .3, DART_Y + .3, 0, .004))
 add('in', 'paint_w', bx(OCHE_X + .03, OCHE_X + .2, DART_Y + .2, DART_Y + .28, 0, .003))
 
@@ -1640,7 +1641,7 @@ def cage_batten(cx, cy, z, rz, ln=1.5, grp='in'):
 DAX, DAY, DAZ = 14.25, 8.0, 3.15
 cage_batten(DAX, DAY, DAZ, math.radians(38), 1.5)
 LIGHTS.append(('light_door_aisle', (DAX, DAY, DAZ - .08), '#fff1d6', 450, 'point', None))
-LIGHTS.append(('light_office', (-13.6, -7.6, 2.6), '#ffd99a', 480, 'point', None))
+LIGHTS.append(('light_office', (-13.6, -8.0, 2.6), '#ffd99a', 480, 'point', None))
 LIGHTS.append(('light_office_2', (-14.3, -9.9, 2.62), '#ffd99a', 330, 'point', None))   # zweite Bürolampe (Tresor, Geheimtür)
 LIGHTS.append(('light_door_yard', (16.95, (PD0 + PD1) / 2, PDH + .3), '#ffd9a0', 160, 'point', None))      # Außenleuchte Personentür
 LIGHTS.append(('light_pad', (-15.3, PC.y, 5.75), '#fff1d6', 1500, 'spot', (PC.x, PC.y, 0)))
@@ -2528,7 +2529,7 @@ SPOTS = [
     *[(f'spot_rack_{n}', (x, RK_YC, 0), rz, {'aisle': a}) for n, x, rz, a in RACKS],
     ('spot_bench_1', (1.65, -10.25, 0), pi, {}), ('spot_bench_2', (5.3, -10.25, 0), pi, {}),     # Vorschlag A: Werkstatt mit 2,2 m Arbeitsfläche davor
     ('spot_pack_1', (13.0, -3.0, 0), -pi / 2, {}), ('spot_pack_2', (13.0, 3.0, 0), -pi / 2, {}), ('spot_pack_3', (13.0, -9.4, 0), -pi / 2, {}),
-    ('spot_desk', (-13.9, -7.6, 0), 0.0, {}), ('spot_safe', (-15.5, -10.1, 0), pi / 2, {}),
+    ('spot_desk', (-13.9, -8.0, 0), 0.0, {}), ('spot_safe', (-15.5, -10.1, 0), pi / 2, {}),
     ('spot_chute', (PC.x, PC.y, 0), pi / 2, {'mouth': 3.2, 'ceil': CH_Z}),
     ('spot_pad', (PC.x, PC.y, 0), pi / 2, {'r': PR}),
     ('spot_pegwall_1', (-8.0, -10.43, 0), pi, {}), ('spot_pegwall_2', (-2.67, -10.43, 0), pi, {}),
@@ -2575,8 +2576,8 @@ for n_, at_, rz_ in ((1, (-12.4, 10.88, 2.55), 0.0), (2, (-15.88, -1.3, 2.7), pi
 SPOTS.append(('spot_radio_break', (TB.x, TB.y + .42, .76), 0.0, {}))
 SPOTS.append(('spot_cake', (TB.x, TB.y - .02, .76), 0.0, {}))
 SPOTS.append(('spot_whiteboard', (-15.93, -2.2, .6), pi / 2, {'w': 1.2, 'h': .8}))       # über Wasserspender und Mülleimer
-SPOTS.append(('spot_catbed', (-12.66, -4.2, 0), 0.0, {}))
-SPOTS.append(('spot_catbowl', (-12.62, -3.62, 0), 0.0, {}))
+SPOTS.append(('spot_catbed', (-12.6, -4.72, 0), 0.0, {}))
+SPOTS.append(('spot_catbowl', (-12.55, -4.1, 0), 0.0, {}))
 # Konsumgüter (consume.js / consume.glb): Automatenreihe am Geländer (Front −y zum Tisch), Küchenzeile, Westwand, Dart
 SPOTS.append(('spot_fridge', (-15.63, -.935, 0), pi / 2, {}))   # an der Westwand, Front nach Osten (Rücken an der Wand)
 SPOTS.append(('spot_vend_cig', (-14.11, -.88, 0), 0.0, {}))
@@ -2671,7 +2672,7 @@ MACH = [
     ('spot_modbot', (5.1, -5.8, 0), 0.0, {'foot': [2.4, 1.6], 'reach': 1.3}),            # IN-Ablage zum Montage-Automaten, 1,2 m Gang dazwischen
     ('spot_air', (7.85, -10.55, 0), pi, {'foot': [.6, .6]}),
     ('spot_jig', (.03, -8.88, 0), pi / 2, {'foot': [1.3, .6]}),                          # Mod-Lehre: eigener Platz an der Westwand (Westteil, ohne Bauzaun)
-    ('spot_server', (-15.38, -6.1, 0), pi / 2, {'foot': [.7, 1.0]}),
+    ('spot_server', (-15.38, -6.75, 0), pi / 2, {'foot': [.7, 1.0]}),
     ('spot_forklift', (-5.75, 3.65, 0), 0.0, {'foot': [3.9, 1.2]}),                       # Parkplatz Halle 1 (nach Kauf von Halle 2: spot_forklift_h2 an der Ladestation)
     ('spot_cart', (-5.55, 1.95, 0), 0.0, {'foot': [.6, .6]}),                            # Front nach Süden zum Fußweg (vorher nach Osten: schob den Palettenstapel um)
     ('spot_jack', (-6.85, 2.15, 0), 0.0, {'foot': [1.6, .7]}),
@@ -2695,8 +2696,8 @@ NAV = [  # key, (x, y), station, zone   (Reihenfolge = Nummer nav_<i>: bestehend
     ('C3b', (-.85, 3.0), None, None), ('C2', (-5.0, .6), None, None), ('C3', (CONN[0], .6), None, None), ('C4', (CONN[1], .6), None, None),
     ('C5', (10.0, .6), None, None), ('C6', (10.0, 5.9), None, None), ('RGo', (4.6, 6.2), None, None), ('RG', (4.6, 8.6), 'range', 'z_range'),
     ('C0', (-8.67, -2.0), None, None), ('ST', (-12.2, -2.4), 'staff', None), ('OD', (-11.7, -3.7), None, None),
-    ('OI', (-11.7, -5.4), 'office', None), ('OF', (-12.5, -9.4), None, None), ('DK', (-13.9, -9.35), 'desk', None),
-    ('SF', (-14.4, -10.05), 'safe', None), ('SV', (-14.35, -6.1), 'server', None),
+    ('OI', (-11.7, -6.8), 'office', None), ('OF', (-12.5, -9.4), None, None), ('DK', (-13.9, -9.75), 'desk', None),
+    ('SF', (-14.4, -10.05), 'safe', None), ('SV', (-14.35, -6.75), 'server', None),
     ('SR', (-5.33, -6.2), None, None), ('PW1', (-8.0, -9.45), 'pegwall_1', 'z_showroom'), ('PW2', (-2.67, -9.45), 'pegwall_2', 'z_showroom'),
     ('SB', (CONN[0], -3.67), None, None), ('B1', (1.65, -9.1), 'bench_1', None), ('K', (CONN[1], -3.67), None, None),
     ('ASM', (1.75, -7.35), 'assembler', None), ('B2', (5.3, -9.1), 'bench_2', 'z_workshop'),
@@ -2764,7 +2765,7 @@ for bay, y1 in LOAD_Y1.items(): free(f'gate_lane_{bay}', (13.4, y1 + .4, 16.0, y
 for i, (xa, xb) in enumerate(GUARDS): free(f'rack_end_{i}', (xa - .1, GY - .4, xb + .1, GY + .15))
 free('drop_zone', (-15.94, RS - .25, RE + .25, RN + .25)); free('drop_zone_ne', (-10.8, 3.9, -9.4, 5.9))
 free('chute_panel_stand', (-11.45, -2.25, -10.1, -.3))
-free('break_vend', (-15.3, -1.95, -11.72, -1.45)); free('dart_lane', (-15.86, -4.54, -13.1, -3.9))   # vor den Automaten / Wurfbahn freihalten
+free('break_vend', (-15.3, -1.95, -11.72, -1.45)); free('dart_lane', (-15.86, DART_Y - .32, -13.1, DART_Y + .32))   # vor den Automaten / Wurfbahn freihalten
 free('yard', (16.36, -20.0, 42.0, 20.0)); free('truck_lanes', (16.36, LANES[0][0], LANE_X1, LANES[-1][1]))
 FK = {'rack': (-1.59, 1.59, -.455, .455), 'bench': (-1.7, 1.7, -1.4, .5), 'pack': (-1.05, 1.1, -1.3, .62), 'desk': (-.805, .805, -1.037, .405),
       'safe': (-.467, .485, -1.0, .353), 'pegwall': (-1.6, 1.6, -1.0, .45), 'range': (-.86, .86, -3.87, 3.85), 'bay': (-3.8, 3.8, -1.6, 1.6),

@@ -32,28 +32,28 @@
    "maps": {
     "sky": {
      "file": "gi/hall_sky.jpg",
-     "scale": 0.74442,
-     "bytes": 219539
+     "scale": 0.74448,
+     "bytes": 219511
     },
     "sun": {
      "file": "gi/hall_sun.jpg",
-     "scale": 0.41148,
-     "bytes": 240245
+     "scale": 0.42338,
+     "bytes": 238839
     },
     "lamp": {
      "file": "gi/hall_lamp.jpg",
-     "scale": 0.94628,
-     "bytes": 363406
+     "scale": 1.02,
+     "bytes": 357859
     },
     "night": {
      "file": "gi/hall_night.jpg",
-     "scale": 0.12368,
-     "bytes": 262329
+     "scale": 0.1217,
+     "bytes": 262499
     },
     "ny": {
      "file": "gi/hall_ny.png",
      "scale": 1,
-     "bytes": 13673
+     "bytes": 13031
     }
    },
    "gain": {}

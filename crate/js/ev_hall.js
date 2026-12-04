@@ -25,7 +25,7 @@ const FB = {   // Ersatzplätze [x, y, z, gier], solange hall.glb die Spots nich
   spot_fusebox: [-14.55, 0, -10.88, 0],
   spot_emerg_1: [-12.4, 2.55, -10.88, 0], spot_emerg_2: [-15.88, 2.7, 1.3, Math.PI / 2], spot_emerg_3: [15.62, 4.2, 3.0, -Math.PI / 2], spot_emerg_4: [1.2, 3.1, -10.88, 0],
 };
-const CAT_SPOTS = [[-15.25, 3.55], [-12.85, 3.95], [-15.2, -.25], [-11.6, 4.4]];
+const CAT_SPOTS = [[-15.25, 3.55], [-12.35, 3.3], [-15.2, -.25], [-11.6, 4.4]];
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _bb = new THREE.Box3();
 
 export class EvHall {
