@@ -27,13 +27,13 @@ const _p = new THREE.Vector3(), _q = new THREE.Vector3();
 export class LightPool {
   constructor(app) {
     this.app = app; this.list = []; this.age = 1e9; this.saved = []; this.scaled = []; this.w = new Map(); this.on = false; this.cur = new Set(); this.prevOn = new Set();
-    this.pads = []; this.root = new THREE.Group(); this.root.name = 'lightpool'; app.scene.add(this.root);
+    this.pads = []; this.fresh = []; this.gated = new Map(); this.root = new THREE.Group(); this.root.name = 'lightpool'; app.scene.add(this.root);
     // neues Punktlicht (Ausbau, Ereignis, nachgeladenes Modell) sofort erfassen, nicht erst beim nächsten Einlesen (alle 30 Bilder):
     // bis dahin zählte es zusätzlich (18 → 19) und ließ alle Shader der Szene neu übersetzen – Leon 04.12.2026 „hängt sich beim Kaufen von
     // Verbesserungen auf, Koop wird beendet“ (Neon-Schild: 1,5–20 s Standbild, Gast fliegt nach 10 s ohne Nachricht raus)
     const LP = this, add0 = THREE.Object3D.prototype.add;
     if (!add0.__lp) {
-      const add = function (...objs) { const r = add0.apply(this, objs); if (!LP.on) for (const o of objs) if (o && !o.userData?.pad && (o.isPointLight || (o.children?.length && o.getObjectByProperty('isPointLight', true)))) { LP.age = 1e9; break; } return r; };
+      const add = function (...objs) { const r = add0.apply(this, objs); if (!LP.on) { for (const o of objs) if (o && !o.userData?.pad && (o.isPointLight || (o.children?.length && o.getObjectByProperty('isPointLight', true)))) { LP.age = 1e9; break; } for (const o of objs) if (o?.isObject3D && LP.fresh.length < 4000) LP.fresh.push(o); } return r; };
       add.__lp = true; THREE.Object3D.prototype.add = add;
     }
   }
@@ -112,6 +112,39 @@ export class LightPool {
     for (const P of this.pads) P.visible = false;   // Platzhalter nur beim Rendern
   }
   wrap(fn, cam) { this.apply(cam); try { return fn(); } finally { this.restore(); } }
+  // Shader-Schleuse (Leon 04.12.2026 „hängt sich beim Kaufen einer Erweiterung auf“): neu eingehängte Teile (Ausbau, Labor, Ware …) erst
+  // zeigen, wenn ihr Shader fertig übersetzt ist. Vorher hat das erste Bild mit dem neuen Teil auf den Grafiktreiber gewartet
+  // (getProgramInfoLog/getShaderInfoLog: am M4 0,3 s fürs Labor, auf schwächeren Rechnern/Windows mehrere Sekunden Standbild).
+  // Jetzt: übersetzen anstoßen (KHR_parallel_shader_compile, Treiber arbeitet nebenher), Teil bis dahin ausblenden (höchstens 6 s), dann zeigen.
+  // Aufruf einmal je Bild vor dem Rendern (post.render). Ohne die Erweiterung (alte Treiber) wie bisher.
+  gate() {
+    const R = this.app.renderer, now = performance.now();
+    if (this.gated.size) for (const [m, g] of this.gated) if (now - g.t0 > 6000 || g.mats.every(x => this._ready(x))) this._show(m, g);
+    if (!this.fresh.length) return;
+    const roots = new Set(this.fresh.splice(0));
+    if (this.par == null) this.par = !!R.extensions?.has?.('KHR_parallel_shader_compile');
+    if (!this.par || !R.compile) return;
+    const meshes = [], sc = this.app.scene;
+    for (const o of roots) {
+      let x = o; while (x.parent) x = x.parent; if (x !== sc) continue;   // (noch) nicht in der Szene
+      o.traverse(m => { if ((m.isMesh || m.isPoints || m.isLine || m.isSprite) && m.material && !this.gated.has(m)) meshes.push(m); });
+    }
+    if (!meshes.length) return;
+    // erst prüfen, ob überhaupt ein Material neu ist (billig), sonst gar nicht übersetzen
+    const mats = m => Array.isArray(m.material) ? m.material : [m.material];
+    if (meshes.every(m => mats(m).every(x => this._ready(x)))) return;
+    const fake = { traverse: f => meshes.forEach(f), traverseVisible() {} };   // compile() nimmt Materialien aus traverse, Lichter aus der Szene
+    const prev = R.getRenderTarget(), rt = this.app.post?.composer?.readBuffer || null;
+    try { R.setRenderTarget(rt); this.wrap(() => R.compile(fake, this.app.camera, sc)); } catch (e) { return; } finally { R.setRenderTarget(prev); }
+    for (const m of meshes) { const ms = mats(m); if (!ms.every(x => this._ready(x))) this._hide(m, ms, now); }
+  }
+  _ready(mat) { const P = this.app.renderer.properties.get(mat).currentProgram; return !!P && (!P.isReady || P.isReady()); }
+  _hide(m, mats, t0) {   // sichtbar-Schalter des Teils überbrücken: Module dürfen weiter visible setzen, der Wert gilt ab dem Zeigen
+    const g = { mats, t0, want: m.visible };
+    Object.defineProperty(m, 'visible', { configurable: true, enumerable: true, get: () => false, set: v => { g.want = v; } });
+    this.gated.set(m, g);
+  }
+  _show(m, g) { this.gated.delete(m); delete m.visible; m.visible = g.want; }
   // alle Shader der Szene im Hintergrund übersetzen (mit derselben Lichterzahl wie beim Rendern) – danach ruckelt der erste Blick auf Neues nicht
   warm() {   // gesammelt (mehrere Anstöße kurz hintereinander = ein Durchgang); compile() startet die Übersetzung, der Treiber arbeitet parallel (KHR_parallel_shader_compile)
     clearTimeout(this.warmT); this.warmT = setTimeout(() => this._warm(), 120);

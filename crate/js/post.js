@@ -18,8 +18,10 @@ import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 // Standardwerte der neuen Grafik-Schalter je Stufe (app.gfx(k) liest Einstellung, sonst diese)
 export const GFX_DEF = {
   low: { post: false, rays: false, life: true, intro: true, camBob: true, dayCycle: true, gi: true, decals: true, grain: false, floorRefl: false, aa: 'msaa' },
-  mid: { post: true, rays: true, life: true, intro: true, camBob: true, dayCycle: true, gi: true, decals: true, grain: true, floorRefl: true, aa: 'taa' },
-  high: { post: true, rays: true, life: true, intro: true, camBob: true, dayCycle: true, gi: true, decals: true, grain: true, floorRefl: true, aa: 'taa' },
+  // aa SMAA statt TAA (Leon 04.12.2026 „Tiefenschärfe … bei Grafik niedrig habe ich das Problem nicht“): TAA mischt Vorbilder und
+  // macht feine Ferne weich (Kantenmaß Hallenblick Full-HD: Niedrig 4051, Hoch+TAA 1869, Hoch+SMAA 3386); TAA bleibt wählbar
+  mid: { post: true, rays: true, life: true, intro: true, camBob: true, dayCycle: true, gi: true, decals: true, grain: true, floorRefl: true, aa: 'smaa' },
+  high: { post: true, rays: true, life: true, intro: true, camBob: true, dayCycle: true, gi: true, decals: true, grain: true, floorRefl: true, aa: 'smaa' },
 };
 
 for (const [q, on] of [['low', false], ['mid', true], ['high', true]]) GFX_DEF[q].laptop3d = on;
@@ -231,7 +233,7 @@ export class Post {
     if (fx) { fx.U.uNear.value = camera.near; fx.U.uFar.value = camera.far; }
     // Schatten nur jedes zweite Bild neu (Sonne wandert langsam; spart einen ganzen Szenen-Durchlauf je zweitem Bild)
     const sm = R.shadowMap; if (sm.enabled) { sm.autoUpdate = false; if ((this.n = (this.n || 0) + 1) % 2 === 0 || this.q === 'low' || this.forceShadow) sm.needsUpdate = true; }
-    const LP = this.app.lightPool; LP?.apply(camera);   // immer gleich viele Punktlichter (lightpool.js): keine Shader-Neuübersetzung beim Herumlaufen
+    const LP = this.app.lightPool; LP?.gate?.(); LP?.apply(camera);   // immer gleich viele Punktlichter (lightpool.js): keine Shader-Neuübersetzung beim Herumlaufen
     try { this._render(R, scene, camera, fx, dt); } finally { LP?.restore(); }
   }
   _render(R, scene, camera, fx, dt) {
