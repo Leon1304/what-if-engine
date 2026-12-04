@@ -249,11 +249,11 @@ Wurzel `hd_<id>`, Props `kind` (`floor` = Ursprung Mitte Unterseite, `wall` = Ur
 Vorderseite −y. Prüfung im Skript: Wandstücke ragen nicht hinter y = 0, Bodenstücke nicht unter z = 0, ≤ 14 k Dreiecke je Stück.
 | Name | Inhalt / Teile / Marken |
 |---|---|
-| `hd_plant` | Monstera im Betonkübel mit Wulstrand, Schalungsfugen, Untersetzer, Rindenmulch, 13 Blätter (dünne Schalen), abgefallenes Blatt |
+| `hd_plant` | Monstera am Kokosstab (Schnur, Hauptstamm mit Knoten, Luftwurzeln) im Betonkübel mit Wulstrand, Untersetzer, Mulch und Kiesel; 12 Blätter mit Buchten, Schlitzen und Mittelrippe an gebogenen Stielen, gerolltes neues Blatt, Pflanzstecker, abgefallenes Blatt |
 | `hd_sofa` | Chesterfield-Ledersofa: Rollarmlehnen mit Knopfheftung, 3 Sitz- und Rückenkissen mit Keder, Abrieb, gedrechselte Füße, Wolldecke mit Streifen |
 | `hd_table` | Palettentisch auf 4 Lenkrollen, Glasplatte auf Gummipuffern, Nagelköpfe, Magazine, Becher, Aschenbecher, Spielkarten |
 | `hd_coffee` | Stahlschrank mit Butcher-Block-Platte, Siebträgermaschine (2 Brühgruppen, Manometer, Dampflanze, Tassenwärmer), Mühle, Kännchen, Kreidetafel |
-| `hd_vending` | Getränkeautomat: Fenster mit 5 Fächern Flaschen + Preisschildern, Leuchtkopf, Tastenfeld, Anzeige, Münz-/Scheineinwurf, Ausgabeklappe. Marke `light_glow` |
+| `hd_vending` | Getränkeautomat: Warenschacht als Hohlraum mit 5 Fächern, je 2 Reihen Flaschen/Dosen mit Etikett, Förderspiralen und Preisschildern, Leuchtkopf „ICE COLD“, Seitendekor, Deckel mit Lüftung, Tastenfeld, Anzeige, Münz-/Scheineinwurf, Ausgabeklappe. Marke `light_glow` |
 | `hd_arcade` | Spielautomat „OVERDRIVE“ (eigener Entwurf): Seitenwände mit T-Profil und Blitzstreifen, Pixelbild, Joystick, Tasten, Münztür, Leuchtkopf. Marke `light_glow` |
 | `hd_bag` | Boxsack-Ständer mit Hantelscheiben, Mast, Ausleger, Handschuhe; Teil `bag` (Ursprung = Aufhängung, schwingt nach Schlag) |
 | `hd_trophy` | Pokalvitrine mit Glastüren, Glasböden, LED-Leiste, Filzrückwand; Teile `t0`…`t11` (je Erfolg einer sichtbar). Marke `light_glow` |
@@ -262,5 +262,5 @@ Vorderseite −y. Prüfung im Skript: Wandstücke ragen nicht hinter y = 0, Bode
 | `hd_dart` | Dartscheibe im Schrank mit offenen Türen (Kreidetafeln), 20 Segmente, Doppel/Triple, Draht, 3 Pfeile |
 | `hd_poster` | Poster „SAFETY – ALWAYS ON“ (eigenes Motiv) im Alurahmen hinter Glas |
 | `hd_banner` | Banner an Messingstange mit Wandhaltern und Fransen; Tuchvorderseite Material `hd_banner` (das Spiel legt das Firmenlogo darauf, UV planar) |
-| `hd_neon` | Neonschild (Pistolen-Umriss + „OPEN“) auf Acrylplatte mit Abstandshaltern, Trafo, Kabel. Marke `light_glow` |
+| `hd_neon` | Neonschild: Pistole aus gebogenen Röhren (Umriss, Schlittenfuge, Abzug, Spann- und Griffrillen, Mündungsblitz), „OPEN“ als Röhrenbuchstaben im Rahmen, Acrylplatte mit runden Ecken, Röhrenhalter, Trafo mit Typenschild, Zugschalter, Kabel. Marke `light_glow` |
 Prüfung im Spiel: `node tools/decor-test.mjs` → `DECOR OK`.

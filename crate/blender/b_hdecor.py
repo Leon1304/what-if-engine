@@ -19,7 +19,8 @@ PAL.update({
     'hd_pallet_d': ('#8e6a40', .85, 0),    'hd_wool':      ('#c7b48c', .95, 0),   'hd_wool_r':    ('#8e2f26', .95, 0),
     'hd_pot':      ('#8c8a84', .9, 0),     'hd_pot_d':     ('#6c6a65', .9, 0),    'hd_soil':      ('#2b1f16', .98, 0),
     'hd_bark':     ('#5c3d25', .95, 0),    'hd_leaf':      ('#2f6b2e', .7, 0),    'hd_leaf_d':    ('#1f4d22', .7, 0),
-    'hd_leaf_y':   ('#8a9a35', .75, 0),    'hd_stem':      ('#4c6b2a', .8, 0),
+    'hd_leaf_y':   ('#8a9a35', .75, 0),    'hd_stem':      ('#4c6b2a', .8, 0),    'hd_leaf_l':    ('#5c9a3c', .65, 0),
+    'hd_coir':     ('#7a5a36', .98, 0),    'hd_tag':       ('#f2efe6', .8, 0),
     'hd_inox':     ('#b9bec3', .3, .9),    'hd_steel_b':   ('#2b2e33', .5, .6),   'hd_black':     ('#151618', .7, .1),
     'hd_butcher':  ('#a8784a', .6, 0),     'hd_cup':       ('#efece6', .35, 0),   'hd_coffee':    ('#2a170c', .2, 0),
     'hd_gauge':    ('#f4f1e8', .4, 0),     'hd_red':       ('#c42a22', .45, .1),  'hd_glass_t':   ('#6d4a2a', .15, 0),
@@ -44,9 +45,10 @@ PAL.update({
     'hd_alu':      ('#9aa1a7', .35, .85),
     'hd_banner':   ('#d8d4c8', .85, 0),    'hd_cloth_b':  ('#2a2b2e', .9, 0),    'hd_brass':     ('#c29a3a', .3, 1),
     'hd_neon_c':   ('#3ff0ff', .4, 0),     'hd_neon_p':   ('#ff4fd8', .4, 0),    'hd_acryl':     ('#0e0f12', .15, .1),
+    'hd_neon_y':   ('#ffb84a', .4, 0),     'hd_vend_w':   ('#f1ede4', .5, .1),   'hd_can':       ('#c9ced3', .25, .9),
 })
-EMIT.update({'hd_vend_glow': 1.6, 'hd_lcd': 1.6, 'hd_screen': .6, 'hd_px_a': 2.4, 'hd_px_b': 2.4, 'hd_px_c': 2.4, 'hd_marquee': 1.8,
-             'hd_coin': 1.6, 'hd_led': 2.2, 'hd_neon_c': 4.0, 'hd_neon_p': 4.0})
+EMIT.update({'hd_vend_glow': 1.0, 'hd_lcd': 1.6, 'hd_screen': .6, 'hd_px_a': 2.4, 'hd_px_b': 2.4, 'hd_px_c': 2.4, 'hd_marquee': 1.8,
+             'hd_coin': 1.6, 'hd_led': 2.2, 'hd_neon_c': 4.0, 'hd_neon_p': 4.0, 'hd_neon_y': 4.0})
 ALPHA.update({'hd_glass_t': .55, 'hd_crystal': .45})
 
 def lathe(prof, seg=16, cx=0, cy=0, z0=0, cap0=True, cap1=True):
@@ -76,30 +78,73 @@ def finish(r, kind, w, d, h, **props):
     for k, v in props.items(): r[k] = v
     return r
 
-# ================================================================ Pflanze (Monstera im Betonkübel)
+# ================================================================ Pflanze (Monstera am Kokosstab im Betonkübel)
+def bez(a, c, b, n=6):
+    a, c, b = Vector(a), Vector(c), Vector(b); return [a * (1 - t) ** 2 + c * 2 * t * (1 - t) + b * t * t for t in [i / n for i in range(n + 1)]]
+
+def monstera(p0, yaw, elev, L, droop=.3, fold=.1, cut=True, t=.003):
+    """Monstera-Blatt: herzförmig mit Buchten am Stielansatz, Schlitze vom Rand zur Mittelrippe, leicht gefaltet, hängende Spitze.
+    Gibt (Blatt-bmesh, Punkte der Mittelrippe) zurück."""
+    h = Vector((math.cos(yaw), math.sin(yaw), 0)); z = Vector((0, 0, 1)); sd = h.cross(z).normalized(); p0 = Vector(p0); Wm = L * .43
+    def mid(u): return p0 + h * (L * math.cos(elev) * u) + z * (L * (math.sin(elev) * u - droop * u * abs(u)))
+    def wid(u): return Wm * .82 * math.sqrt(max(0, 1 - (u / .15) ** 2)) if u < 0 else Wm * (1 - u) ** .55 * (.82 + .18 * min(1, u / .15))
+    def inn(u): return .12 * Wm * (-u / .13) if u < 0 else 0
+    def P(u, tt, sg, sk=0): return mid(u + sk) + sd * (sg * tt) + z * (fold * tt * (1 - 1.5 * max(u, 0)))
+    us = [-.13, -.07, 0, .12, .24, .36, .48, .6, .72, .84, .93, 1.0]; bm = bmesh.new()
+    def quad(a, b, c, d):
+        vs = [bm.verts.new(v) for v in (a, b, c, d)]; f = bm.faces.new(vs); f.normal_update()
+        if f.normal.z < 0: f.normal_flip()
+        dn = z * t; g = bm.faces.new([bm.verts.new(v - dn) for v in (a, b, c, d)]); g.normal_update()
+        if g.normal.z > 0: g.normal_flip()
+    for i in range(len(us) - 1):
+        ua, ub = us[i], us[i + 1]
+        for sg in (-1, 1):
+            wa, wb = wid(ua), wid(ub); ka = .42 if ua > 0 else 1; kb = .42 if (ub > 0 and ua > 0) else 1
+            if not cut or ua <= 0 or ub >= .99:
+                quad(P(ua, inn(ua), sg), P(ua, max(wa, inn(ua) + .002), sg), P(ub, max(wb, inn(ub) + .002), sg), P(ub, inn(ub), sg)); continue
+            quad(P(ua, 0, sg), P(ua, wa * .42, sg), P(ub, wb * .42, sg), P(ub, 0, sg))
+            uc = ua + (ub - ua) * .68                                                   # Lappen: endet vor dem nächsten → Schlitz
+            quad(P(ua, wa * .42, sg), P(ua, wa, sg, .05), P(uc, wid(uc) * 1.02, sg, .07), P(uc, wid(uc) * .42, sg))
+    return bm, [mid(u) + z * (.002 + 0 * u) for u in (0, .2, .4, .6, .8, .97)]
+
 def build_plant():
-    r = root('hd_plant'); k = Kit('hd_plant'); rs = random.Random(3)
+    r = root('hd_plant'); k = Kit('hd_plant'); rs = random.Random(3); ZS = .53
     prof = [(.2, 0), (.215, .02), (.24, .1), (.27, .4), (.285, .52), (.295, .54), (.3, .56)]
-    k(lathe(prof, 20), 'hd_pot', bev=(.006, 2))
-    k(torus(.292, .018, at=(0, 0, .56), seg=20, seg2=6, axis='Z'), 'hd_pot_d')                       # Wulstrand
-    for z_ in (.14, .3): k(torus(.25 + z_ * .1, .006, at=(0, 0, z_), seg=20, seg2=4, axis='Z'), 'hd_pot_d')   # Schalungsfugen
-    k(lathe([(.24, 0), (.25, .015), (.26, .03)], 20, z0=-.0), 'hd_pot_d')                             # Untersetzer
-    k(disc(.275, .53, 18, wob=.04, seed=2), 'hd_soil')
-    for i in range(14):                                                                               # Rindenmulch
-        a, rr = rs.uniform(0, 2 * PI), rs.uniform(.03, .24); b = B(rs.uniform(.02, .04), rs.uniform(.015, .03), .008, rr * math.cos(a), rr * math.sin(a), .53)
-        R(b, rs.uniform(0, PI), 'Z', (rr * math.cos(a), rr * math.sin(a), .53)); k(b, 'hd_bark')
-    leaves = 13
-    for i in range(leaves):
-        yaw = i * 2.39996 + rs.uniform(-.2, .2); hgt = rs.uniform(.75, 1.35); lean = rs.uniform(.05, .22)
-        base = Vector((math.cos(yaw) * .04, math.sin(yaw) * .04, .53)); top_ = Vector((math.cos(yaw) * lean, math.sin(yaw) * lean, .53 + hgt))
-        mid = base.lerp(top_, .5) + Vector((math.cos(yaw) * .05, math.sin(yaw) * .05, 0))
-        k(tube([base, mid, top_], .009, seg=6), 'hd_stem')
-        L = rs.uniform(.3, .42); mat = 'hd_leaf_y' if i == 5 else ('hd_leaf_d' if i % 3 == 0 else 'hd_leaf')
-        k(leaf_bm(top_, yaw + rs.uniform(-.3, .3), rs.uniform(.05, .45), L, L * .42, droop=rs.uniform(.25, .5)), mat)
-    k(leaf_bm((.36, -.18, .01), -.6, 0, .22, .09, droop=0, curl=.05), 'hd_leaf_y')                   # abgefallenes Blatt
+    k(lathe(prof, 24), 'hd_pot', bev=(.006, 2))
+    k(torus(.292, .018, at=(0, 0, .56), seg=24, seg2=6, axis='Z'), 'hd_pot_d')                       # Wulstrand
+    for z_ in (.14, .3): k(torus(.25 + z_ * .1, .006, at=(0, 0, z_), seg=24, seg2=4, axis='Z'), 'hd_pot_d')   # Schalungsfugen
+    k(lathe([(.25, 0), (.3, .012), (.315, .03), (.31, .034), (.27, .02)], 24), 'hd_pot_d')           # Untersetzer
+    for a in (0, 2.1, 4.2): k(BX(-.02, .02, -.012, .012, 0, .012), 'hd_pot_d') if False else None
+    k(disc(.275, ZS, 20, wob=.04, seed=2), 'hd_soil')
+    for i in range(22):                                                                              # Rindenmulch + Kiesel
+        a, rr = rs.uniform(0, 2 * PI), rs.uniform(.06, .25); x, y = rr * math.cos(a), rr * math.sin(a)
+        if i % 3: b = B(rs.uniform(.02, .045), rs.uniform(.012, .028), .008, x, y, ZS); R(b, rs.uniform(0, PI), 'Z', (x, y, ZS)); k(b, 'hd_bark')
+        else: k(dome(rs.uniform(.01, .018), at=(x, y, ZS), seg=6, rings=2, h=.008), 'hd_pot')
+    # Kokosstab mit Schnur, Hauptstamm windet sich hoch, Luftwurzeln
+    PT = 1.42; pole = cyl(.034, PT - ZS + .04, at=(0, 0, ZS - .04), seg=10); jitter(pole, .003, seed=4); k(pole, 'hd_coir')
+    k(dome(.034, at=(0, 0, PT), seg=10, rings=3, h=.02), 'hd_coir')
+    k(tube([(.037 * math.cos(i * .7), .037 * math.sin(i * .7), ZS + .03 + i * (PT - ZS - .06) / 90) for i in range(91)], .0035, seg=4), 'hd_wool')
+    stem = [(.06 * math.cos(1 + i * .55), .06 * math.sin(1 + i * .55), ZS - .02 + i * .075) for i in range(13)]
+    k(tube(stem, .017, seg=7), 'hd_stem')
+    for i in (2, 4, 6, 8, 10): k(torus(.019, .005, at=stem[i], seg=8, seg2=4, axis='Z'), 'hd_leaf_d')            # Knoten
+    for i, (n0, a) in enumerate(((3, .4), (6, 2.6), (8, 4.4))):                                      # Luftwurzeln
+        p = Vector(stem[n0]); q = Vector((.17 * math.cos(a), .17 * math.sin(a), ZS)); k(tube(bez(p, (p + q) / 2 + Vector((.05 * math.cos(a), .05 * math.sin(a), .12)), q, 6), .0045, seg=4), 'hd_bark')
+    # Blätter an gebogenen Stielen
+    for i in range(12):
+        yaw = i * 2.39996 + rs.uniform(-.25, .25); big = i < 8; L = rs.uniform(.3, .38) if big else rs.uniform(.17, .24)
+        zc = rs.uniform(.95, 1.62) if big else rs.uniform(.72, 1.0); rad = rs.uniform(.16, .27) if big else rs.uniform(.2, .3)
+        o = Vector((math.cos(yaw), math.sin(yaw), 0)); b = Vector(stem[min(12, 2 + i % 10)]) + o * .01; p0 = o * rad + Vector((0, 0, zc))
+        k(tube(bez(b, o * (rad * .2) + Vector((0, 0, zc + .1)), p0, 7), .0085 if big else .006, seg=6), 'hd_stem')
+        elev = rs.uniform(-.35, .2); mat = 'hd_leaf_y' if i == 10 else ('hd_leaf_d' if i % 3 == 0 else ('hd_leaf_l' if not big else 'hd_leaf'))
+        lf, rib = monstera(p0, yaw + rs.uniform(-.35, .35), elev, L, droop=rs.uniform(.25, .5), fold=rs.uniform(.06, .16), cut=big)
+        k(lf, mat); k(tube(rib, .0035 if big else .0025, seg=4), 'hd_leaf_l' if mat != 'hd_leaf_l' else 'hd_stem')
+    sp = cyl(.016, .26, at=(0, 0, 0), seg=7, r2=.003); R(sp, .25, 'Y'); move(sp, (.02, .03, PT - .02)); k(sp, 'hd_leaf_l')   # neues, noch gerolltes Blatt
+    lf, rib = monstera((.33, -.2, .012), -.6, 0, .2, droop=0, fold=.03, cut=True); k(lf, 'hd_leaf_y')            # abgefallenes Blatt
+    k(BX(.15, .153, -.11, -.07, ZS - .02, ZS + .1), 'hd_tag'); k(BX(.1495, .15, -.105, -.075, ZS + .04, ZS + .09), 'hd_leaf')   # Pflanzstecker
+    for i in range(3): k(BX(.1492, .1495, -.1, -.08, ZS + .012 + i * .008, ZS + .015 + i * .008), 'hd_black')
     o = k.done('hd_plant.body', r)
     col(r, .5, .5, .56, (0, 0, .28)); col(r, .5, .5, .9, (0, 0, 1.1))
-    return finish(r, 'floor', .95, .95, 1.75)
+    return finish(r, 'floor', .95, .95, 1.8)
 
 # ================================================================ Ledersofa (Chesterfield-Art)
 def build_sofa():
@@ -233,30 +278,47 @@ def build_coffee():
 # ================================================================ Getränkeautomat
 def build_vending():
     r = root('hd_vending'); k = Kit('hd_vending'); W, D, H = .95, .82, 1.92; y0 = -D / 2
-    k(BX(-W / 2, W / 2, y0 + .02, D / 2, .05, H), 'hd_vend', bev=(.02, 2))
+    gx0, gx1, gz0, gz1 = -W / 2 + .05, .14, .52, 1.74; yi = y0 + .22
+    k(BX(-W / 2, W / 2, yi, D / 2, .05, H), 'hd_vend', bev=(.02, 2))                                          # Gehäuse hinten
+    for xa, xb, za, zb in ((-W / 2, gx0 - .028, .05, H), (gx1 + .028, W / 2, .05, H), (gx0 - .03, gx1 + .03, .05, gz0 - .028), (gx0 - .03, gx1 + .03, gz1 + .028, H)):
+        k(BX(xa, xb, y0 + .02, yi + .01, za, zb), 'hd_vend', bev=(.012, 2))                                   # Rahmen um den Warenschacht
+    k(BX(-W / 2 + .02, W / 2 - .02, y0 + .03, D / 2 - .02, .0, .05), 'hd_black')                              # Sockelblende
+    k(BX(-W / 2 + .08, W / 2 - .08, -D / 2 + .1, D / 2 - .1, H, H + .012), 'hd_vend_d', bev=(.004, 1))        # Deckel mit Lüftungsschlitzen
+    for i in range(9): k(BX(-.3 + i * .075, -.26 + i * .075, -.2, .2, H + .012, H + .014), 'hd_black')
+    for s_ in (-1, 1):                                                                                       # Seitendekor: Welle + Schrift
+        xs = s_ * (W / 2 + .0008)
+        k(plate([(-.38, .25), (.38, .6), (.38, .95), (-.38, .55)], (xs, 0, 0), (0, 1, 0), (0, 0, 1), (s_, 0, 0), 0), 'hd_vend_w')
+        k(plate([(-.38, .62), (.38, 1.02), (.38, 1.09), (-.38, .68)], (xs, 0, 0), (0, 1, 0), (0, 0, 1), (s_, 0, 0), 0), 'hd_vend_d')
+        t = text_bm('ICE COLD', .16, .7, 'impact'); R(t, s_ * PI / 2, 'Z'); move(t, (xs + s_ * .0006, 0, 1.45)); k(t, 'hd_vend_w')
+        t = text_bm('DRINKS', .07, .5, 'din'); R(t, s_ * PI / 2, 'Z'); move(t, (xs + s_ * .0006, 0, 1.3)); k(t, 'hd_vend_w')
     for x in (-W / 2 + .06, W / 2 - .06):
         for y in (y0 + .1, D / 2 - .1): k(CY(.03, .05, (x, y, .025), 'Z', seg=8), 'hd_black')
-    gx0, gx1, gz0, gz1 = -W / 2 + .05, .14, .52, 1.74
     for xa, xb, za, zb in ((gx0 - .03, gx0, gz0 - .03, gz1 + .03), (gx1, gx1 + .03, gz0 - .03, gz1 + .03), (gx0, gx1, gz0 - .03, gz0), (gx0, gx1, gz1, gz1 + .03)):
         k(BX(xa, xb, y0 + .003, y0 + .02, za, zb), 'hd_vend_d', bev=(.004, 1))                               # Fensterrahmen
-    k(BX(gx0, gx1, y0 + .19, y0 + .21, gz0, gz1), 'hd_inox')                                                  # Innenraum: Rückwand
-    for xa in (gx0, gx1 - .01): k(BX(xa, xa + .01, y0 + .02, y0 + .2, gz0, gz1), 'hd_black')                  # Seitenwände
-    k(BX(gx0 + .01, gx1 - .01, y0 + .03, y0 + .19, gz1 - .012, gz1), 'hd_led')                                # Innenlicht
+    k(BX(gx0 - .03, gx1 + .03, yi - .012, yi + .002, gz0 - .03, gz1 + .03), 'hd_inox')                          # Innenraum: Rückwand
+    for xa in (gx0 - .029, gx1 + .019): k(BX(xa, xa + .01, y0 + .02, yi, gz0, gz1), 'hd_black')                  # Seitenwände
+    k(BX(gx0, gx1, y0 + .03, yi - .02, gz1 + .012, gz1 + .024), 'hd_led')                                # Innenlicht
     k(BX(gx0, gx1, y0 + .006, y0 + .009, gz0, gz1), 'glass')
     cols = ('hd_bottle_a', 'hd_bottle_b', 'hd_bottle_c', 'hd_bottle_d', 'hd_bottle_a')
     for j in range(5):                                                                                       # 5 Fächer mit Flaschen
         z = gz0 + .03 + j * (gz1 - gz0 - .04) / 5
-        k(BX(gx0, gx1, y0 + .02, y0 + .2, z - .012, z), 'hd_inox')
+        k(BX(gx0 - .02, gx1 + .02, y0 + .02, yi - .01, z - .012, z), 'hd_inox')
         for i in range(6):
             x = gx0 + .045 + i * (gx1 - gx0 - .08) / 5
-            k(lathe([(.026, 0), (.028, .01), (.028, .12), (.012, .17), (.011, .2)], 10, x, y0 + .08, z), cols[(i + j) % 5])
-            k(CY(.012, .016, (x, y0 + .08, z + .205), 'Z', seg=8), 'hd_cup')
+            for dy, sg in ((.075, 8), (.15, 6)):                                                             # zwei Reihen hintereinander (hinten einfacher)
+                if j % 2:
+                    k(lathe([(.024, 0), (.03, .008), (.03, .105), (.025, .115)], sg, x, y0 + dy, z), cols[(i + j) % 5])
+                    if sg == 8: k(CY(.024, .004, (x, y0 + dy, z + .117), 'Z', seg=8), 'hd_can'); k(CY(.0305, .035, (x, y0 + dy, z + .06), 'Z', seg=8), 'hd_vend_w')
+                else:
+                    k(lathe([(.026, 0), (.028, .01), (.028, .12), (.012, .17), (.011, .2)], sg, x, y0 + dy, z), cols[(i + j) % 5])
+                    if sg == 8: k(CY(.012, .016, (x, y0 + dy, z + .205), 'Z', seg=6), 'hd_cup'); k(CY(.0285, .05, (x, y0 + dy, z + .075), 'Z', seg=8), 'hd_vend_w')
+            k(tube([(x + .03 * math.cos(q * 1.4), y0 + .035 + q * .015, z + .05 + .03 * math.sin(q * 1.4)) for q in range(11)], .0022, seg=3), 'hd_can')   # Förderspirale
             k(BX(x - .02, x + .02, y0 + .019, y0 + .022, z - .01, z), 'hd_paper')                            # Preisschild
     k(BX(-W / 2 + .03, W / 2 - .03, y0 + .004, y0 + .02, gz1 + .04, H - .04), 'hd_vend_glow', bev=(.006, 1))   # Leuchtkopf
-    for i, m in enumerate(('hd_vend', 'hd_vend_d')):
-        pts = [(-W / 2 + .05 + i * .06, gz1 + .06), (W / 2 - .05, gz1 + .06), (W / 2 - .05, gz1 + .1 + i * .02), (-W / 2 + .05 + i * .06, gz1 + .14 - i * .03)]
-        k(plate(pts, (0, y0 + .002 - i * .001, 0), (1, 0, 0), (0, 0, 1), (0, -1, 0), 0), m)
-    t = text_bm('ICE COLD', .07, .5, 'impact'); move(t, (0, y0 + .001, H - .09)); k(t, 'hd_vend')
+    for za, zb in ((gz1 + .035, gz1 + .05), (H - .05, H - .035)): k(BX(-W / 2 + .025, W / 2 - .025, y0 + .001, y0 + .02, za, zb), 'hd_vend_d', bev=(.003, 1))
+    t = text_bm('ICE COLD', .075, .62, 'impact', extrude=.004); move(t, (0, y0 - .001, (gz1 + H) / 2)); k(t, 'hd_vend_d')
+    for s_ in (-1, 1):
+        for j in range(3): k(bar((s_ * (.36 + j * .025), y0 + .003, gz1 + .06), (s_ * (.39 + j * .025), y0 + .003, H - .06), .012, .001), 'hd_vend')
     px = .3                                                                                                  # Bedienleiste rechts
     k(BX(gx1 + .05, W / 2 - .04, y0 + .008, y0 + .02, .5, 1.7), 'hd_steel_b', bev=(.005, 1))
     k(BX(px - .07, px + .07, y0 + .004, y0 + .008, 1.5, 1.58), 'hd_lcd')
@@ -569,24 +631,61 @@ def build_banner():
     colx(r, -W / 2 - .12, W / 2 + .12, -OFF - .04, 0, -H - .12, .04)
     return finish(r, 'wall', W + .2, OFF + .04, H + .16, top=.04)
 
-# ================================================================ Neonschild (Pistolen-Umriss + „OPEN“)
+# ================================================================ Neonschild (Pistolen-Umriss + „OPEN“ aus gebogenen Röhren)
+def rpath(pts, rad=.012, n=3, closed=False):
+    """Linienzug mit ausgerundeten Ecken (Glasröhre): jede Ecke wird ein kleiner Bogen. closed: Naht liegt mitten auf einer Geraden."""
+    P_ = [Vector(p) for p in pts]; N_ = len(P_); out = []
+    rng = range(N_) if closed else range(1, N_ - 1)
+    if not closed: out.append(P_[0])
+    for i in rng:
+        a, b, c = P_[(i - 1) % N_], P_[i], P_[(i + 1) % N_]; r0 = min(rad, (a - b).length * .45, (c - b).length * .45)
+        s0 = b + (a - b).normalized() * r0; s1 = b + (c - b).normalized() * r0
+        out += [s0 * (1 - t) ** 2 + b * 2 * t * (1 - t) + s1 * t * t for t in [q / n for q in range(n + 1)]]
+    if closed: m = (out[-1] + out[0]) / 2; out = [m] + out + [m]
+    else: out.append(P_[-1])
+    return out
+
 def build_neon():
-    r = root('hd_neon'); k = Kit('hd_neon'); W, H, DP = .9, .52, .06
-    k(BX(-W / 2, W / 2, -.016, -.006, -H / 2, H / 2), 'hd_acryl', bev=(.004, 1))
-    for x in (-W / 2 + .04, W / 2 - .04):
-        for z in (-H / 2 + .04, H / 2 - .04): k(CY(.01, .012, (x, -.007, z), 'Y', seg=8), 'hd_inox'); k(CY(.007, .006, (x, -.019, z), 'Y', seg=8), 'hd_inox')
-    gun = [(-.36, .05), (.12, .05), (.12, .1), (.2, .1), (.2, .02), (.04, .02), (.02, -.1), (-.06, -.18), (-.14, -.18), (-.1, -.06), (-.16, -.04), (-.36, -.04)]
-    pts = [Vector((x, -DP + .01, z + .03)) for x, z in gun] + [Vector((gun[0][0], -DP + .01, gun[0][1] + .03))]
-    k(tube(pts, .008, seg=6), 'hd_neon_c')
-    k(tube([Vector((-.03, -DP + .01, -.03)), Vector((-.06, -DP + .01, -.09)), Vector((-.01, -DP + .01, -.09))], .006, seg=6), 'hd_neon_c')   # Abzug
-    t = text_bm('OPEN', .1, .3, 'din', extrude=.012); move(t, (.25, -DP + .004, -.15)); k(t, 'hd_neon_p')
-    for x, z in ((-.36, .03), (.2, .1), (.25, -.15)): k(rod((x, -DP + .01, z), (x, -.016, z), .003, seg=5), 'glass')   # Röhrenhalter
-    k(BX(-.1, .1, -.05, -.016, -H / 2 - .07, -H / 2 - .01), 'hd_steel_b', bev=(.004, 1))                         # Trafo
-    k(tube([(.0, -.03, -H / 2 - .07), (.03, -.02, -H / 2 - .3), (.06, -.01, -H / 2 - .6)], .004, seg=5), 'hd_black')
+    r = root('hd_neon'); k = Kit('hd_neon'); W, H, DP = .96, .56, .06; YT = -DP + .012
+    def V2(x, z): return Vector((x, YT, z))
+    bp = bmesh.new(); f = bp.faces.new([bp.verts.new(Vector((p.x, -.006, p.y))) for p in rrect(W, H, 0, .035, 4)])       # Acrylplatte mit runden Ecken
+    ex = bmesh.ops.extrude_face_region(bp, geom=[f]); bmesh.ops.translate(bp, vec=(0, -.01, 0), verts=[e for e in ex['geom'] if isinstance(e, bmesh.types.BMVert)])
+    bmesh.ops.recalc_face_normals(bp, faces=bp.faces); k(bp, 'hd_acryl', bev=(.002, 1))
+    for x in (-W / 2 + .045, W / 2 - .045):                                                                             # Abstandshalter
+        for z in (-H / 2 + .045, H / 2 - .045): k(CY(.011, .012, (x, -.007, z), 'Y', seg=10), 'hd_inox'); k(CY(.008, .006, (x, -.019, z), 'Y', seg=10), 'hd_inox'); k(CY(.003, .002, (x, -.023, z), 'Y', seg=6), 'hd_black')
+    ox, oz = -.03, .1                                                                                                 # Pistole (Lauf nach links)
+    gun = [(-.33, .105), (.13, .105), (.155, .07), (.2, .05), (.205, .03), (.17, .015), (.215, -.17), (.2, -.19), (.085, -.19), (.07, -.17), (.055, -.045),
+           (.03, -.04), (.02, -.09), (-.02, -.105), (-.09, -.1), (-.105, -.03), (-.11, .01), (-.31, .01), (-.33, .03)]
+    k(tube(rpath([V2(x + ox, z + oz) for x, z in gun], .014, 3, True), .0075, seg=7), 'hd_neon_c')
+    k(tube(rpath([V2(-.3 + ox, .06 + oz), V2(.12 + ox, .06 + oz)], .01), .005, seg=6), 'hd_neon_c')                     # Trennfuge Schlitten
+    k(tube(rpath([V2(-.02 + ox, -.045 + oz), V2(-.03 + ox, -.075 + oz), V2(-.005 + ox, -.085 + oz)], .012), .005, seg=6), 'hd_neon_c')   # Abzug
+    for i in range(4): k(tube([V2(.06 + i * .022 + ox, .07 + oz), V2(.068 + i * .022 + ox, .096 + oz)], .004, seg=5), 'hd_neon_c')       # Spannrillen
+    for i in range(3): k(tube([V2(.1 + i * .03 + ox, -.07 - i * .0 + oz), V2(.115 + i * .03 + ox, -.15 + oz)], .004, seg=5), 'hd_neon_c') if i < 2 else None   # Griffrillen
+    for a in (-.5, 0, .5):                                                                                              # Mündungsblitz
+        c = V2(-.345 + ox, .068 + oz); d = Vector((-math.cos(a), 0, math.sin(a))); k(tube([c + d * .02, c + d * (.06 if a else .08)], .005, seg=6), 'hd_neon_y')
+    lx, lz, lh, lw = -.385, -.19, .1, .055                                                                                  # OPEN: einzügige Röhrenbuchstaben
+    L_ = {'O': [[(0, 0), (lw, 0), (lw, lh), (0, lh)]], 'P': [[(0, 0), (0, lh), (lw, lh), (lw, lh * .48), (0, lh * .48)]],
+          'E': [[(lw, lh), (0, lh), (0, 0), (lw, 0)], [(0, lh * .5), (lw * .8, lh * .5)]], 'N': [[(0, 0), (0, lh), (lw, 0), (lw, lh)]]}
+    for i, ch in enumerate('OPEN'):
+        for st in L_[ch]:
+            pts = [V2(lx + i * (lw + .025) + a, lz + b) for a, b in st]
+            k(tube(rpath(pts, .016 if ch in 'OP' else .008, 3, ch == 'O'), .0065, seg=7), 'hd_neon_p')
+    fw = 4 * lw + 3 * .025 + .07                                                                                         # Rahmen um OPEN
+    k(tube(rpath([V2(lx - .035, lz - .035), V2(lx - .035 + fw, lz - .035), V2(lx - .035 + fw, lz + lh + .035), V2(lx - .035, lz + lh + .035)], .03, 4, True), .005, seg=6), 'hd_neon_y')
+    hold = [(-.33 + ox, .105 + oz), (.0 + ox, .105 + oz), (.2 + ox, -.1 + oz), (-.2 + ox, .01 + oz), (.1 + ox, -.19 + oz), (lx, lz), (lx + fw - .07, lz), (lx + .1, lz + lh + .035), (lx + fw - .035, lz + .05)]
+    for x, z in hold: k(rod((x, YT, z), (x, -.016, z), .003, seg=5), 'glass'); k(CY(.007, .003, (x, -.0175, z), 'Y', seg=6), 'hd_inox')   # Röhrenhalter
+    for x, z in ((-.33 + ox, .03 + oz), (lx, lz + lh)): k(rod((x, YT, z), (x, -.016, z), .0045, seg=6), 'hd_black')     # Elektroden-Kappen
+    k(BX(-.12, .12, -.05, -.016, -H / 2 - .085, -H / 2 - .015), 'hd_steel_b', bev=(.005, 2))                            # Trafo
+    k(BX(-.09, .01, -.0508, -.05, -H / 2 - .07, -H / 2 - .03), 'hd_tmold'); t = text_bm('9 kV', .018, .08, 'din'); move(t, (-.04, -.0512, -H / 2 - .05)); k(t, 'hd_black')
+    for i in range(5): k(BX(.04 + i * .014, .048 + i * .014, -.0508, -.05, -H / 2 - .072, -H / 2 - .028), 'hd_black')    # Kühlschlitze
+    for x in (-.06, .06): k(tube([(x, -.03, -H / 2 - .015), (x, -.03, -H / 2 + .01), (x, -.016, -H / 2 + .03)], .004, seg=5), 'hd_black')
+    k(tube(sag((.1, -.03, -H / 2 - .085), (.18, -.012, -H / 2 - .62), -.03, 8), .0045, seg=5), 'hd_black')              # Netzkabel
+    for i in range(9): k(dome(.004, at=(-.1, -.035, -H / 2 - .095 - i * .012), seg=5, rings=2, h=.006), 'hd_chain')      # Zugschalter-Kette
+    k(lathe([(.0, 0), (.008, .004), (.008, .02), (.003, .026)], 8, -.1, -.035, -H / 2 - .225), 'hd_brass')
     k.done('hd_neon.body', r)
     mark('light_glow', (0, -.35, 0), r, color='#ff7ae0', power=.4)
-    colx(r, -W / 2, W / 2, -DP, 0, -H / 2 - .07, H / 2)
-    return finish(r, 'wall', W, DP, H + .07)
+    colx(r, -W / 2, W / 2, -DP, 0, -H / 2 - .085, H / 2)
+    return finish(r, 'wall', W, DP, H + .085)
 
 BUILDERS = [build_plant, build_sofa, build_table, build_coffee, build_vending, build_arcade, build_bag, build_trophy, build_rug,
             build_clock, build_dart, build_poster, build_banner, build_neon]
