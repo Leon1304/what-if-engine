@@ -221,7 +221,7 @@ export class Post {
     if (aa === 'smaa') C.addPass(this.smaa = new SMAAPass(w, h));
     else if (aa === 'fxaa' && this.fxaa !== false) { const fx2 = this.fxaaPass = new ShaderPass(FXAAShader); fx2.uniforms.resolution.value.set(1 / w, 1 / h); C.addPass(fx2); }
     const u = f.mat.uniforms;
-    u.uSharp.value = aa === 'taa' ? .35 : 0;
+    u.uSharp.value = aa === 'taa' ? .8 : 0;   // Leon 04.12.2026 „in der Tiefe unscharf“: .35 → .8 (Ferne so scharf wie SMAA, Säume bleiben durch ±0,06 begrenzt)
     u.uGrade.value = on ? 1 : 0; u.uVig.value = on ? .32 : 0; u.uGrain.value = on ? (q === 'high' ? .022 : .016) : 0; u.uCA.value = on && q === 'high' ? .006 : 0;
     C.setPixelRatio(1); C.setSize(w, h);
   }
