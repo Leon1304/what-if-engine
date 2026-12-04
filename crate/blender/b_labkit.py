@@ -1567,10 +1567,23 @@ def g_filler(k):
 def g_b_wax(k):
     W, D = .14, .1; rnd = random.Random(12)
     k(plate([(-W, -D), (W, -D), (W, D), (-W, D)], (0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1), .002), 'lab_parch')
-    k(plate([(W - .05, D), (W, D), (W, D - .05)], (0, 0, .002), (1, 0, 0), (0, 1, 0), (0, 0, 1), .001), 'lab_parch')
-    for i, (x, y, w, h) in enumerate(((-.05, .01, .06, .055), (.06, -.02, .05, .045), (.02, .055, .035, .025), (-.085, -.06, .03, .025), (.09, .055, .025, .02))):
-        pts = [(math.cos(a) * w * (1 + rnd.uniform(-.28, .18)), math.sin(a) * h * (1 + rnd.uniform(-.28, .18))) for a in [j * 2 * PI / 8 + rnd.uniform(-.2, .2) for j in range(8)]]
-        k(plate(pts, (x, y, .003), (1, 0, 0), (0, 1, 0), (0, 0, 1), .008 - i * .001), 'lab_wax' if i % 3 else 'lab_wax_d')
+    k(plate([(W - .05, D), (W, D), (W, D - .05)], (0, 0, .002), (1, 0, 0), (0, 1, 0), (0, 0, 1), .001), 'lab_parch')   # Eselsohr
+    k(tube([(-W, -D + .004 + i * .02, .004 + .006 * math.sin(i * .9) ** 2) for i in range(11)], .004, 5), 'lab_parch')  # eingerollte Kante
+    def shard(x, y, w, h, th, m, seed):
+        r_ = random.Random(seed); n = 9
+        pts = [(math.cos(a) * w * (1 + r_.uniform(-.3, .15)), math.sin(a) * h * (1 + r_.uniform(-.3, .15))) for a in [j * 2 * PI / n + r_.uniform(-.2, .2) for j in range(n)]]
+        b = plate(pts, (x, y, .003), (1, 0, 0), (0, 1, 0), (0, 0, 1), th)
+        for v in b.verts:                                                                    # Bruchkanten: Oberseite schief und uneben
+            if v.co.z > .0035: v.co.z += (v.co.x - x) * r_.uniform(-.06, .06) + r_.uniform(-.0015, .0015)
+        k(b, m, bev=(.0012, 1))
+    for i, (x, y, w, h) in enumerate(((-.05, .01, .06, .055), (.06, -.02, .05, .045), (.02, .055, .035, .025), (-.085, -.06, .03, .025), (.09, .055, .025, .02), (-.01, -.065, .022, .016))):
+        shard(x, y, w, h, .009 - i * .001, 'lab_wax' if i % 3 else 'lab_wax_d', 20 + i)
+    for i in range(14):                                                                      # Krümel
+        x, y = rnd.uniform(-.12, .12), rnd.uniform(-.085, .085); c_ = B(rnd.uniform(.004, .009), rnd.uniform(.003, .007), rnd.uniform(.002, .004), x, y, .002)
+        R(c_, rnd.uniform(0, PI), 'Z', (x, y, 0)); jitter(c_, .0008, seed=i); k(c_, 'lab_wax' if i % 2 else 'lab_wax_d')
+    bl = BX(.035, .095, -.09, -.068, .002, .0028); R(bl, .25, 'Z', (.065, -.079, 0)); k(bl, 'gun_steel')   # Rasierklinge
+    k(BX(.052, .078, -.0805, -.0775, .0028, .003), 'lab_steel_d') if False else None
+    k(rod((-.13, .07, .006), (-.04, .095, .006), .0025, 6), 'lab_steel_d'); k(CY(.004, .012, (-.04, .095, .006), 'X', seg=6), 'lab_wax')   # Dab-Werkzeug mit Rest
     return (2 * W, 2 * D, .02)
 
 @good('lab_b_caps', 'b:caps', 'Violet Cap (Ernte)')
