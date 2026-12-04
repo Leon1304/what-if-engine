@@ -28,6 +28,14 @@ export class LightPool {
   constructor(app) {
     this.app = app; this.list = []; this.age = 1e9; this.saved = []; this.scaled = []; this.w = new Map(); this.on = false; this.cur = new Set(); this.prevOn = new Set();
     this.pads = []; this.root = new THREE.Group(); this.root.name = 'lightpool'; app.scene.add(this.root);
+    // neues Punktlicht (Ausbau, Ereignis, nachgeladenes Modell) sofort erfassen, nicht erst beim nächsten Einlesen (alle 30 Bilder):
+    // bis dahin zählte es zusätzlich (18 → 19) und ließ alle Shader der Szene neu übersetzen – Leon 04.12.2026 „hängt sich beim Kaufen von
+    // Verbesserungen auf, Koop wird beendet“ (Neon-Schild: 1,5–20 s Standbild, Gast fliegt nach 10 s ohne Nachricht raus)
+    const LP = this, add0 = THREE.Object3D.prototype.add;
+    if (!add0.__lp) {
+      const add = function (...objs) { const r = add0.apply(this, objs); if (!LP.on) for (const o of objs) if (o && !o.userData?.pad && (o.isPointLight || (o.children?.length && o.getObjectByProperty('isPointLight', true)))) { LP.age = 1e9; break; } return r; };
+      add.__lp = true; THREE.Object3D.prototype.add = add;
+    }
   }
   get n() { return POOL[this.app.settings?.quality] || POOL.high; }
   _pad(i) {   // Platzhalter: Stärke 0, weit weg, kleine Reichweite – zählt für three.js, leuchtet nicht

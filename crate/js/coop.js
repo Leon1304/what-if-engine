@@ -23,7 +23,7 @@ import * as SAVE from './save.js';
 export const PROTO = 2, MAX_GUESTS = 3, LOOKS = 6;
 const PEER_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/+esm', PREFIX = 'crate-caliber-';
 const LAGGY = 300;   // ms: ab hier „Verbindung wackelt“
-const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', CHUNK = 15000, TIMEOUT = 10, SEND_MOVE = 1 / 15, SEND_IDLE = .5;
+const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', CHUNK = 15000, TIMEOUT = 25, SEND_MOVE = 1 / 15, SEND_IDLE = .5;
 // Farbpunkt je Figur (people.glb f_cust_0..5: grauer Jogger, Lederjacke, blauer Trainingsanzug, Anzug mit roter Krawatte, Ockerjacke, hellblaue Jacke)
 export const LOOK_COL = ['#8b9098', '#5d5450', '#2f5fc0', '#a3242e', '#c8822e', '#6aa2dc'];
 // Simulations-Module, die beim Gast ruhen: alles, was die Welt verändert, rechnet der Host (Ergebnis kommt über coopsync.js)
@@ -454,6 +454,9 @@ export class Coop {
     }
     if (this.guest) this.sync.guestFrame(dt);
     // Zeitüberschreitung
+    // eigenes Standbild (Tab im Hintergrund, Shader übersetzen): Nachrichten der anderen liegen noch ungelesen in der Schlange → nicht als Abriss werten
+    if (now - (this.lastFrameAt || now) > 2000) for (const P of this.players.values()) P.seen = now;
+    this.lastFrameAt = now;
     for (const [id, P] of [...this.players]) if (now - (P.seen || now) > TIMEOUT * 1000) { if (this.guest && id === 0) { this.leave('lost'); return; } this.net?.close(id); this._gone(id); }
     // Figuren nachführen
     const k = 1 - Math.exp(-dt * 12), mePos = a.player.pos;
