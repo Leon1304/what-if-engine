@@ -363,6 +363,25 @@ const rj = await B.evaluate(() => ({ g: __cc.coop.guest, name: __cc.coop.myName,
 const names = await A.evaluate(() => __cc.coop.list().map(x => x.name));
 ok(rj.g && rj.name === 'Bea' && names.filter(n => n === 'Bea').length === 1 && dist(gp3, rj.p) < .5 && !rj.modal, `Wiederverbunden als ${rj.name} (${dist(gp3, rj.p).toFixed(2)} m), Host-Liste ${names.join(', ')}`);
 
+// Laufzeit-Anzeige: beide messen alle 2 s, das Koop-Feld zeigt ms je Mitspieler
+await W(4500);
+const ping = await Promise.all([A.evaluate(() => __cc.coop.list().find(p => p.name === 'Bea')?.ms), B.evaluate(() => __cc.coop.list().find(p => p.host)?.ms), B.evaluate(() => /\d+ ms/.test(document.getElementById('coopBadge')?.textContent || ''))]);
+ok(ping[0] >= 0 && ping[1] >= 0 && ping[0] !== undefined && ping[2], 'Laufzeit gemessen und angezeigt: Host→Bea ' + ping[0] + ' ms, Bea→Host ' + ping[1] + ' ms');
+// Markieren: Gast drückt X → beide sehen den Pfeil mit Name und Ziel
+await B.evaluate(() => { const a = __cc, P = a.player; P.pitch = -.35; a.camera.updateMatrixWorld(true); a.coopMark.mark(a.interact); });
+await W(500);
+const mk = await Promise.all([A.evaluate(() => { const M = [...__cc.coopMark.list.values()][0]; return M ? { id: M.id, l: M.l, vis: !!M.g.parent } : null; }), B.evaluate(() => __cc.coopMark.list.size)]);
+ok(mk[0] && mk[0].vis && mk[1] === 1, 'Gast markiert: Host sieht den Pfeil ' + JSON.stringify(mk[0]));
+await W(9500); ok(await A.evaluate(() => __cc.coopMark.list.size === 0), 'Markierung verschwindet nach ein paar Sekunden');
+// Aufträge verteilen: Gast übernimmt einen Auftrag → beim Host eingetragen, Gast hat ihn im Fokus, Karte zeigt „Dein Auftrag“
+const cidA = await A.evaluate(() => { const a = __cc; if (a.eco.contracts().filter(c => c.status === 'open').length < 2) for (const o of a.eco.offers().slice(0, 2)) a.acceptOffer(o.id); const l = a.eco.contracts().filter(c => c.status === 'open'); return l[l.length - 1]?.id; });
+await W(1200);
+await B.evaluate(id => __cc.coop.assign(id, 'Bea'), cidA); await W(1500);
+const as = await Promise.all([A.evaluate(id => ({ who: __cc.eco.contract(id)?.who, focus: __cc.ui.focusContract()?.id, other: __cc.eco.contracts().some(c => c.status === 'open' && c.id !== id && !c.who) }), cidA), B.evaluate(id => ({ who: __cc.eco.contract(id)?.who, focus: __cc.ui.focusContract()?.id, card: /Dein Auftrag|Your order/.test(document.querySelector('.h-side')?.textContent || '') }), cidA)]);
+ok(as[0].who === 'Bea' && as[1].who === 'Bea' && as[1].focus === cidA && (!as[0].other || as[0].focus !== cidA), 'Auftrag ' + cidA + ' an Bea: beim Host gespeichert, Bea hat ihn vorn ' + JSON.stringify(as));
+await A.evaluate(id => __cc.coop.assign(id, ''), cidA); await W(1200);
+ok(await B.evaluate(id => !__cc.eco.contract(id)?.who, cidA), 'Host gibt den Auftrag wieder frei');
+
 // Host lädt einen anderen Stand → Gast bekommt ihn
 await A.evaluate(() => { __cc.save('2'); __cc.load('2'); });
 await W(1000);

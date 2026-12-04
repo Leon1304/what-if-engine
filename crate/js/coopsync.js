@@ -281,6 +281,7 @@ export class Sync {
       hire: role => { const r = eco.hire(String(role)); if (r.ok) { a.refresh(); a.events('hire', { role }); } return r; },
       fire: role => { const r = eco.fire(String(role)); if (r.ok) { a.refresh(); a.events('fire', { role }); } return r; },
       setRule: (n, v) => eco.setRule(String(n), v),
+      assign: (id, who) => a.coop.assign(+id, String(who || '')),   // Auftrag einem Spieler zuweisen
       evAct: (n, x) => (a.evAct ? a.evAct(String(n), x) : { ok: false }),   // Hallen-Ereignisse: Knöpfe der Pinnwand (ev_board.js)
       setShopPrice: (k, f) => { const r = eco.setShopPrice(String(k), +f); if (r?.ok) a.events('shopPrice', { key: k, f: r.f }); return r; },
     };

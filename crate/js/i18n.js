@@ -758,8 +758,14 @@ Object.assign(S, {
   'coop.badge': ['Koop', 'Co-op'],
   'coop.t.hostAway': ['Der Host ist gerade nicht im Spiel – die Halle steht still', 'The host is away – the warehouse is on hold'], 'coop.t.hostBack': ['Der Host ist zurück', 'The host is back'],
   'coop.away': ['weg', 'away'],
+  'as.all': ['Für alle – übernehmen:', 'Open to all – take it:'], 'as.by': ['Zugewiesen:', 'Assigned:'], 'as.me': ['Ich', 'Me'],
+  'as.mine': ['Dein Auftrag', 'Your order'], 'as.for': [v => `Für ${v.name}`, v => `For ${v.name}`],
+  'coop.t.laggy': [v => `Die Verbindung zum Host wackelt (${v.ms} ms) – Aktionen kommen verzögert an`, v => `The connection to the host is shaky (${v.ms} ms) – actions arrive late`],
+  'mk.solo': ['Markieren geht nur im Koop – Mitspieler sehen dann einen Pfeil', 'Marking only works in co-op – teammates see an arrow'],
+  'mk.toast': [v => `${v.name} markiert: ${v.what}`, v => `${v.name} marked: ${v.what}`], 'mk.here': ['hier', 'here'],
   'coop.st.retry': [v => `Verbindung verloren – neuer Versuch ${v.n} von ${v.max} …`, v => `Connection lost – retry ${v.n} of ${v.max} …`],
 });
+Object.assign(DYN, { 'pad.alt.': ['l', 'k', 'm', 'v', 'n', 'x'] });
 Object.assign(DYN, { 'coop.err.': ['code', 'notfound', 'timeout', 'net', 'version', 'full'], 'coop.st.': ['opening', 'joining'] });
 // ---------- Leergut-Rückgabe (returns.js) ----------
 Object.assign(S, {
@@ -1254,6 +1260,11 @@ Object.assign(S, {
   'pad.on': [v => `Controller verbunden: ${v.name}`, v => `Controller connected: ${v.name}`], 'pad.off': ['Controller getrennt', 'Controller disconnected'],
   'set.pad': ['Controller', 'Controller'], 'set.padSens': ['Umschauen-Empfindlichkeit', 'Look sensitivity'], 'set.padInvert': ['Y-Achse umkehren', 'Invert Y axis'],
   'set.padRumble': ['Vibration', 'Vibration'],
+  'set.padAim': ['Zielhilfe (Waffe gezogen)', 'Aim assist (weapon drawn)'],
+  'man.k.x': ['Stelle markieren (Koop) – alle sehen einen Pfeil mit deinem Namen', 'Mark a spot (co-op) – everyone sees an arrow with your name'],
+  'pad.altH': ['Zweitbelegung', 'Second layer'],
+  'pad.alt.l': ['Etikett ans Fach', 'Label shelf'], 'pad.alt.k': ['Weste an/aus', 'Vest on/off'], 'pad.alt.m': ['Holzkiste für Ankauf', 'Crate for buyer'],
+  'pad.alt.v': ['Ansehen', 'Inspect'], 'pad.alt.n': ['Taschenlampe', 'Flashlight'], 'pad.alt.x': ['Stelle markieren', 'Mark spot'],
   'set.padHint': ['Controller anschließen und einen Knopf drücken – Belegung im Handbuch unter „Steuerung“.', 'Connect a controller and press any button – button layout in the manual under “Controls”.'],
   'set.padOn': ['Controller aktiv – Belegung im Handbuch unter „Steuerung“.', 'Controller active – button layout in the manual under “Controls”.'],
   'man.kg.move': ['Bewegen', 'Movement'], 'man.kg.hands': ['Hände & Ware', 'Hands & goods'], 'man.kg.gun': ['Waffe & Ausrüstung', 'Weapon & gear'], 'man.kg.ui': ['Menüs', 'Menus'],

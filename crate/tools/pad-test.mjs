@@ -79,6 +79,29 @@ for (const [b, code] of [['fA', 'KeyL'], ['fB', 'KeyK'], ['fX', 'KeyM'], ['DU', 
 await pad(['LB']); await W(60); await pad(['LB', 'fY']); await W(80); await pad([]); await W(150); ev = await evs(); ok(ev.includes('keydown:KeyV'), 'LB + Y = V');
 await E(() => __cc.hands?.exit?.());
 
+// LB gehalten: Einblendung der Zweitbelegung
+await pad(['LB']); await W(350); let alt = await E(() => { const e = document.getElementById('padalt'); return { on: e.classList.contains('on'), n: e.querySelectorAll('div').length, txt: e.textContent }; });
+await pad([]); await W(150); const altOff = await E(() => !document.getElementById('padalt').classList.contains('on'));
+ok(alt.on && alt.n === 6 && altOff, 'LB gehalten: Zweitbelegung eingeblendet (' + alt.n + ' Knöpfe), los = weg · ' + alt.txt.slice(0, 60));
+await evs();
+// Vibration bei mehr Ereignissen, fremde Treffer nicht
+let rb = await E(() => { const a = __cc, r = []; for (const [n, d] of [['sealed'], ['burglaryStart'], ['hurt', { aid: 0 }], ['hurt', { aid: 7 }], ['shot', { aid: 0, hits: 1 }], ['shot', { aid: 0, hits: 0 }]]) { a.pad.lastRumble = null; a.events(n, d); r.push(!!a.pad.lastRumble); } return r; });
+ok(rb.join() === 'true,true,true,false,true,false', 'Vibration: Kiste zu, Alarm, eigener Treffer/Schaden ja – fremder Schaden, Fehlschuss nein ' + rb.join());
+// Zielhilfe: Ziel knapp neben dem Fadenkreuz → Blick wird beim Zielen sanft nachgezogen, beim Anvisieren rastet er ein
+let aim = await E(() => {
+  const a = __cc, P = a.player, pd = a.pad, sp = a.world.spawnPose(); P.spawn(sp.p, sp.yaw); P.pitch = 0; a.camera.updateMatrixWorld(true);
+  const eye = a.camera.getWorldPosition(P.pos.clone()), yaw = P.yaw + .08, tp = P.pos.clone().set(eye.x - Math.sin(yaw) * 1.6, eye.y - 1.25, eye.z - Math.cos(yaw) * 1.6);   // Brust auf Augenhöhe   // nah: am Startpunkt steht ab ~1,2 m etwas
+  let st = { armed: true, ads: false }; pd.aimTargets = () => [tp]; pd.aimState = () => st;
+  const y0 = P.yaw; pd.adsWas = false; pd.aimAssist(.1, true); const pulled = P.yaw - y0, slow = !!pd.aimT;
+  P.yaw = y0; pd.aimAssist(.016, false); const still = P.yaw - y0; st = { armed: true, ads: true }; pd.aimAssist(.016, false); const snapped = P.yaw - y0;
+  P.yaw = y0; st = { armed: false, ads: false }; pd.aimAssist(.1, true); const off = P.yaw - y0;
+  a.settings.padAim = false; st = { armed: true, ads: false }; pd.aimAssist(.1, true); const disabled = P.yaw - y0; a.settings.padAim = true;
+  const dbg = (() => { const e2 = a.camera.getWorldPosition(P.pos.clone()), t2 = tp.clone(); t2.y += 1.25; const d = t2.distanceTo(e2); const h = a.phys.ray(e2, t2.clone().sub(e2).normalize(), d - .4, ((0xffff) << 16) | 1);
+    return { d: +d.toFixed(2), hit: h ? +h.toi.toFixed(2) : null, eyeY: +(e2.y - P.pos.y).toFixed(2), ride: !!P.ride, aimSet: a.settings.padAim }; })();
+  delete pd.aimTargets; delete pd.aimState; P.yaw = y0; return { pulled, slow, still, snapped, off, disabled, dbg };
+});
+ok(aim.slow && aim.pulled > .002 && aim.pulled < .08 && Math.abs(aim.still) < 1e-9 && aim.snapped > .03 && aim.snapped < .08 && aim.off === 0 && aim.disabled === 0,
+  'Zielhilfe: bremst + zieht beim Zielen nach, rastet beim Anvisieren ein, ohne Waffe/abgeschaltet nichts ' + JSON.stringify(aim));
 // ---------- Hinweis-Symbole ----------
 const caps = await E(async () => { const m = await import('./js/gamepad.js'); return { e: m.padCap('E'), l: m.padCap('L'), lmb: m.padCap('LMB'), x: m.padCap('Z') }; });
 ok(/pg-fA/.test(caps.e) && /pg-xbox/.test(caps.e) && />A</.test(caps.e), 'Hinweis E → A-Knopf (Xbox)');
@@ -138,6 +161,16 @@ let jumps = 0; await E(() => { window.__j = 0; const f = __cc.pad.dpad.bind(__cc
 await pad(['DD']); await W(1000); await pad([]); await W(100); jumps = await E(() => { const n = __j; delete __cc.pad.dpad; return n; });
 ok(jumps >= 4 && jumps <= 9, `↓ 1 s gehalten: ${jumps} Schritte (wiederholt nach 0,42 s)`);
 await tap(['DU']);
+// Zeiger rastet ein: Stick los knapp neben einem Knopf → Zeiger gleitet auf den Knopf
+const sn = await E(() => {   // Punkt knapp neben einem Knopf, an dem selbst nichts Anklickbares liegt
+  const NAV = '[data-act]:not([disabled]), button:not([disabled]), input:not([type=hidden]):not([disabled]), select, [data-sel]';
+  for (const b of [...document.querySelectorAll(NAV)].filter(x => x.closest('#laptop') && x.tagName === 'BUTTON')) { if (!b.offsetParent) continue; const r = b.getBoundingClientRect(); if (r.width < 20) continue;
+    for (const [x, y] of [[r.left + r.width / 2, r.bottom + 20], [r.left + r.width / 2, r.top - 20], [r.right + 20, r.top + r.height / 2], [r.left - 20, r.top + r.height / 2]]) {
+      const e = document.elementFromPoint(x, y); if (!e || e.closest(NAV) || x < 5 || y < 5 || x > innerWidth - 5 || y > innerHeight - 5) continue;
+      __cc.pad.cur.x = x; __cc.pad.cur.y = y; __cc.pad.moved = true; __cc.pad.snapTo = null; return { x: r.left, r: r.right, t: r.top, b: r.bottom }; } }
+  return null; });
+await W(400); const cur = await E(() => ({ ...__cc.pad.cur, onBtn: !!__cc.pad.hov }));
+ok(sn && cur.onBtn, `Zeiger rastet auf einen Knopf daneben ein (${Math.round(cur.x)}, ${Math.round(cur.y)})`);
 // Bildschirmtastatur im Suchfeld
 const at = async sel => { const b = await E(sel => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sel);
   if (b) await E(b => { __cc.pad.cur.x = b.x; __cc.pad.cur.y = b.y; }, b); await W(50); return !!b; };
@@ -159,7 +192,7 @@ const go = async sel => { const b = await E(sel => { const e = document.querySel
   if (!b) return false; await E(b => { __cc.pad.cur.x = b.x; __cc.pad.cur.y = b.y; }, b); await W(60); await tap(['fA']); await W(250); return true; };
 ok(await go('[data-act="page"][data-p="settings"]'), 'Einstellungen-Knopf gefunden');
 s = await E(() => ({ sens: !!document.querySelector('input[data-set="padSens"]'), seg: document.querySelectorAll('[data-act="padSet"]').length }));
-ok(s.sens && s.seg === 4, 'Einstellungen: Controller-Empfindlichkeit, Y-Achse, Vibration');
+ok(s.sens && s.seg === 6, 'Einstellungen: Controller-Empfindlichkeit, Y-Achse, Vibration, Zielhilfe');
 // Regler mit dem Steuerkreuz
 await E(() => { const r = document.querySelector('input[data-set="padSens"]'); r.scrollIntoView({ block: 'center' }); }); await W(100);
 await go('input[data-set="padSens"]'); const v0 = await E(() => __cc.settings.padSens);

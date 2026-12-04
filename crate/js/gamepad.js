@@ -12,6 +12,7 @@
 // sobald sie benutzt werden. Tastenhinweise (ui.js cap, firsttime.js) zeigen dann Controller-Symbole (padCap), Stil nach Controller-Name.
 // Einstellungen: settings.padSens (Umschauen), padInvert (Y-Achse), padRumble (Vibration). Tests: app.pad.fake = { id, buttons:[0..1], axes:[…] }.
 // Test: node crate/tools/pad-test.mjs → PAD OK
+import * as THREE from 'three';
 import { t, getLang } from './i18n.js';
 
 // Standard-Belegung (https://w3c.github.io/gamepad/#remapping): Knopf-Index → Kürzel
@@ -19,7 +20,7 @@ const BTN = ['fA', 'fB', 'fX', 'fY', 'LB', 'RB', 'LT', 'RT', 'VIEW', 'MENU', 'L3
 const IDX = Object.fromEntries(BTN.map((b, i) => [b, i]));
 // Spielen: Knopf → Taste (KeyboardEvent.code) bzw. LMB/RMB; ALT = mit gehaltenem LB
 export const BASE = { fA: 'KeyE', fB: 'KeyG', fX: 'KeyT', fY: 'KeyQ', RB: 'Space', LT: 'RMB', RT: 'LMB', R3: 'KeyC', DU: 'KeyR', DD: 'KeyF', DL: 'KeyB', DR: 'KeyH', VIEW: 'Tab' };
-export const ALT = { fA: 'KeyL', fB: 'KeyK', fX: 'KeyM', fY: 'KeyV', DU: 'KeyN' };
+export const ALT = { fA: 'KeyL', fB: 'KeyK', fX: 'KeyM', fY: 'KeyV', DU: 'KeyN', DD: 'KeyX' };   // X = Stelle markieren (Koop, coopmark.js)
 const KEYCHAR = c => c.startsWith('Key') ? c.slice(3).toLowerCase() : c === 'Space' ? ' ' : c;
 // Hinweis-Kürzel (wie in P.keys / Handbuch) → Knopf(e)
 const LABEL = c => c.startsWith('Key') ? c.slice(3) : c;
@@ -27,6 +28,7 @@ const BIND = { Esc: ['MENU'], Shift: ['L3'] };
 for (const [b, c] of Object.entries(BASE)) BIND[LABEL(c)] = [b];
 for (const [b, c] of Object.entries(ALT)) BIND[LABEL(c)] = ['LB', b];
 
+const AIM = { cone: .13, snap: .2, slow: .5, pull: 1.1, range: 32 };   // Zielhilfe: Kegel (rad) für Bremse/Nachziehen · Einrasten beim Anvisieren · Bremsfaktor · Zug (rad/s) · Reichweite (m)
 const DEAD = .17, LOOK = 1150, CUR = 1250, SCROLL = 1300;   // Totzone · Umschauen (Maus-Pixel/s bei Vollausschlag) · Zeiger (px/s) · Scrollen (px/s)
 const CLICKABLE = 'button, a[href], input, select, textarea, label, [data-act], [data-sel], [data-tab]';
 const NAV = '[data-act]:not([disabled]), button:not([disabled]), input:not([type=hidden]):not([disabled]), select, [data-sel]';
@@ -61,7 +63,7 @@ export function padManualRows(style = PAD.style) {
   const play = [[G('LS'), 'pad.k.move'], [G('RS'), 'pad.k.look'], [G('L3'), 'pad.k.run'], [G('RB'), 'man.k.jump'], [G('R3'), 'pad.k.crouch'],
     [G('RT'), 'man.k.lmb'], [G('LT'), 'man.k.rmb'], [G('fA'), 'man.k.e'], [G('fB'), 'man.k.g'], [G('fX'), 'man.k.t'], [G('fY'), 'man.k.q'],
     [G('DU'), 'man.k.r'], [G('DD'), 'man.k.f'], [G('DL'), 'man.k.b'], [G('DR'), 'man.k.h'],
-    [plus(G('LB'), G('fA')), 'man.k.l'], [plus(G('LB'), G('fB')), 'man.k.k'], [plus(G('LB'), G('fX')), 'man.k.m'], [plus(G('LB'), G('fY')), 'man.k.v'], [plus(G('LB'), G('DU')), 'man.k.n'],
+    [plus(G('LB'), G('fA')), 'man.k.l'], [plus(G('LB'), G('fB')), 'man.k.k'], [plus(G('LB'), G('fX')), 'man.k.m'], [plus(G('LB'), G('fY')), 'man.k.v'], [plus(G('LB'), G('DU')), 'man.k.n'], [plus(G('LB'), G('DD')), 'man.k.x'],
     [G('VIEW'), 'man.k.tab'], [G('MENU'), 'man.k.esc']];
   const ui = [[G('LS'), 'pad.u.cursor'], [G('fA'), 'pad.u.click'], [G('fB'), 'pad.u.back'], [G('RS'), 'pad.u.scroll'], [G('DPAD'), 'pad.u.nav'], [plus(G('LB'), G('RB')), 'pad.u.tabs']];
   return { play, ui };
@@ -117,6 +119,10 @@ const CSS = `
 #padcur.on { display: block; } #padcur.down { transform: scale(.8); }
 body.pad-ui .pad-hov { outline: 2px solid #e7b21e !important; outline-offset: 2px; }
 body.pad-play #ui .h-lock { display: none !important; }
+#padalt { position: fixed; left: 50%; bottom: 128px; transform: translateX(-50%); z-index: 8; display: none; gap: 4px 16px; grid-template-columns: auto auto; padding: 10px 14px;
+  background: rgba(16,18,20,.88); border-top: 3px solid #e7b21e; font: 600 14px/1.2 var(--cond, system-ui), sans-serif; color: #ebe7dc; pointer-events: none; }
+#padalt.on { display: grid; } #padalt h5 { grid-column: 1 / -1; margin: 0 0 2px; font: 700 11px var(--cond, sans-serif); letter-spacing: .2em; text-transform: uppercase; color: #e7b21e; }
+#padalt div { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 #padosk { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 99999; display: none; padding: 12px; gap: 6px; flex-direction: column;
   background: rgba(16,18,20,.96); border: 1px solid #3a4046; border-top: 3px solid #e7b21e; box-shadow: 0 14px 40px rgba(0,0,0,.6); font: 600 15px/1 system-ui, sans-serif; color: #ebe7dc; }
 #padosk.on { display: flex; } #padosk .ok-r { display: flex; gap: 6px; justify-content: center; }
@@ -136,6 +142,7 @@ export class Pad {
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     this.el = document.createElement('div'); this.el.id = 'padcur'; document.body.appendChild(this.el);
     this.osk = document.createElement('div'); this.osk.id = 'padosk'; document.body.appendChild(this.osk);
+    this.alt = document.createElement('div'); this.alt.id = 'padalt'; document.body.appendChild(this.alt); this.altT = 0;
     this.osk.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) this.oskKey(b.dataset.k); });
     // Maus/Tastatur benutzt → zurück auf Maus (nur echte Ereignisse, die eigenen sind isTrusted = false)
     addEventListener('mousemove', e => { if (e.isTrusted) this.mouseAcc += Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0); }, true);
@@ -148,7 +155,7 @@ export class Pad {
       if (PAD.on && app.ui?.mode === 'play') app.ui.openPause();   // Controller weg mitten im Spiel → Pause
       this.releaseAll(); this.setOn(false);
     });
-    app.on(name => { const r = RUMBLE[name]; if (r) this.rumble(...r); });
+    app.on((name, d) => { const r = rumbleFor(app, name, d); if (r) this.rumble(...r); });
   }
   settings() { const s = this.app.settings; return { sens: s.padSens ?? 1, inv: !!s.padInvert, rumble: s.padRumble ?? true }; }
   // ---------- Controller lesen ----------
@@ -164,7 +171,7 @@ export class Pad {
   setOn(on) {
     if (PAD.on === on) return;
     PAD.on = on; this.mouseAcc = 0;
-    if (!on) { this.releaseAll(); this.app.player && (this.app.player.axis = null); this.unforce(); this.hover(null); if (this.oskFor) this.oskClose(false); }
+    if (!on) { this.releaseAll(); this.app.player && (this.app.player.axis = null); this.unforce(); this.hover(null); if (this.oskFor) this.oskClose(false); this.showAlt(false); }
     document.body.classList.toggle('pad', on);
   }
   frame(dt) {
@@ -188,7 +195,7 @@ export class Pad {
     if (PAD.on && play) this.force(); else this.unforce();
     if (!PAD.on) { this.prev = btn; this.showCursor(false); return; }
     if (play) this.playFrame(dt, btn, press, release, lx, ly, lm, rx, ry);
-    else { this.releaseAll(); a.player.axis = null; this.setDrive({}); }
+    else { this.releaseAll(); a.player.axis = null; this.setDrive({}); this.showAlt(false); }
     if (uiMode) this.uiFrame(dt, btn, press, release, lx, ly, rx, ry); else { this.showCursor(false); this.hover(null); if (this.oskFor) this.oskClose(false); }
     // Vibration bei Rückstoß/Stößen (player.kick steigt: Schuss, Treffer, Gabelstapler-Anstoß)
     const k = a.player.kick || 0; if (k > this.kickLast + .08) this.rumble(Math.min(1, (k - this.kickLast) * .9), Math.min(1, k - this.kickLast), 90); this.kickLast = k;
@@ -211,20 +218,54 @@ export class Pad {
     const mx = cx * LOOK * s.sens * dt, my = cy * LOOK * s.sens * .8 * dt;
     if (mx || my) {
       if (H?.inspecting) { H.iy += mx * .007; H.ip = clamp(H.ip + my * .007, -1.45, 1.45); }
-      else if (P.enabled) { const k = .0022 * P.sens * (a.defense?.S?.()?.ads ? .55 : 1); P.yaw -= mx * k; P.pitch = clamp(P.pitch - my * k, -1.45, 1.45); }
+      else if (P.enabled) { const k = .0022 * P.sens * (this.aimState().ads ? .55 : 1) * (this.aimT ? AIM.slow : 1); P.yaw -= mx * k; P.pitch = clamp(P.pitch - my * k, -1.45, 1.45); }
     }
+    this.aimAssist(dt, !!(mx || my));
     // Ansehen: Steuerkreuz ↑/↓ = näher/weiter (statt Mausrad)
     if (H?.inspecting && (press(IDX.DU) || press(IDX.DD))) { H.iz = clamp(H.iz + (press(IDX.DU) ? -.12 : .12), .7, 1.6); return; }
     if (H?.inspecting && press(IDX.fB)) { H.exit(); return; }   // B = zurück aus dem Ansehen
     // Menü-Knopf: Pause
     if (press(IDX.MENU)) { this.releaseAll(); if (H?.inspecting) H.exit(); a.ui.openPause(); a.player.unlock(); return; }
-    // Knöpfe → Tasten/Maus (LB = zweite Belegung, solange gehalten)
+    // Knöpfe → Tasten/Maus (LB = zweite Belegung, solange gehalten); LB gehalten → Einblendung, was die Knöpfe jetzt tun
     const alt = btn[IDX.LB];
+    this.altT = alt && !P.ride ? this.altT + dt : 0; this.showAlt(this.altT > .15);
     for (let i = 0; i < BTN.length; i++) {
       const n = BTN[i]; if (n === 'R3') continue;   // Knien: setCrouch
       if (press(i)) { const code = (alt && ALT[n]) || BASE[n]; if (code) { this.sent[i] = code; this.fire(code, true); } }
       else if (release(i) && this.sent[i]) { this.fire(this.sent[i], false); delete this.sent[i]; }
     }
+  }
+  // ---------- Zielhilfe (nur Controller, Einstellung padAim): Waffe gezogen, Einbrecher im Blick ----------
+  // Bremse: im Kegel um das Fadenkreuz dreht der Stick langsamer · Nachziehen: solange man selbst zielt, folgt der Blick sanft
+  // · Einrasten: beim Anvisieren (LT) springt der Blick ein Stück auf den nächsten Einbrecher. Durch Wände nichts.
+  aimState() {
+    const a = this.app, D = a.defense; if (!D) return { armed: false, ads: false };
+    if (a.coop?.guest) { const pm = D.mir?.P?.[a.coop.myId]; return { armed: !!pm?.g, ads: !!pm?.ads }; }
+    const s = D.st?.get(0); return { armed: !!s?.armed, ads: !!s?.ads };
+  }
+  aimTargets() {
+    const B = this.app.burglars; if (!B) return [];
+    if (this.app.coop?.guest) return [...(B.puppets?.values() || [])].filter(w => !w.lying).map(w => w.obj.position);
+    return (B.R?.list || []).filter(b => !b.gone && !b.down).map(b => b.w.pos);
+  }
+  aimAssist(dt, looking) {
+    const a = this.app, P = a.player, st = this.aimState(); this.aimT = null;
+    const adsNow = st.armed && st.ads, adsOn = adsNow && !this.adsWas; this.adsWas = adsNow;
+    if (!st.armed || a.settings.padAim === false || P.ride) return;
+    const cam = a.camera, eye = cam.getWorldPosition(_e), best = { e: Infinity };
+    for (const p of this.aimTargets()) {
+      _t.set(p.x, p.y + 1.25, p.z); const d = _t.distanceTo(eye); if (d > AIM.range || d < .8) continue;
+      const yaw = Math.atan2(-(_t.x - eye.x), -(_t.z - eye.z)), pitch = Math.atan2(_t.y - eye.y, Math.hypot(_t.x - eye.x, _t.z - eye.z));
+      const dy = wrapA(yaw - P.yaw), dp = pitch - P.pitch, e = Math.hypot(dy, dp);
+      if (e > (adsOn ? AIM.snap : AIM.cone) || e >= best.e) continue;
+      const hit = a.phys?.ray?.(eye, _t.clone().sub(eye).normalize(), d - .4, ((0xffff) << 16) | 1);   // Wand dazwischen? (1 = G.STATIC in physics.js; nicht importiert, damit Node-Prüfskripte ohne Rapier laufen)
+      if (hit) continue;
+      Object.assign(best, { e, dy, dp });
+    }
+    if (best.e === Infinity) return;
+    this.aimT = best;
+    if (adsOn) { P.yaw += best.dy * .6; P.pitch = clamp(P.pitch + best.dp * .6, -1.45, 1.45); return; }
+    if (looking) { const k = Math.min(1, AIM.pull * dt / Math.max(best.e, 1e-3)); P.yaw += best.dy * k * .5; P.pitch = clamp(P.pitch + best.dp * k * .5, -1.45, 1.45); }
   }
   fire(code, down) {
     const a = this.app;
@@ -234,6 +275,10 @@ export class Pad {
       return;
     }
     document.body.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key: KEYCHAR(code), bubbles: true, cancelable: true }));
+  }
+  showAlt(on) {
+    if (on) { const k = getLang() + PAD.style; if (this.altK !== k) { this.altK = k; this.alt.innerHTML = `<h5>${padGlyph('LB')} ${esc(t('pad.altH'))}</h5>` + Object.entries(ALT).map(([b, c]) => `<div>${padGlyph(b)}<span>${esc(t('pad.alt.' + LABEL(c).toLowerCase()))}</span></div>`).join(''); } }
+    this.alt.classList.toggle('on', !!on);
   }
   releaseAll() { for (const [i, code] of Object.entries(this.sent)) { this.fire(code, false); delete this.sent[i]; } this.run = false; this.setDrive({}); this.setCrouch(false); }
   setCrouch(on) { if (this.crouch === on) return; this.crouch = on; this.fire('KeyC', on); }
@@ -250,8 +295,11 @@ export class Pad {
   uiFrame(dt, btn, press, release, lx, ly, rx, ry) {
     // Steuerkreuz gehalten: nach 0,42 s alle 0,11 s weiter (lange Listen, Regler)
     const rp = i => { if (!btn[i]) { this.hold[i] = 0; return false; } if (press(i)) { this.hold[i] = 0; return true; } this.hold[i] = (this.hold[i] || 0) + dt; if (this.hold[i] > .42) { this.hold[i] -= .11; return true; } return false; };
-    const c = this.cur, sp = CUR * (.25 + .75 * Math.hypot(lx, ly)) * dt;
-    if (lx || ly) { c.x = clamp(c.x + lx * sp, 2, innerWidth - 2); c.y = clamp(c.y + ly * sp, 2, innerHeight - 2); }
+    const c = this.cur, sp = CUR * (.25 + .75 * Math.hypot(lx, ly)) * dt * (this.hov ? .6 : 1);   // über Knöpfen langsamer (leichter zu treffen)
+    if (lx || ly) { c.x = clamp(c.x + lx * sp, 2, innerWidth - 2); c.y = clamp(c.y + ly * sp, 2, innerHeight - 2); this.snapTo = null; }
+    else if (this.moved && !this.down && !document.elementFromPoint(c.x, c.y)?.closest?.(CLICKABLE)) this.snapTo = this.snapNear(42);   // Stick los neben einem Knopf → hinziehen
+    this.moved = !!(lx || ly);
+    if (this.snapTo) { const k = 1 - Math.exp(-dt * 22); c.x += (this.snapTo.x - c.x) * k; c.y += (this.snapTo.y - c.y) * k; if (Math.hypot(this.snapTo.x - c.x, this.snapTo.y - c.y) < .8) this.snapTo = null; }
     this.showCursor(true);
     const el = document.elementFromPoint(c.x, c.y);
     if (el !== this.under) { if (this.under) this.mouse(this.under, 'mouseout'); if (el) { this.mouse(el, 'mouseover'); } this.under = el; }
@@ -339,6 +387,19 @@ export class Pad {
     }
     return best;
   }
+  // nächster sichtbarer Knopf innerhalb r Pixel um den Zeiger (Mitte, bzw. nächster Punkt bei großen Flächen)
+  snapNear(r) {
+    const c = this.cur; let best = null, bd = r;
+    for (const el of document.querySelectorAll(NAV)) {
+      if (el.closest('[hidden]')) continue; const b = el.getBoundingClientRect(); if (b.width < 4 || b.height < 4) continue;
+      if (b.right < c.x - r || b.left > c.x + r || b.bottom < c.y - r || b.top > c.y + r) continue;
+      const x = clamp(c.x, b.left + Math.min(10, b.width / 2), b.right - Math.min(10, b.width / 2)), y = clamp(c.y, b.top + Math.min(8, b.height / 2), b.bottom - Math.min(8, b.height / 2));
+      const d = Math.hypot(x - c.x, y - c.y); if (d >= bd) continue;
+      const top = document.elementFromPoint(x, y); if (!top || !(el === top || el.contains(top) || top.contains(el))) continue;
+      bd = d; best = { x, y };
+    }
+    return best;
+  }
   tabStep(d) {
     const tabs = [...document.querySelectorAll('#laptop .lt-tabs [data-tab]')].filter(b => b.offsetParent);
     if (!tabs.length) return;
@@ -390,7 +451,18 @@ export class Pad {
   }
 }
 const RUMBLE = { pick: [0, .18, 40], put: [0, .15, 40], throw: [.2, .35, 80], carry: [.35, .3, 120], placeCase: [.4, .3, 110], lid: [.2, .3, 90], asmStep: [.1, .3, 60],
-  attach: [.15, .3, 70], lever: [.3, .2, 120], truckArrived: [.25, .1, 160], levelUp: [.3, .5, 260] };
+  attach: [.15, .3, 70], lever: [.3, .2, 120], levelUp: [.3, .5, 260], sealed: [.25, .35, 110], built: [.2, .4, 140], paid: [.1, .35, 160],
+  deliveryReady: [.12, .3, 130], delivered: [.3, .15, 140], truckBack: [.25, .1, 180], burglaryStart: [.55, .35, 450], forkliftIn: [.35, .2, 160], palletLift: [.2, .15, 90] };
+// eigene Aktion? (Host = 0, Koop-Gast = seine Id; Ereignisse ohne aid gelten für alle)
+const mine = (app, d) => d?.aid == null || d.aid === (app.coop?.guest ? app.coop.myId : 0);
+function rumbleFor(app, name, d) {
+  if (name === 'shot') return mine(app, d) && d.hits > 0 ? [.3, .5, 70] : null;   // Treffer: kurzer harter Ruck (Rückstoß kommt über player.kick)
+  if (name === 'hurt') return mine(app, d) ? [.8, .6, 240] : null;
+  if (name === 'knockout') return mine(app, d) ? [1, 1, 600] : null;
+  return RUMBLE[name] || null;
+}
+const _e = new THREE.Vector3(), _t = new THREE.Vector3();
+const wrapA = x => { while (x > Math.PI) x -= 2 * Math.PI; while (x < -Math.PI) x += 2 * Math.PI; return x; };
 const shortName = id => String(id || 'Gamepad').replace(/\s*\(.*?\)\s*/g, ' ').replace(/Vendor:.*$/i, '').trim().slice(0, 40) || 'Gamepad';
 function scrollable(el) {
   for (let e = el; e && e !== document.body; e = e.parentElement) {

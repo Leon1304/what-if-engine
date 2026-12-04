@@ -296,6 +296,7 @@ export class UI {
         const r = await app.cancelContract(+ds.id);
         this.toast(r.ok ? t('lt.cancelled') : this.err(r.err), r.ok ? '' : 'bad'); this.renderLaptop(); break;
       }
+      case 'assign': { const c = app.eco.contract(+ds.id), who = c?.who === ds.who ? '' : ds.who; app.coop?.assign(+ds.id, who); app.audio?.play('ui_click'); this.renderLaptop(); break; }   // gleicher Name nochmal = freigeben
       case 'cat': this.shopCat = ds.c; app.audio?.play('ui_click'); this.renderLaptop(); break;
       case 'sel': this.shopSel = ds.sel; this.renderInfo(); break;
       case 'add': case 'sub': {
@@ -570,7 +571,7 @@ export class UI {
     const seg = (act, cur, opts) => `<div class="seg">${opts.map(([v, l]) => `<button class="${cur === v ? 'on' : ''}" data-act="${act}" data-v="${v}">${esc(l)}</button>`).join('')}</div>`;
     return `<div class="set-grp"><h4>${esc(t('set.control'))}</h4>${row('sens', t('set.sens'), .2, 3, .05)}${row('fov', t('set.fov'), 60, 100, 1)}</div>
       <div class="set-grp"><h4>${esc(t('set.pad'))}</h4>${row('padSens', t('set.padSens'), .3, 2.5, .05)}
-        ${[['padInvert', false], ['padRumble', true]].map(([k, d]) => `<div class="set-row"><span>${esc(t('set.' + k))}</span><div class="seg">${[[1, t('set.on')], [0, t('set.off')]].map(([v, l]) => `<button class="${+(s[k] ?? d) === v ? 'on' : ''}" data-act="padSet" data-k="${k}" data-v="${v}">${esc(l)}</button>`).join('')}</div></div>`).join('')}
+        ${[['padInvert', false], ['padRumble', true], ['padAim', true]].map(([k, d]) => `<div class="set-row"><span>${esc(t('set.' + k))}</span><div class="seg">${[[1, t('set.on')], [0, t('set.off')]].map(([v, l]) => `<button class="${+(s[k] ?? d) === v ? 'on' : ''}" data-act="padSet" data-k="${k}" data-v="${v}">${esc(l)}</button>`).join('')}</div></div>`).join('')}
         <p class="pg-note">${esc(t(PAD.on ? 'set.padOn' : 'set.padHint'))}</p></div>
       ${this.app.hints?.settingsHtml?.() || ''}
       <div class="set-grp"><h4>${esc(t('set.audio'))}</h4>${row('vol', t('set.sfx'), 0, 1, .01)}${row('music', t('set.music'), 0, 1, .01)}</div>
@@ -613,7 +614,7 @@ export class UI {
 
     if (sec === 'keys') {
       const G = [['man.kg.move', [['W A S D', 'man.k.move'], ['Shift', 'man.k.run'], ['Space', 'man.k.jump'], ['C', 'man.k.c']]],
-        ['man.kg.hands', [['LMB', 'man.k.lmb'], ['RMB', 'man.k.rmb'], ['E', 'man.k.e'], ['F', 'man.k.f'], ['G', 'man.k.g'], ['Q', 'man.k.q'], ['T', 'man.k.t'], ['L', 'man.k.l'], ['M', 'man.k.m'], ['V', 'man.k.v']]],
+        ['man.kg.hands', [['LMB', 'man.k.lmb'], ['RMB', 'man.k.rmb'], ['E', 'man.k.e'], ['F', 'man.k.f'], ['G', 'man.k.g'], ['Q', 'man.k.q'], ['T', 'man.k.t'], ['L', 'man.k.l'], ['M', 'man.k.m'], ['V', 'man.k.v'], ['X', 'man.k.x']]],
         ['man.kg.gun', [['H', 'man.k.h'], ['R', 'man.k.r'], ['B', 'man.k.b'], ['K', 'man.k.k'], ['N', 'man.k.n']]],
         ['man.kg.ui', [['Tab', 'man.k.tab'], ['Esc', 'man.k.esc']]]];
       const pr = padManualRows(), ptab = rows => `<table class="keys pad-keys">${rows.map(([g, d]) => `<tr><td>${g}</td><td>${esc(t(d))}</td></tr>`).join('')}</table>`;
@@ -842,7 +843,16 @@ export class UI {
   focusContract() {
     const eco = this.app.eco, f = this.focusCid != null ? eco.contract(this.focusCid) : null;
     if (f && (f.status === 'open' || f.status === 'sealed')) return f;
-    return eco.contracts().find(c => c.status === 'open') || null;
+    const open = eco.contracts().filter(c => c.status === 'open'), C = this.app.coop;
+    if (C?.active && open.length) { const me = C.meName(); return open.find(c => c.who === me) || open.find(c => !c.who) || open[0]; }   // Koop: eigene Aufträge zuerst, dann freie
+    return open[0] || null;
+  }
+  // Koop: wer macht den Auftrag? Knöpfe je Spieler (Klick = zuweisen, nochmal = freigeben)
+  whoHtml(c, can) {
+    const C = this.app.coop, t = this.app.t; if (!C?.active || !can) return '';
+    const chips = C.list().map(p => `<button class="who${c.who === p.name ? ' on' : ''}" data-act="assign" data-id="${c.id}" data-who="${esc(p.name)}" style="--c:${C.colorOf(p.name)}"><i></i>${esc(p.me ? t('as.me') : p.name)}</button>`).join('');
+    const gone = c.who && !C.list().some(p => p.name === c.who) ? `<button class="who on" data-act="assign" data-id="${c.id}" data-who="${esc(c.who)}" style="--c:#7d838a"><i></i>${esc(c.who)}</button>` : '';
+    return `<div class="ac-who"><small>${esc(t(c.who ? 'as.by' : 'as.all'))}</small>${chips}${gone}</div>`;
   }
   renderCard(c) {
     const a = this.app, t = a.t, C = a.cases.ofContract(c.id), sealed = c.status !== 'open';
@@ -863,7 +873,8 @@ export class UI {
     const foot = sealed ? `<div class="oc-f seal">${ic('truck')}${esc(t('oc.sealed'))}</div>`
       : s?.done ? `<div class="oc-f go">${esc(t('oc.close'))} ${cap('E')}</div>`
       : ex.size ? `<div class="oc-f bad">${esc(t('oc.extra'))}</div>` : !C ? `<div class="oc-f">${esc(t('oc.noCase'))}</div>` : '';
-    return `<div class="oc${s?.done ? ' ready' : ''}${sealed ? ' sealed' : ''}"><div class="oc-h"><b>${cid3(c.id)}</b><span>${esc(t('client.' + c.client))}</span><em>${money(c.pay)}</em></div>`
+    const who = c.who && a.coop?.active ? `<div class="oc-who" style="--c:${a.coop.colorOf(c.who)}"><i></i>${esc(c.who === a.coop.meName() ? t('as.mine') : t('as.for', { name: c.who }))}</div>` : '';
+    return `<div class="oc${s?.done ? ' ready' : ''}${sealed ? ' sealed' : ''}"><div class="oc-h"><b>${cid3(c.id)}</b><span>${esc(t('client.' + c.client))}</span><em>${money(c.pay)}</em></div>${who}`
       + `<div class="oc-p"><i style="width:${all ? (have / all * 100).toFixed(0) : 0}%"></i></div><ul class="oc-l">${lis.join('')}</ul>${foot}</div>`;
   }
   // Rechte Spalte: Auftragskarte, weitere Aufträge, Lkw, Lieferungen, Personal
@@ -996,7 +1007,7 @@ export class UI {
       } else if (c.status === 'sealed') what = `<div class="ac-ok">${ic('crate')}${esc(t('lt.sealedHint'))}</div>`;
       else if (onTruck) { const at = eco.eta(onTruck).arrive; what = `<div class="ac-ok">${ic('truck')}${esc(t('lt.onTruck', { n: onTruck.id + 1 }))} · <span data-exp="${at}">${clock(at - S.time)}</span></div>`; can = false; }
       return `<article class="act ${c.status}"><header><b>${cid3(c.id)}</b><span>${esc(t('client.' + c.client))} · ${esc(t('region.' + c.region))}</span><em class="st">${esc(t('status.' + c.status))}</em></header>
-        <div class="ac-meta"><span>${esc(t('lt.station', { n: c.station + 1 }))}</span><span>${money(c.pay)}</span><span>+${c.xp} ${esc(t('lt.repShort'))}</span></div>${what}
+        <div class="ac-meta"><span>${esc(t('lt.station', { n: c.station + 1 }))}</span><span>${money(c.pay)}</span><span>+${c.xp} ${esc(t('lt.repShort'))}</span></div>${what}${this.whoHtml(c, can)}
         ${can ? `<button class="btn ghost sm" data-act="cancelC" data-id="${c.id}">${ic('x')}${esc(t('lt.cancel'))}</button>` : ''}</article>`;
     }).join('') || `<div class="empty">${esc(t('lt.noActive'))}</div>`;
     return `<div class="cols2"><section><h3>${esc(t('lt.offers'))}<small>${esc(t('lt.offersSub'))}</small></h3>${free ? '' : `<div class="warnbar">${ic('warn')}${esc(t('err.noStation'))}</div>`}<div class="tickets">${offers}</div></section>

@@ -7,6 +7,7 @@
 //   Gast→Host hello {name, look, v} · Host→Gast welcome {id, snap, spawn, players, code} | reject {why}
 //   join {id, name, look} · leave {id} · p {i, p, y, a, k} (Lage, 15/s in Bewegung, sonst 2/s = Lebenszeichen; k = Staplertasten des Gasts)
 //   s {time, money, xp} (Host, 1/s) · world {snap} (Host hat anderen Stand geladen) · end (Host schließt) · bye (Gast geht)
+//   pq {s} → pr {s}: Laufzeit messen (alle 2 s, beide Richtungen); der Host schickt die Werte der Gäste mit „s“ (r {id: ms}) · mk: Markierung (coopmark.js)
 //   hb {away} (1/s per Timer, solange keine Bilder laufen: Tab im Hintergrund – sonst Zeitüberschreitung; away = Host/Gast gerade weg)
 // Verbindung weg (Gast): _reconnect versucht 3× neu beizutreten (gleicher Name → Host ersetzt die hängende Verbindung, alter Platz).
 //   gemeinsame Welt: w / a / rpc / rpcR / toast / sfx / tk / lt – siehe coopsync.js
@@ -21,6 +22,7 @@ import * as SAVE from './save.js';
 
 export const PROTO = 2, MAX_GUESTS = 3, LOOKS = 6;
 const PEER_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/+esm', PREFIX = 'crate-caliber-';
+const LAGGY = 300;   // ms: ab hier „Verbindung wackelt“
 const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', CHUNK = 15000, TIMEOUT = 10, SEND_MOVE = 1 / 15, SEND_IDLE = .5;
 // Farbpunkt je Figur (people.glb f_cust_0..5: grauer Jogger, Lederjacke, blauer Trainingsanzug, Anzug mit roter Krawatte, Ockerjacke, hellblaue Jacke)
 export const LOOK_COL = ['#8b9098', '#5d5450', '#2f5fc0', '#a3242e', '#c8822e', '#6aa2dc'];
@@ -152,9 +154,17 @@ export class Coop {
     this._ui = () => { const ui = document.getElementById('ui'); if (ui && !this.badge.parentNode) ui.appendChild(this.badge); };
   }
   skip(name) { return this.guest && GUEST_SKIP.has(name); }
+  // Laufzeit (Hin und zurück, geglättet); wackelt die Verbindung (> 300 ms oder Lücke), einmal melden
+  _rtt(P, s0) {
+    if (!P || !(s0 > 0)) return; const ms = performance.now() - s0; if (!(ms >= 0 && ms < 30000)) return;
+    P.rtt = P.rtt ? P.rtt * .7 + ms * .3 : ms;
+    const bad = P.rtt > LAGGY; if (bad && !P.laggy && this.guest && P.id === 0) this.app.ui?.toast(this.app.t('coop.t.laggy', { ms: Math.round(P.rtt) }), 'bad');
+    if (bad !== !!P.laggy) { P.laggy = bad; this._badge(); }
+  }
   // hb {away}: Lebenszeichen, solange keine Bilder laufen; away = Tab im Hintergrund (Host: die Halle steht still)
   _beat(force) {
     if (!this.active || !this.net) return;
+    if ((this.pqN = (this.pqN || 0) + 1) % 2 === 0) { const m = { t: 'pq', s: +performance.now().toFixed(1) }; if (this.host) this._toAll(m); else this._send(0, m); }   // Laufzeit alle 2 s
     const away = document.hidden ? 1 : 0;
     if (!force && !away && performance.now() - (this.txAt || 0) < 900) return;   // Spielschleife läuft: „p“ reicht
     const m = { t: 'hb', away }; if (this.host) this._toAll(m); else this._send(0, m);
@@ -257,6 +267,17 @@ export class Coop {
     ui.toast(t(r ? 'coop.copySaved' : 'load.saveFail'), r ? 'good' : 'bad'); if (r && ui.page === 'load') ui.renderPage();
     return r;
   }
+  // ---------- Aufträge verteilen (Leon 04.12.2026): c.who = Spielername, leer = alle. Jeder darf zuweisen (Gast: Anfrage an den Host, sofort sichtbar) ----------
+  meName() { return this.guest ? this.myName : this.app.settings.coopName; }
+  colorOf(name) { const p = this.list().find(x => x.name === name); return p ? LOOK_COL[p.look] || '#999' : '#7d838a'; }
+  assign(cid, who) {
+    const c = this.app.eco?.contract(+cid); if (!c) return { ok: false, err: 'x' };
+    who = cleanName(who || '');
+    if (who) c.who = who; else delete c.who;
+    if (this.guest) this.sync.call('assign', [+cid, who]);
+    else this.app.events('assign', { cid: c.id, who });
+    return { ok: true };
+  }
   nameOf(id) { if (id === 0 && this.host) return this.app.settings.coopName; if (id === this.myId && this.guest) return this.myName; return this.players.get(id)?.name || '?'; }
   _net() { return (this.app.coopNet || this.mode) === 'local' ? new LocalNet() : new PeerNet(); }
   _wire() {
@@ -321,6 +342,9 @@ export class Coop {
     else if (m.t === 'rpc' && !P.pending) this.sync.rpc(P, m);
     else if (m.t === 'bye') { this.net?.close(id); this._gone(id); }
     else if (m.t === 'hb') { if (!!m.away !== !!P.away) { P.away = !!m.away; this._badge(); } }
+    else if (m.t === 'pq') this._send(id, { t: 'pr', s: m.s });
+    else if (m.t === 'pr') this._rtt(P, m.s);
+    else if (m.t === 'mk' && !P.pending) { const mk = { ...m, i: id }; this._toAll(mk, id); a.events('coopMark', mk); }
   }
   // Startplatz: gemerkter Platz (wenn frei), sonst neben dem Host
   _spawnFor(name) {
@@ -356,7 +380,10 @@ export class Coop {
     else if (m.t === 'sfx') a.audio?.play(m.name, m.vol != null ? { vol: m.vol } : undefined);
     else if (m.t === 'lt') { if (m.tab && a.ui) a.ui.tab = m.tab; a.ui?.openLaptop(); }
     else if (m.t === 'hb') { const H = this.players.get(0); if (H && !!m.away !== !!H.away) { H.away = !!m.away; a.ui?.toast(a.t(H.away ? 'coop.t.hostAway' : 'coop.t.hostBack'), H.away ? 'info' : 'good'); this._badge(); } }
-    else if (m.t === 's') { const S = a.eco?.S; if (S) { S.time = m.time; S.money = m.money; S.xp = m.xp; } }
+    else if (m.t === 's') { const S = a.eco?.S; if (S) { S.time = m.time; S.money = m.money; S.xp = m.xp; } for (const [id, ms] of Object.entries(m.r || {})) { const P = this.players.get(+id); if (P && +id !== this.myId) P.rtt = ms; } }
+    else if (m.t === 'pq') this._send(0, { t: 'pr', s: m.s });
+    else if (m.t === 'pr') this._rtt(this.players.get(0), m.s);
+    else if (m.t === 'mk') a.events('coopMark', m);
     else if (m.t === 'tp') { a.player.spawn(new THREE.Vector3().fromArray(m.p), +m.y || a.player.yaw); }
     else if (m.t === 'world') { const me = this._myPose(); this.sync.resetGuest(); a.applySnapshot(m.snap); this.sync.patchEco(); this.sync.hideLocal(); this.sync.kinAll(); a.player.spawn(new THREE.Vector3().fromArray(me.p), me.y); a.ui?.toast(a.t('coop.t.world'), 'info'); }
     else if (m.t === 'end') this.leave(m.kick ? 'kicked' : 'hostLeft');
@@ -422,7 +449,7 @@ export class Coop {
     if (this.host) {
       if ([...this.players.values()].some(P => P.name)) { this.sync.hostTick(dt); this.sync.pourStep(dt); }
       this.syncT += dt;
-      if (this.syncT > 1) { this.syncT = 0; const S = a.eco?.S; if (S) this._toAll({ t: 's', time: S.time, money: S.money, xp: S.xp }); }
+      if (this.syncT > 1) { this.syncT = 0; const S = a.eco?.S, r = {}; for (const P of this.players.values()) if (P.name && P.rtt) r[P.id] = Math.round(P.rtt); if (S) this._toAll({ t: 's', time: S.time, money: S.money, xp: S.xp, r }); }
     }
     if (this.guest) this.sync.guestFrame(dt);
     // Zeitüberschreitung
@@ -453,7 +480,7 @@ export class Coop {
   list() {
     const a = this.app, out = [];
     if (this.host) out.push({ id: 0, name: a.settings.coopName, look: a.settings.coopLook, me: true, host: true });
-    for (const P of this.players.values()) if (P.name || (P.id === 0 && this.guest)) out.push({ id: P.id, name: P.name || '?', look: P.look, host: P.id === 0, away: !!P.away });
+    for (const P of this.players.values()) if (P.name || (P.id === 0 && this.guest)) out.push({ id: P.id, name: P.name || '?', look: P.look, host: P.id === 0, away: !!P.away, ms: P.rtt ? Math.round(P.rtt) : 0, lag: !!P.laggy || (performance.now() - (P.seen || 0) > 3000) });
     if (this.guest) out.push({ id: this.myId, name: this.myName, look: a.settings.coopLook, me: true });
     return out.sort((x, y) => (y.host - x.host) || x.id - y.id);
   }
@@ -466,7 +493,7 @@ export class Coop {
     const on = this.active && this.app.ui?.mode !== 'menu'; b.hidden = !on; if (!on) return;
     const tl = document.querySelector('.hud-tl')?.getBoundingClientRect(), top = tl && tl.height ? Math.round(tl.bottom + 8) + 'px' : '';   // unter Konto/Uhr/Kosten (Höhe wechselt)
     if (b.style.top !== top) b.style.top = top;
-    const html = `<b>${esc(this.app.t('coop.badge'))} · ${esc(this.code)}</b>` + this.list().map(p => `<span><i style="background:${LOOK_COL[p.look] || '#999'}"></i>${esc(p.name)}${p.me ? ' ·' : ''}${p.away ? ` <em>${esc(this.app.t('coop.away'))}</em>` : ''}</span>`).join('');
+    const html = `<b>${esc(this.app.t('coop.badge'))} · ${esc(this.code)}</b>` + this.list().map(p => `<span><i style="background:${LOOK_COL[p.look] || '#999'}"></i>${esc(p.name)}${p.me ? ' ·' : ''}${p.away ? ` <em>${esc(this.app.t('coop.away'))}</em>` : ''}${p.ms ? ` <small class="${p.lag ? 'lag' : ''}">${p.ms} ms</small>` : ''}</span>`).join('');
     if (html !== this.badgeHtml) { this.badgeHtml = html; b.innerHTML = html; }
   }
   page() {
@@ -527,6 +554,7 @@ function nameTag(name, col) {
 const CSS = `
 #coopBadge { position: fixed; left: 20px; top: 176px; z-index: 5; display: flex; flex-direction: column; gap: 3px; padding: 8px 12px 9px; background: rgba(18,20,22,.72); border-left: 3px solid var(--hz); pointer-events: none;
   font: 600 14px var(--cond); letter-spacing: .03em; color: var(--text); }
+#coopBadge small { font: 600 12px var(--cond); color: #8fd68a; } #coopBadge small.lag { color: #ff6f63; } #coopBadge em { font-style: normal; color: #e7b21e; font-size: 12px; }
 #coopBadge b { font: 700 12px var(--cond); color: var(--hz); text-transform: uppercase; letter-spacing: .12em; }
 #coopBadge span { display: flex; align-items: center; gap: 7px; } #coopBadge i, .co-list i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 #ui[data-mode=laptop] #coopBadge { display: none; }

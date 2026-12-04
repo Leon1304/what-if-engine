@@ -213,6 +213,7 @@ export class Audio {
     this._metal(b, t + .3, 1318, .35, .14, [1, 2, 3.01]);
     return .7;
   }
+  s_mark(t) { const b = this._bus(.32, .2); this._osc(b, 'sine', 1046, t, .12, { gain: .3 }); this._osc(b, 'sine', 1568, t + .09, .24, { gain: .26 }); return .4; }   // Koop-Markierung (coopmark.js)
   s_ui_ok(t) { const b = this._bus(.3, .1); this._osc(b, 'triangle', 880, t, .09, { gain: .25 }); this._osc(b, 'triangle', 1320, t + .06, .14, { gain: .2 }); return .2; }
   s_ui_click(t) { const b = this._bus(.25, 0); this._nz(b, t, .02, { f: 3500, q: 2, gain: .5 }); this._osc(b, 'sine', 1200, t, .03, { gain: .1 }); return .05; }
   s_upgrade(t) {

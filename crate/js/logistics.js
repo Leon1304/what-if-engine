@@ -292,7 +292,8 @@ export class Logistics {
       const left = C.sealed ? 0 : (st.rem.find(r => kindId(r.key, r.mods) === kindId(l.key, l.mods))?.qty || 0);
       return { n: lineName(t, l), have: l.qty - left, q: l.qty, w: left ? loc(l) || t('logi.s.none') : '', miss: left > 0 && !loc(l) };
     });
-    return { id: String(C.cid).padStart(3, '0'), client: t('client.' + c.client), lines: lines.slice(0, 7), more: Math.max(0, lines.length - 7), sealed: C.sealed, done: !!st?.done, extra: (st?.extra || []).length,
+    const who = c.who && a.coop?.active ? { n: c.who, col: a.coop.colorOf(c.who) } : null;
+    return { id: String(C.cid).padStart(3, '0'), client: t('client.' + c.client), who, lines: lines.slice(0, 7), more: Math.max(0, lines.length - 7), sealed: C.sealed, done: !!st?.done, extra: (st?.extra || []).length,
       lbl: { head: t('logi.s.head'), done: t('logi.s.done'), sealed: t('logi.s.sealed'), extra: t('logi.s.extra') } };
   }
   // ---------- 9 Lkw-Ladeplan ----------
@@ -452,7 +453,10 @@ function drawSheet(cv, v) {
   if (v.gone) return;
   g.fillStyle = '#1e1e1e'; g.textBaseline = 'middle'; g.textAlign = 'left';
   g.font = '700 34px "Black Ops One", Impact, sans-serif'; g.fillText(`${v.lbl.head} #${v.id}`, 20, 34);
-  g.textAlign = 'right'; g.font = '600 24px "Barlow Condensed", sans-serif'; g.fillText(fit(g, v.client, 190), W - 20, 34); g.textAlign = 'left';
+  g.textAlign = 'right'; g.font = '600 24px "Barlow Condensed", sans-serif';
+  if (v.who) { g.fillStyle = v.who.col; g.fillRect(9, 9, W - 18, 8); g.font = '700 26px "Barlow Condensed", sans-serif'; g.fillText(fit(g, '→ ' + v.who.n, 190), W - 20, 36); g.fillStyle = '#1e1e1e'; }   // Koop: zugewiesen
+  else g.fillText(fit(g, v.client, 190), W - 20, 34);
+  g.textAlign = 'left';
   g.fillRect(16, 56, W - 32, 3);
   let y = 86;
   for (const l of v.lines) {
