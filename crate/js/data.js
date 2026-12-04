@@ -565,5 +565,15 @@ export const BRAND = {
   facade: { p: [16.53, 6.9, 0], w: 7.0, h: .8 },              // Ostgiebel über dem Tor, deckt den alten Neon-Schriftzug ab
   pylon: { p: [39.6, 0, 3.0], w: 2.0, h: 1.1, top: 3.6 },      // Mast im Hof zwischen Lkw-Spur 1 und 2 (je ≥ 0,5 m frei), weg vom Laufweg z ≈ 9 und der Lieferwagen-Spur z ≈ −4
 };
+// Deko zum Aufstellen (Stufe 3, Modelle blender/b_hdecor.py → assets/hdecor.glb, Vorlage hd_<id>): kind floor (Boden) / wall (Wand).
+// Preis, Ruf-Stufe; Verkauf bringt DECOR_SELL vom Preis zurück. Höchstens DECOR_MAX Stücke insgesamt.
+export const DECOR = {
+  plant: { kind: 'floor', cost: 450, lvl: 1 }, rug: { kind: 'floor', cost: 700, lvl: 1 }, poster: { kind: 'wall', cost: 250, lvl: 1 },
+  clock: { kind: 'wall', cost: 350, lvl: 1 }, table: { kind: 'floor', cost: 600, lvl: 2 }, sofa: { kind: 'floor', cost: 1800, lvl: 2 },
+  bag: { kind: 'floor', cost: 1500, lvl: 2 }, dart: { kind: 'wall', cost: 900, lvl: 2 }, banner: { kind: 'wall', cost: 1200, lvl: 2 },
+  coffee: { kind: 'floor', cost: 2400, lvl: 3 }, vending: { kind: 'floor', cost: 3200, lvl: 3 }, neon: { kind: 'wall', cost: 2000, lvl: 3 },
+  arcade: { kind: 'floor', cost: 4500, lvl: 4 }, trophy: { kind: 'floor', cost: 3800, lvl: 4 },
+};
+export const DECOR_MAX = 40, DECOR_SELL = .5;
 export const BRAND0 = () => ({ on: false, name: '', sym: 'crosshair', c1: '#f2efe6', c2: '#e7b21e', bg: '#1d1e20', font: 'stencil' });
 export const STYLE0 = () => ({ own: {}, sel: { hall: {}, hall2: {}, lab: {} }, brand: BRAND0(), decor: [], nid: 1 });

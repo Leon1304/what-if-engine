@@ -37,7 +37,7 @@ const ST_IC = { growbox: 'leaf', dryrack: 'dry', reactor: 'flask', press: 'press
 const isLabKey = k => /^[ibd]:/.test(k);
 // Handbuch: Abschnitte [id, Symbol] (Texte man.sec.<id>)
 const MAN_SECS = [['keys', 'keyb'], ['flow', 'doc'], ['order', 'cart'], ['bench', 'wrench'], ['lab', 'flask'], ['shop', 'store'], ['storage', 'crate'],
-  ['staff', 'user'], ['defense', 'shield'], ['vault', 'lock'], ['tips', 'star']];
+  ['staff', 'user'], ['defense', 'shield'], ['vault', 'lock'], ['style', 'brush'], ['tips', 'star']];
 const HOLD_IC = { customs: 'idcard', breakdown: 'wrench', robbery: 'warn', hold: 'clock' };
 
 // Strich-Symbole (24er Raster)
@@ -722,6 +722,8 @@ export class UI {
     }
     if (sec === 'vault') return H('man.v.armory') + UL(['man.v.1', 'man.v.2', 'man.v.3', 'man.v.4', 'man.v.5', 'man.v.6'])
       + H('man.v.lab') + UL(['man.v.l1', 'man.v.l2', 'man.v.l3']);
+    if (sec === 'style') return H('man.s.paint') + UL(['man.s.p1', 'man.s.p2', 'man.s.p3']) + H('man.s.brand') + UL(['man.s.b1', 'man.s.b2'])
+      + H('man.s.decor') + UL(['man.s.d1', 'man.s.d2', 'man.s.d3', 'man.s.d4']);
     return UL(['man.t1', 'man.t2', 'man.t3', 'man.t4', 'man.t5', 'man.t6', 'man.t7', 'man.t8', 'man.t9', 'man.t10']);
   }
 
@@ -1425,7 +1427,7 @@ export class UI {
     const P = pts.map((v, i) => [(i / Math.max(1, pts.length - 1)) * W, Hh - ((v - mn) / (mx - mn || 1)) * (Hh - 8) - 4]);
     const chart = `<svg class="chart" viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none"><path class="area" d="M0 ${Hh}L${P.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L')}L${W} ${Hh}Z"/><polyline points="${P.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')}"/></svg>`;
     const why = w => { const [k, id] = String(w || '').split(':'); if (k === 'event' && id) { const e = t('why.ev.' + id); return e === 'why.ev.' + id ? t('why.event') : e; }
-      const s = t('why.' + k); return (s === 'why.' + k ? (w || '—') : s) + (id ? ' · ' + (k === 'hire' ? t('staff.role.' + id) : k === 'style' ? t('sty.c.' + id.replace(/^[a-z]+\W/, '')) : t('up.' + id)) : ''); };
+      const s = t('why.' + k); return (s === 'why.' + k ? (w || '—') : s) + (id ? ' · ' + (k === 'hire' ? t('staff.role.' + id) : k === 'style' ? (/^decor/.test(id) ? t('dec.k.' + id.replace(/^decor\w*\W/, '')) : t('sty.c.' + id.replace(/^[a-z]+\W/, ''))) : t('up.' + id)) : ''); };
     // Buchungen + Vorfälle unterwegs (Zoll, Panne, Überfall) nach Zeit gemischt
     const ent = [...S.log.map(e => ({ t: e.t, html: `<tr><td>${clock(e.t)}</td><td>${esc(why(e.why))}</td><td class="${e.n >= 0 ? 'pos' : 'neg'}">${signed(e.n)}</td></tr>` })),
       ...this.tripLog.map(e => ({ t: e.t, html: `<tr class="ev ${e.kind}"><td>${clock(e.t)}</td><td>${ic(HOLD_IC[e.kind] || 'warn')}${esc(this.evText(e))}</td><td class="${e.kind === 'robbery' ? 'neg lost' : ''}">${e.kind === 'robbery' ? `<s>${money(e.value)}</s>` : `+${e.delay} s`}</td></tr>` }))];

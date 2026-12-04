@@ -1333,7 +1333,7 @@ Object.assign(S, {
   'man.t9': ['Das Konto nie ins Minus laufen lassen: sonst streikt das Personal.', "Never let the account go into the red: the staff would strike."],
   'man.t10': ['Vor der ersten Nacht ab Stufe 2: eine Waffe, gefüllte Magazine am Gürtel und eine Weste bereithalten.', 'Before your first night from level 2: have a gun, filled mags on the belt and a vest ready.'],
 });
-Object.assign(DYN, { 'man.sec.': ['keys', 'flow', 'order', 'bench', 'lab', 'shop', 'storage', 'staff', 'defense', 'vault', 'tips'], 'man.cls.': ['pistol', 'smg', 'rifle', 'shotgun', 'precision', 'heavy'] });
+Object.assign(DYN, { 'man.sec.': ['keys', 'flow', 'order', 'bench', 'lab', 'shop', 'storage', 'staff', 'defense', 'vault', 'style', 'tips'], 'man.cls.': ['pistol', 'smg', 'rifle', 'shotgun', 'precision', 'heavy'] });
 
 // ---------- Gestaltung (custom.js, Laptop-Reiter „Gestalten“) ----------
 Object.assign(S, {
@@ -1358,6 +1358,43 @@ Object.assign(S, {
   'sty.reset': ['Bereich zurücksetzen', 'Reset area'],
   'why.style': ['Gestaltung', 'Customizing'],
   'sty.c.signs': ['Firmenschilder', 'Company signs'],
+  'man.sec.style': ['Gestalten', 'Customize'],
+  'man.s.paint': ['Farben & Licht', 'Colours & light'],
+  'man.s.p1': ['Laptop → Gestalten: Halle 1, Halle 2 und Labor einzeln – Wände, Sockel, Träger, Boden, Akzente, Holz (Labor) und Lichtfarbe.', 'Laptop → Customize: hall 1, hall 2 and the lab separately – walls, plinth, beams, floor, accents, wood (lab) and light colour.'],
+  'man.s.p2': ['Klick auf eine Farbe zeigt sie als Vorschau, ohne zu kosten. „Kaufen“ übernimmt sie, gekaufte Farben wechselst du überall gratis.', 'Clicking a colour previews it for free. “Buy” keeps it; bought colours can be switched anywhere for free.'],
+  'man.s.p3': ['Manche Farben gibt es erst ab einer höheren Ruf-Stufe. „Bereich zurücksetzen“ stellt die Originalfarben wieder her.', 'Some colours unlock at higher reputation levels. “Reset area” restores the original colours.'],
+  'man.s.brand': ['Firmenname & Logo', 'Company name & logo'],
+  'man.s.b1': ['Einmal die Schilder kaufen (ab Stufe 2): Leuchtkasten in Halle 1, Kasten am Giebel, Mast-Schild im Hof und Aufkleber auf allen Lkw.', 'Buy the signs once (from level 2): light box in hall 1, box on the gable, pole sign in the yard and stickers on every truck.'],
+  'man.s.b2': ['Danach Name, Zeichen, Farben und Schrift jederzeit gratis ändern. Mit Leuchtreklame erscheint der Name in Neon.', 'Then change name, symbol, colours and typeface for free at any time. With the neon sign upgrade the name shows in neon.'],
+  'man.s.decor': ['Deko', 'Decor'],
+  'man.s.d1': ['14 Stücke vom Teppich bis zum Spielautomaten. Karte anklicken, dann im Spiel hinstellen: Linksklick stellt auf, R/Mausrad dreht, Rechtsklick bricht ab.', '14 pieces from a rug to an arcade cabinet. Click a card, then place it in the world: left click puts it down, R/mouse wheel rotates, right click cancels.'],
+  'man.s.d2': ['Grün = passt. Rot nennt den Grund: Laufwege und Arbeitsplätze des Personals bleiben immer frei, Wandstücke brauchen eine durchgehende Wand.', 'Green = fits. Red tells you why: staff walkways and work spots always stay clear, wall pieces need a solid wall.'],
+  'man.s.d3': ['Deko anschauen: E verschiebt sie, X verkauft sie für die Hälfte des Preises.', 'Look at decor: E moves it, X sells it for half the price.'],
+  'man.s.d4': ['Die Uhr zeigt die Spielzeit, der Boxsack schwingt bei Linksklick, die Vitrine zeigt einen Pokal je Erfolg und das Banner dein Logo.', 'The clock shows the game time, the punching bag swings on left click, the cabinet shows a trophy per achievement and the banner your logo.'],
+  'dec.title': ['Deko aufstellen', 'Place decor'], 'dec.count': [v => `${v.n} von ${v.m} aufgestellt`, v => `${v.n} of ${v.m} placed`],
+  'dec.help': ['Klicken, dann im Spiel hinstellen: Linksklick stellt auf, R oder Mausrad dreht, Rechtsklick bricht ab. Angeschaute Deko: E verschieben, X verkaufen (Hälfte zurück).',
+    'Click, then place it in the world: left click puts it down, R or mouse wheel rotates, right click cancels. Looking at decor: E moves it, X sells it (half back).'],
+  'dec.floor': ['Boden', 'Floor'], 'dec.wall': ['Wand', 'Wall'],
+  'dec.k.plant': ['Zimmerpflanze', 'House plant'], 'dec.k.rug': ['Teppich', 'Rug'], 'dec.k.poster': ['Poster', 'Poster'], 'dec.k.clock': ['Wanduhr', 'Wall clock'],
+  'dec.k.table': ['Palettentisch', 'Pallet table'], 'dec.k.sofa': ['Ledersofa', 'Leather sofa'], 'dec.k.bag': ['Boxsack', 'Punching bag'], 'dec.k.dart': ['Dartscheibe', 'Dartboard'],
+  'dec.k.banner': ['Firmenbanner', 'Company banner'], 'dec.k.coffee': ['Kaffeestation', 'Coffee station'], 'dec.k.vending': ['Getränkeautomat', 'Vending machine'],
+  'dec.k.neon': ['Neonschild', 'Neon sign'], 'dec.k.arcade': ['Spielautomat', 'Arcade cabinet'], 'dec.k.trophy': ['Pokalvitrine', 'Trophy cabinet'],
+  'dec.d.plant': ['Große Monstera im Betonkübel', 'Large monstera in a concrete planter'], 'dec.d.rug': ['Begehbar, liegt flach auf dem Boden', 'Walkable, lies flat on the floor'],
+  'dec.d.poster': ['„SAFETY – ALWAYS ON“ im Alurahmen', '“SAFETY – ALWAYS ON” in an aluminium frame'], 'dec.d.clock': ['Zeigt die Spielzeit', 'Shows the game time'],
+  'dec.d.table': ['Palette auf Rollen mit Glasplatte', 'Pallet on casters with a glass top'], 'dec.d.sofa': ['Chesterfield mit Wolldecke', 'Chesterfield with a wool throw'],
+  'dec.d.bag': ['Linksklick: draufhauen', 'Left click: hit it'], 'dec.d.dart': ['Im Schrank mit Kreidetafeln', 'In a cabinet with chalkboards'],
+  'dec.d.banner': ['Zeigt deinen Firmennamen und dein Logo', 'Shows your company name and logo'], 'dec.d.coffee': ['Siebträger, Mühle, Tassen', 'Espresso machine, grinder, cups'],
+  'dec.d.vending': ['Leuchtet', 'Lights up'], 'dec.d.neon': ['Pistole und OPEN in Neon', 'Pistol and OPEN in neon'], 'dec.d.arcade': ['„OVERDRIVE“, leuchtet', '“OVERDRIVE”, lights up'],
+  'dec.d.trophy': ['Ein Pokal je freigeschaltetem Erfolg', 'One trophy per unlocked achievement'],
+  'dec.price': [v => `Kostet ${v.n}`, v => `Costs ${v.n}`], 'dec.moveHere': ['Hierher verschieben', 'Move here'], 'dec.sub': ['Deko', 'Decor'],
+  'dec.placed': [v => `${v.x} aufgestellt`, v => `${v.x} placed`], 'dec.sold': [v => `${v.x} verkauft (+${v.n})`, v => `${v.x} sold (+${v.n})`],
+  'dec.key.place': ['Aufstellen', 'Place'], 'dec.key.put': ['Abstellen', 'Put down'], 'dec.key.rot': ['Drehen', 'Rotate'], 'dec.key.cancel': ['Abbrechen', 'Cancel'],
+  'dec.key.move': ['Verschieben', 'Move'], 'dec.key.sell': [v => `Verkaufen (+${v.n})`, v => `Sell (+${v.n})`], 'dec.key.punch': ['Schlagen', 'Punch'],
+  'dec.err.aim': ['Auf den Boden bzw. eine Wand zielen', 'Aim at the floor or a wall'], 'dec.err.area': ['Nur in Halle 1, Halle 2 oder im Labor', 'Only in hall 1, hall 2 or the lab'],
+  'dec.err.blocked': ['Kein Platz – da steht etwas', 'No room – something is in the way'], 'dec.err.goods': ['Ware im Weg', 'Goods in the way'],
+  'dec.err.player': ['Du stehst im Weg', 'You are in the way'], 'dec.err.path': ['Hält Laufwege oder Arbeitsplätze nicht frei', 'Would block a walkway or work spot'],
+  'dec.err.wall': ['Braucht eine durchgehende Wand', 'Needs a solid wall'], 'dec.err.low': ['Zu tief', 'Too low'], 'dec.err.level': [v => `Ab Ruf-Stufe ${v.n}`, v => `From reputation level ${v.n}`],
+  'dec.err.money': ['Nicht genug Geld', 'Not enough money'], 'dec.err.max': ['Zu viel Deko aufgestellt', 'Too much decor placed'], 'dec.err.x': ['Geht nicht', 'Not possible'],
   'sty.brand': ['Firmenname & Logo', 'Company name & logo'], 'sty.brandSub': ['Leuchtkasten in Halle 1, Schild an der Hofeinfahrt, Lkw-Türen', 'Light box in hall 1, sign at the yard gate, truck doors'],
   'sty.name': ['Name', 'Name'], 'sty.sym': ['Zeichen', 'Symbol'], 'sty.c1': ['Schrift', 'Lettering'], 'sty.c2': ['Zeichen & Rand', 'Symbol & trim'], 'sty.bg': ['Hintergrund', 'Background'], 'sty.font': ['Schriftart', 'Typeface'],
   'sty.font.stencil': ['Schablone', 'Stencil'], 'sty.font.block': ['Block', 'Block'],
@@ -1367,4 +1404,4 @@ Object.assign(S, {
   'sty.signsOn': ['Schilder hängen – Änderungen erscheinen sofort.', 'Signs are up – changes show right away.'], 'sty.signsDone': ['Firmenschilder angebracht', 'Company signs put up'],
 });
 DYN['lt.tab.'].push('style'); DYN['why.'].push('style');
-Object.assign(DYN, { 'sty.c.': ['signs', 'orig', 'graphite', 'grey', 'white', 'petrol', 'olive', 'navy', 'mustard', 'bordeaux', 'black', 'dark', 'yellow', 'red', 'green', 'orange', 'epoxy_grey', 'epoxy_green', 'epoxy_blue', 'polished', 'sand', 'blue', 'pink', 'neutral', 'cool', 'amber', 'rose', 'mint'], 'sty.area.': ['hall', 'hall2', 'lab'], 'sty.slot.': ['wall', 'brick', 'beam', 'floor', 'accent', 'panel', 'light'], 'sty.sym.': ['none', 'crosshair', 'bullet', 'shield', 'crown', 'bolt', 'star', 'diamond', 'gear'], 'sty.font.': ['stencil', 'block'] });
+Object.assign(DYN, { 'sty.c.': ['signs', 'orig', 'graphite', 'grey', 'white', 'petrol', 'olive', 'navy', 'mustard', 'bordeaux', 'black', 'dark', 'yellow', 'red', 'green', 'orange', 'epoxy_grey', 'epoxy_green', 'epoxy_blue', 'polished', 'sand', 'blue', 'pink', 'neutral', 'cool', 'amber', 'rose', 'mint'], 'sty.area.': ['hall', 'hall2', 'lab'], 'sty.slot.': ['wall', 'brick', 'beam', 'floor', 'accent', 'panel', 'light'], 'sty.sym.': ['none', 'crosshair', 'bullet', 'shield', 'crown', 'bolt', 'star', 'diamond', 'gear'], 'sty.font.': ['stencil', 'block'], 'dec.k.': ['plant', 'rug', 'poster', 'clock', 'table', 'sofa', 'bag', 'dart', 'banner', 'coffee', 'vending', 'neon', 'arcade', 'trophy'], 'dec.d.': ['plant', 'rug', 'poster', 'clock', 'table', 'sofa', 'bag', 'dart', 'banner', 'coffee', 'vending', 'neon', 'arcade', 'trophy'], 'dec.err.': ['aim', 'area', 'blocked', 'goods', 'player', 'path', 'wall', 'low', 'level', 'money', 'max', 'x'] });

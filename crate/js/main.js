@@ -41,6 +41,7 @@ import { Hands } from './hands.js';
 import { Weather } from './weather.js';
 import { Surface } from './surface.js';
 import { Custom } from './custom.js';
+import { HDecor } from './hdecor.js';
 import { Bulk } from './bulk.js';
 import { Secret } from './secret.js';
 import { Coop } from './coop.js';
@@ -270,7 +271,7 @@ async function boot() {
   app.lab = app.use(new Lab()); app.shop = app.use(new Shop()); app.police = app.use(new Police());   // Drogenlabor, Hinterhofladen, Polizei (LABOR.md)
   app.randomEvents = app.use(new RandomEvents());   // Zufallsereignisse (events.js, EVENTS.md): nach Laden/Polizei, Haken vor dem Laden
   app.hands = app.use(new Hands());   // eigene Hände in der Ich-Sicht, Ansehen-Modus (V)
-  app.custom = app.use(new Custom());   // Gestaltung: Farben/Licht je Bereich, Laptop-Reiter „Gestalten“ (custom.js; nach Licht/Labor/Zonen: tönt deren Lampen)
+  app.custom = app.use(new Custom()); app.use(new HDecor());   // Gestaltung: Farben/Licht je Bereich, Laptop-Reiter „Gestalten“ (custom.js; nach Licht/Labor/Zonen: tönt deren Lampen)
   app.surface = app.use(new Surface());   // Abnutzung/Decals, Oberflächen-Korn, Bodenspiegelung (nach Halle 2/Labor/Laden: braucht deren Böden)
   app.outdoor = app.use(new Outdoor());   // Tauben im Hof, Straßenverkehr, Passanten, Wind
   app.coop = app.use(new Coop());   // Koop: Raum mit Code, Mitspieler-Figuren (Gast: Welt vom Host, speichert nie)

@@ -8,7 +8,7 @@
 // Firmenname & Logo (brand.js): eco.S.style.brand {on, name, sym, c1, c2, bg, font}; ('signs') kauft die Schilder, ('brand', {…}) ändert gratis.
 import * as THREE from 'three';
 import * as A from './assets.js';
-import { STYLE_AREAS, STYLE_SURF, STYLE_KINDS, BRAND } from './data.js';
+import { STYLE_AREAS, STYLE_SURF, STYLE_KINDS, BRAND, DECOR, DECOR_MAX } from './data.js';
 import { Signs, drawBadge, drawSym } from './brand.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -46,6 +46,14 @@ const CSS = `
 .tab-style .sy-font{padding:6px 12px;border-radius:7px;border:2px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:inherit;cursor:pointer}
 .tab-style .sy-buy{display:flex;align-items:center;gap:10px;margin:10px 0 0}
 .tab-style .sy-buy small{opacity:.7}
+.tab-style .sy-dec{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px;margin-top:8px}
+.tab-style .sy-dc{position:relative;padding:0;border-radius:9px;border:2px solid rgba(255,255,255,.1);background:#22262b;color:inherit;cursor:pointer;overflow:hidden;text-align:left}
+.tab-style .sy-dc:hover:not(:disabled){border-color:#ffd34d}
+.tab-style .sy-dc:disabled{cursor:default;opacity:.55}
+.tab-style .sy-dc img{width:100%;aspect-ratio:1;display:block;background:#2b3036}
+.tab-style .sy-dc b{display:block;font-size:13px;padding:5px 8px 0}
+.tab-style .sy-dc small{display:block;font-size:11px;opacity:.75;padding:0 8px 6px}
+.tab-style .sy-dc i{position:absolute;top:6px;right:6px;font-style:normal;font-size:10px;background:rgba(0,0,0,.6);border-radius:5px;padding:1px 5px}
 `;
 
 export class Custom {
@@ -77,6 +85,7 @@ export class Custom {
   act(n, area, slot, id) {
     const eco = this.app.eco, S = this.S; if (!eco || !S) return { ok: false, err: 'x' };
     if (n === 'reset') { if (!STYLE_AREAS[area]) return { ok: false, err: 'x' }; S.sel[area] = {}; this.app.events?.('style', { area }); return { ok: true }; }
+    if (n === 'decor') return this.app.hdecor ? this.app.hdecor.act(area) : { ok: false, err: 'x' };   // Deko (hdecor.js prüft alles)
     if (n === 'signs') {
       if (S.brand.on) return { ok: true, cost: 0 };
       if (BRAND.lvl > eco.level()) return { ok: false, err: 'level', lvl: BRAND.lvl };
@@ -178,7 +187,7 @@ export class Custom {
       return `<div class="sy-slot"><h5>${esc(t('sty.slot.' + slot))}<small>${esc(t('sty.c.' + cur))}</small></h5><div class="sy-sw">${sw}</div></div>`;
     }).join('');
     return `<h3>${esc(t('lt.tab.style'))}<small>${esc(t('sty.sub'))}</small></h3><div class="sy-areas">${areas}</div>${pv}<div class="sy-grid">${slots}</div>
-      <p class="sy-note">${esc(t('sty.note'))} <button class="btn ghost sm" data-act="style" data-op="reset">${esc(t('sty.reset'))}</button></p>${this.renderBrand()}`;
+      <p class="sy-note">${esc(t('sty.note'))} <button class="btn ghost sm" data-act="style" data-op="reset">${esc(t('sty.reset'))}</button></p>${this.renderBrand()}${this.renderDecor()}`;
   }
   // Firmenname & Logo: Vorschau (Leuchtkasten), Name, Zeichen, Farben, Schrift, Schilder kaufen
   _pvImg() { const B = { ...this.S.brand, ...(this.typed != null ? { name: this.typed } : {}) }; this._pvCv ||= document.createElement('canvas'); drawBadge(this._pvCv, B, 'wide'); const url = this._pvCv.toDataURL('image/png'); const img = document.getElementById('styPv'); if (img) img.src = url; return url; }
@@ -200,10 +209,23 @@ export class Custom {
         <div class="sy-row"><span>${esc(t('sty.bg'))}</span>${dots('bg')}</div>
         <div class="sy-row"><span>${esc(t('sty.font'))}</span>${fonts}</div></div></div></div>`;
   }
+  // Deko aufstellen (hdecor.js): Karten mit Vorschaubild; Klick → Laptop zu, Platzieren mit Geisterbild
+  renderDecor() {
+    const t = this.t, eco = this.app.eco, H = this.app.hdecor; if (!H?.has()) return '';
+    const n = (this.S.decor || []).length, lv = eco.level();
+    const cards = Object.entries(DECOR).map(([k, d]) => {
+      const lk = d.lvl > lv, poor = eco.S.money < d.cost, full = n >= DECOR_MAX;
+      return `<button class="sy-dc" data-act="style" data-op="decor" data-k="${k}"${lk || poor || full ? ' disabled' : ''} title="${esc(t('dec.d.' + k))}">
+        <img src="${H.thumb(k)}" alt=""><i>${esc(t(d.kind === 'wall' ? 'dec.wall' : 'dec.floor'))}</i><b>${esc(t('dec.k.' + k))}</b><small>${lk ? esc(t('sty.lvl', { n: d.lvl })) : money(d.cost)}</small></button>`;
+    }).join('');
+    return `<div class="sy-slot" style="margin-top:14px"><h5>${esc(t('dec.title'))}<small>${esc(t('dec.count', { n, m: DECOR_MAX }))}</small></h5>
+      <p class="sy-note" style="margin:0">${esc(t('dec.help'))}</p><div class="sy-dec">${cards}</div></div>`;
+  }
   async uiAct(ds) {
     const app = this.app, ui = app.ui, t = this.t, call = (...a) => app.coop?.guest ? app.coop.sync.call('styleAct', a) : this.act(...a);
     const err = r => { if (r?.ok) return; ui.toast(t(r?.err === 'money' ? 'err.money' : r?.err === 'level' ? 'sty.errLvl' : 'sty.errX', { n: r?.lvl }), 'bad'); app.audio?.play('deny'); };
     if (ds.op === 'brand') { const r = await call('brand', { [ds.k]: ds.v }); err(r); if (r?.ok) app.audio?.play('ui_click'); return; }
+    if (ds.op === 'decor') { if (app.hdecor?.begin(ds.k)) { ui.closeLaptop?.(); app.audio?.play('ui_click'); } return; }
     if (ds.op === 'signs') { const r = await call('signs'); err(r); if (r?.ok && r.cost) { app.audio?.play('cash_out'); ui.toast(t('sty.signsDone'), 'good'); } return; }
     if (ds.op === 'area') { if (this.open(ds.a)) { this.area = ds.a; this.prev = null; } return; }
     if (ds.op === 'drop') { this.prev = null; return; }
