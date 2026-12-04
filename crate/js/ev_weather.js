@@ -54,6 +54,9 @@ void main() {
   float a = smoothstep(.62 - uCover * .75, .78 - uCover * .7, n + uCover * .25);
   for (int i = 0; i < 24; i++) { if (i >= uClrN) break; float d = length(vW.xz - uClr[i].xy); a *= mix(.12, 1., smoothstep(uClr[i].z * .6, uClr[i].z, d)); }
   a *= smoothstep(70., 40., length(vW.xz)) * uCover;
+  // hinter Wänden/Gegenständen nicht zeichnen (Nachbearbeitung: kein Tiefentest für Effekte → Szenen-Tiefe; Leon 04.12.2026 „weißes Brett durch die Halle“)
+  // Vorhalt wächst mit der Entfernung (flacher Blick auf den Hof: Boden knapp unter der Decke darf sie nicht verdecken)
+  a *= ccSoft(vZ - .12 - vZ * .025, .04);
   if (a < .01) discard;
   float sh = ccShadow(vW + vec3(0., .05, 0.), 1.5);
   vec3 c = vec3(.9, .93, .97) * (uAmb * 2.2 + uSunCol * max(.0, uSunDir.y) * .9 * sh + uSkyHor * .3) + ccLampAt(vW) * .8;
