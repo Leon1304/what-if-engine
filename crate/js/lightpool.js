@@ -26,7 +26,7 @@ const _p = new THREE.Vector3(), _q = new THREE.Vector3();
 
 export class LightPool {
   constructor(app) {
-    this.app = app; this.list = []; this.age = 1e9; this.saved = []; this.scaled = []; this.w = new Map(); this.on = false; this.sel = new Set();
+    this.app = app; this.list = []; this.age = 1e9; this.saved = []; this.scaled = []; this.w = new Map(); this.on = false; this.cur = new Set(); this.prevOn = new Set();
     this.pads = []; this.root = new THREE.Group(); this.root.name = 'lightpool'; app.scene.add(this.root);
   }
   get n() { return POOL[this.app.settings?.quality] || POOL.high; }
@@ -52,28 +52,50 @@ export class LightPool {
     if (this.on) return; this.on = true;
     if (++this.age > 30) this._refresh();
     const main = cam === this.app.camera, now = performance.now(), dt = main ? Math.min(.1, (now - (this.tLast || now)) / 1000) : 0; if (main) this.tLast = now;
-    const c = cam.getWorldPosition(_p), cand = [], N = this.n, sv = this.saved, sc = this.scaled; sv.length = 0; sc.length = 0;
+    const c = cam.getWorldPosition(_p), cand = [], N = this.n, sv = this.saved, sc = this.scaled, cur = this.cur; sv.length = 0; sc.length = 0;
     for (const L of this.list) {
       if (!L.parent || !this._visible(L)) continue;
       if (L.intensity <= 0) { sv.push(L); L.visible = false; continue; }   // aus, zählt aber sonst mit
-      const d = L.getWorldPosition(_q).distanceTo(c) - (L.distance > 0 ? L.distance * .6 : 1e3) - (this.sel.has(L) ? 1.5 : 0) - (L.userData.poolBoost || 0);
+      const d = L.getWorldPosition(_q).distanceTo(c) - (L.distance > 0 ? L.distance * .6 : 1e3) - (cur.has(L) ? 1.5 : 0) - (L.userData.poolBoost || 0);
       cand.push([d, L]);
     }
     cand.sort((a, b) => a[0] - b[0]);
-    let show;
-    if (main) {   // Hauptbild: N−1 Plätze für die wichtigsten, einer für ein ausblendendes Licht; Wechsel weich (FADE s), neu angeschaltete sofort
-      const W = this.w, want = new Set(cand.slice(0, Math.max(1, N - 1)).map(x => x[1]));
-      for (const [, L] of cand) { const w = W.has(L) ? W.get(L) : want.has(L) ? 1 : 0; W.set(L, want.has(L) ? Math.min(1, w + dt / FADE) : Math.max(0, w - dt / FADE)); }
-      const out = cand.filter(([, L]) => !want.has(L) && W.get(L) > 0).sort((a, b) => W.get(b[1]) - W.get(a[1])).map(x => x[1]);
-      show = [...want, ...out].slice(0, N);
-      if (this.age === 0) for (const L of W.keys()) if (!L.parent) W.delete(L);
-    } else show = cand.slice(0, N).map(x => x[1]);   // Spiegel-Würfel u. a.: einfach die nächsten
-    this.sel = new Set(show);
+    let sel;
+    if (main) sel = this._main(cand, N, dt, c);
+    else sel = new Set(cand.slice(0, N).map(x => x[1]));   // Spiegel-Würfel u. a.: einfach die nächsten
     for (const [, L] of cand) {
-      if (!this.sel.has(L)) { sv.push(L); L.visible = false; continue; }
+      if (!sel.has(L)) { sv.push(L); L.visible = false; continue; }
       const w = main ? this.w.get(L) : 1; if (w < 1) { sc.push([L, L.intensity]); L.intensity *= Math.max(w, 1e-4); }
     }
-    for (let i = 0; i < Math.max(N, this.pads.length); i++) { const P = this._pad(i); P.visible = i < N - this.sel.size; }
+    for (let i = 0; i < Math.max(N, this.pads.length); i++) { const P = this._pad(i); P.visible = i < N - sel.size; }
+  }
+  // Hauptbild: feste Belegung der N Plätze (cur), Wechsel nur weich (Leon 04.12.2026: „schwarzes Flackern beim Gehen an der Wand“ –
+  // vorher gab es nur einen Platz zum Ausblenden; wechselten an den Regalen mehrere Fachleuchten/Deckenlampen gleichzeitig, gingen die
+  // übrigen schlagartig aus → Wandstücke wurden für ein Bild dunkel). Jetzt: ein Licht, das nicht mehr zu den N wichtigsten gehört, blendet
+  // aus und gibt seinen Platz erst danach frei; ein neues blendet ein, sobald ein Platz frei ist. Ausnahmen (sofort): gerade eingeschaltete
+  // Lampen (letztes Bild noch aus) und Sprünge der Kamera (Teleport, Laden).
+  _main(cand, N, dt, c) {
+    const W = this.w, cur = this.cur, on = new Set(), prev = this.prevOn;
+    for (const [, L] of cand) on.add(L);
+    for (const L of [...cur]) if (!on.has(L)) { cur.delete(L); W.set(L, 0); }     // vom Modul ausgeschaltet/entfernt: sofort weg
+    const target = new Set(cand.slice(0, N).map(x => x[1])), jump = !this.lastC || this.lastC.distanceTo(c) > 2.5;
+    (this.lastC ||= new THREE.Vector3()).copy(c);
+    if (jump) {   // Teleport/Laden: Belegung neu, alles sofort voll
+      cur.clear(); for (const L of target) { cur.add(L); W.set(L, 1); }
+    } else {
+      const rank = new Map(cand.map(([d, L]) => [L, d]));
+      for (const [, L] of cand) {   // eben eingeschaltet → sofort, notfalls verdrängt es das unwichtigste Licht
+        if (!target.has(L) || cur.has(L) || prev.has(L)) continue;
+        if (cur.size >= N) { let worst = null; for (const K of cur) if (!worst || rank.get(K) > rank.get(worst)) worst = K; cur.delete(worst); W.set(worst, 0); }
+        cur.add(L); W.set(L, 1);
+      }
+      for (const L of cur) { const w = W.get(L) ?? 0; W.set(L, target.has(L) ? Math.min(1, w + dt / FADE) : Math.max(0, w - dt / FADE)); }
+      for (const L of [...cur]) if (!target.has(L) && W.get(L) <= 0) cur.delete(L);
+      for (const [, L] of cand) { if (cur.size >= N) break; if (target.has(L) && !cur.has(L)) { cur.add(L); W.set(L, 0); } }   // blendet ab dem nächsten Bild ein
+    }
+    this.prevOn = on;
+    if (this.age === 0) for (const L of W.keys()) if (!L.parent) W.delete(L);
+    return cur;
   }
   restore() {
     if (!this.on) return; this.on = false;
