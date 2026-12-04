@@ -169,7 +169,15 @@ def build_sofa():
         k(tube([(x - cw / 2 + .03, -D / 2 + .008, .515), (x + cw / 2 - .03, -D / 2 + .008, .515)], .006, seg=5), 'hd_leather_d')  # Keder
         bb = BX(x - cw / 2 + .01, x + cw / 2 - .01, -.02, .14, .0, .32); R(bb, -.2, 'X'); move(bb, (0, D / 2 - .24, .53)); jitter(bb, .004, seed=i + 9)
         k(bb, 'hd_leather', bev=(.045, 2))
-    k(disc(.05, .5505, 9, cx=.12, cy=-.12, wob=.3, seed=4), 'hd_leather_d')                                 # Riss/Abrieb
+    for x_, y_, r_ in ((.1, -.12, .07), (-.48, -.05, .05)): k(disc(r_, .5503, 12, cx=x_, cy=y_, wob=.25, seed=int(r_ * 100)), 'hd_leather_l')   # abgewetzte Stellen
+    for s in (-1, 1):                                                                                        # Ziernägel um die Stirnscheiben
+        xc = s * (W / 2 - AW / 2)
+        for i in range(16): a = i * 2 * PI / 16; k(rivet((xc + .105 * math.cos(a), -D / 2 - .022, .64 + .105 * math.sin(a)), '-y', .006), 'hd_brass')
+        for zz in frange(.14, .52, .045): k(rivet((xc + s * (AW / 2 - .012), -D / 2 - .001, zz), '-y', .006), 'hd_brass')
+    k(tube([(-W / 2 + AW, D / 2 - .205, .935), (W / 2 - AW, D / 2 - .205, .935)], .006, seg=5), 'hd_leather_d')                  # Keder Rückenlehne
+    pl = BX(-.2, .2, -.07, .07, -.2, .2); bmesh.ops.subdivide_edges(pl, edges=pl.edges, cuts=2, use_grid_fill=True)          # Zierkissen
+    for v in pl.verts: f_ = (1 - (v.co.x / .2) ** 2 * .35) * (1 - (v.co.z / .2) ** 2 * .35); v.co.y *= f_ * 1.2
+    R(pl, -.35, 'X'); R(pl, .5, 'Z'); move(pl, (W / 2 - AW - .26, D / 2 - .33, .72)); k(pl, 'hd_wool_r', bev=(.02, 2))
     for x in (-W / 2 + .08, W / 2 - .08):                                                                    # gedrechselte Füße
         for y in (-D / 2 + .08, D / 2 - .08): k(lathe([(.03, 0), (.035, .02), (.025, .06), (.04, .1)], 10, x, y), 'hd_wood_d', bev=(.003, 1))
     # Wolldecke über der linken Armlehne (Streifen)
@@ -217,6 +225,13 @@ def build_table():
     for i in range(3): k(rod((.3 + .02 * i, .16 - .01 * i, zt + .02), (.33 + .02 * i, .14, zt + .025), .004, seg=5), 'hd_cup')
     for i in range(5):                                                                                       # Spielkarten
         cb = B(.063, .088, .0012, .02 + i * .03, .12 - i * .01, zt + i * .0012); R(cb, .4 * i - .6, 'Z', (.02 + i * .03, .12, 0)); k(cb, 'hd_paper')
+    for x in (-W / 2 + .05, 0, W / 2 - .05):                                                                  # Brandstempel auf den Klötzen
+        t = text_bm('EPAL' if x == 0 else 'EUR', .022, .08, 'din'); move(t, (x, -D / 2 + .005 - .0012, Z + .085)); k(t, 'hd_steel_b')
+    rb_ = B(.05, .16, .018, -.05, -.18, zt); R(rb_, .5, 'Z', (-.05, -.18, zt)); k(rb_, 'hd_black', bev=(.006, 2))         # Fernbedienung
+    k(dots_z([(-.05 + .025 * math.cos(.5 + PI / 2) * (i - 2) * 1.0 + (j - 1) * .012 * math.cos(.5), -.18 + .025 * math.sin(.5 + PI / 2) * (i - 2) + (j - 1) * .012 * math.sin(.5)) for i in range(4) for j in range(3)], zt + .0185, .004, .004, rot=.5), 'hd_inox')
+    k(CY(.045, .004, (.45, .22, zt + .002), 'Z', seg=14), 'hd_butcher')                                        # Untersetzer + Flasche
+    k(lathe([(.03, 0), (.032, .01), (.032, .13), (.014, .18), (.013, .22), (.015, .225)], 12, .45, .22, zt + .004), 'hd_glass_t')
+    k(CY(.0335, .06, (.45, .22, zt + .05), 'Z', seg=12), 'hd_paper'); k(CY(.016, .008, (.45, .22, zt + .229), 'Z', seg=10), 'hd_gold')
     k.done('hd_table.body', r)
     colx(r, -W / 2, W / 2, -D / 2, D / 2, 0, Z + .26)
     return finish(r, 'floor', W, D, .38)
@@ -267,9 +282,15 @@ def build_coffee():
     k(lathe([(.035, 0), (.04, .1), (.03, .12)], 10, .38, -.2, CZ), 'hd_inox', bev=(.002, 1))                 # Milchkännchen
     k(BX(.17, .29, -.26, -.14, CZ, CZ + .09), 'hd_black', bev=(.006, 1))                                      # Abklopfbehälter
     k(rod((.17, -.2, CZ + .07), (.29, -.2, CZ + .07), .007), 'hd_inox')
-    k(BX(-.44, -.3, -.25, -.23, CZ, CZ + .2), 'hd_chalk', bev=(.004, 1))                                     # Tafel „COFFEE“
-    t = text_bm('COFFEE', .035, .12, 'din'); move(t, (-.37, -.252, CZ + .14)); k(t, 'hd_chalk_w')
-    t = text_bm('$1', .05, .1, 'impact'); move(t, (-.37, -.252, CZ + .07)); k(t, 'hd_chalk_w')
+    yt = -D / 2 - .002                                                                                       # Kreidetafel an der linken Tür
+    k(BX(-.44, -.12, yt - .012, yt, .42, .74), 'hd_wood', bev=(.004, 1)); k(BX(-.43, -.13, yt - .014, yt - .012, .43, .73), 'hd_chalk')
+    for i, (txt, h_, z_) in enumerate((('COFFEE', .045, .67), ('ESPRESSO  $1', .022, .6), ('LATTE  $2', .022, .56), ('FOR STAFF ONLY', .016, .47))):
+        t = text_bm(txt, h_, .27, 'din' if i else 'impact'); move(t, (-.28, yt - .0145, z_)); k(t, 'hd_chalk_w')
+    k(tube([(-.42, yt - .015, .5), (-.4, yt - .015, .52), (-.38, yt - .015, .5)], .0015, seg=3), 'hd_chalk_w')
+    k(rod((-.4, yt - .006, .74), (-.28, yt - .006, .8), .0012, seg=3), 'hd_black'); k(rod((-.16, yt - .006, .74), (-.28, yt - .006, .8), .0012, seg=3), 'hd_black')
+    for i in range(6): k(lathe([(.03, 0), (.037, .09), (.039, .095)], 10, .42, .18, CZ + i * .016, cap1=False), 'hd_cup')   # Pappbecher-Stapel
+    k(lathe([(.035, 0), (.037, .08), (.033, .09)], 10, .43, -.05, CZ), 'glass'); k(CY(.03, .05, (.43, -.05, CZ + .03), 'Z', seg=10), 'hd_cup')   # Zuckerdose
+    k(lathe([(.02, 0), (.036, .01), (.03, .012)], 10, .43, -.05, CZ + .09), 'hd_inox')
     k.done('hd_coffee.body', r)
     colx(r, -W / 2, W / 2, -D / 2, D / 2, 0, CZ); colx(r, mx - MW / 2, mx + MW / 2, my - MD / 2 - .12, my + MD / 2, CZ, CZ + MH + .1)
     colx(r, gx - .09, gx + .09, -.05, .15, CZ, CZ + .49)
@@ -385,6 +406,15 @@ def build_arcade():
         for i, ch in enumerate(row):
             if ch == '#': c = a0 + sn * .002 + sv * (.1 - j * .012) + Vector((-.04 + i * .012, 0, 0)); k(plate([(-.005, -.005), (.005, -.005), (.005, .005), (-.005, .005)], c, (1, 0, 0), sv, sn, 0), 'hd_px_a')
     for j in range(8): c = a0 + sn * .0015 + sv * (.15 + j * .02) + Vector((0, 0, 0)); k(plate([(-.001, -.004), (.001, -.004), (.001, .004), (-.001, .004)], c, (1, 0, 0), sv, sn, 0), 'hd_px_a')
+    for txt, x_, v_, m_ in (('1UP 04200', -.13, L_ - .07, 'hd_px_b'), ('HI 99999', .14, L_ - .07, 'hd_px_c'), ('INSERT COIN', 0, .045, 'hd_px_a')):
+        t = text_bm(txt, .022, .2, 'din'); bmesh.ops.transform(t, matrix=Matrix((Vector((1, 0, 0)), -sn, sv)).transposed().to_4x4(), verts=t.verts)
+        move(t, tuple(a0 + sn * .0025 + sv * v_ + Vector((x_, 0, 0)))); k(t, m_)
+    k(BX(-xi, xi, -.39, -.38, .0, .06), 'hd_inox', bev=(.002, 1))                                             # Trittblech
+    k(dots_y([(x, .03) for x in frange(-.28, .28, .04)], -.3905, .006, .004), 'hd_steel_b')
+    k(BX(-.1, .1, -.3925, -.39, .23, .27), 'hd_gauge'); t = text_bm('25¢ = 1 CREDIT', .014, .17, 'din'); move(t, (0, -.393, .25)); k(t, 'hd_black')
+    for x in (-.18, .18):
+        for z in frange(1.2, 1.7, .04): k(BX(x - .08, x + .08, .361, .363, z, z + .015), 'hd_steel_b')        # Lüftung hinten
+    for x_, z_ in ((.17, .9705), (-.24, .97)): k(disc(.008, 0, 7, wob=.3, seed=int(z_ * 99)), 'hd_black') if False else None
     k(BX(-xi, xi, -.31, -.29, 1.56, 1.86), 'hd_marquee')                                                       # Leuchtkopf
     t = text_bm('OVERDRIVE', .14, .58, 'impact', extrude=.006); move(t, (0, -.318, 1.71)); k(t, 'hd_arc_art1')
     k(BX(-xi, xi, -.3, -.2, 1.5, 1.56), 'hd_black')
@@ -418,13 +448,25 @@ def build_bag():
         k(CY(.045, .06, (dx, PY - .02, dz + .03), 'Z', seg=10), 'hd_tape_w')
     o = k.done('hd_bag.frame', r)
     kb = Kit('hd_bag.bag'); top = Vector((0, -.42, 2.05))                                                    # Sack (Teil)
+    def link(c, d, pp):
+        return tube([c + d * (.017 * math.cos(t_ * 2 * PI / 10)) + pp * (.008 * math.sin(t_ * 2 * PI / 10)) for t_ in range(11)], .0028, seg=4)
+    kb(torus(.02, .005, at=tuple(top + Vector((0, 0, .005))), seg=10, seg2=4, axis='Y'), 'hd_chain')               # Wirbel
+    kb(CY(.012, .04, tuple(top + Vector((0, 0, -.02))), 'Z', seg=8), 'hd_inox')
     for i in range(4):
-        a = i * PI / 2 + PI / 4; p = top + Vector((math.cos(a) * .11, math.sin(a) * .11, -.32))
-        for j in range(8): q = top.lerp(p, j / 8); kb(torus(.012, .003, at=tuple(q), seg=6, seg2=3, axis='X' if j % 2 else 'Y'), 'hd_chain')
+        a = i * PI / 2 + PI / 4; p = top + Vector((math.cos(a) * .12, math.sin(a) * .12, -.32)); st = top + Vector((0, 0, -.04)); d = (p - st).normalized()
+        pp = d.cross(Vector((0, 0, 1))).normalized(); pq = d.cross(pp).normalized(); n_ = int((p - st).length / .026)
+        for j in range(n_): kb(link(st + d * (.013 + j * .026), d, pp if j % 2 else pq), 'hd_chain')
     kb(torus(.13, .01, at=tuple(top + Vector((0, 0, -.32))), seg=14, seg2=4, axis='Z'), 'hd_chain')
     zb = top.z - .34
     kb(lathe([(.0, 0), (.12, .01), (.16, .05), (.17, .12), (.17, .9), (.16, .97), (.12, 1.0), (0, 1.01)], 16, top.x, top.y, zb - 1.01), 'hd_bagred', bev=None)
     for zz in (zb - .08, zb - .5, zb - .92): kb(CY(.173, .06, (top.x, top.y, zz), 'Z', seg=16), 'hd_tape_w')
+    kb(lathe([(.14, 0), (.172, .02), (.172, .04), (.0, .06)], 16, top.x, top.y, zb - .03), 'hd_leather_d')            # Lederkappe
+    for i in range(4):
+        a = i * PI / 2 + PI / 4; c_ = top + Vector((math.cos(a) * .125, math.sin(a) * .125, -.315))
+        kb(torus(.012, .003, at=tuple(c_), seg=8, seg2=3, axis='Z' if False else ('X' if i % 2 else 'Y')), 'hd_inox')  # D-Ringe
+    t = text_bm('HEAVY', .06, .2, 'impact'); move(t, (top.x, top.y - .172, zb - .3)); kb(t, 'hd_tape_w')
+    t = text_bm('40 KG', .03, .1, 'din'); move(t, (top.x, top.y - .172, zb - .37)); kb(t, 'hd_tape_w')
+    for zz in frange(zb - .88, zb - .14, .03): kb(BX(top.x - .0015, top.x + .0015, top.y + .1715, top.y + .1725, zz, zz + .015), 'hd_tape_w')   # Naht hinten
     for a in range(4): kb(bar(Vector((top.x + .171 * math.cos(a * PI / 2), top.y + .171 * math.sin(a * PI / 2), zb - .9)), Vector((top.x + .171 * math.cos(a * PI / 2), top.y + .171 * math.sin(a * PI / 2), zb - .12)), .006, .002, nh=(math.cos(a * PI / 2), math.sin(a * PI / 2), 0)), 'hd_leather_d')
     kb.done('hd_bag.bag', r, pivot=tuple(top), part='bag')
     colx(r, -.36, .36, -.5, .45, 0, .06); colx(r, -.04, .04, PY + .06, PY + .14, 0, 2.15); colx(r, -.18, .18, -.6, -.24, .7, 1.73)
@@ -478,6 +520,13 @@ def build_trophy():
         k(rod((s * .04, y0 - .02, .9), (s * .04, y0 - .02, 1.1), .007), 'hd_brass')
         for zz in (.92, 1.08): k(rod((s * .04, y0, zz), (s * .04, y0 - .02, zz), .005), 'hd_brass')
         k(CY(.012, .012, (s * .015, y0 - .002, .99), 'Y', seg=8), 'hd_brass') if s < 0 else None             # Schloss
+    k(BX(-.22, .22, y0 - .032, y0 - .03, H - .075, H - .035), 'hd_brass', bev=(.002, 1))                       # Messingschild
+    t = text_bm('HALL OF FAME', .026, .4, 'din'); move(t, (0, y0 - .0335, H - .055)); k(t, 'hd_wood_d')
+    for s in (-1, 1): k(BX(s * (W / 2 - .046) - .004, s * (W / 2 - .046) + .004, y0 + .03, y0 + .04, .14, H - .12), 'hd_led')   # LED-Leisten seitlich
+    for s in (-1, 1):
+        for y_ in (y0 + .02, D / 2 - .03): k(lathe([(.03, 0), (.025, .015), (.03, .03)], 10, s * (W / 2 - .02), y_, -.0), 'hd_brass') if False else None
+    k(BX(-.07, .07, D / 2 - .021, D / 2 - .02, .78, .98), 'hd_paper')                                         # Foto an der Rückwand
+    k(BX(-.06, .06, D / 2 - .022, D / 2 - .021, .8, .96), 'hd_bottle_b')
     k.done('hd_trophy.body', r)
     xs = (-.42, -.14, .14, .42); n = 0
     for z in shelves:
@@ -489,7 +538,7 @@ def build_trophy():
 
 # ================================================================ Teppich (begehbar, keine Kollision)
 def build_rug():
-    r = root('hd_rug'); k = Kit('hd_rug'); W, D, T = 2.4, 1.6, .008
+    r = root('hd_rug'); k = Kit('hd_rug'); W, D, T = 2.4, 1.6, .016                 # dick genug, um über Riffelblech und Bodenflecken (z .0135) zu liegen
     k(BX(-W / 2, W / 2, -D / 2, D / 2, 0, T), 'hd_rug_a', bev=(.003, 1))
     def frame_(m, w0, d0, b, z):
         for x0, x1, y0, y1 in ((-w0, w0, -d0, -d0 + b), (-w0, w0, d0 - b, d0), (-w0, -w0 + b, -d0 + b, d0 - b), (w0 - b, w0, -d0 + b, d0 - b)):
@@ -509,9 +558,11 @@ def build_rug():
             k(plate([(-.14, 0), (0, -.09), (.14, 0), (0, .09)], (c[0], c[1], T + .0005), (1, 0, 0), (0, 1, 0), (0, 0, 1), 0), 'hd_rug_d')
     for sx in (-1, 1):                                                                                         # Fransen
         for i in range(40):
-            y = -D / 2 + .03 + i * (D - .06) / 39; k(BX(sx * W / 2 + (0 if sx > 0 else -.07), sx * W / 2 + (.07 if sx > 0 else 0), y - .004, y + .004, 0, .003), 'hd_rug_c')
+            y = -D / 2 + .03 + i * (D - .06) / 39; k(BX(sx * W / 2 + (0 if sx > 0 else -.07), sx * W / 2 + (.07 if sx > 0 else 0), y - .004, y + .004, 0, .004), 'hd_rug_c')
+    k(plate([(0, 0), (.22, 0), (0, .16)], (W / 2 - .22 - .0, -D / 2, T + .0005), (1, 0, 0), (0, 1, 0), (0, 0, 1), .004), 'hd_rug_a')   # umgeschlagene Ecke
+    k(plate([(0, 0), (.22, 0), (0, .16)], (W / 2, -D / 2 + .16, T + .0045), (-1, 0, 0), (0, -1, 0), (0, 0, 1), .001), 'hd_rug_b')
     k.done('hd_rug.body', r)
-    return finish(r, 'floor', W + .14, D, .01, flat=1)
+    return finish(r, 'floor', W + .14, D, .02, flat=1)
 
 # ================================================================ Wanduhr (Zeiger zeigen die Spielzeit)
 def build_clock():
