@@ -272,16 +272,37 @@ export class Interact {
     return { p, q };
   }
   placeOne(it, vel = null) {
-    const s = this._spot(it, (Math.random() - .5) * .25);
-    this._fromHand(it); this.app.items.free(it, s.p, s.q, vel ? { lin: vel, ang: { x: (Math.random() - .5) * 6, y: (Math.random() - .5) * 6, z: (Math.random() - .5) * 6 } } : {});
+    const s = this._spot(it, (Math.random() - .5) * .25), p = this._clear(it, s.p, s.q);
+    this._fromHand(it); this.app.items.free(it, p, s.q, vel ? { lin: vel, ang: { x: (Math.random() - .5) * 6, y: (Math.random() - .5) * 6, z: (Math.random() - .5) * 6 } } : {});
     this.app.audio?.play('put', { key: it.key }); this.app.events?.('put', { key: it.key });
   }
   throwOne() {
     const it = this.hand[this.hand.length - 1]; if (!it) return;
-    const p = this.origin.clone().addScaledVector(this.dir, .7).add(new THREE.Vector3(0, -.15, 0)).sub(it.K.center.clone().applyQuaternion(restQuat(it.key, this.app.player.yaw)));
-    this._fromHand(it); const v = this.dir.clone().multiplyScalar(7.5).add(new THREE.Vector3(0, 1.2, 0));
-    this.app.items.free(it, p, restQuat(it.key, this.app.player.yaw), { lin: v, ang: { x: (Math.random() - .5) * 10, y: (Math.random() - .5) * 10, z: (Math.random() - .5) * 10 } });
+    const q = restQuat(it.key, this.app.player.yaw);
+    const want = this.origin.clone().addScaledVector(this.dir, .7).add(new THREE.Vector3(0, -.15, 0)).sub(it.K.center.clone().applyQuaternion(q));
+    const p = this._clear(it, want, q);
+    // dicht vor einer Wand: nicht hineinschleudern, nur fallen lassen (sonst prallt es durch die dünne Kollision)
+    const room = p.distanceTo(want) < .05, v = room ? this.dir.clone().multiplyScalar(7.5).add(new THREE.Vector3(0, 1.2, 0)) : new THREE.Vector3(0, -.5, 0);
+    this._fromHand(it);
+    this.app.items.free(it, p, q, { lin: v, ang: room ? { x: (Math.random() - .5) * 10, y: (Math.random() - .5) * 10, z: (Math.random() - .5) * 10 } : null });
     this.app.audio?.play('whoosh'); this.app.events?.('throw', { key: it.key });
+  }
+  // Startlage ohne feste Geometrie (Leon 03.12.2026: geworfene Ware verschwand – sie entstand 0,7 m vor dem Auge in der Wand und blieb
+  // darin stecken oder fiel dahinter). Strahl vom Auge zur Teilmitte; liegt davor eine Wand/Regal/Kiste/Lkw, näher heran; schneidet das Teil
+  // dort noch etwas, schrittweise zum Auge und zuletzt vor die Füße.
+  _clear(it, p, q) {
+    const SOLID = (0xffff << 16) | (G.STATIC | G.CASE | G.TRUCK), O = this.origin, c = it.K.center.clone().applyQuaternion(q), solid = x => this.app.phys.overlaps(it.K.boxes, x, q, SOLID);
+    const mid = p.clone().add(c), d = mid.clone().sub(O), L = d.length(); if (L < 1e-4) return p; d.normalize();
+    const r = Math.min(.6, Math.max(it.K.size.x, it.K.size.y, it.K.size.z) * .5);
+    let out = p.clone();
+    const hit = this.app.phys.ray(O, d, L + r, SOLID);
+    if (hit && hit.toi < L + r) out = O.clone().addScaledVector(d, Math.max(.05, hit.toi - r - .03)).sub(c);
+    if (!solid(out)) return out;
+    for (let k = 1; k <= 6; k++) { const x = out.clone().lerp(O.clone().sub(c), k / 6); if (!solid(x)) return x; }
+    // Kopf steckt quasi in der Wand: vor die Füße, ein Stück zurück
+    const pl = this.app.player, back = new THREE.Vector3(Math.sin(pl.yaw), 0, Math.cos(pl.yaw));
+    for (const k of [0, .3, .6, .9]) { const x = pl.pos.clone().addScaledVector(back, k).setY(.35 + it.K.size.y).sub(c); if (!solid(x)) return x; }
+    return out;
   }
   placeCase() {
     const C = this.carry, t = this.target;

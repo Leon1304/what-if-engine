@@ -7,13 +7,15 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';   // GLBs sind mit EXT_meshopt_compression gepackt (tools/compress.mjs)
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { kindOf, MODS, WEAPONS, setWeaponParts } from './data.js';
+import { kindOf, MODS, WEAPONS, setWeaponParts, STYLE_SURF } from './data.js';
+import { autoCols } from './autocol.js';   // fehlende Hitboxen statischer Modelle ergänzen
 
-const FILES = ['hall', 'props', 'weapons', 'mods', 'auto', 'hall2', 'vehicles', 'staff', 'bench', 'decor', 'lab', 'labkit', 'labgoods', 'shop', 'people', 'traffic', 'hands', 'woodcrate', 'recycle', 'vault', 'events', 'events_hall', 'defense', 'consume'];   // bench/decor/lab*/shop/people/traffic/hands dürfen (noch) fehlen · defense: Magazine, Westen, Putzzeug, Müllcontainer, Waschbecken, Gürtel (b_defense.py)
+const FILES = ['hall', 'props', 'weapons', 'mods', 'auto', 'hall2', 'vehicles', 'staff', 'bench', 'decor', 'lab', 'labkit', 'labgoods', 'shop', 'people', 'traffic', 'hands', 'woodcrate', 'recycle', 'vault', 'events', 'events_hall', 'defense', 'hdecor', 'consume'];   // bench/decor/lab*/shop/people/traffic/hands dürfen (noch) fehlen · defense: Magazine, Westen, Putzzeug, Müllcontainer, Waschbecken, Gürtel (b_defense.py) · hdecor: Deko zum Aufstellen (b_hdecor.py) · consume: Automaten, Kaffee, Dart … (b_consume.py)
 const roots = new Map();          // Name → Object3D (Wurzel aus dem GLB)
 const mats = new Map();           // Palettenname → gemeinsames Material
 const kinds = new Map();          // 'w:falcon|reddot,supp_r' → Darstellung
 export const missing = new Set();
+export let autoColStats = null;   // {n: ergänzte Quader, ms}
 
 // ---------- Materialien: eines je Palettenname, Vertexfarben (AO) immer an ----------
 export function material(src) {
@@ -37,6 +39,21 @@ export function giMat(base, file) {
   const k = file + '|' + base.name; if (giMats.has(k)) return giMats.get(k);
   const m = base.clone(); m.userData = { gi: file }; giMats.set(k, m); return m;
 }
+// Gestaltbare Flächen (custom.js, data.js STYLE_SURF): Teilstücke wie hall_shell_tin_red bekommen einen eigenen Klon je Bereich und Platz,
+// damit sich beim Umfärben nur die Halle ändert (Hof/Nachbarhäuser teilen sonst dasselbe Palettenmaterial). Name bleibt (Namensabfragen
+// in surface.js/light.js greifen weiter); Lightmap-Klone landen wie die Originale in giMats (gi.js setzt die Lightmap auch auf ihnen).
+const styleSets = new Map();   // 'hall.wall' → Set(Material)
+function styleTag(o, name) {
+  for (const area in STYLE_SURF) for (const slot in STYLE_SURF[area]) { const [re, names] = STYLE_SURF[area][slot]; if (names.includes(name) && re.test(o.name)) return area + '.' + slot; }
+  return null;
+}
+function styleMat(base, tag) {
+  const k = 'style:' + tag + '|' + (base.userData?.gi || '') + '|' + base.name;
+  let m = giMats.get(k) || mats.get(k);
+  if (!m) { m = base.clone(); m.userData = { ...base.userData, style: tag }; (base.userData?.gi ? giMats : mats).set(k, m); }
+  if (!styleSets.has(tag)) styleSets.set(tag, new Set()); styleSets.get(tag).add(m); return m;
+}
+export const styleMaterials = tag => [...(styleSets.get(tag) || [])];
 export const giMaterials = () => [...giMats.values()];
 export const allMaterials = () => [...mats.values(), ...giMats.values()];
 export function flatMat(name, hex, rough = .7, metal = 0) {
@@ -57,11 +74,15 @@ export async function loadAll(onProgress) {
     } catch (e) { console.warn('[assets] fehlt:', f, e.message); missing.add(f); }
     onProgress?.(++done / FILES.length);
   }));
+  // fehlende Hitboxen (autocol.js): einmal je statischer Vorlage, bevor irgendwer colBoxes() liest
+  { const t0 = performance.now(); let n = 0; for (const r of roots.values()) { try { n += autoCols(r, r.userData.file); } catch (e) { console.warn('[autocol]', r.name, e.message); } }
+    autoColStats = { n, ms: Math.round(performance.now() - t0) }; }
   // Einzelteile je Waffe aus den Modellen (Bausatz → lose Teile; data.partsOf)
   for (const wid of Object.keys(WEAPONS)) { const r = roots.get('w_' + wid); if (r) setWeaponParts(wid, r.children.filter(c => c.userData?.part && !isCol(c)).map(c => c.userData.part)); }
 }
 export const has = name => roots.has(name);
 export const tpl = name => roots.get(name);
+export const rootNames = () => [...roots.keys()];
 
 // ---------- Geometrie-Helfer ----------
 // Quantisierte Attribute (KHR_mesh_quantization) in Float32 umwandeln, damit Transformieren und Zusammenführen geht
@@ -95,6 +116,7 @@ function collect(node, base, out = new Map(), skip = null) {
     // Lightmap-UV (TEXCOORD_1 aus tools/gi.mjs) → eigenes Material je Datei, sonst UV weglassen (gleiche Attribute zum Zusammenführen)
     const lm = !!o.geometry.getAttribute('uv1') && giAble(mat), file = lm ? fileOf(o) : null;
     if (file) mat = giMat(mat, file);
+    const tag = styleTag(o, mat.name); if (tag) mat = styleMat(mat, tag);
     const g = toFloat(o.geometry, !!file); g.applyMatrix4(m);
     if (!out.has(mat)) out.set(mat, []); out.get(mat).push(g);
   });

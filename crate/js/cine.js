@@ -40,7 +40,8 @@ export class Cine {
       #cc-cine .ttl { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; opacity: 0; transition: opacity 1.1s, letter-spacing 4s ease-out; letter-spacing: .02em;
         font: clamp(44px, 8vw, 120px)/1 'Black Ops One', Impact, sans-serif; color: #ece4cf; text-shadow: 0 4px 30px rgba(0,0,0,.6), 0 2px 0 rgba(0,0,0,.4); }
       #cc-cine .ttl em { color: #e7b21e; font-style: normal; padding: 0 .12em; }
-      #cc-cine .ttl small { display: block; margin-top: 18px; font: 600 clamp(13px, 1.3vw, 18px)/1 'Barlow Condensed', sans-serif; letter-spacing: .5em; color: #c8b38a; text-transform: uppercase; }
+      #cc-cine .ttl small { display: block; margin-top: 18px; font: 600 clamp(13px, 1.3vw, 18px)/1 'Barlow Condensed', sans-serif; letter-spacing: .5em; color: #d8c49a; text-transform: uppercase;
+        width: max-content; margin: 18px auto 0; padding: 7px 10px 7px 1.1em; background: rgba(8,8,8,.72); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border-radius: 3px; text-shadow: 0 1px 3px rgba(0,0,0,.8); }   /* Untertitel auf dunklem Band: lief sonst über helle Schilder der Halle */
       #cc-cine.title .ttl { opacity: 1; letter-spacing: .08em; }
       #cc-cine .skip { position: absolute; right: 28px; bottom: calc(10.5vh + 14px); font: 600 13px 'Barlow Condensed', sans-serif; letter-spacing: .12em; text-transform: uppercase; color: rgba(236,228,207,.55); opacity: 0; transition: opacity .6s; }
       #cc-cine.bars .skip { opacity: 1; }

@@ -150,6 +150,18 @@ Jede feste Fläche, auf der etwas liegen oder an der etwas abprallen soll, brauc
 - `case_contract`: Boden + 4 Wände (hohl!) und Deckel (`case_contract.lid.col_0`, Kind des Deckels). Kleine Dinge (Mods, Munition, Bausätze, Koffer): ein Quader genügt, sonst nimmt das Spiel die Bounding Box.
 - `hall`: `col_*` wie gehabt (Wände, Pfeiler, Geländer, Schwellen, Deko); Boden ist automatisch eine Ebene bei z = 0.
 - Waffen brauchen keine `col`: das Spiel baut die Form aus den Bounding Boxes der Bauteile `w_<id>.<teil>`.
+- **Fehlende `col` ergänzt das Spiel selbst** (`js/autocol.js`, beim Laden, ca. 0,3 s): jedes sichtbare, zusammenhängende Stück einer statischen
+  Vorlage in Greifhöhe (0,12–2,0 m), das zu weniger als 55 % von vorhandenen `col` abgedeckt ist, bekommt einen gedrehten Quader `autocol`.
+  Ausgenommen: Ware, bewegliche Behälter, Figuren, Fahrzeuge, Ereignisse, Waffenraum (`vault*`), Glas/Licht/Pflanzen/Schilder (Materialname).
+  Eine Vorlage ganz ausnehmen: Prop `noAutoCol = 1` an der Wurzel oder an einem Teil. Besser bleibt eine echte `col` im Bauskript.
+- **Sicherheitsnetz für Ware** (`js/rescue.js`): Ware, die unter den Boden fällt, in fester Geometrie steckt oder ruhend an einer Stelle liegt,
+  die man von keinem begehbaren Punkt aus sehen/greifen kann (hinter Regalen, über Zäunen), wird an die nächste begehbare Stelle gelegt.
+  Prüfung: `node crate/tools/qa-test.mjs [--report]` (Würfe/Ausschütten von ~2000 Standpunkten × 8 Richtungen, Hitbox-Abdeckung je Eckpunkt) → `QA OK`.
+  Bildzeit je Grafikstufe und Ort: `node crate/tools/fps-test.mjs [--only=high] [--fixed]` → `FPS OK`.
+- **Leistung (Stand 03.12.2026)**: Punktlichter außer Reichweite überspringt der Shader (`lightpool.js`, Bild unverändert, +20–30 % bei vielen
+  Lampen). „Auflösung automatisch“ (Einstellung `autoRes`, Mittel/Hoch an, `main.js autoRes`) senkt das Pixelverhältnis in 0,125-Schritten,
+  wenn das Bild 2 s unter 48 fps liegt, und hebt es wieder, wenn es 4 s über 57 fps hält. Engpass auf Hoch ist die Pixelarbeit (Retina × 1,5),
+  nicht die Zahl der Zeichenaufrufe (gemessen: Bündelzellen 12/24/40 m ohne Unterschied).
 
 ## Packen (letzter Schritt nach jedem Blender-Export)
 Alle GLBs werden zusätzlich mit EXT_meshopt_compression gepackt (verlustfrei, ca. −40 % Datei, −40 % Übertragung).
@@ -243,3 +255,25 @@ Die Ausrichtung ist bei allen gleich: lokale +z zeigt in den Raum.
 - `spot_whiteboard`: Boden an der Wand. Ein freies Wandstück ≥ 1,3 m im Pausenraum; der Ersatzplatz liegt über der Küchenzeile und ist auf 80 % verkleinert
 - `spot_catbed`, `spot_catbowl`: Boden im Pausenraum
 - `spot_cake`: Tischplatte im Pausenraum
+
+## hdecor.glb – Deko zum Selbst-Aufstellen (Bauskript `blender/b_hdecor.py`, Logik `js/hdecor.js`, Laptop „Gestalten“)
+Wurzel `hd_<id>`, Props `kind` (`floor` = Ursprung Mitte Unterseite, `wall` = Ursprung Mitte der Rückseite an der Wand, Stück ragt nach −y),
+`w`, `d`, `h` (Maße fürs Platzieren), `noAutoCol = 1` (alle `col` im Skript), Teppich zusätzlich `flat = 1` (keine Kollision, begehbar), Banner `top` (Stange über dem Ursprung).
+Vorderseite −y. Prüfung im Skript: Wandstücke ragen nicht hinter y = 0, Bodenstücke nicht unter z = 0, ≤ 14 k Dreiecke je Stück.
+| Name | Inhalt / Teile / Marken |
+|---|---|
+| `hd_plant` | Monstera am Kokosstab (Schnur, Hauptstamm mit Knoten, Luftwurzeln) im Betonkübel mit Wulstrand, Untersetzer, Mulch und Kiesel; 12 Blätter mit Buchten, Schlitzen und Mittelrippe an gebogenen Stielen, gerolltes neues Blatt, Pflanzstecker, abgefallenes Blatt |
+| `hd_sofa` | Chesterfield-Ledersofa: Rollarmlehnen mit Knopfheftung, 3 Sitz- und Rückenkissen mit Keder, Abrieb, gedrechselte Füße, Wolldecke mit Streifen |
+| `hd_table` | Palettentisch auf 4 Lenkrollen, Glasplatte auf Gummipuffern, Nagelköpfe, Magazine, Becher, Aschenbecher, Spielkarten |
+| `hd_coffee` | Stahlschrank mit Butcher-Block-Platte, Siebträgermaschine (2 Brühgruppen, Manometer, Dampflanze, Tassenwärmer), Mühle, Kännchen, Kreidetafel |
+| `hd_vending` | Getränkeautomat: Warenschacht als Hohlraum mit 5 Fächern, je 2 Reihen Flaschen/Dosen mit Etikett, Förderspiralen und Preisschildern, Leuchtkopf „ICE COLD“, Seitendekor, Deckel mit Lüftung, Tastenfeld, Anzeige, Münz-/Scheineinwurf, Ausgabeklappe. Marke `light_glow` |
+| `hd_arcade` | Spielautomat „OVERDRIVE“ (eigener Entwurf): Seitenwände mit T-Profil und Blitzstreifen, Pixelbild, Joystick, Tasten, Münztür, Leuchtkopf. Marke `light_glow` |
+| `hd_bag` | Boxsack-Ständer mit Hantelscheiben, Mast, Ausleger, Handschuhe; Teil `bag` (Ursprung = Aufhängung, schwingt nach Schlag) |
+| `hd_trophy` | Pokalvitrine mit Glastüren, Glasböden, LED-Leiste, Filzrückwand; Teile `t0`…`t11` (je Erfolg einer sichtbar). Marke `light_glow` |
+| `hd_rug` | Teppich 2,4 × 1,6 m mit Bordüre, Medaillon, Eckmotiven, Fransen (`flat`) |
+| `hd_clock` | Wanduhr: Gehäuse, Zifferblatt mit 60 Strichen und Ziffern, Lünette, Glas; Teile `hand_h`, `hand_m`, `hand_s` (axis y, Spielzeit) |
+| `hd_dart` | Dartscheibe im Schrank mit offenen Türen (Kreidetafeln), 20 Segmente, Doppel/Triple, Draht, 3 Pfeile |
+| `hd_poster` | Poster „SAFETY – ALWAYS ON“ (eigenes Motiv) im Alurahmen hinter Glas |
+| `hd_banner` | Banner an Messingstange mit Wandhaltern und Fransen; Tuchvorderseite Material `hd_banner` (das Spiel legt das Firmenlogo darauf, UV planar) |
+| `hd_neon` | Neonschild: Pistole aus gebogenen Röhren (Umriss, Schlittenfuge, Abzug, Spann- und Griffrillen, Mündungsblitz), „OPEN“ als Röhrenbuchstaben im Rahmen, Acrylplatte mit runden Ecken, Röhrenhalter, Trafo mit Typenschild, Zugschalter, Kabel. Marke `light_glow` |
+Prüfung im Spiel: `node tools/decor-test.mjs` → `DECOR OK`.

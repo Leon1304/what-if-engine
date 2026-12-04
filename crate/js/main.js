@@ -41,6 +41,8 @@ import { Laptop3D, Clipboard } from './laptop3d.js';
 import { Hands } from './hands.js';
 import { Weather } from './weather.js';
 import { Surface } from './surface.js';
+import { Custom } from './custom.js';
+import { HDecor } from './hdecor.js';
 import { Bulk } from './bulk.js';
 import { Secret } from './secret.js';
 import { Coop } from './coop.js';
@@ -52,6 +54,7 @@ import { Burglars } from './burglars.js';
 import { Blood } from './blood.js';
 import { Consume } from './consume.js';   // Konsumgüter, Pausenecke, Dart, Lieferdienst (consume.js)
 import { Recycle } from './recycle.js';   // Recycling-Station (Schredder) für übrige Teile, Aufsätze, Munition
+import { Rescue } from './rescue.js';   // Sicherheitsnetz: steckende/herausgefallene Ware an begehbare Stelle zurück
 import { FirstTime } from './firsttime.js';
 import { Vault } from './vault.js';   // geheimer Waffenraum hinter dem Büro (Bücherregal-Tür, Schränke, Geldlager)
 import { RandomEvents } from './events.js';   // Zufallsereignisse: Planer + Laden & Unterwelt (EVENTS.md)
@@ -93,10 +96,27 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(app.settin
 scene.add(camera);
 Object.assign(app, { renderer, scene, camera });
 app.post = new Post(app);
+// Höchstes Pixelverhältnis je Qualität (Retina: Hoch 1,5 · Mittel 1,25 · Niedrig 1)
+const prMax = () => app.settings.quality === 'low' ? 1 : Math.min(devicePixelRatio, app.settings.quality === 'high' ? 1.5 : 1.25);
+// Auflösung automatisch (Leon 03.12.2026: „auf hoher Grafik spielen, ohne dass das Spiel laggt“; Schalter app.gfx('autoRes'), Mittel/Hoch an):
+// fällt das Bild 2 s lang unter 48 fps, sinkt das Pixelverhältnis um 0,125 (bis 60 % des Stufenwerts, mind. 0,75); hält es 4 s über 57 fps,
+// steigt es wieder bis zum Stufenwert – aber 30 s lang nicht auf die Stufe, die zu langsam war (kein Hin und Her). Schnitt in TAA/AO: setSize.
+let resSlow = 0, resFast = 0, resCap = Infinity, resCapT = 0;
+function autoRes() {
+  const max = prMax(), cur = renderer.getPixelRatio(), now = performance.now();
+  if (!app.gfx('autoRes') || app.settings.quality === 'low' || document.hidden || !app.fps) { resSlow = resFast = 0; if (cur > max + 1e-3) setPR(max); return; }
+  const min = Math.max(.75, max * .6), step = .125;
+  if (now - resCapT > 30000) resCap = Infinity;
+  if (app.fps < 48) { resFast = 0; if (++resSlow >= 2 && cur > min + 1e-3) { resCap = cur; resCapT = now; setPR(Math.max(min, cur - step)); resSlow = 0; } }
+  else if (app.fps > 57) { resSlow = 0; const up = Math.min(max, cur + step); if (++resFast >= 4 && up > cur + 1e-3 && up < resCap - 1e-3) { setPR(up); resFast = 0; } }
+  else resSlow = resFast = 0;
+}
+function setPR(p) { renderer.setPixelRatio(p); app.post.setSize(innerWidth, innerHeight); app.resScale = p / prMax(); }
+app.autoRes = autoRes;
 app.applySettings = () => {
   camera.fov = app.settings.fov; camera.updateProjectionMatrix();
   if (app.player) app.player.sens = app.settings.sens;
-  renderer.setPixelRatio(app.settings.quality === 'low' ? 1 : Math.min(devicePixelRatio, app.settings.quality === 'high' ? 1.5 : 1.25));
+  renderer.setPixelRatio(prMax()); resCap = Infinity;
   renderer.shadowMap.enabled = app.settings.quality !== 'low';
   if (app.world?.sun) { const s = app.settings.quality === 'high' ? 4096 : 2048; if (app.world.sun.shadow.mapSize.x !== s) { app.world.sun.shadow.mapSize.set(s, s); app.world.sun.shadow.map?.dispose(); app.world.sun.shadow.map = null; } }
   app.audio?.setVolume(app.settings.vol, app.settings.music);
@@ -248,6 +268,7 @@ async function boot() {
   app.use(new Recycle());   // Recycling-Station nahe der Werkstatt (recycle.js, setzt app.recycle; vor staff wie die Leergut-Box)
   app.use(new Consume());   // Konsumgüter & Pausenecke (consume.js, setzt app.consume; vor staff: Laufwege sehen die Automaten)
   app.zones = app.use(new Zones()); app.vehicles = app.use(new Vehicles()); app.use(new Bulk()); app.automation = app.use(new Automation()); app.staff = app.use(new Staff()); app.tote = app.use(new Tote());
+  app.rescue = app.use(new Rescue());   // lose Ware in Wänden/unter dem Boden → nächste begehbare Stelle (rescue.js, nach staff: nutzt dessen Laufgitter)
   app.woodcrate = app.use(new WoodCrate());   // Holzkisten (nach tote: eigener Haken davor; nach vehicles: Gabeln kennen die Kisten)
   app.icons = new Icons(app);   // Warenbilder (Etiketten, HUD, Laptop)
   app.light = app.use(new Light()); app.gi = app.use(new GI());   // vorberechnetes indirektes Licht (Lightmaps, nach light: liest dessen Tageszeit)
@@ -256,6 +277,7 @@ async function boot() {
   app.lab = app.use(new Lab()); app.shop = app.use(new Shop()); app.police = app.use(new Police());   // Drogenlabor, Hinterhofladen, Polizei (LABOR.md)
   app.randomEvents = app.use(new RandomEvents());   // Zufallsereignisse (events.js, EVENTS.md): nach Laden/Polizei, Haken vor dem Laden
   app.hands = app.use(new Hands());   // eigene Hände in der Ich-Sicht, Ansehen-Modus (V)
+  app.custom = app.use(new Custom()); app.use(new HDecor());   // Gestaltung: Farben/Licht je Bereich, Laptop-Reiter „Gestalten“ (custom.js; nach Licht/Labor/Zonen: tönt deren Lampen)
   app.surface = app.use(new Surface());   // Abnutzung/Decals, Oberflächen-Korn, Bodenspiegelung (nach Halle 2/Labor/Laden: braucht deren Böden)
   app.outdoor = app.use(new Outdoor());   // Tauben im Hof, Straßenverkehr, Passanten, Wind
   app.coop = app.use(new Coop());   // Koop: Raum mit Code, Mitspieler-Figuren (Gast: Welt vom Host, speichert nie)
@@ -287,7 +309,7 @@ let last = performance.now(), fpsAcc = 0, fpsN = 0;
 function loop() {
   requestAnimationFrame(loop);
   const now = performance.now(), dt = Math.min(.05, (now - last) / 1000); last = now;
-  fpsAcc += dt; fpsN++; if (fpsAcc > 1) { app.fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; }
+  fpsAcc += dt; fpsN++; if (fpsAcc > 1) { app.fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; safe('autoRes', autoRes); }
   // app.timeScale (Tests/Zeitraffer): mehrere Spielschritte je Bild
   if (!app.paused) for (let k = 0, n = Math.max(1, app.timeScale | 0); k < n; k++) {
     app.time += dt;

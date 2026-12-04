@@ -227,7 +227,11 @@ const bd = await E(() => { const { a, V } = T, B = a.burglars, ia = a.interact, 
   D.S(0).armed = false; for (const it of [...ia.hand]) { ia._fromHand(it); a.items.free(it, a.player.pos.clone().add(new V(.5, .5, 0)), new a.camera.quaternion.constructor()); }
   if (B.R) { for (const b of B.R.list) if (!b.down && !b.gone) B._escape(b); B._end(); }
   const h0 = a.eco.S.heat; B.update(60); const h1 = a.eco.S.heat;
-  const c = body.p, h = body.h, cc = [c.x - Math.sin(h) * .8, .2, c.z - Math.cos(h) * .8]; a.pause(true); T.look([cc[0] + 1.6, 0, cc[2] + .4], cc); const pick = ia.primary() !== undefined; const by = body.by; a.pause(false);
+  const c = body.p, h = body.h, cc = [c.x - Math.sin(h) * .8, .2, c.z - Math.cos(h) * .8]; a.pause(true);
+  // Blickpunkt reihum suchen: liegt der Körper an der Rampe, stünde die Kamera sonst im angedockten Lkw (Strahl trifft den Lkw bei 0 m)
+  for (let k = 0; k < 12; k++) { const g = Math.atan2(.4, 1.6) + k / 12 * Math.PI * 2; T.look([cc[0] + Math.cos(g) * 1.65, 0, cc[2] + Math.sin(g) * 1.65], cc); ia.aim?.();
+    const bb = ia.origin && B.bodyAt(ia.origin, ia.dir); if (bb === body && !(ia.target && ia.target.toi < body.p.distanceTo(ia.origin) - 1.2)) break; }
+  const pick = ia.primary() !== undefined; const by = body.by; a.pause(false);
   return { heat: +(h1 - h0).toFixed(2), by, slow: a.player.slow }; });
 ok(bd.heat >= 2.4, 'liegender Körper treibt die Hitze (+' + bd.heat + ' je Minute)');
 ok(bd.by === 0 && bd.slow < 1, 'LMB: Körper über die Schulter, langsamer ' + JSON.stringify(bd));
@@ -363,9 +367,12 @@ await E(id => { const a = __cc, b = a.burglars.R.list[0]; a.burglars.damage(b, 5
 await W(1500);
 await Bp.evaluate(() => __cc.coop.sync.send('key', 'KeyH')); await W(400);
 const gc = await Bp.evaluate(async () => { const a = __cc, V = a.camera.position.constructor; let pup = null; for (let i = 0; i < 30 && !(pup = [...a.burglars.puppets.values()].find(w => w.lying)); i++) await new Promise(r => setTimeout(r, 100));
-  if (!pup) return { lying: false }; const L = pup.lying, P = a.player; P.spawn(new V(L.x + 1.5, 0, L.z + .3), 0); P.update(0); await new Promise(r => setTimeout(r, 500));
-  const c = new V(L.x - Math.sin(L.h) * .8, .2, L.z - Math.cos(L.h) * .8); P.yaw = Math.atan2(-(c.x - P.pos.x), -(c.z - P.pos.z)); P.update(0); const e = a.camera.getWorldPosition(new V()); P.pitch = Math.atan2(c.y - e.y, Math.hypot(c.x - e.x, c.z - e.z)); P.update(0);
-  a.camera.updateMatrixWorld(true); a.interact.aim(); a.interact.primary(); await new Promise(r => setTimeout(r, 700)); return { lying: true, by: [...a.burglars.puppets.values()].find(w => w.lying)?.lying.by }; });
+  if (!pup) return { lying: false }; const L = pup.lying, P = a.player, c = new V(L.x - Math.sin(L.h) * .8, .2, L.z - Math.cos(L.h) * .8);
+  // Blickpunkt reihum (an der Rampe stünde die Kamera sonst im angedockten Lkw)
+  for (let k = 0; k < 12; k++) { const g = Math.atan2(.3, 1.5) + k / 12 * Math.PI * 2; P.spawn(new V(c.x + Math.cos(g) * 1.55, 0, c.z + Math.sin(g) * 1.55), 0); P.update(0); if (!k) await new Promise(r => setTimeout(r, 500));
+    P.yaw = Math.atan2(-(c.x - P.pos.x), -(c.z - P.pos.z)); P.update(0); const e = a.camera.getWorldPosition(new V()); P.pitch = Math.atan2(c.y - e.y, Math.hypot(c.x - e.x, c.z - e.z)); P.update(0);
+    a.camera.updateMatrixWorld(true); a.interact.aim(); const tg = a.interact.target; if (!(tg && tg.toi < e.distanceTo(c) - 1.2)) break; }
+  a.interact.primary(); await new Promise(r => setTimeout(r, 700)); return { lying: true, by: [...a.burglars.puppets.values()].find(w => w.lying)?.lying.by }; });
 const hc = await E(() => __cc.burglars.bodies.map(B => B.by));
 ok(gc.lying && hc.includes(gid) && gc.by === gid, 'Koop-Gast hebt einen Körper auf (Host + Spiegel) ' + JSON.stringify([hc, gc.by]));
 await snap(Bp, '07-gast');

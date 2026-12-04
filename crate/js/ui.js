@@ -39,11 +39,12 @@ const ST_IC = { growbox: 'leaf', dryrack: 'dry', reactor: 'flask', press: 'press
 const isLabKey = k => /^[ibd]:/.test(k);
 // Handbuch: Abschnitte [id, Symbol] (Texte man.sec.<id>)
 const MAN_SECS = [['keys', 'keyb'], ['flow', 'doc'], ['order', 'cart'], ['bench', 'wrench'], ['lab', 'flask'], ['shop', 'store'], ['storage', 'crate'],
-  ['staff', 'user'], ['defense', 'shield'], ['vault', 'lock'], ['break', 'coffee'], ['tips', 'star']];   // break: Pausenecke (consume.js)
+  ['staff', 'user'], ['defense', 'shield'], ['vault', 'lock'], ['break', 'coffee'], ['style', 'brush'], ['tips', 'star']];   // break: Pausenecke (consume.js)
 const HOLD_IC = { customs: 'idcard', breakdown: 'wrench', robbery: 'warn', hold: 'clock' };
 
 // Strich-Symbole (24er Raster)
 const IC = {
+  brush: '<rect x="3" y="3" width="14" height="6" rx="1.5"/><path d="M17 6h3v6h-9v3"/><rect x="9.5" y="15" width="3" height="6" rx="1"/>',
   truck: '<path d="M2 6h11v10H2zM13 9h4.5L21 12.5V16h-8z"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
   crate: '<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>',
   cart: '<path d="M2 3h3l2.5 11h11L21 6H6.2"/><circle cx="9" cy="19" r="1.6"/><circle cx="17" cy="19" r="1.6"/>',
@@ -384,6 +385,7 @@ export class UI {
       if (done) { SAVE.saveSettings(a.settings); if (k === 'vol') a.audio?.play('pick'); }
     }
     if (el.id === 'shopQ') { this.shopQ = el.value; this.renderShopGrid(); }
+    if (el.dataset.extin) this.extInputs?.[el.dataset.extin]?.(el, done);   // Eingaben anderer Module (custom.js: Firmenname)
     if (el.id === 'reoSel') this.reoSel = el.value;
     // lab-ui: Preisregler im Laden – beim Ziehen Anzeige, beim Loslassen Preis setzen
     if (el.dataset.sp) {
@@ -578,7 +580,7 @@ export class UI {
       <div class="set-grp"><h4>${esc(t('set.audio'))}</h4>${row('vol', t('set.sfx'), 0, 1, .01)}${row('music', t('set.music'), 0, 1, .01)}</div>
       <div class="set-grp"><h4>${esc(t('set.gfx'))}</h4><div class="set-row"><span>${esc(t('set.quality'))}</span>${seg('quality', s.quality, [['low', t('set.low')], ['mid', t('set.mid')], ['high', t('set.high')]])}</div>
         <p class="pg-note">${esc(t('set.qualityHint'))}</p></div>
-      <div class="set-grp"><h4>${esc(t('set.fx'))}</h4>${['post', 'gi', 'rays', 'haze', 'weather', 'decals', 'grain', 'floorRefl', 'life', 'dayCycle', 'camBob', 'intro', 'hands', 'laptop3d'].map(k => `<div class="set-row"><span>${esc(t('set.' + k))}</span><div class="seg">${[[1, t('set.on')], [0, t('set.off')]].map(([v, l]) => `<button class="${+this.app.gfx(k) === v ? 'on' : ''}" data-act="gfx" data-k="${k}" data-v="${v}">${esc(l)}</button>`).join('')}</div></div>`).join('')}<div class="set-row"><span>${esc(t('set.aa'))}</span><div class="seg">${['taa', 'smaa', 'fxaa'].map(v => `<button class="${this.app.gfx('aa') === v ? 'on' : ''}" data-act="gfxs" data-k="aa" data-v="${v}">${v.toUpperCase()}</button>`).join('')}</div></div>
+      <div class="set-grp"><h4>${esc(t('set.fx'))}</h4>${['post', 'gi', 'rays', 'haze', 'weather', 'decals', 'grain', 'floorRefl', 'life', 'dayCycle', 'camBob', 'intro', 'hands', 'laptop3d', 'autoRes'].map(k => `<div class="set-row"><span>${esc(t('set.' + k))}</span><div class="seg">${[[1, t('set.on')], [0, t('set.off')]].map(([v, l]) => `<button class="${+this.app.gfx(k) === v ? 'on' : ''}" data-act="gfx" data-k="${k}" data-v="${v}">${esc(l)}</button>`).join('')}</div></div>`).join('')}<div class="set-row"><span>${esc(t('set.aa'))}</span><div class="seg">${['taa', 'smaa', 'fxaa'].map(v => `<button class="${this.app.gfx('aa') === v ? 'on' : ''}" data-act="gfxs" data-k="aa" data-v="${v}">${v.toUpperCase()}</button>`).join('')}</div></div>
         <p class="pg-note">${esc(t('set.fxHint'))}</p></div>
       <div class="set-grp"><h4>${esc(t('set.lang'))}</h4><div class="set-row"><span>${esc(t('set.langLabel'))}</span>${seg('lang', getLang(), [['de', 'Deutsch'], ['en', 'English']])}</div></div>`;
   }
@@ -742,6 +744,8 @@ export class UI {
         + H('man.b.dart') + UL(['man.b.d1', 'man.b.d2', 'man.b.d3', 'man.b.d4'])
         + H('man.b.ups') + upTable(['breakroom', 'humidor']);
     }
+    if (sec === 'style') return H('man.s.paint') + UL(['man.s.p1', 'man.s.p2', 'man.s.p3']) + H('man.s.brand') + UL(['man.s.b1', 'man.s.b2'])
+      + H('man.s.decor') + UL(['man.s.d1', 'man.s.d2', 'man.s.d3', 'man.s.d4']);
     return UL(['man.t1', 'man.t2', 'man.t3', 'man.t4', 'man.t5', 'man.t6', 'man.t7', 'man.t8', 'man.t9', 'man.t10']);
   }
 
@@ -979,7 +983,7 @@ export class UI {
     this.ltT += dt; if (this.ltT < .5) return; this.ltT = 0;
     const s = this.sig(), body = this.$('.lt-body'), act = document.activeElement;
     // Regler/Auswahl in Bedienung → nicht neu zeichnen
-    const busy = act && body.contains(act) && (act.tagName === 'SELECT' || (act.tagName === 'INPUT' && act.type === 'range'));
+    const busy = act && body.contains(act) && (act.tagName === 'SELECT' || (act.tagName === 'INPUT' && (act.type === 'range' || act.type === 'search' || act.type === 'text')));   // Texteingabe (Firmenname) nicht wegzeichnen
     if (!busy && (this.tab === 'fleet' || this.tab === 'lab' || this.tab === 'store' || this.extTabs?.some(x => x.live && x.id === this.tab) || (s !== this.ltSig && this.tab !== 'shop'))) { this.renderLaptop(); return; }
     this.renderLtStat();
     const S = this.app.eco.S;
@@ -1457,7 +1461,7 @@ export class UI {
     const P = pts.map((v, i) => [(i / Math.max(1, pts.length - 1)) * W, Hh - ((v - mn) / (mx - mn || 1)) * (Hh - 8) - 4]);
     const chart = `<svg class="chart" viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none"><path class="area" d="M0 ${Hh}L${P.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L')}L${W} ${Hh}Z"/><polyline points="${P.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')}"/></svg>`;
     const why = w => { const [k, id] = String(w || '').split(':'); if (k === 'event' && id) { const e = t('why.ev.' + id); return e === 'why.ev.' + id ? t('why.event') : e; }
-      const s = t('why.' + k); return (s === 'why.' + k ? (w || '—') : s) + (id ? ' · ' + (k === 'hire' ? t('staff.role.' + id) : t('up.' + id)) : ''); };
+      const s = t('why.' + k); return (s === 'why.' + k ? (w || '—') : s) + (id ? ' · ' + (k === 'hire' ? t('staff.role.' + id) : k === 'style' ? (/^decor/.test(id) ? t('dec.k.' + id.replace(/^decor\w*\W/, '')) : t('sty.c.' + id.replace(/^[a-z]+\W/, ''))) : t('up.' + id)) : ''); };
     // Buchungen + Vorfälle unterwegs (Zoll, Panne, Überfall) nach Zeit gemischt
     const ent = [...S.log.map(e => ({ t: e.t, html: `<tr><td>${clock(e.t)}</td><td>${esc(why(e.why))}</td><td class="${e.n >= 0 ? 'pos' : 'neg'}">${signed(e.n)}</td></tr>` })),
       ...this.tripLog.map(e => ({ t: e.t, html: `<tr class="ev ${e.kind}"><td>${clock(e.t)}</td><td>${ic(HOLD_IC[e.kind] || 'warn')}${esc(this.evText(e))}</td><td class="${e.kind === 'robbery' ? 'neg lost' : ''}">${e.kind === 'robbery' ? `<s>${money(e.value)}</s>` : `+${e.delay} s`}</td></tr>` }))];

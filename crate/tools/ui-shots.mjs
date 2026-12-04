@@ -53,7 +53,7 @@ for (const L of ['de', 'en']) {
   ok(await E(() => document.getElementById('modal').hidden && __cc.ui.mode === 'menu'), `${L}: Abbrechen schließt`);
 
   // Spiel: neuer Stand, Tutorial-Auftrag, Bestellung unterwegs, Ware in der Hand, Blick auf die Kiste
-  await E(() => { __cc.newGame(); __cc.ui.play(); });
+  await E(() => { __cc.newGame(); __cc.ui.play(); __cc.eco.S.pcTour = 'done'; });   // PC-Führung hat eigenen Test (tour-test); hier verdeckt ihre Karte die Knöpfe
   await W(400);
   ok(await E(() => __cc.ui.mode === 'play'), `${L}: ohne Pointer Lock bleibt das Spiel aktiv`);
   // Laptop direkt nach dem Start: Tutorial-Angebot markiert
@@ -76,7 +76,8 @@ for (const L of ['de', 'en']) {
   });
   await W(900); await shot(`${L}-06-hud`);
   const tut = await E(() => { const a = __cc, s0 = a.eco.S.tut; a.save('3'); a.load('3'); const s1 = a.eco.S.tut; a.ui.play(); return [s0, s1, a.ui.tut.id()]; });
-  ok(tut[0] === 3 && tut[1] === 3 && tut[2] === 'lever', `${L}: Tutorial-Fortschritt ${tut[0]} → nach Laden ${tut[1]} (${tut[2]})`);
+  ok(tut[0] >= 3 && tut[1] === tut[0] && ['lever', 'kit'].includes(tut[2]),   // Lieferung kann schon da sein (Schacht-Automatik) → schon beim Bausatz
+   `${L}: Tutorial-Fortschritt ${tut[0]} → nach Laden ${tut[1]} (${tut[2]})`);
   ok(await E(() => !!document.querySelector('.h-prompt .pr-t') && !!document.querySelector('.h-obj:not([hidden])')), `${L}: HUD mit Hinweis und Tutorial-Ziel`);
 
   // Laptop: alle Reiter
@@ -139,15 +140,15 @@ for (const L of ['de', 'en']) {
   await shot(`${L}-16-laptop-software`);
   // ---------- lab-ui: Labor, Laden, Hitze ----------
   await E(() => { const u = __cc.ui; u.tab = 'shop'; u.shopCat = 'i'; u.cart = {}; u.shopSel = 'i:reag_a'; u.renderLaptop(); }); await W(400); await shot(`${L}-17a-laptop-supplies-locked`);
-  ok(await E(() => !!document.querySelector('.shop-bar .warnbar, .shop-l .warnbar') && document.querySelectorAll('.shop-grid .it.locked').length === 8), `${L}: Labor-Bedarf ohne Laborraum gesperrt`);
+  ok(await E(() => !!document.querySelector('.shop-bar .warnbar, .shop-l .warnbar') && document.querySelectorAll('.shop-grid .it.locked').length >= 8 && document.querySelectorAll('.shop-grid .it.locked').length === document.querySelectorAll('.shop-grid .it').length), `${L}: Labor-Bedarf ohne Laborraum gesperrt`);   // alle Laborwaren gesperrt (Sortiment wächst)
   await E(() => { __cc.ui.tab = 'lab'; __cc.ui.renderLaptop(); }); await W(300); await shot(`${L}-17b-laptop-lab-locked`);
   ok(await E(() => !!document.querySelector('.lk-panel [data-act=gotoTab][data-c=lab]')), `${L}: Reiter Labor ohne Ausbau → Hinweis`);
-  await E(() => { const a = __cc, e = a.eco; e.S.money = 400000; for (const id of ['hall2', 'z_lab', 'growbox1', 'dryrack', 'packtable', 'stash', 'reactor', 'press', 'shop', 'shop_neon']) a.buyUpgrade(id); });
+  await E(() => { const a = __cc, e = a.eco; e.S.money = 400000; e.S.xp = Math.max(e.S.xp, 20000); for (const id of ['z_racks', 'hall2', 'z_lab', 'growbox1', 'dryrack', 'packtable', 'stash', 'reactor', 'press', 'shop', 'shop_neon']) a.buyUpgrade(id); });
   await E(() => { const u = __cc.ui; u.tab = 'upgrades'; u.upCat = 'lab'; u.renderLaptop(); }); await W(300);
   await page.click('[data-act=upCat][data-c=shop]'); await W(200); await page.click('[data-act=upCat][data-c=lab]'); await W(300); await shot(`${L}-17c-laptop-upgrades-lab`);
   ok(await E(() => __cc.ui.upCat === 'lab' && !!document.querySelector('.up.owned[data-up=z_lab]') && !!document.querySelector('.up[data-up=lawyer]')), `${L}: Ausbau-Unterreiter Labor`);
   await E(() => { const u = __cc.ui; u.tab = 'shop'; u.shopCat = 'i'; u.renderLaptop(); }); await W(600); await shot(`${L}-17d-laptop-supplies`);
-  ok(await E(() => !!document.querySelector('.supbar') && !document.querySelector('.shop-grid .it.locked') && !!document.querySelector('.info table')), `${L}: Labor-Bedarf freigeschaltet (Schattenlieferant)`);
+  ok(await E(() => !!document.querySelector('.supbar') && document.querySelectorAll('.shop-grid .it:not(.locked)').length >= 8 && !!document.querySelector('.info table')), `${L}: Labor-Bedarf freigeschaltet (Schattenlieferant)`);   // Waren für Labor-2.0-Stationen (Pilzkammer, Mischstation, Extraktor) bleiben gesperrt
   // Labor mit Zutaten, laufender Growbox, halb beladenem Reaktor, Bestand
   await E(() => {
     const a = __cc, L0 = a.lab, V = a.camera.position.constructor, Q = a.camera.quaternion.constructor, p0 = a.world.spots.spot_pad.p;
@@ -160,7 +161,7 @@ for (const L of ['de', 'en']) {
   }); await W(900); await shot(`${L}-17-laptop-lab`);
   const lab = await E(() => ({ st: [...document.querySelectorAll('.lst')].map(x => x.dataset.k || 'none'), rc: document.querySelectorAll('.rc').length, stock: document.querySelectorAll('.ls-g li').length,
     grow: __cc.lab?.state?.().stations.find(s => s.type === 'growbox')?.phase }));
-  ok(lab.rc === 4 && lab.stock >= 6 && lab.st.length === 7 && lab.st.includes('grow') && lab.st.includes('loaded'), `${L}: Reiter Labor (Stationen ${lab.st.join(',')}, ${lab.rc} Rezepte, ${lab.stock} Bestandszeilen)`);
+  ok(lab.rc === 4 && lab.stock >= 6 && lab.st.length >= 7 && lab.st.includes('grow') && lab.st.includes('loaded'), `${L}: Reiter Labor (Stationen ${lab.st.join(',')}, ${lab.rc} Rezepte, ${lab.stock} Bestandszeilen)`);
   // Laden: Kundschaft, Preisregler per Klick
   await E(() => { const a = __cc; a.shop?.spawn?.('d:ice'); a.shop?.spawn?.('a:a9'); a.ui.tab = 'store'; a.ui.renderLaptop(); }); await W(1500);
   const p0 = await E(() => __cc.eco.shopPrice('d:ice'));
@@ -192,7 +193,7 @@ for (const L of ['de', 'en']) {
   await E(() => { const a = __cc; a.ui.raidT = 0; document.querySelector('.h-raid').hidden = true; a.eco.S.heat = 20; a.ui.openLaptop(); });
   await E(() => { __cc.ui.tab = 'books'; __cc.ui.renderLaptop(); }); await W(400); await shot(`${L}-11-laptop-books`);
   ok(await E(() => !!document.querySelector('.ledger tr.ev.robbery')), `${L}: Überfall im Logbuch`);
-  ok(await E(() => document.querySelectorAll('.lt-tabs button').length === 9), `${L}: Laptop mit 9 Reitern`);
+  ok(await E(() => document.querySelectorAll('.lt-tabs button').length === 11), `${L}: Laptop mit 11 Reitern`);   // + Schwarzes Brett (board), Gestalten (style)
   await E(() => __cc.ui.closeLaptop());
   // HUD: Lohn-Puls, Streik, Personal-Zeile
   await E(() => { const a = __cc, e = a.eco; e.S.money = -400; for (const ev of e.update(.1)) a.events(ev.type, ev); a.ui.onEvent('wage', { n: 75 }); });

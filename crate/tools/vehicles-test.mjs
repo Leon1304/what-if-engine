@@ -284,5 +284,35 @@ else {
   ok(hr2.took && hr2.out > .4 && hr2.fell === 0, `wieder herausgeholt (${hr2.out.toFixed(2)} m), nichts durchgefallen`);
 }
 
+// ---------- Einzelne Palette vom Stapel (Leon 03.12.2026): direkt vor dem Stapel stehen, auf eine untere Palette zielen, E ----------
+// Früher wurde nur geradeaus vor dem Spieler abgestellt (= dort, wo der Stapel steht) → E tat nichts. Danach hebt der Hubwagen genau eine Palette.
+const us = await E(async () => {
+  const A = __cc, VH = A.vehicles, V3 = A.camera.position.constructor;
+  if (VH.drive) VH.exit(); if (VH.push) VH.release(); await __sleep(300);
+  const piles = VH.pallets.filter(p => p.body && p.truck == null).map(p => VH._stackAt(p)).sort((a, b) => b.length - a.length), st = piles[0];
+  if (!st || st.length < 3) return { none: st?.length || 0 };
+  const top = st[st.length - 1], n0 = st.length, p = st[0].obj.position; let aimed = null;
+  for (let a = 0; a < 16 && !aimed; a++) { const yaw = a * Math.PI / 8; A.player.spawn(new V3(p.x + Math.sin(yaw) * 1.5, 0, p.z + Math.cos(yaw) * 1.5), yaw);
+    for (const pitch of [-1, -.8, -.6, -.45, -.3]) { A.player.pitch = pitch; A.player.sync(0); A.camera.updateMatrixWorld(true); A.interact.aim(); const t = A.interact.target?.owner?.P; if (t && t !== top && st.includes(t)) { aimed = t; break; } } }
+  if (!aimed) return { noAim: true };
+  const P = { keys: [], title: '', sub: '' }; VH.onPrompt(A.interact, P);
+  VH.onUse(A.interact); await __sleep(1200);
+  const n1 = VH._stackAt(st[0]).length, floor = top.obj.position.y < .05 && top.body.bodyType() === 0;
+  // Hubwagen unter genau diese Palette
+  const V = VH.V.jack, ax = new V3(1, 0, 0).applyQuaternion(top.obj.quaternion), yaw = Math.atan2(-ax.x, -ax.z), f = new V3(-Math.sin(yaw), 0, -Math.cos(yaw));
+  const g = top.obj.position.clone().addScaledVector(f, V.M.marks.m_fork.p.z), d = V.S.grip + V.gripZ;
+  V.pos.set(g.x, V.pos.y, g.z); V.yaw = yaw; VH._apply(V, true); A.player.spawn(new V3(g.x + Math.sin(yaw) * d, 0, g.z + Math.cos(yaw) * d), yaw); await __sleep(150);
+  VH.grab(V); await __sleep(200); VH.cool = 0; VH.onSecondary(A.interact); await __sleep(1300);
+  const lifted = top.obj.position.y, pals = (V.carry?.list || []).filter(e => e.kind === 'pallet').length;
+  VH.cool = 0; VH.onSecondary(A.interact); await __sleep(900); VH.release();
+  return { n0, n1, floor, hint: P.sub, keys: P.keys.map(k => k[0]), lifted, pals };
+});
+if (us.none != null || us.noAim) ok(false, 'Palettenstapel für den Einzel-Test fehlt/nicht anvisierbar ' + JSON.stringify(us));
+else {
+  ok(us.keys.includes('E') && /Stapel|Stack/.test(us.hint), `Hinweis am Stapel: „${us.hint}“ [${us.keys.join(',')}]`);
+  ok(us.n1 === us.n0 - 1 && us.floor, `E auf eine untere Palette: oberste liegt am Boden (Stapel ${us.n0} → ${us.n1})`);
+  ok(us.lifted > .09 && us.pals === 1, `Hubwagen hebt genau 1 Palette (${us.lifted.toFixed(3)} m, ${us.pals} gekoppelt)`);
+}
+
 console.log(fails ? 'VEHICLES FAIL' : 'VEHICLES OK');
 await browser.close(); srv.close(); process.exit(fails ? 1 : 0);
