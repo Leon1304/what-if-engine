@@ -124,14 +124,14 @@ class Arm {
   grab(it) {
     if (this.app.items.map.get(it.id) !== it || (it.state !== 'auto' && it.state !== 'free')) { this.held = null; return false; }   // Spieler/Personal war schneller
     if (it.state !== 'auto') this.app.items.show(it, it.pose.p, it.pose.q, 'auto');
-    this.held = it; centerOf(it, this.off).sub(this.tcp); this.app.audio?.play('click', { vol: this.auto._vol(this.tcp) * .6 });
+    this.held = it; centerOf(it, this.off).sub(this.tcp); this.app.audio?.play('click', { vol: this.auto._vol(this.tcp) * .6, pos: this.tcp });
   }
   release() { const it = this.held; this.held = null; return it; }
   update(dt) {
     if (!this.cur && this.steps.length) {
       this.cur = this.steps.shift(); this.cur.t = 0; this.cur.from = this.tcp.clone();
       this.cur.to = typeof this.cur.to === 'function' ? this.cur.to() : (this.cur.to || this.tcp).clone();
-      if (this.cur.from.distanceTo(this.cur.to) > .05 && (this.servoT -= 1) < 0) { this.servoT = 1; this.app.audio?.play('servo', { vol: this.auto._vol(this.tcp) }); }
+      if (this.cur.from.distanceTo(this.cur.to) > .05 && (this.servoT -= 1) < 0) { this.servoT = 1; this.app.audio?.play('servo', { vol: this.auto._vol(this.tcp), pos: this.tcp }); }
     }
     const c = this.cur; if (!c) return false;
     c.t += dt; const k = ease(Math.min(1, c.t / (c.dur || .8)));
@@ -343,7 +343,7 @@ export class Automation {
       }
     }
     // Brummen in der Nähe
-    if (moved && (B.humT -= dt) < 0) { B.humT = 1.3; const v = this._vol(B.line.at(B.line.L / 2, _v)); if (v > .05) this.app.audio?.play('belt', { vol: v }); }
+    if (moved && (B.humT -= dt) < 0) { B.humT = 1.3; const v = this._vol(B.line.at(B.line.L / 2, _v)); if (v > .05) this.app.audio?.play('belt', { vol: v, pos: _v }); }
   }
 
   // ================= Sortierer =================
@@ -354,7 +354,7 @@ export class Automation {
     const lamp = this._lamp(st.obj, .55, 1.3, .75);
     this.sorter = { st, cur: null, flash, lamp, warn: null, pileN: 0 };
   }
-  _sorterTake(it) { this.sorter.cur = { it, t: 0, phase: 'scan', route: null }; this.app.audio?.play('scan', { vol: this._vol(it.pose.p) }); }
+  _sorterTake(it) { this.sorter.cur = { it, t: 0, phase: 'scan', route: null }; this.app.audio?.play('scan', { vol: this._vol(it.pose.p), pos: it.pose.p }); }
   _updateSorter(dt) {
     const S = this.sorter; if (!S) return;
     const W = this.app.world, gate = S.st.parts.gate, c = S.cur;
@@ -472,7 +472,7 @@ export class Automation {
     if (it.state !== 'auto') this.app.items.show(it, it.pose.p, q0, 'auto');
     this.busyIt.add(it.id);
     const job = { it, line, T: line.L / DRONE_V + .9, t: 0, onArrive, hold, from, to, q1: q0, drone: this._droneMesh(), leave: -1, holdS: !!from.front, holdE: !!to.front };
-    this.flights.push(job); this.app.audio?.play('drone', { vol: this._vol(from.p) });
+    this.flights.push(job); this.app.audio?.play('drone', { vol: this._vol(from.p), pos: from.p });
     return job;
   }
   release(job) { if (job && job.leave < 0) { job.leave = 0; job.it = null; } }
@@ -571,7 +571,7 @@ export class Automation {
     if (M.cur) {
       M.cur.t += dt;
       const ph = (M.cur.t % 1.5) / 1.5, st = Math.floor(M.cur.t / 1.5);
-      if (ph > .18 && st !== M.stroke) { M.stroke = st; this.app.audio?.play('press', { vol: this._vol(M.st.obj.position) }); }
+      if (ph > .18 && st !== M.stroke) { M.stroke = st; this.app.audio?.play('press', { vol: this._vol(M.st.obj.position), pos: M.st.obj.position }); }
       const press = M.st.parts.press; if (press) press.position.copy(press.userData.restP).addScaledVector(UP, -.2 * Math.max(0, Math.sin(Math.min(1, ph / .4) * Math.PI)));
       if (M.cur.t >= dur) {
         const kit = M.cur.it, wid = M.cur.wid || kindOf(kit.key).id; for (const x of M.cur.set || [kit]) this.app.items.remove(x); M.cur = null; M.stroke = -1;
@@ -891,7 +891,7 @@ export class Automation {
       e.k = Math.min(1, e.k + dt * 3);
       const p = line.at(e.s, _v); p.y = top + .02; e.C.obj.position.lerpVectors(e.p0, p, e.k); e.C.obj.quaternion.copy(e.q);
     }
-    if (moved && Math.random() < dt * .8) this.app.audio?.play('belt', { vol: this._vol(line.pts[0]) * .7 });
+    if (moved && Math.random() < dt * .8) this.app.audio?.play('belt', { vol: this._vol(line.pts[0]) * .7, pos: line.pts[0] });
     // vorderste Kiste am Tor → auf die Pritsche
     const f = L.cases[0]; let warn = null;
     if (f && !L.xfer && f.s >= line.L - .02) {

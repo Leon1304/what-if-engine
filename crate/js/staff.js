@@ -243,7 +243,7 @@ export class Staff {
     }
     // Schritte (leise, nach Entfernung)
     const n = Math.floor(w.dist / (CYCLE / 2));
-    if (n !== w.stepN) { w.stepN = n; const d = this.app.player ? this.app.player.pos.distanceTo(w.pos) : 99, v = .3 * (1 - d / 14); if (v > .03 && (this.app.timeScale || 1) <= 1) this.app.audio?.play('step', { vol: v }); }
+    if (n !== w.stepN) { w.stepN = n; const d = this.app.player ? this.app.player.pos.distanceTo(w.pos) : 99, v = .3 * (1 - d / 14); if (v > .03 && (this.app.timeScale || 1) <= 1) this.app.audio?.play('step', { vol: v, pos: w.pos }); }
     w.turning = false;
   }
   // ---------- Bewegung ----------

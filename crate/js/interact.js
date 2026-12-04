@@ -116,7 +116,7 @@ export class Interact {
     if (it.state === 'mount') this.app.stations.unhang(it);
     if (it.state === 'bench') this.app.stations.releaseBench(it);   // Tablett-Fach, Mod-Schale, Leergut
     this.app.items.stash(it, 'hand'); this._hand.push(it); this._view(); this.app.events?.('pick', { key: it.key });
-    this.app.audio?.play('pick', this.gather ? { n: this.gather.n } : undefined);
+    this.app.audio?.play('pick', { n: this.gather?.n, key: it.key });
     if (this._arm) { this._arm = false; this.gather = src ? { g: groupKey(it.key), src, n: 0, t: 0, at: it.pose.p.clone() } : null; }
     return true;
   }
@@ -274,7 +274,7 @@ export class Interact {
   placeOne(it, vel = null) {
     const s = this._spot(it, (Math.random() - .5) * .25);
     this._fromHand(it); this.app.items.free(it, s.p, s.q, vel ? { lin: vel, ang: { x: (Math.random() - .5) * 6, y: (Math.random() - .5) * 6, z: (Math.random() - .5) * 6 } } : {});
-    this.app.audio?.play('put'); this.app.events?.('put', { key: it.key });
+    this.app.audio?.play('put', { key: it.key }); this.app.events?.('put', { key: it.key });
   }
   throwOne() {
     const it = this.hand[this.hand.length - 1]; if (!it) return;

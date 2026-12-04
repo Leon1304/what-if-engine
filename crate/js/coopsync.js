@@ -509,7 +509,7 @@ export class Sync {
     const row = [it.id, it.key, it.mods.join(','), it.state, it.ref ? JSON.stringify(it.ref) : '', ...poseOf(it.pose)];
     this.mv.delete(it); a.items.stash(it, 'hand'); ia._hand.push(it); ia._view(); this.myHand = null;
     this.pred.set(it.id, { kind: 'pick', t: performance.now(), row, base: this.hostCount() + this.predN('pick') });
-    a.audio?.play('pick'); this.mute.pick = performance.now() + this.predT(); a.events?.('pick', { key: it.key, pred: true });
+    a.audio?.play('pick', { key: it.key }); this.mute.pick = performance.now() + this.predT(); a.events?.('pick', { key: it.key, pred: true });
     return true;
   }
   predictPut(ia) {
@@ -517,7 +517,7 @@ export class Sync {
     if (this.pred.has(h.id)) return false;
     ia._fromHand(h); this.myHand = null;
     this.pred.set(h.id, { kind: 'put', t: performance.now(), base: this.hostCount() - this.predN('put') });
-    a.audio?.play('put'); this.mute.put = performance.now() + this.predT();
+    a.audio?.play('put', { key: h.key }); this.mute.put = performance.now() + this.predT();
     return true;
   }
   predN(k) { let n = 0; for (const P of this.pred.values()) if (P.kind === k) n++; return n; }   // schnell hintereinander: jede Vorhersage zählt ab dem Stand nach den vorigen
