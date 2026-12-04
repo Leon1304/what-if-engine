@@ -60,7 +60,8 @@ export class Burglars {
   chance() {
     const eco = this.app.eco, B = BURGLARY;
     let p = Math.min(B.maxP, B.base + this.stockValue() / B.valueDiv + (eco.level() - B.minLvl) * B.lvlP);
-    if (eco.has('gates')) p *= B.gates; return p;
+    if (eco.has('gates')) p *= B.gates;
+    return p * (this.app.empire?.guardF?.() ?? 1);   // Sicherheitsdienst (empire.js)
   }
   // Einbruch als Ereignis im gemeinsamen Planer (events.js, EVENTS.md): nie gleichzeitig mit anderen Ereignissen, nie im Tutorial, nie während einer Razzia.
   // Höchstens einer je Nacht (21:30–4 Uhr); ob diese Nacht überhaupt eingebrochen wird, entscheidet ein fester Wurf je Nacht gegen chance().

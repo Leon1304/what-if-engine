@@ -57,6 +57,10 @@ Tragen (Leon 02.12.2026): ein Stapel zwischen beiden Händen, nur eine Warenart.
 | cams | sec | 3 500 | 3 | alarm | Kameras: Einbrecher als rote Punkte auf der Kamerakarte (HUD) |
 | gates | sec | 6 000 | 3 | – | verstärkte Tore: Einbruchchance halbiert, Aufhebeln 9 statt 3 s |
 | burg_ins | sec | 2 500 | 2 | – | Einbruchversicherung: ersetzt 70 % des Schadens minus 300 $ Selbstbeteiligung |
+| guardhouse | sec | 15 000 | 4 | – | Wachhaus am Hoftor: Sicherheitsdienst im Imperium (bis 3 Wachleute, Einbrüche seltener; EMPIRE.md) |
+| lot_south | lux | 60 000 | 4 | – | Grundstück Süd: Gasse hinter den Hallen als Privatgelände, Tor vom Hof (EMPIRE.md) |
+| garage3 | lux | 45 000 | 5 | lot_south | Garage mit 3 Stellplätzen, Autos im Imperium |
+| lounge | lux | 120 000 | 6 | lot_south | Chef-Lounge: Bar, Billard, Spielautomat, Sofa/TV, Trophäenwand |
 
 ## 2. Personal (Laptop-Reiter „Personal“, je Rolle 1 Person, später 2)
 | id | Einstellen | Lohn / min | Stufe | braucht | Tut |

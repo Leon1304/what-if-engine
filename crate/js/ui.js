@@ -29,7 +29,7 @@ const lvlOf = xp => { let l = 0; while (l < LEVELS.length && xp >= LEVELS[l]) l+
 const cid3 = n => '#' + String(n).padStart(3, '0');
 const $ = (root, sel) => root.querySelector(sel);
 const DIST_MAX = Math.max(...Object.values(REGIONS).map(r => r.dist));      // Regler „max. Entfernung“ am Anschlag = alle
-const CAT_IC = { hall: 'hall', carry: 'dolly', tools: 'drill', auto: 'robot', fleet: 'truck', lab: 'flask', shop: 'store', sec: 'lock' };
+const CAT_IC = { hall: 'hall', carry: 'dolly', tools: 'drill', auto: 'robot', fleet: 'truck', lab: 'flask', shop: 'store', sec: 'lock', lux: 'gem' };
 const ROLE_COL = { stocker: '#f2701c', fitter: '#2f5fa8', packer: '#8a8f96', trucker: '#b8322a', clerk: '#c0398a' };
 // lab-ui: Labor-Stationen je Ausbau [Ausbau, Stationsart, Spot] und Symbole
 const LAB_UPS = [['growbox1', 'growbox', 'spot_growbox_1'], ['growbox2', 'growbox', 'spot_growbox_2'], ['dryrack', 'dryrack'], ['reactor', 'reactor'], ['press', 'press'], ['packtable', 'packtable'], ['stash', 'stash'],
@@ -44,6 +44,10 @@ const HOLD_IC = { customs: 'idcard', breakdown: 'wrench', robbery: 'warn', hold:
 
 // Strich-Symbole (24er Raster)
 const IC = {
+  crown: '<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/><path d="M5 19h14"/>',
+  gem: '<path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M9 3l3 18 3-18"/>',
+  car: '<path d="M3 15l2-6h14l2 6v4H3z"/><path d="M6 9l2-4h8l2 4"/><circle cx="7" cy="17" r="1.6"/><circle cx="17" cy="17" r="1.6"/>',
+  dice: '<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2"/><circle cx="15.5" cy="15.5" r="1.2"/><circle cx="12" cy="12" r="1.2"/>',
   brush: '<rect x="3" y="3" width="14" height="6" rx="1.5"/><path d="M17 6h3v6h-9v3"/><rect x="9.5" y="15" width="3" height="6" rx="1"/>',
   truck: '<path d="M2 6h11v10H2zM13 9h4.5L21 12.5V16h-8z"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
   crate: '<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>',

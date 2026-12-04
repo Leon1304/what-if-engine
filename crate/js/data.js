@@ -494,9 +494,14 @@ export const UPGRADES = {
   cams:       { cat: 'sec',   cost: 3500,  lvl: 3, need: 'alarm' },      // Kameras: Einbrecher auf dem Laptop/der Kamerakarte
   gates:      { cat: 'sec',   cost: 6000,  lvl: 3 },                     // verstärkte Tore: halb so viele Einbrüche, Aufbrechen dauert länger
   burg_ins:   { cat: 'sec',   cost: 2500,  lvl: 2 },                     // Einbruchversicherung: 70 % der Beute erstattet (300 $ Selbstbehalt)
+  guardhouse: { cat: 'sec',   cost: 15000, lvl: 4 },                     // Wachhaus am Hoftor (empire.js): Voraussetzung für den Sicherheitsdienst
+  // ---------- Luxus (Grundstück Süd, empire.js / EMPIRE.md) ----------
+  lot_south:  { cat: 'lux',   cost: 60000, lvl: 4 },                     // Grundstück Süd: Gasse hinter den Hallen, Tor vom Hof, Pflaster, Zaun
+  garage3:    { cat: 'lux',   cost: 45000, lvl: 5, need: 'lot_south' },  // Garage mit 3 Stellplätzen (Autos kaufen: Reiter Imperium)
+  lounge:     { cat: 'lux',   cost: 120000, lvl: 6, need: 'lot_south' }, // Chef-Lounge: Bar, Billard, Spielautomat, Sofa/TV, Trophäenwand
 };
 export const UPGRADE_IDS = Object.keys(UPGRADES);
-export const UPGRADE_CATS = ['hall', 'carry', 'tools', 'auto', 'fleet', 'lab', 'shop', 'sec'];
+export const UPGRADE_CATS = ['hall', 'carry', 'tools', 'auto', 'fleet', 'lab', 'shop', 'sec', 'lux'];
 export const ZONES = ['z_racks', 'z_workshop', 'z_dock2', 'z_dock3', 'z_showroom', 'z_range', 'hall2'];
 export const needsOf = id => { const n = UPGRADES[id]?.need; return n ? (Array.isArray(n) ? n : [n]) : []; };
 
@@ -595,8 +600,10 @@ export const COST_EVERY = 300;
 export const RENT = {
   z_racks: 1200, z_workshop: 1800, z_dock2: 3000, z_dock3: 4800, z_showroom: 2400, z_range: 2100, hall2: 30000, cratestore: 6000,
   z_lab: 6000, shop: 4000, z_lab2: 4500,
+  lot_south: 2400, lounge: 3600,   // Grundstück Süd, Chef-Lounge (empire.js)
 };
 export const POWER = {
+  garage3: 900, guardhouse: 450,   // Garage, Wachhaus (empire.js)
   belt: 3000, sorter: 4800, assembler: 6000, modbot: 6000, packbot: 7200, loader: 4800, neon: 600, range: 600,
   growbox1: 1800, growbox2: 1800, dryrack: 600, reactor: 6000, press: 3600, packtable: 300, shop_neon: 600, shop_cam: 300, shop_case: 300,
   extractor: 4200, shroom: 1500, mixer: 1800, sprinkler: 300, vacuum: 300, analyzer: 600, climate: 2400,
@@ -660,3 +667,50 @@ export const DECOR = {
 export const DECOR_MAX = 40, DECOR_SELL = .5;
 export const BRAND0 = () => ({ on: false, name: '', sym: 'crosshair', c1: '#f2efe6', c2: '#e7b21e', bg: '#1d1e20', font: 'stencil' });
 export const STYLE0 = () => ({ own: {}, sel: { hall: {}, hall2: {}, lab: {} }, brand: BRAND0(), decor: [], nid: 1 });
+
+// ---------- Imperium, Luxus, Macht & Schutz (empire.js, EMPIRE.md – Leon 04.12.2026: „irgendwas muss man sich mit dem Geld kaufen können“) ----------
+// Geschäfte auf der Stadtkarte: Preis, Ruf-Stufe, Einnahmen $ je Spieltag (20 min), Vorteil (perk: Name → Faktor, economy._pk), Lage auf der Karte (x 0–160, y 0–100)
+export const EMP_DAY = 1200;   // Spieltag in s (DAY.period)
+export const EMP_PROPS = {
+  kiosk:    { cost: 8000,    lvl: 2,  inc: 900,   perk: null,                        map: [104, 62], dist: 'dock' },
+  laundry:  { cost: 22000,   lvl: 3,  inc: 2000,  perk: { heatDecay: 1.35 },         map: [118, 40], dist: 'old' },
+  garage:   { cost: 35000,   lvl: 3,  inc: 2600,  perk: { trip: .88 },               map: [86, 30],  dist: 'ind' },
+  bar:      { cost: 55000,   lvl: 4,  inc: 4200,  perk: { customers: 1.2 },          map: [128, 58], dist: 'old' },
+  club:     { cost: 70000,   lvl: 5,  inc: 4800,  perk: { contract: 1.06 },          map: [72, 48],  dist: 'ind' },
+  depot:    { cost: 95000,   lvl: 5,  inc: 5200,  perk: { buy: .92 },                map: [52, 66],  dist: 'dock' },
+  nightclub:{ cost: 160000,  lvl: 6,  inc: 11000, perk: { xp: 1.12 },                map: [140, 24], dist: 'center' },
+  freight:  { cost: 240000,  lvl: 7,  inc: 14000, perk: { buyer: 1.1 },              map: [40, 40],  dist: 'dock' },
+  casino:   { cost: 420000,  lvl: 8,  inc: 26000, perk: null,                        map: [112, 16], dist: 'center' },
+  terminal: { cost: 800000,  lvl: 9,  inc: 42000, perk: { delivery: .7, buyer: 1.1 },map: [26, 74],  dist: 'dock' },
+};
+export const EMP_PROP_IDS = Object.keys(EMP_PROPS);
+// Ausbau je Geschäft (Stufe 1–3): Kosten = Anteil des Kaufpreises, Einnahmen +40 % je Stufe · Schutz (Wachleute vor Ort) 0–3: Kosten, Angriffs-Erfolg der Rivalen
+export const EMP_UP = { cost: [.5, 1, 2], inc: .4, max: 3 };
+export const EMP_PROT = { cost: [.12, .25, .45], lose: [.7, .4, .18, .05], max: 3 };
+// Rivalen (Don Waschbär): Angriff auf ein Geschäft alle 25–45 Spielminuten (ab dem 2. Geschäft oder Stufe 4), 120 s Vorwarnung.
+// Abwehr: Schutzgeld (15 % des Preises, sicher) oder Wachtrupp schicken (2 500 $ + 3 % des Preises, halbiert die Verlustchance) · sonst Wurf gegen EMP_PROT.lose
+// Verloren → Geschäft beschädigt (keine Einnahmen, kein Vorteil) bis zur Reparatur (25 % des Preises). Gewonnen → Ruf +XP
+export const EMP_RIVAL = { every: [1500, 2700], warn: 120, minProps: 2, minLvl: 4, pay: .15, squad: [2500, .03], squadF: .5, repair: .25, xp: 60 };
+// Kontakte (Macht): Abo je Spieltag, wird zu Tagesbeginn abgebucht (fehlt Geld → Kontakt springt ab)
+export const EMP_CONTACTS = {
+  harbor: { day: 2500, lvl: 3, perk: { delivery: .6 } },                  // Hafenmeister: Bestellungen 40 % schneller
+  police: { day: 4500, lvl: 4, perk: { heatGain: .7, raidP: .4 } },       // Polizeichef: weniger Hitze, Razzien seltener
+  judge:  { day: 3500, lvl: 5, perk: { fine: .2 } },                      // Richter: Bußgeld bei Razzien −80 %
+  mayor:  { day: 6500, lvl: 6, perk: { rent: .6 } },                      // Bürgermeister: Miete und Strom −40 %
+};
+export const EMP_CONTACT_IDS = Object.keys(EMP_CONTACTS);
+// Schutz der Halle: Sicherheitsdienst (Wachleute nachts im Hof/an den Toren, schießen auf Einbrecher), Lohn je Spieltag
+export const EMP_GUARDS = { hire: 6000, day: 1800, max: 3, lvl: 4, burgP: [1, .7, .45, .25], dmg: [14, 22], rof: [1.1, 1.8], acc: .55 };
+// Luxus (Grundstück Süd hinter den Hallen): Ausbau-Ids in UPGRADES (cat 'lux'); Autos und Sammlerwaffen hier
+export const LUX_CARS = {
+  coupe:  { cost: 85000,  lvl: 5, vmax: 22, acc: 7.5, name: 'Vantage GT' },
+  muscle: { cost: 110000, lvl: 6, vmax: 24, acc: 8.5, name: 'Bulldog 770' },
+  suv:    { cost: 140000, lvl: 6, vmax: 19, acc: 6,   name: 'Atlas Prestige' },
+  hyper:  { cost: 450000, lvl: 9, vmax: 32, acc: 12,  name: 'Stiletto X' },
+};
+export const LUX_CAR_IDS = Object.keys(LUX_CARS);
+// vergoldete Sammlerwaffen für die Trophäenwand der Lounge (Modell der Waffe, Goldmaterial), Preis, Stufe
+export const LUX_TROPHIES = { kestrel: { cost: 25000, lvl: 5 }, vexp9: { cost: 18000, lvl: 5 }, brute: { cost: 30000, lvl: 6 }, reaper: { cost: 60000, lvl: 7 }, longshot: { cost: 90000, lvl: 8 }, anvil: { cost: 150000, lvl: 9 } };
+export const LUX_TROPHY_IDS = Object.keys(LUX_TROPHIES);
+// Spielautomat in der Lounge: Einsatz, Gewinntabelle (3 gleiche → × mult; 2 Kirschen → × 2)
+export const SLOT = { bets: [100, 1000, 10000], reels: ['cherry', 'bell', 'bar', 'seven', 'gun', 'gold'], weights: [30, 22, 18, 10, 14, 6], pay3: { cherry: 5, bell: 8, bar: 12, seven: 40, gun: 20, gold: 100 }, pay2cherry: 2 };

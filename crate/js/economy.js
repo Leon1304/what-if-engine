@@ -177,13 +177,15 @@ export class Economy {
   carryLvl() { return ['carry1', 'carry2', 'carry3'].filter(u => this.has(u)).length; }
   // Wirkungen von Konsumgütern (consume.js setzt eco.fx = name => Wert der handelnden Figur bzw. des besten Spielers; ohne: neutral)
   _fx(name, def) { const v = this.fx ? this.fx(name) : undefined; return Number.isFinite(v) ? v : def; }
+  // Vorteile aus Imperium/Kontakten (empire.js setzt eco.perk = name → Faktor; ohne: 1): delivery, trip, customers, contract, xp, buyer, buy, heatGain, heatDecay, raidP, fine, rent
+  _pk(name, def = 1) { const v = this.perk ? this.perk(name) : undefined; return Number.isFinite(v) ? v : def; }
   handCap() { return HAND_CAP[this.carryLvl()] + this._fx('hand', 0); }                      // Pizza/Döner +4, Proteinshake +2
   bundleMax(cls) { return bundleMax(cls, this.carryLvl() + this._fx('bundle', 0)); }   // Waffen-Bündel je Hand (data.js BUNDLE_*); Proteinshake +1 Stufe
-  deliveryDelay() { return DELIVERY_DELAY[this.has('express') ? 1 : 0]; }
+  deliveryDelay() { return DELIVERY_DELAY[this.has('express') ? 1 : 0] * this._pk('delivery'); }
   truckCap() { return this.has('heavytruck') ? 6 : this.has('bigtruck') ? 4 : 2; }
   truckKind() { return this.has('heavytruck') ? 'heavy' : this.has('armor') ? 'armor' : 'std'; }   // Modell; Panzerung zählt immer (armored)
   armored() { return this.has('armor'); }
-  tripFactor() { return this.has('turbo') ? TURBO_FACTOR : 1; }
+  tripFactor() { return (this.has('turbo') ? TURBO_FACTOR : 1) * this._pk('trip'); }
   rackCount() { return 2 + ['rack3', 'rack4', 'rack5', 'rack6'].filter(u => this.has(u)).length; }
   hrackCount() { let n = 0; for (let i = 1; i <= 8; i++) if (this.has('hrack' + i)) n++; return n; }
   benchCount() { return 1 + (this.has('bench2') ? 1 : 0); }
@@ -362,7 +364,7 @@ export class Economy {
 
   // ---------- Bestellen (Großhandel mit Mengenrabatt je Ware) ----------
   bulkOff(qty) { const b = BULK.find(x => qty >= x.min); return b ? b.off : 0; }
-  price(key, qty = 1) { const q = Math.max(0, Math.floor(Number(qty)) || 0); return isBuyable(key) ? Math.round(kindOf(key).buy * q * (1 - this.bulkOff(q))) : NaN; }
+  price(key, qty = 1) { const q = Math.max(0, Math.floor(Number(qty)) || 0); return isBuyable(key) ? Math.round(kindOf(key).buy * q * (1 - this.bulkOff(q)) * this._pk('buy')) : NaN; }
   order(cart) {
     const lines = [];
     for (const [key, q] of Object.entries(cart || {})) {
@@ -561,13 +563,13 @@ export class Economy {
     const repF = .5 + this.S.shop.streetRep / 50;
     const hs = (h + 19) % 24, hourF = SHOP.evening[0] + (SHOP.evening[1] - SHOP.evening[0]) * sstep(SHOP.eveningH[0] - 5, SHOP.eveningH[1] - 5, hs);   // Tag ab 5 Uhr gezählt: morgens ruhig, abends und nachts voll
     const base = SHOP.base * repF * hourF * (neon ? SHOP.neon : 1);
-    if (!kinds.length) return base * .2;                       // leeres Regal: nur Laufkundschaft
+    if (!kinds.length) return base * .2 * this._pk('customers');   // leeres Regal: nur Laufkundschaft
     const nK = kinds.length + (this.has('shop_case') ? SHOP.caseKinds : 0);
     const sort = Math.min(1.5, .55 + .12 * nK);
     const avgF = kinds.reduce((s, k) => s + this.shopFactor(k), 0) / kinds.length;
     const drugs = kinds.filter(k => k[0] === 'd');
     const q = ctx.quality ?? (drugs.length ? .5 + .4 * drugs.filter(k => kindOf(k).prime).length / drugs.length : .6);
-    return base * sort * Math.pow(1 / avgF, 2.2) * (.85 + .3 * clamp(q, 0, 1));
+    return base * sort * Math.pow(1 / avgF, 2.2) * (.85 + .3 * clamp(q, 0, 1)) * this._pk('customers');
   }
   // Nächster Kunde (Zufall aus S): Wunsch meist aus dem Sortiment (Labor-Ware 3× gewichtet), sonst irgendeine verkaufbare Art
   rollCustomer(ctx = {}) {
@@ -630,7 +632,7 @@ export class Economy {
 
   // ---------- Hitze / Razzia ----------
   heat() { return this.S.heat; }
-  _addHeat(n) { this.S.heat = clamp(this.S.heat + n, 0, HEAT.max); }
+  _addHeat(n) { if (n > 0) n *= this._pk('heatGain'); this.S.heat = clamp(this.S.heat + n, 0, HEAT.max); }
   bribeCost() { return Math.round((HEAT.bribe.base + HEAT.bribe.pct * Math.max(0, this.S.money)) / 100) * 100; }
   // Bestechung: volle Summe (bribeCost) → −30 Hitze; weniger Geld → anteilig weniger; mehr wird nicht genommen
   bribe(amount = null) {
@@ -655,8 +657,8 @@ export class Economy {
   }
 
   // ---------- Laufende Kosten ($ je Spielstunde) ----------
-  rentPerHour() { return Object.keys(RENT).reduce((s, id) => s + (this.has(id) ? RENT[id] : 0), 0); }
-  powerPerHour() { return Object.keys(POWER).reduce((s, id) => s + (this.has(id) ? POWER[id] : 0), 0); }
+  rentPerHour() { return Object.keys(RENT).reduce((s, id) => s + (this.has(id) ? RENT[id] : 0), 0) * this._pk('rent'); }
+  powerPerHour() { return Object.keys(POWER).reduce((s, id) => s + (this.has(id) ? POWER[id] : 0), 0) * this._pk('rent'); }
   costBreakdown() { const rent = this.rentPerHour(), power = this.powerPerHour(), wages = this.wagePerMin() * 60; return { rent, power, wages, total: rent + power + wages }; }
   costsPerHour() { return this.costBreakdown().total; }
 
@@ -761,7 +763,7 @@ export class Economy {
       S.costs.rent += this.rentPerHour() * dt / 3600;
       S.costs.power += this.powerPerHour() * dt / 3600;
     }
-    if (S.heat > 0) S.heat = Math.max(0, S.heat - HEAT.decay * dt / 60);
+    if (S.heat > 0) S.heat = Math.max(0, S.heat - HEAT.decay * this._pk('heatDecay') * dt / 60);
   }
   _heatCheck(ev) {
     const S = this.S;
@@ -791,8 +793,8 @@ export class Economy {
     // Streife: ab 90 Hitze Razzia möglich
     if (S.patrolAt != null && S.patrolAt <= now) {
       S.patrolAt = null;
-      if (S.heat >= HEAT.raid && this.rand() < HEAT.raidP + HEAT.raidPPer * (S.heat - HEAT.raid)) {
-        const fine = Math.round(Math.max(0, S.money) * HEAT.fine * (this.has('lawyer') ? HEAT.lawyer : 1));
+      if (S.heat >= HEAT.raid && this.rand() < (HEAT.raidP + HEAT.raidPPer * (S.heat - HEAT.raid)) * this._pk('raidP')) {
+        const fine = Math.round(Math.max(0, S.money) * HEAT.fine * (this.has('lawyer') ? HEAT.lawyer : 1) * this._pk('fine'));
         if (fine > 0) this.spend(fine, 'fine');
         S.stats.fines += fine; S.stats.raids++;
         S.heat = HEAT.after; S.heatWarn = false;
@@ -833,7 +835,7 @@ export class Economy {
           if (i < 0) continue;
           const [c] = S.active.splice(i, 1);
           c.status = 'shipped';
-          pay += c.pay; S.xp += c.xp; S.stats.delivered++;
+          pay += Math.round(c.pay * this._pk('contract')); S.xp += Math.round(c.xp * this._pk('xp')); S.stats.delivered++;
           const drugs = c.lines.reduce((n, l) => n + (l.key[0] === 'd' ? l.qty : 0), 0);
           if (drugs) { this._addHeat(HEAT.contract * drugs); S.stats.drugsSold += drugs; }
           contracts.push(c);
@@ -841,7 +843,7 @@ export class Economy {
         if (had) this.earn(pay, 'delivery');
         if (t.sale) {   // Großabnehmer zahlt bei Ankunft
           const s = t.sale; t.sale = null;
-          this.earn(s.pay, 'buyer'); this._addHeat(BUYER.heat.w * s.w + BUYER.heat.a * s.a);
+          s.pay = Math.round(s.pay * this._pk('buyer')); this.earn(s.pay, 'buyer'); this._addHeat(BUYER.heat.w * s.w + BUYER.heat.a * s.a);
           S.stats.buyerSold += s.n; S.stats.buyerRevenue += s.pay;
           ev.push({ type: 'buyerPaid', truck: t, pay: s.pay, n: s.n, w: s.w, a: s.a });
         }

@@ -36,6 +36,7 @@ import { Cine } from './cine.js';
 import { Lab } from './lab.js';
 import { Shop } from './shop.js';
 import { Police } from './police.js';
+import { Empire } from './empire.js';
 import { Outdoor } from './outdoor.js';
 import { Laptop3D, Clipboard } from './laptop3d.js';
 import { Hands } from './hands.js';
@@ -298,6 +299,7 @@ async function boot() {
   app.life = app.use(new Life()); app.cine = app.use(new Cine());   // Licht/Atmosphäre, Lebendigkeit, Kamerafahrten
   app.weather = app.use(new Weather());   // Regen (gespeichert), nasse Flächen, kleine Effekte (Funken, Dampf, Atem)
   app.lab = app.use(new Lab()); app.shop = app.use(new Shop()); app.police = app.use(new Police());   // Drogenlabor, Hinterhofladen, Polizei (LABOR.md)
+  app.use(new Empire());   // Imperium, Macht & Schutz, Luxus (empire.js, EMPIRE.md; setzt app.empire, eco.perk)
   app.randomEvents = app.use(new RandomEvents());   // Zufallsereignisse (events.js, EVENTS.md): nach Laden/Polizei, Haken vor dem Laden
   app.hands = app.use(new Hands());   // eigene Hände in der Ich-Sicht, Ansehen-Modus (V)
   app.custom = app.use(new Custom()); app.use(new HDecor());   // Gestaltung: Farben/Licht je Bereich, Laptop-Reiter „Gestalten“ (custom.js; nach Licht/Labor/Zonen: tönt deren Lampen)

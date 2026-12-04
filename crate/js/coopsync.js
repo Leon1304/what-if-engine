@@ -285,7 +285,8 @@ export class Sync {
       setRule: (n, v) => eco.setRule(String(n), v),
       assign: (id, who) => a.coop.assign(+id, String(who || '')),   // Auftrag einem Spieler zuweisen
       evAct: (n, x) => (a.evAct ? a.evAct(String(n), x) : { ok: false }),
-      consAct: (n, k) => (a.consume ? a.consume.act(String(n), String(k)) : { ok: false }),   // Pausen-Reiter: Lieferdienst, Nachfüllsets (consume.js)
+      consAct: (n, k) => (a.consume ? a.consume.act(String(n), String(k)) : { ok: false }),
+      empAct: (n, id, v) => (a.empAct ? a.empAct(String(n), String(id ?? ''), String(v ?? '')) : { ok: false }),   // Imperium (empire.js)   // Pausen-Reiter: Lieferdienst, Nachfüllsets (consume.js)
       styleAct: (n, ...x) => (a.styleAct ? a.styleAct(String(n), ...x.map(v => v && typeof v === 'object' ? v : String(v ?? ''))) : { ok: false }),   // Gestaltung (custom.js; Name/Logo als Objekt, act prüft alles)   // Hallen-Ereignisse: Knöpfe der Pinnwand (ev_board.js)
       setShopPrice: (k, f) => { const r = eco.setShopPrice(String(k), +f); if (r?.ok) a.events('shopPrice', { key: k, f: r.f }); return r; },
     };
