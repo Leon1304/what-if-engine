@@ -717,6 +717,7 @@ DYN['insp.cat.'] = ['k', 'p', 'm', 'a', 'lab']; DYN['set.'].push('hands');
 Object.assign(S, {
   'set.laptop3d': ['Laptop im Bild (Büro-Bildschirm)', 'Laptop on the office screen'],
   'set.autoRes': ['Auflösung automatisch (flüssig halten)', 'Automatic resolution (keep it smooth)'],
+  'set.resNow': [v => `gerade ${v.p} %`, v => `now ${v.p} %`],
   'clip.order': ['Auftrag', 'Order'], 'clip.none': ['Keine offenen Aufträge', 'No open orders'], 'clip.hint': ['Neue Aufträge am Laptop (Tab)', 'New orders on the laptop (Tab)'],
   'clip.left': [v => `Es fehlen noch ${v.n} Teile`, v => `${v.n} items still missing`], 'clip.done': ['Vollständig – Deckel zu (E)', 'Complete – close the lid (E)'],
   'clip.shipped': ['Geliefert und bezahlt', 'Delivered and paid'], 'clip.paid': ['BEZAHLT', 'PAID'],

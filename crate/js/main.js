@@ -96,16 +96,19 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(app.settin
 scene.add(camera);
 Object.assign(app, { renderer, scene, camera });
 app.post = new Post(app);
-// Höchstes Pixelverhältnis je Qualität (Retina: Hoch 1,5 · Mittel 1,25 · Niedrig 1)
-const prMax = () => app.settings.quality === 'low' ? 1 : Math.min(devicePixelRatio, app.settings.quality === 'high' ? 1.5 : 1.25);
+// Höchstes Pixelverhältnis je Qualität (Retina: Hoch 2 = volle Schärfe · Mittel 1,5 · Niedrig 1)
+// Leon 04.12.2026 „in der Tiefe alles unscharf, selbst Text an der Werkbank“: Hoch war auf 1,5 begrenzt und die Automatik ging bis 0,9 → Bild > 2× hochgezogen
+const prMax = () => app.settings.quality === 'low' ? 1 : Math.min(devicePixelRatio, app.settings.quality === 'high' ? 2 : 1.5);
+// Untergrenze der Automatik: auf Retina nie unter 1 Bildpunkt je Punkt (darunter wird es matschig), sonst 60 % (mind. 0,75)
+const prMin = max => devicePixelRatio >= 1.5 ? Math.min(max, Math.max(1, max * .6)) : Math.max(.75, max * .6);
 // Auflösung automatisch (Leon 03.12.2026: „auf hoher Grafik spielen, ohne dass das Spiel laggt“; Schalter app.gfx('autoRes'), Mittel/Hoch an):
-// fällt das Bild 2 s lang unter 48 fps, sinkt das Pixelverhältnis um 0,125 (bis 60 % des Stufenwerts, mind. 0,75); hält es 4 s über 57 fps,
+// fällt das Bild 2 s lang unter 48 fps, sinkt das Pixelverhältnis um 0,125 (bis prMin); hält es 4 s über 57 fps,
 // steigt es wieder bis zum Stufenwert – aber 30 s lang nicht auf die Stufe, die zu langsam war (kein Hin und Her). Schnitt in TAA/AO: setSize.
 let resSlow = 0, resFast = 0, resCap = Infinity, resCapT = 0;
 function autoRes() {
   const max = prMax(), cur = renderer.getPixelRatio(), now = performance.now();
   if (!app.gfx('autoRes') || app.settings.quality === 'low' || document.hidden || !app.fps) { resSlow = resFast = 0; if (cur > max + 1e-3) setPR(max); return; }
-  const min = Math.max(.75, max * .6), step = .125;
+  const min = prMin(max), step = .125;
   if (now - resCapT > 30000) resCap = Infinity;
   if (app.fps < 48) { resFast = 0; if (++resSlow >= 2 && cur > min + 1e-3) { resCap = cur; resCapT = now; setPR(Math.max(min, cur - step)); resSlow = 0; } }
   else if (app.fps > 57) { resSlow = 0; const up = Math.min(max, cur + step); if (++resFast >= 4 && up > cur + 1e-3 && up < resCap - 1e-3) { setPR(up); resFast = 0; } }

@@ -17,7 +17,7 @@ import { hx, h01, seedOf, pickSoft, rayDist, placeProp, navRebuild, makeTrack, t
 import { kindOf, valueOf } from './data.js';
 
 const PIG = { n: [3, 6], fly: 3.2, leave: 2.6, drop: 17, life: 330, scare: 1.7 };
-const CAT = { walk: .85, run: 2.6, visit: 160, swipe: 1.6, knock: 4, petCd: 45 };
+const CAT = { walk: .85, run: 2.6, visit: 160, swipe: 1.6, knock: 4, petCd: 45, huntMsg: 900 };   // huntMsg: „hat die Tauben verjagt“ höchstens alle 15 min
 const LEAK = { tick: .55, wet: 14, pud: .02, dry: .006, fixCost: 450, fixT: 30, okFor: 3600 };
 export const PEN = { dirt: .1, wet: .25 };
 const TUBE = { cost: 60, life: 7200 };   // neue Neonröhre: 60 $, hält 6 Spieltage (Tag = 1200 s)
@@ -327,7 +327,9 @@ export class EvHall {
     if (C.st === 'adopted') {
       if (act === 'pounce' && C.hunt && r.waitT > 2) {   // Tauben jagen
         for (const b of this.H.pig?.birds || []) if (!b.t1 && b.r === C.hunt.r) { this._scare(b, 'cat'); stat(app, 'catHunts'); }
-        if (r.waitT > 2.2 && C.hunt) { C.hunt = null; if (live(app)) sub(app, app.t('ev.cat.hunt', { name: C.name }), { who: '', dur: 3 }); }
+        // Meldung nur einmal je Taubenbesuch (wenn alle weg sind) und höchstens alle CAT.huntMsg s (Leon 04.12.2026: „kommt zu oft“)
+        if (r.waitT > 2.2 && C.hunt) { C.hunt = null; const left = (this.H.pig?.birds || []).some(b => !b.t1);
+          if (!left && now - (C.huntSaid ?? -1e9) > CAT.huntMsg) { C.huntSaid = now; if (live(app)) sub(app, app.t('ev.cat.hunt', { name: C.name }), { who: '', dur: 3 }); } }
       }
       if (r.done || (P.acts?.[r.i] && r.waitT > 0 && !r.moving && (r.i === P.track.length - 1) && now - P.t0 > trackDur(P.track, P.spd) - .05)) this._catPlan();
       else if (this.H.pig?.birds?.some(b => !b.t1 && now > b.t0 + PIG.fly) && !C.hunt && act !== 'pounce') this._catPlan();

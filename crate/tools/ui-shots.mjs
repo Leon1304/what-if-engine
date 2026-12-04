@@ -193,7 +193,7 @@ for (const L of ['de', 'en']) {
   await E(() => { const a = __cc; a.ui.raidT = 0; document.querySelector('.h-raid').hidden = true; a.eco.S.heat = 20; a.ui.openLaptop(); });
   await E(() => { __cc.ui.tab = 'books'; __cc.ui.renderLaptop(); }); await W(400); await shot(`${L}-11-laptop-books`);
   ok(await E(() => !!document.querySelector('.ledger tr.ev.robbery')), `${L}: Überfall im Logbuch`);
-  ok(await E(() => document.querySelectorAll('.lt-tabs button').length === 11), `${L}: Laptop mit 11 Reitern`);   // + Schwarzes Brett (board), Gestalten (style)
+  ok(await E(() => document.querySelectorAll('.lt-tabs button').length === 13), `${L}: Laptop mit 13 Reitern`);   // + Lager (stock), Schwarzes Brett (board), Pause (pause), Gestalten (style)
   await E(() => __cc.ui.closeLaptop());
   // HUD: Lohn-Puls, Streik, Personal-Zeile
   await E(() => { const a = __cc, e = a.eco; e.S.money = -400; for (const ev of e.update(.1)) a.events(ev.type, ev); a.ui.onEvent('wage', { n: 75 }); });
