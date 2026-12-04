@@ -49,7 +49,8 @@ PAL.update({
     'hall_red_lamp': ('#ff3a28', .4, 0),
     'hall_exit':     ('#38b862', .5, 0),
     # Abladefläche, Hof, Kulisse
-    'hall_plate':    ('#8b9197', .38, .75),  # Riffelblech
+    'hall_plate':    ('#c3c7ca', .42, .35),  # Riffelblech (hell: schwarze Mods aus dem Schacht gut sichtbar, Leon 04.12.2026)
+    'hall_mat_g':    ('#8a8f94', .9, 0),     # graue Gummimatte auf der Abladefläche
     'hall_oil':      ('#22201d', .16, .3),   # Ölflecken (glänzend)
     'hall_puddle':   ('#4b5661', .03, .45),  # Pfützen (spiegelnd)
     'hall_crack':    ('#1e1f21', .95, 0),
@@ -783,25 +784,53 @@ def inset(poly, dist):
         (p1, d1), (p2, d2) = L[i - 1], L[i]; den = d1.x * d2.y - d1.y * d2.x
         t = ((p2.x - p1.x) * d2.y - (p2.y - p1.y) * d2.x) / den; out.append(p1 + d1 * t)
     return out
-ins = inset(TRAY, .3)
-for a, b in zip(ins, ins[1:] + ins[:1]): hazard(a.x, a.y, b.x, b.y, .22, .4, ZT)
+def clip_convex(poly, clip):
+    """Sutherland–Hodgman: Polygon poly an konvexem Polygon clip (gleicher Umlaufsinn egal) beschneiden."""
+    C = [Vector(p) for p in clip]; ar = sum(C[i].x * C[(i + 1) % len(C)].y - C[(i + 1) % len(C)].x * C[i].y for i in range(len(C))); sg = 1 if ar > 0 else -1
+    out = [Vector((p.x, p.y)) for p in poly]
+    for i in range(len(C)):
+        a, b = C[i], C[(i + 1) % len(C)]; inside = lambda p: sg * ((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) >= -1e-9
+        src, out = out, []
+        for j in range(len(src)):
+            p, q = src[j], src[(j + 1) % len(src)]
+            if inside(q):
+                if not inside(p): out.append(_isect(p, q, a, b))
+                out.append(q)
+            elif inside(p): out.append(_isect(p, q, a, b))
+        if not out: break
+    return out
+def _isect(p, q, a, b):
+    d1, d2 = q - p, b - a; den = d1.x * d2.y - d1.y * d2.x; t = ((a.x - p.x) * d2.y - (a.y - p.y) * d2.x) / den; return p + d1 * t
+# Gefahrenstreifen rund um die Wanne: je Kante nur im eigenen Trapez (Gehrung an den Ecken) – vorher ragten schwarze Spitzen über den
+# Rand hinaus und Streifen zweier Kanten lagen an den Ecken übereinander (flackerten)
+HW = .11; ins = inset(TRAY, .3); outer = inset(TRAY, .3 - HW); inner = inset(TRAY, .3 + HW)
+for i in range(len(ins)):
+    a, b = ins[i], ins[(i + 1) % len(ins)]; quad = [outer[i], outer[(i + 1) % len(ins)], inner[(i + 1) % len(ins)], inner[i]]
+    p0, p1 = Vector(a), Vector(b); L = (p1 - p0).length; d = (p1 - p0) / L; n = Vector((-d.y, d.x)); sl = HW * 2 * .8; k_ = -2
+    while k_ * .4 < L + .4:
+        t0 = k_ * .4; pts = [p0 + d * t0 - n * HW, p0 + d * (t0 + .4) - n * HW, p0 + d * (t0 + .4 + sl) + n * HW, p0 + d * (t0 + sl) + n * HW]
+        cp = clip_convex(pts, quad)
+        if len(cp) >= 3 and abs(sum(cp[j].x * cp[(j + 1) % len(cp)].y - cp[(j + 1) % len(cp)].x * cp[j].y for j in range(len(cp)))) > 1e-5:
+            add('in', 'hazard_y' if k_ % 2 == 0 else 'hazard_k', fpoly(cp, ZT))
+        k_ += 1
 for sx in (-1, 1):
     for sy in (-1, 1):
         cx, cy = PC.x + sx * (PR - .45), PC.y + sy * (PR - .45)
-        yline(cx, cy, cx - sx * .7, cy, .09, z=ZT); yline(cx, cy - sy * .045, cx, cy - sy * .7, .09, z=ZT)
-floor_text('in', 'paint_w', 'DROP ZONE', .55, PC.x + 1.6, PC.y, pi / 2, z=ZT + .0005, maxw=3.2)
+        for (x0_, y0_, x1_, y1_) in ((cx, cy, cx - sx * .7, cy), (cx, cy - sy * .045, cx, cy - sy * .7)):   # Eckwinkel nur innerhalb der Streifen (schräge Ecke)
+            p0_, p1_ = Vector((x0_, y0_)), Vector((x1_, y1_)); d_ = (p1_ - p0_).normalized(); n_ = Vector((-d_.y, d_.x)) * .045
+            cp = clip_convex([p0_ - n_, p1_ - n_, p1_ + n_, p0_ + n_], inset(TRAY, .3 + HW + .04))
+            if len(cp) >= 3: add('in', 'hazard_y', fpoly(cp, ZT))
+floor_text('in', 'paint_w', 'DROP ZONE', .55, PC.x + 1.32, PC.y, pi / 2, z=ZT + .0005, maxw=3.2)
 yline(PC.x - 1.0, PC.y, PC.x + .5, PC.y, .06, 'paint_w', z=ZT); yline(PC.x - .25, PC.y - .75, PC.x - .25, PC.y + .75, .06, 'paint_w', z=ZT)
-for i, (x, y, r) in enumerate(((-12.9, 1.8, .36), (-11.4, 3.6, .22), (-13.6, 3.9, .2), (-11.0, .6, .28), (-14.2, 1.1, .15))):
-    blob('in', 'hall_oil', x, y, r, ZT + .001, 40 + i, n=12, k=.32, sy=.7, rot=i)
-    blob('in', 'hall_oil', x + r * 1.1, y - r * .5, r * .3, ZT + .001, 60 + i, n=9)
-def rubber_mat(x0, x1, y0, y1, rz=0.0, at=None):
+# (keine Ölflecken auf der Wanne mehr – wirkten wie schwarze Kanten im Boden; Leon 04.12.2026)
+def rubber_mat(x0, x1, y0, y1, rz=0.0, at=None, mat='rubber'):
     c = Vector((((x0 + x1) / 2), (y0 + y1) / 2)); hx, hy = (x1 - x0) / 2, (y1 - y0) / 2
     bms = [bx(-hx, hx, -hy, hy, 0, .012)]
     yy = -hy + .06
     while yy < hy - .05: bms.append(bx(-hx + .04, hx - .04, yy - .012, yy + .012, .012, .02)); yy += .07
     for k, b in enumerate(bms):
-        add('in', 'rubber', xf(b, rz, at or (c.x, c.y, ZT - .004 if at is None else 0)), (.004, 1) if k == 0 else None)
-rubber_mat(-10.55, -9.72, 1.55, 3.65)
+        add('in', mat, xf(b, rz, at or (c.x, c.y, ZT - .004 if at is None else 0)), (.004, 1) if k == 0 else None)
+rubber_mat(-10.55, -9.72, 1.55, 3.65, mat='hall_mat_g')
 rubber_mat(-.45, .45, -.32, .32, -.2, (-10.68, -1.78, .0))                       # Standplatz am Schaltpult
 # Rammschutz-Poller mit abgeplatzter Farbe (außen an den Ecken)
 bollard('in', -9.85, 5.0, 'drop_ne', rr=rd); bollard('in', -9.75, -.72, 'drop_se', rr=rd)
