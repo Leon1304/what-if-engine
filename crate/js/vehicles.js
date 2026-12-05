@@ -595,7 +595,8 @@ export class Vehicles {
   _swapTruck(T) {
     const S = this.app.stations, y0 = this._bedY(T);
     const bodies = [...S.casesOnBed(T).map(C => C.body), ...this.pallets.filter(P => P.body && this._onBed(T, P.obj.position)).map(P => P.body)].filter(Boolean);
-    this.app.scene.remove(T.obj); this.app.phys.removeBody(T.body); T.obj = null; T.body = null;
+    // Bordwand-Körper mit entfernen (vorher blieb die alte Klappe als unsichtbare Kollision am Heck stehen)
+    this.app.scene.remove(T.obj); this.app.phys.removeBody(T.body); if (T.gateBody) this.app.phys.removeBody(T.gateBody); T.obj = null; T.body = null; T.gateBody = null;
     S._makeTruck(T); if (!T.obj) return;
     const dy = this._bedY(T) - y0 + .03;
     for (const b of bodies) { const t = b.translation(); b.setTranslation({ x: t.x, y: t.y + Math.max(.03, dy), z: t.z }, true); b.wakeUp(); }

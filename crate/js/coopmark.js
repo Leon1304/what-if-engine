@@ -66,7 +66,7 @@ export class CoopMark {
     a.scene.add(g);
     const edge = document.createElement('div'); edge.className = 'mk-edge'; edge.style.setProperty('--c', W.col); edge.hidden = true;
     edge.innerHTML = `<i></i><span>${esc(W.name)}</span><small></small>`; (document.getElementById('hud') || document.body).appendChild(edge);
-    this.list.set(m.i, { id: m.i, g, spr, ring, edge, t: 0, p, l: m.l || '' });
+    this.list.set(m.i, { id: m.i, g, spr, ring, edge, t: 0, t0: performance.now(), p, l: m.l || '' });
     a.audio?.play('mark');
     if (!W.me) a.ui?.toast(a.t('mk.toast', { name: W.name, what: m.l || a.t('mk.here') }), 'info');
   }
@@ -80,7 +80,7 @@ export class CoopMark {
     if (!this.list.size) return;
     const a = this.app, cam = a.camera, play = a.ui?.mode === 'play', me = a.player.pos;
     for (const M of [...this.list.values()]) {
-      M.t += dt; if (M.t > LIFE) { this.drop(M.id); continue; }
+      M.t = (performance.now() - M.t0) / 1000; if (M.t > LIFE) { this.drop(M.id); continue; }   // echte Sekunden: Spielzeit läuft bei wenig fps (Schritt gedeckelt) und in Menüs langsamer → Pfeil blieb viel länger stehen
       const k = Math.min(1, (LIFE - M.t) / FADE), pulse = 1 + Math.sin(M.t * 7) * .08 * Math.max(0, 1 - M.t / 2);
       M.spr.material.opacity = k; M.ring.material.opacity = .9 * k; M.ring.scale.setScalar(pulse + M.t * .05);
       // außerhalb des Bildes: Hinweis am Rand

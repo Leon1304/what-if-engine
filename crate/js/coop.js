@@ -289,13 +289,13 @@ export class Coop {
   }
 
   // ---------- Senden (mit Stücken für große Nachrichten) ----------
-  _send(id, m) {
-    if (!this.net) return; const s = JSON.stringify(m); this.txAt = performance.now();
+  _send(id, m, s = JSON.stringify(m)) {
+    if (!this.net) return; this.txAt = performance.now();
     if (s.length <= CHUNK) return this.net.send(id, s);
     const mid = Math.random().toString(36).slice(2, 8), n = Math.ceil(s.length / CHUNK);
     for (let i = 0; i < n; i++) this.net.send(id, JSON.stringify({ t: '~', m: mid, i, n, s: s.slice(i * CHUNK, (i + 1) * CHUNK) }));
   }
-  _toAll(m, except = -1) { for (const [id, P] of this.players) if (id !== except && !P.pending && id !== 0) this._send(id, m); }
+  _toAll(m, except = -1) { let s; for (const [id, P] of this.players) if (id !== except && !P.pending && id !== 0) this._send(id, m, s ??= JSON.stringify(m)); }   // Text nur einmal bauen (Weltabgleich ~2 KB, 8×/s je Gast)
   _recv(id, s) {
     let m; try { m = JSON.parse(s); } catch (e) { return; }
     if (m.t === '~') {   // Stück: sammeln

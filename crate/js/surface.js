@@ -350,10 +350,12 @@ export class Surface {
     if (J.room >= ROOMS.length) { this.job = null; return; }
     const P = this._room(J.room), cams = P.cam.children;
     P.cam.position.set(...ROOMS[J.room].c); P.cam.updateMatrixWorld(true);
-    const prevT = R.getRenderTarget(), vis = a.camera.visible;
-    a.camera.visible = false;   // Hände/Werkzeug an der Kamera nicht mitspiegeln
-    R.setRenderTarget(P.rt, J.face); a.lightPool ? a.lightPool.wrap(() => R.render(a.scene, cams[J.face]), cams[J.face]) : R.render(a.scene, cams[J.face]);
-    R.setRenderTarget(prevT); a.camera.visible = vis;
+    // Hände/Werkzeug an der Kamera nicht mitspiegeln – aber nur sie, nicht die Kamera samt Taschenlampe (SpotLight): sonst zählt three.js
+    // hier ein Spotlicht weniger und braucht für jedes gespiegelte Material eine zweite Shader-Fassung (Ruckler beim ersten Spiegelbild)
+    const prevT = R.getRenderTarget(), hid = [];
+    for (const c of a.camera.children) if (!c.isLight && c.visible) { c.visible = false; hid.push(c); }
+    try { R.setRenderTarget(P.rt, J.face); a.lightPool ? a.lightPool.wrap(() => R.render(a.scene, cams[J.face]), cams[J.face]) : R.render(a.scene, cams[J.face]); }
+    finally { R.setRenderTarget(prevT); for (const c of hid) c.visible = true; }
     if (++J.face >= 6) {
       P.out = this.pmrem.fromCubemap(P.rt.texture, P.out);
       this.U['tSfR' + J.room].value = P.out.texture; this.U.uSfRK.value.setComponent(J.room, 1); P.ok = true;

@@ -560,6 +560,10 @@ export class Sync {
     const a = this.app, k = 1 - Math.exp(-dt * 16);
     this.predTick();
     if (!a.paused && a.eco) a.eco.S.time += dt;
+    // Lkw-Bordwände: vehicles.update läuft beim Gast nicht (GUEST_SKIP) – Klappe samt Kollision hier mitführen (Phase aus eco.S vom Host).
+    // Vorher blieb die Klappe beim Gast stehen: offene Rampe nicht begehbar, unsichtbare Wand am Heck, Aufheben neben dem Lkw scheiterte beim Host
+    if (!a.paused) a.vehicles?._gates?.(dt);
+    if ((this.tkT = (this.tkT || 0) - dt) < 0) { this.tkT = .5; try { a.vehicles?._checkTrucks?.(); } catch (e) { console.warn('[coop trucks]', e); } }   // Lkw-Modell nach Ausbau (schwer/gepanzert) wie beim Host tauschen
     for (const [it, T] of this.mv) {
       if (a.items.map.get(it.id) !== it) { this.mv.delete(it); continue; }
       const far = it.pose.p.distanceTo(T.p) > 2, p = far ? T.p : _v.copy(it.pose.p).lerp(T.p, k), q = far ? T.q : _q.copy(it.pose.q).slerp(T.q, k);

@@ -383,6 +383,10 @@ await W(500);
 const mk = await Promise.all([A.evaluate(() => { const M = [...__cc.coopMark.list.values()][0]; return M ? { id: M.id, l: M.l, vis: !!M.g.parent } : null; }), B.evaluate(() => __cc.coopMark.list.size)]);
 ok(mk[0] && mk[0].vis && mk[1] === 1, 'Gast markiert: Host sieht den Pfeil ' + JSON.stringify(mk[0]));
 await W(9500); ok(await A.evaluate(() => __cc.coopMark.list.size === 0), 'Markierung verschwindet nach ein paar Sekunden');
+// Lkw-Bordwand: beim Gast läuft vehicles.update nicht – Klappe und ihre Kollision müssen trotzdem wie beim Host stehen (sonst unsichtbare Wand am Heck)
+{ const gs = () => (__cc.stations.trucks || []).filter(T => T?.gateBody).map(T => [T.i, +(T.gateOpen ?? 0).toFixed(2), ...Object.values(T.gateBody.rotation()).map(v => +v.toFixed(2))]);
+  const g = await Promise.all([A.evaluate(gs), B.evaluate(gs)]);
+  ok(g[0].length && JSON.stringify(g[0]) === JSON.stringify(g[1]), 'Lkw-Bordwand (Klappe + Kollision) beim Gast wie beim Host ' + JSON.stringify(g)); }
 // Aufträge verteilen: Gast übernimmt einen Auftrag → beim Host eingetragen, Gast hat ihn im Fokus, Karte zeigt „Dein Auftrag“
 const cidA = await A.evaluate(() => { const a = __cc; if (a.eco.contracts().filter(c => c.status === 'open').length < 2) for (const o of a.eco.offers().slice(0, 2)) a.acceptOffer(o.id); const l = a.eco.contracts().filter(c => c.status === 'open'); return l[l.length - 1]?.id; });
 await W(1200);
