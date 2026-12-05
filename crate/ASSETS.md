@@ -138,6 +138,11 @@ sandfarben). Maße in three.js-Achsen: Finger nach −z, Handfläche nach −y, 
 mit `thumb1→thumb2`, `index1→index2`, `middle…`, `ring…`, `pinky…` (Glied 1 = Grundglied am Knöchel, Glied 2 = Mittel+Endglied). Beugen = Drehung um
 lokales x (negativ = zur Handfläche). Das Spiel fasst die Teile je Material zu SkinnedMeshes zusammen (ein Knochen je Teil, starre Gewichte).
 Budget ≈ 7 k Dreiecke je Arm. Fehlt die Datei, läuft das Spiel ohne Hände weiter.
+Haltungen (`hands.js`): eine Waffe quer vor dem Körper (Mündung rechts) – linke Faust am Pistolengriff (Ursprung der Waffe), rechte Faust am
+Vordergriff bzw. rechte Hand von unten um den Handschutz (Stelle per Strahl hinter `m_under`); Pistole nur links, rechte Hand locker. Kiste: beide
+Hände an der Vorderkante, im Bild. Prüfung: `node crate/tools/hands-shots.mjs` → `HANDS OK`.
+**Eigener Körper** (`js/egobody.js`): Figur `f_cust_1` aus `people.glb` (Jacke im Braun der Ärmel), Kopf und Arme aus (Kopf wirft nur Schatten);
+beim Blick nach unten rückt sie leicht zurück und lehnt sich um die Füße zurück → Beine und Schuhe im Bild; Gürtel/Weste (`defense.js`) folgen.
 
 ## Physik (Rapier) – Kollisionsquader `col`
 Das Spiel simuliert echte Physik (Ware fällt aus dem Schacht, stapelt sich, wird in Kisten geworfen, Kisten auf die Pritsche).

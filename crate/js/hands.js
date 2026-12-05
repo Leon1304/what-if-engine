@@ -203,10 +203,10 @@ export class Hands {
     const sz = K.size, bb = K.bbox, n = meshes.length;
     if (k.t === 'w' && n === 1 && this.app.defense?.aims?.()) return this._aim(meshes[0], K);   // Anschlag (defense.js)
     if (k.t === 'w' && n > 1) return this._bundle(meshes, K, n);
-    if (k.t === 'w') {   // eine Waffe: quer vor dem Körper, linke Seite (Laser, Lampe) und Oberseite (Visier) zur Kamera, beide Hände darunter
+    if (k.t === 'w') {   // eine Waffe: quer vor dem Körper, Seite mit Laser/Lampe und Oberseite (Visier) zur Kamera; linke Faust am Griff, rechte am Handschutz/Vordergriff
       const long = sz.x > .5, m = meshes[0];
       m.quaternion.copy(crossQ(long, 0)); m.position.copy(long ? crossL(sz.x) : CROSS_S).sub(bbCenter(bb).applyQuaternion(m.quaternion));
-      this.hold = { mode: 'gun', K, n, long, meshes, under: this._underAt(m, K, long) };
+      this.hold = { mode: 'gun', K, n, long, meshes, grip: this._gripAt(m, K, long) };
       return true;
     }
     const small = n === 1 && Math.max(sz.x, sz.y, sz.z) < .3;
@@ -364,7 +364,7 @@ export class Hands {
     }
     if (!C || !this.cbb) return;
     // Oberkante vorn auf Brusthöhe unten im Bild, Hände an der Vorderkante
-    const bb = this.cbb, top = v3(0, -.315, -.5), q = _q.setFromAxisAngle(X, -.12);   // tiefer getragen: Kiste verdeckt weniger vom Bild
+    const bb = this.cbb, top = v3(0, -.215, -.56), q = _q.setFromAxisAngle(X, -.12);   // Vorderkante gerade noch im Bild (sonst lägen die Hände unter dem Bildrand und die Kiste schwebte); weiter weg reichen die Arme nicht
     const loc = v3((bb.min.x + bb.max.x) / 2, bb.max.y, bb.max.z).applyQuaternion(q);
     C.obj.quaternion.copy(rot).multiply(q); C.obj.position.copy(top).sub(loc).applyQuaternion(rot).add(off);
     this.caseTop = top;
@@ -404,7 +404,8 @@ export class Hands {
     if (lab && t - (this.labT ?? -9) < .25) return this._named('pack', t);
     const panel = this._panelPose(); if (panel) return panel;
     if (H?.mode === 'aim') return this._aimPose(H);   // Anschlag: rechte Hand am Griff, linke stützt (defense.js)
-    if (H?.mode === 'gun' || H?.mode === 'bundle' && H.long) return this._cradle(H);   // von unten getragen (Mündung rechts)
+    if (H?.mode === 'gun') return this._carryPose(H);   // Faust am Griff, Hand am Handschutz (Mündung rechts)
+    if (H?.mode === 'bundle' && H.long) return this._cradle(H);   // Bündel: von unten getragen
     if (H?.mode === 'bundle') {
       // kurze Waffen: Handflächen seitlich an den Enden des Stapels (nach innen), Finger nach vorn/unten wie beim Karton
       return [0, 1].map(i => { const s = i ? -1 : 1, n = H.ax.clone().multiplyScalar(s).addScaledVector(H.up, -.25), f = v3(s * .12, -.2, -1); return anchor(H.ends[i], n, f, PALM, C.hold); });
@@ -437,6 +438,36 @@ export class Hands {
       }
       return v3(x, y, (bb.min.z + bb.max.z) / 2);
     });
+  }
+  // Griffstellen einer einzeln getragenen Waffe (Modellkoordinaten; Ursprung = Oberkante des Pistolengriffs):
+  //   rear = Mitte der Faust am Pistolengriff; front = Vordergriff (Mitte, fv) oder Unterkante des Handschutzes (per Strahl, hinter einem Unterschienen-Aufsatz)
+  _gripAt(m, K, long) {
+    const bb = K.bbox, um = K.marks?.m_under, under = (K.mods || []).find(id => MODS[id]?.slot === 'under');
+    const rear = v3(-.024, -.048, 0);
+    if (!long) return { rear };
+    if (under === 'vgrip' && um) { const h = A.kind('m:vgrip').size.y || .09; return { rear, front: v3(um.p.x, um.p.y - clamp(h * .55, .035, .06), 0), fv: true }; }
+    const x = um ? um.p.x - (under ? .08 : .01) : Math.min(bb.max.x * .5, .34);
+    return { rear, front: this._bottomAt(m, K, x) };
+  }
+  // Unterkante der Waffe bei x (Strahl von unten, Modellkoordinaten)
+  _bottomAt(m, K, x) {
+    const bb = K.bbox, rc = new THREE.Raycaster(), inv = new THREE.Matrix4(); m.updateMatrixWorld(true); inv.copy(m.matrixWorld).invert();
+    let y = bb.min.y * .3;
+    for (const dz of [0, .006, -.006]) {
+      rc.set(v3(x, bb.min.y - .05, dz).applyMatrix4(m.matrixWorld), v3(0, 1, 0).transformDirection(m.matrixWorld)); rc.far = bb.max.y - bb.min.y + .1;
+      const h = rc.intersectObject(m, true)[0]; if (h) { y = h.point.clone().applyMatrix4(inv).y; break; }
+    }
+    return v3(x, y, 0);
+  }
+  // einzeln getragen: linke Faust am Pistolengriff (Hand an der Schaftseite, Handfläche zum Griff, Knöchel von der Kamera weg, Zeigefinger gestreckt am Abzugsbügel);
+  //   rechte Hand: Faust um den Vordergriff, sonst von unten um den Handschutz (Finger um die abgewandte Seite, Daumen vorn). Pistole: rechte Hand locker daneben.
+  _carryPose(H) {
+    const m = H.meshes[0], q = m.quaternion, G = H.grip, W = p => p.clone().applyQuaternion(q).add(m.position), D = (x, y, z) => v3(x, y, z).applyQuaternion(q);
+    const l = anchor(W(G.rear), D(1, -.3, 0), D(.12, 0, -1), FIST, C.gun);
+    if (!G.front) return [this._named('idle', this.app.time)[0], l];
+    const r = G.fv ? anchor(W(G.front), D(-1, 0, 0), D(-.15, 0, -1), FIST, C.fist)
+      : anchor(W(G.front), D(0, 1, 0), D(-.25, 0, -1), PALM, mixC(C.hook, C.cradle, .45));   // halb gebeugt: Fingerspitzen bleiben hinter dünnen Handschützen (MP)
+    return [r, l];
   }
   _cradle(H) {
     const m = H.meshes[0], q = m.quaternion, U = H.under;
@@ -561,7 +592,7 @@ export class Hands {
 const AIM_S = v3(.13, -.16, -.36), AIM_L = v3(.14, -.17, -.24);   // Anschlag aus der Hüfte: Griffpunkt Pistole / Langwaffe (defense.js)
 const CROSS_S = v3(.02, -.2, -.42), BUNDLE_S = v3(0, -.235, -.47);   // Mitte der getragenen Waffe (lang/kurz), Waffenstapel flach
 // Mitte einer quer getragenen Langwaffe: längere weiter weg und etwas nach rechts (Schaft bleibt im Bild, Hände sichtbar)
-const crossL = L => v3(.05 + (L - .85) * .15, -.235, -.4 - .3 * L);
+const crossL = L => v3(.05 + (L - .85) * .15, -.25, -.38 - .27 * L);   // so nah, dass die linke Hand den Griff erreicht (Arm .57 m + 16 cm Vorbeugen)
 // quer getragene Waffe: Mündung rechts und etwas von der Kamera weg, Oberseite zur Kamera gekippt → linke Seite + Visier sichtbar
 function crossQ(long, i) { return new THREE.Quaternion().setFromAxisAngle(X, (long ? .34 : .42) + i * .03).multiply(_q.setFromAxisAngle(Y, (long ? .34 : .3) + i * .02)); }
 const bbCenter = bb => v3((bb.min.x + bb.max.x) / 2, (bb.min.y + bb.max.y) / 2, (bb.min.z + bb.max.z) / 2);

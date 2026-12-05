@@ -1,5 +1,5 @@
 // Bildprüfung der eigenen Hände (hands.js): leer, Karton/Stapel, kleine Ware, Pistole, Gewehr, Waffen-Bündel (2…8 gleiche Waffen), Kiste tragen,
-// Hebel am Schaltpult, Laptop, Ansehen-Modus, dicht vor der Wand (darf nie durchstechen). Prüft nebenbei Fehler und Grundlagen.
+// Hebel am Schaltpult, Laptop, Ansehen-Modus, dicht vor der Wand (darf nie durchstechen), Blick nach unten (eigener Körper, egobody.js). Prüft nebenbei Fehler und Grundlagen.
 //   node crate/tools/hands-shots.mjs [ausgabeordner] [--only=name,name]   → Bilder nach work/crate-hands/, endet mit HANDS OK
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { chromium } from 'playwright';
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -22,7 +22,7 @@ await E(() => {
   const A = __cc; A.settings.intro = false; A.newGame(); A.ui.play(); A.pause(false); delete A.settings.intro; A.light?.setTime?.(.45);
   document.getElementById('ui').style.visibility = 'hidden';
   window.__give = (key, n = 1, mods = []) => { const ia = A.interact; for (const it of ia.allHand()) A.items.remove(it); ia.hand = []; for (let i = 0; i < n; i++) { const it = A.items.create(key, mods); A.items.stash(it, 'hand'); ia.hand.push(it); } ia.viewKind = '-'; ia._view(); };
-  window.__empty = () => { const ia = A.interact; for (const it of ia.allHand()) A.items.remove(it); ia.hand = []; ia.viewKind = '-'; ia._view(); };
+  window.__empty = () => { const ia = A.interact; for (const it of ia.allHand()) A.items.remove(it); ia.hand = []; ia.viewKind = 'x'; ia._view(); };   // 'x': leere Hand hat die Kennung '-' – sonst bliebe die alte Ansicht stehen
   // Spieler an Punkt p (Füße), Blick auf Punkt t
   window.__at = (p, t) => { const P = A.player, V = A.camera.position.constructor; P.spawn(new V(...p), Math.atan2(-(t[0] - p[0]), -(t[2] - p[2]))); P.pitch = Math.atan2(t[1] - (p[1] + P.eye), Math.hypot(t[0] - p[0], t[2] - p[2])); P.sync(0); };
 });
@@ -98,6 +98,18 @@ if (want('inspect-ammo')) { await look(); await E(() => { __give('a:a556', 2); _
 for (const [n, ev, wait] of [['anim-pick', 'pick', 150], ['anim-screw', 'asmStep', 350], ['anim-lid', 'lid', 380], ['anim-throw', 'throw', 160]]) {
   if (!want(n)) continue;
   await look(); await E(([ev]) => { if (ev === 'throw' || ev === 'pick') __give('a:a9', 1); else __empty(); __cc.events(ev, { open: true }); }, [ev]); await W(wait); await snap(n);
+}
+// Eigener Körper (egobody.js): beim Blick nach unten Beine und Schuhe im Bild, beim Blick geradeaus nichts davon
+if (want('down') || want('down-walk')) {
+  const feet = async pitch => E(p => { const A = __cc, P = A.player; P.pitch = p; P.sync(0); return new Promise(r => setTimeout(() => {
+    const w = A.egoBody?.w; if (!w?.obj.visible) return r(null); A.camera.updateMatrixWorld(true); w.obj.updateMatrixWorld(true);
+    r(['shin_l', 'shin_r'].map(n => { const v = w.parts[n].localToWorld(new A.camera.position.constructor(0, -.42, .06)).project(A.camera); return Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && v.z < 1; })); }, 900)); }, pitch);
+  await look(); await E(() => __empty());
+  const lvl = await feet(-.05), dn = await feet(-1.25);
+  ok(lvl && !lvl.some(Boolean), 'geradeaus: keine Schuhe im Bild');
+  ok(dn && dn.every(Boolean), 'nach unten: beide Schuhe im Bild');
+  if (want('down')) await snap('down');
+  if (want('down-walk')) { await E(() => { __cc.player.keys.KeyW = true; }); await W(700); await snap('down-walk'); await E(() => { __cc.player.keys.KeyW = false; }); await W(300); }
 }
 ok(errs === 0, 'keine Seitenfehler');
 await browser.close(); srv.close();

@@ -49,6 +49,7 @@ import { Coop } from './coop.js';
 import { Returns } from './returns.js';
 import { HallDoor } from './halldoor.js';
 import { Defense } from './defense.js';
+import { EgoBody } from './egobody.js';   // eigener Körper beim Blick nach unten (Beine, Schuhe, Jacke)
 import { AmmoBox } from './ammobox.js';   // offene Munitionsschachteln beim Magazinfüllen (Deckel, Patronen werden weniger)
 import { Burglars } from './burglars.js';
 import { Blood } from './blood.js';
@@ -305,6 +306,7 @@ async function boot() {
   app.coop = app.use(new Coop());   // Koop: Raum mit Code, Mitspieler-Figuren (Gast: Welt vom Host, speichert nie)
   app.blood = app.use(new Blood()); app.burglars = app.use(new Burglars());   // Blut/Putzen, Einbrecher + Container (nach coop: Koop-Spiegel)
   app.defense = app.use(new Defense());   // Waffen ziehen/schießen, Magazine, Gürtel, Weste, Lebenspunkte (Haken direkt nach coop)
+  app.egoBody = app.use(new EgoBody());   // nach defense: übernimmt dessen Gürtel/Weste-Lage
   app.ammobox = app.use(new AmmoBox());   // angebrochene/gerade gefüllte Munitionsschachteln offen mit sichtbaren Patronen (ammobox.js)
   app.use(new FirstTime());   // Erstmals-Hinweise: app.firstTime(id) (firsttime.js, crate/TUTORIAL.md)
   app.vault = app.use(new Vault());   // geheimer Waffenraum (nach police/coop: hängt sich in Razzia und Bestand ein)
