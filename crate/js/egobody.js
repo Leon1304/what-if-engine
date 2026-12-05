@@ -1,6 +1,6 @@
 // Eigener Körper in der Ich-Sicht (Leon 05.12.2026: „wenn man runterschaut, auch einen Körper mit Beinen und Schuhen sehen“ – vorher nur Gürtel/Weste).
 // Figur cust_1 aus people.glb (Lederjacke, schwarze Jeans, Stiefel; Jacke im Braun der Ärmel aus hands.glb), Kopf und Arme aus
-// (die Arme zeichnet hands.js in eigener Projektion); Kopf und Oberkörper werfen nur noch Schatten (Material ohne Farbe/Tiefe) – sichtbar bleiben Hüfte, Beine, Schuhe.
+// (die Arme zeichnet hands.js in eigener Projektion); der Kopf wirft nur noch Schatten (Material ohne Farbe/Tiefe), Oberkörper, Hüfte, Beine und Schuhe bleiben sichtbar.
 // Steht an den Füßen des Spielers, BACK hinter dem Auge (die Augen sitzen vor der Wirbelsäule; so liegt die Kamera nicht im Hals),
 // Hüfte folgt dem Blick (im Stand erst ab TURN0 Abweichung – dann kleine Schritte), Gang über staff._animate = Funktion der gelaufenen Strecke.
 // Gürtel/Weste (defense.js df_body) bekommen dieselbe Lage. Sichtbar wie df_body (spielen, nicht im Fahrzeug/Kamerafahrt) und mit dem Schalter „Hände“.
@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 
 const BACK = .1, DOWN = .04, LEAN = .16, TURN0 = .7, LEATHER = { ppl_leather: 0x4f3626, ppl_leather_d: 0x2a1d15 };   // hands.glb: hand_leather / hand_leather_d
-const HIDE = ['head', 'arm_l', 'forearm_l', 'arm_r', 'forearm_r'], SHADOW = ['head'];   // Oberkörper nur als Schatten: er läge direkt unter dem Auge und verdeckte Beine und Schuhe
+const HIDE = ['head', 'arm_l', 'forearm_l', 'arm_r', 'forearm_r'], SHADOW = ['head'];   // Oberkörper bleibt; damit er Beine und Schuhe nicht verdeckt, lehnt sich die Figur beim Blick nach unten zurück (frame)
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class EgoBody {

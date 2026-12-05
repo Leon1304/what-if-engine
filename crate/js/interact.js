@@ -35,7 +35,7 @@ export class Interact {
     addEventListener('keydown', e => {
       if (!app.player.locked || e.repeat) return;
       if (this._hook('key', e.code)) return;
-      if (e.code === 'KeyE') { this.eHeld = true; this.use(); }
+      if (e.code === 'KeyE') { this.eHeld = true; this.app.hands?.poke?.(); this.use(); }   // Hand zum Bedienten (hands.js)
       else if (e.code === 'KeyG') this.throwOne();
       else if (e.code === 'KeyQ') this.pour = this.hand.length;
       else if (e.code === 'KeyF') this.unmod();

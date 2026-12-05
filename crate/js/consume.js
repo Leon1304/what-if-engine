@@ -183,6 +183,11 @@ export class Consume {
   }
   stations() { return Object.values(this.st).filter(Boolean); }
   _def(st) { return st?.cons ? SDEF[st.cons] : null; }
+  // Dart: steht hinter der Linie, zielt auf die Scheibe, Hände leer, Durchgang läuft (hands.js zeigt dann einen Pfeil in der Hand)
+  dartReady(ia) {
+    const st = this.aimed(ia); if (!st || this._def(st)?.id !== 'dart' || ia.hand.length || ia.carry || !this._atOche(ia)) return false;
+    const D = this.dartOf(this._actor()); return !(D.end != null && this.now() - D.end < DART_CLEAR);
+  }
   aimed(ia) { const o = ia.target?.owner; return o && o.cons && this.st[o.cons] === o ? o : null; }
   // Vorrat sichtbar machen (Shakes, Zigarren, Kaugummi, Erste Hilfe, Whisky-Füllung)
   _stockView() {
@@ -621,9 +626,11 @@ export class Consume {
       const em = A.partNodes(name)?.ember; if (em) { const e = A.nodeGroup(em); g.add(e); }
       g.position.set(.17, -.16, -.34); g.rotation.set(.15, -.9, .25); g.userData.noBatch = true; app.camera.add(g); this.view = g; this.view.userData.kind = name;
     }
-    if (this.view && (!on || this.view.userData.kind !== (this.viewKind || 'v_cig'))) { app.camera.remove(this.view); this.view = null; return; }
+    if (this.view && (!on || this.view.userData.kind !== (this.viewKind || 'v_cig'))) { this.view.removeFromParent(); this.view = null; this.viewByHand = false; return; }
     if (!this.view) return;
-    const left = this.viewUntil - now; this.view.position.y = -.16 - Math.max(0, .6 - left) * .4 + Math.sin(this.clock * 1.3) * .004;
+    const left = this.viewUntil - now;
+    if (!this.viewByHand) this.view.position.y = -.16 - Math.max(0, .6 - left) * .4 + Math.sin(this.clock * 1.3) * .004;   // ohne eigene Hände: feste Lage unten rechts (sonst hält hands.js sie zwischen den Fingern)
+    if (!this.view.visible) return;
     if ((this.puffT -= dt) <= 0 && app.fx) {
       this.puffT = .35 + Math.random() * .3; const p = new THREE.Vector3(-.045, 0, 0).applyMatrix4(this.view.matrixWorld);
       app.fx.emit?.('puff', p, { v: [(Math.random() - .5) * .04, .18, (Math.random() - .5) * .04], s0: .015, s1: .14, life: 1.6, a: .18, col: [.8, .8, .82] });
@@ -652,7 +659,7 @@ export class Consume {
   }
   clear() {
     this.pend = []; this.anim = {}; this.slices.clear(); this.nextBreak.clear(); this.viewUntil = 0;
-    if (this.view) { this.app.camera.remove(this.view); this.view = null; }
+    if (this.view) { this.view.removeFromParent(); this.view = null; this.viewByHand = false; }
     for (const g of this.darts) g.parent?.remove(g); this.darts = [];
     if (this.scooter) this.scooter.visible = false;
   }

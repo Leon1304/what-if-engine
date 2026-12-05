@@ -24,7 +24,7 @@ const PALM = new THREE.Vector3(0, -.019, -.05);       // Mitte der Handfläche (
 const FIST = new THREE.Vector3(-.002, -.03, -.066);    // Mitte der geschlossenen Faust (Griffachse)
 const TFLEX = new THREE.Vector3(-.762, 0, .647);       // Beugeachse des Daumens (rechte Hand)
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const _c = new THREE.Color(), _v = v3(), _w = v3(), _u = v3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
+const _c = new THREE.Color(), _v = v3(), _w = v3(), _u = v3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion();
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), ease = x => x * x * (3 - 2 * x), bell = x => x <= 0 || x >= 1 ? 0 : Math.sin(Math.PI * x);
 
 // ---------- Material mit eigener Projektion und gestauchter Tiefe (je Quell-Material eine Kopie) ----------
@@ -137,6 +137,9 @@ const C = {
   cradle: { i1: -.55, i2: -.7, m1: -.6, m2: -.75, t1: .35, t2: .25, to: .2 },
   palm: { i1: -.12, i2: -.18, m1: -.16, m2: -.22, t1: .0, t2: .05, to: -.25 },
   type: { i1: -.42, i2: -.5, m1: -.48, m2: -.55, t1: .25, t2: .15, to: .1 },
+  point: { i1: -.02, i2: -.04, m1: -1.42, m2: -1.55, t1: .45, t2: .55, to: .5 },
+  cup: { i1: -1.05, i2: -.9, m1: -1.1, m2: -.95, t1: .3, t2: .2, to: .35 },
+  bar: { i1: -.9, i2: -.8, m1: -1.25, m2: -1.1, t1: .5, t2: .3, to: .5 },
   pinch: { i1: -.75, i2: -.6, m1: -1.1, m2: -1.25, t1: .6, t2: .3, to: .55 },
 };
 const mixC = (a, b, k, out = {}) => { for (const n in a) out[n] = a[n] + (b[n] - a[n]) * k; return out; };
@@ -172,14 +175,36 @@ export class Hands {
   clear() { this.exit(); this.ev = []; this.hold = null; }
   // ---------- Ereignisse → kurze Bewegungen ----------
   _event(name, d) {
-    const map = { pick: 'pick', put: 'put', placeCase: 'put', throw: 'throw', lever: 'lever', lid: 'lid', kit: 'screw', asmStep: 'screw', attach: 'screw', unmod: 'screw', carry: 'pick' };
+    const map = { wipe: 'wipe', pick: 'pick', put: 'put', placeCase: 'put', throw: 'throw', lever: 'lever', lid: 'lid', kit: 'screw', asmStep: 'screw', attach: 'screw', unmod: 'screw', carry: 'pick' };
     if (name === 'placeCase' && this.carried) { unfpify(this.carried.obj); this.carried = null; }   // sofort normale Tiefe (kein Aufblitzen vor Wänden)
+    if (name === 'consume') return this._eatStart(d);
+    if (name === 'dart' && d?.aid === this._me()) name = 'throw';   // Dartpfeil aus der rechten Hand
     const k = map[name]; if (!k) return;
-    if (k === 'lever' && this._panelNear()) return;   // Schaltpult: Hand folgt dem echten Hebel
+    if (k === 'lever' && this._panelNear()) return;
+    this.ev = this.ev.filter(e => !(e.k === 'press' && this.app.time - e.t0 < .2));   // eigene Bewegung ersetzt das Drücken (poke)   // Schaltpult: Hand folgt dem echten Hebel
     let dir = null; const ia = this.app.interact, cam = this.app.camera;
     if (ia?.target?.point) { cam.updateMatrixWorld(true); dir = this.root.worldToLocal(ia.target.point.clone()); }
-    this.ev.push({ k, t0: this.app.time, dur: { pick: .34, put: .32, throw: .42, lever: .75, lid: .7, screw: 1.0 }[k], dir, open: d?.open });
+    this.ev.push({ k, t0: this.app.time, dur: { pick: .34, put: .32, throw: .42, lever: .75, lid: .7, screw: 1.0, wipe: .5 }[k], dir, open: d?.open });
     if (this.ev.length > 4) this.ev.shift();
+  }
+  _me() { return this.app.consume?.myAid?.() ?? 0; }
+  // E an etwas Bedienbarem (interact, Taste E): Zeigefinger zum Zielpunkt (Knopf, Schalter, Tür, Automat …) mit der freien Hand; Waffe/Stapel in beiden Händen → keine
+  poke() {
+    const ia = this.app.interact, T = ia?.target, H = this.hold; if (!this.ok || !T?.point || ia.carry || this.inspecting) return;
+    if (!ia.prompt?.().keys.some(k => k[0] === 'E')) return;   // nur, wo E etwas tut (Hinweiszeile zeigt E)
+    const i = !H ? 0 : H.mode === 'small' ? 1 : -1; if (i < 0) return;
+    this.app.camera.updateMatrixWorld(true);
+    this.ev.push({ k: 'press', t0: this.app.time, dur: .62, dir: this.root.worldToLocal(T.point.clone()), hand: i });
+    if (this.ev.length > 4) this.ev.shift();
+  }
+  // Verzehren (consume.js, Ereignis 'consume'): Ware zum Mund – trinken (Becher/Dose/Flasche kippt zum Gesicht), abbeißen (zweimal), Zigarette siehe _smokeAnim
+  _eatStart(d) {
+    const kind = EAT[d?.id]; if (!kind || d.aid !== this._me() || !this.ok) return;
+    if (this.eat?.m) this.eat.m.removeFromParent();
+    let m = null, K = null;
+    if (kind !== 'smoke') { K = A.kind('f:' + d.id); m = fpify(A.kindMesh(K)); m.traverse(o => { if (o.isMesh) o.renderOrder = 2; }); m.visible = false; this.root.add(m); }
+    this.eat = { id: d.id, kind, t0: this.app.time, dur: { drink: 1.75, bite: 1.6, smoke: 0 }[kind], m, K };
+    if (kind === 'smoke') this.eat = null;   // Zigarette: eigene Haltung, solange consume.view lebt
   }
   _panelNear() {
     const st = this.app.stations?.panel; if (!st?.parts?.lever) return false;
@@ -208,6 +233,10 @@ export class Hands {
       m.quaternion.copy(crossQ(long, 0)); m.position.copy(long ? crossL(sz.x) : CROSS_S).sub(bbCenter(bb).applyQuaternion(m.quaternion));
       this.hold = { mode: 'gun', K, n, long, meshes, grip: this._gripAt(m, K, long) };
       return true;
+    }
+    if (K.key === 'c:mop' || K.key === 'c:bucket') {   // Putzzeug: Mopp mit beiden Händen am Stiel (Kopf am Boden), Eimer am Henkel (hängt)
+      meshes.forEach((m, i) => { m.visible = !i; m.userData.nv = !i; });
+      this.hold = { mode: K.key === 'c:mop' ? 'mop' : 'bucket', K, n, meshes }; return true;
     }
     const small = n === 1 && Math.max(sz.x, sz.y, sz.z) < .3;
     // Stapel: kurze Seite zur Kamera (lange Kartons längs nach vorn), Oberseite leicht zur Kamera gekippt
@@ -332,7 +361,7 @@ export class Hands {
     if (!this.ok) return;
     this.root.visible = show;
     if (!show) return;
-    const T = this._targets(ia, p);
+    const T = this._targets(ia, p); if (this.eat && !this.hold) T[0] = this._named('small', app.time)[0];   // Verzehren: Ausgangslage wie beim Tragen (die Ware lag eben noch auf der Hand)
     const k = 1 - Math.exp(-dt * 15);
     for (let i = 0; i < 2; i++) {
       const tg = T[i], s = this.st[i];
@@ -342,12 +371,11 @@ export class Hands {
     }
     // Ware in einer Hand: folgt der rechten Hand
     const H = this.hold;
-    if (H?.mode === 'small' && !(this.ik > 0)) {
-      const a = this.arms[0].p.hand, m = H.meshes[0], bb = H.K.bbox;
-      const Qi = _q2.copy(a.quaternion).multiply(_q.setFromAxisAngle(X, Math.PI)).multiply(new THREE.Quaternion().setFromAxisAngle(Y, Math.PI / 2 + .3));
-      const at = PALM.clone().add(v3(0, -.003, .004)).applyQuaternion(a.quaternion).add(a.position);
-      m.quaternion.copy(Qi); m.position.copy(at).sub(v3((bb.min.x + bb.max.x) / 2, bb.min.y, (bb.min.z + bb.max.z) / 2).applyQuaternion(Qi));
-    }
+    const E = this.eat, eating = !!E?.m && E.show;
+    if (H?.mode === 'small' && !(this.ik > 0)) { const m = H.meshes[0]; m.visible = !eating; this._onPalm(m, H.K.bbox); }   // beim Verzehren ist die nächste Ware ausgeblendet (sie wäre in derselben Hand)
+    if (E?.m) { E.m.visible = eating; if (eating) this._eatMesh(E); }
+    if (H?.mode === 'mop' || H?.mode === 'bucket') this._placeClean(H);
+    this._heldExtras();
   }
   _carry(ia, off, rot) {
     const C = ia.carry;
@@ -405,12 +433,14 @@ export class Hands {
     const panel = this._panelPose(); if (panel) return panel;
     if (H?.mode === 'aim') return this._aimPose(H);   // Anschlag: rechte Hand am Griff, linke stützt (defense.js)
     if (H?.mode === 'gun') return this._carryPose(H);   // Faust am Griff, Hand am Handschutz (Mündung rechts)
-    if (H?.mode === 'bundle' && H.long) return this._cradle(H);   // Bündel: von unten getragen
+    if (H?.mode === 'bundle' && H.long) return this._cradle(H);
+    if (H?.mode === 'mop') return this._mopPose(H);
+    if (H?.mode === 'bucket') return this._bucketPose(H);   // Bündel: von unten getragen
     if (H?.mode === 'bundle') {
       // kurze Waffen: Handflächen seitlich an den Enden des Stapels (nach innen), Finger nach vorn/unten wie beim Karton
       return [0, 1].map(i => { const s = i ? -1 : 1, n = H.ax.clone().multiplyScalar(s).addScaledVector(H.up, -.25), f = v3(s * .12, -.2, -1); return anchor(H.ends[i], n, f, PALM, C.hold); });
     }
-    if (H?.mode === 'small') { const r = pose(v3(.13, -.255, -.37), v3(-.22, 1, .18), v3(-.42, .05, -1), C.cradle); const l = pose(v3(-.24, -.52, -.28), v3(.3, -1, 0), v3(0, .35, -1), C.relax); return [r, l]; }
+    if (H?.mode === 'small') return this._named('small', t);
     if (H?.mode === 'stack') {
       const R = H.Rs, b = H.base, hw = H.w / 2, hh = Math.min(.1, Math.max(H.h * .5, ((H.nv || 1) - 1) * H.h * .45)), zc = H.zc;   // höhere Stapel: Hände weiter oben (sichtbar)
       const out = [];
@@ -422,7 +452,25 @@ export class Hands {
       }
       return out;
     }
+    const sm = this._smokePose(t); if (sm) return sm;
+    if (!H && !ia.carry && app.consume?.dartReady?.(ia)) { const r = pose(v3(.15, -.2, -.34), v3(-1, -.15, -.25), v3(-.05, .35, -1), C.pinch); return [r, this._named('idle', t)[1]]; }   // Dart: Pfeil zwischen Daumen und Zeigefinger
     return this._named('idle', t);
+  }
+  // Zigarette/Zigarre (consume.view, nach dem Anzünden 9 bzw. 14 s): rechte Hand hält sie zwischen Zeige- und Mittelfinger, alle ~3,4 s ein Zug zum Mund,
+  //   am Ende sinkt die Hand aus dem Bild. Nur mit leeren Händen (sonst ist die Zigarette ausgeblendet).
+  _smoke() {
+    const Cn = this.app.consume, v = Cn?.view; if (!v || this.hold || this.eat || this.app.interact?.carry) return null;
+    const left = Cn.viewUntil - Cn.now(), tot = Cn.viewKind === 'v_cigar' ? 14 : 9, el = tot - left; if (left <= 0) return null;
+    return { v, left, el };
+  }
+  _smokePose(t) {
+    const S = this._smoke(); if (!S) return null;
+    const rest = pose(v3(.15, -.27, -.33), v3(-.75, .15, .65), v3(-.05, .75, -.55), C.relax);
+    const ph = S.el < 1.6 ? S.el / 1.6 : ((S.el - 1.6) % 3.4) / 1.3, puff = S.left > 1.4 && ph < 1 ? bell(Math.min(1, ph * 1.15)) : 0;   // erster Zug = Anzünden
+    const mouth = anchor(v3(-.005, -.068, -.09), v3(-.3, .25, 1), v3(-.25, .9, -.3), this.cigFilter || v3(0, -.03, -.1), C.relax);   // Filter am Mund: im Bild nur Fingerspitzen und Glut
+    rest.P.lerp(mouth.P, ease(Math.min(1, puff * 1.6))); rest.Q.slerp(mouth.Q, ease(Math.min(1, puff * 1.6)));
+    const out = ease(clamp((.9 - S.left) / .9, 0, 1)); if (out > 0) { rest.P.lerp(v3(.22, -.62, -.25), out); }
+    return [rest, this._named('idle', t)[1]];
   }
   // Tragestellen unter der (vordersten) Waffe, Modellkoordinaten: linke Hand hinter dem Griff (Gehäuse/Schaft), rechte am Handschutz
   // bzw. vorn unter dem Lauf; Unterkante per Strahl von unten gemessen (Griff und Magazin bleiben frei)
@@ -468,6 +516,53 @@ export class Hands {
     const r = G.fv ? anchor(W(G.front), D(-1, 0, 0), D(-.15, 0, -1), FIST, C.fist)
       : anchor(W(G.front), D(0, 1, 0), D(-.25, 0, -1), PALM, mixC(C.hook, C.cradle, .45));   // halb gebeugt: Fingerspitzen bleiben hinter dünnen Handschützen (MP)
     return [r, l];
+  }
+  // ---------- Putzzeug (blood.js) ----------
+  // Körper-Lage → Kamera: k = Anteil, um den die Blickneigung ausgeglichen wird (1 = fest zur Welt, 0 = fest zur Kamera)
+  _body(v, k) { return v.applyAxisAngle(X, -(this.app.player?.pitch || 0) * k); }
+  // Mopp (Modell: Stiel entlang x, Griffende −x, flacher Kopf +x): Kopf liegt vor den Füßen am Boden (Wischen = Ereignis 'wipe': seitlich hin und her),
+  //   Stiel zur rechten Hand am oberen Ende, linke Hand tiefer am Stiel; beide Fäuste umfassen ihn (Griffachse der Faust = Stiel)
+  //   Blick geradeaus: schräg vor dem Körper getragen (Stiel von rechts unten nach links vorn, sonst läge alles unter dem Bildrand); Blick nach unten: Kopf am Boden
+  _mopHead() {
+    const t = this.app.time, e = [...this.ev].reverse().find(e => e.k === 'wipe' && (t - e.t0) / e.dur < 1), x = e ? (t - e.t0) / e.dur : 0;
+    const floor = this._body(v3(-.16 + Math.sin(x * Math.PI * 2) * .28 * bell(x), .015 - (this.app.player?.eye ?? 1.62), -.7 + Math.sin(x * Math.PI) * .08), 1);
+    const kd = ease(clamp((-(this.app.player?.pitch || 0) - .3) / .45, 0, 1));
+    const gripC = v3(.16, -.19, -.43), headC = gripC.clone().addScaledVector(v3(-.5, -.72, -.48).normalize(), MOP_R);
+    const gripF = floor.clone().addScaledVector(this._body(v3(.06, -.45, -.3), .55).sub(floor).normalize(), MOP_R);
+    return { head: headC.lerp(floor, kd), grip: gripC.lerp(gripF, kd) };
+  }
+  _mopPose(H) {
+    const M = this._mopHead(), head = M.head, dir = M.grip.sub(head).normalize();
+    H.head = head;
+    const hand = (d, n0, flip) => { const n = n0.addScaledVector(dir, -n0.dot(dir)).normalize(), xl = dir.clone().multiplyScalar(flip), yl = n.clone().negate();
+      const Q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(xl, yl, v3().crossVectors(xl, yl)));
+      return { P: head.clone().addScaledVector(dir, d).sub(FIST.clone().applyQuaternion(Q)), Q, c: { ...C.fist } }; };
+    let dl = MOP_R - .24; const SL = v3(-.18, -.25, .07);   // linke Hand so weit unten am Stiel, wie der Arm reicht (Arm + Vorbeugen ≈ .72 m)
+    while (dl < MOP_R - .1 && head.clone().addScaledVector(dir, dl).distanceTo(SL) > .68) dl += .02;
+    return [hand(MOP_R, v3(-1, -.1, .25), -1), hand(dl, v3(.7, .6, .2), 1)];
+  }
+  // Eimer (Modell: Boden y = 0, Henkelgriff oben bei y ≈ .43 quer zu x): rechte Faust am Griff unten rechts im Bild, Eimer hängt senkrecht (Welt) und pendelt beim Gehen
+  _bucketPose(H) {
+    const r = anchor(v3(.19, -.14, -.44), v3(-1, .1, 0), v3(-.05, -.75, -.6), FIST, C.fist);   // etwas angehoben: Faust und Eimerrand bleiben im Bild
+    return [r, this._named('idle', this.app.time)[1]];
+  }
+  _placeClean(H) {
+    const m = H.meshes[0], R = this.arms[0].p.hand, at = FIST.clone().applyQuaternion(R.quaternion).add(R.position);
+    if (H.mode === 'mop') {   // Stiel durch die (geglättete) rechte Faust und den Kopf am Boden
+      const head = H.head || this._mopHead().head, dir = at.clone().sub(head).normalize(), up = this._body(v3(0, 1, 0), 1);
+      const xa = dir.clone().negate(), za = v3().crossVectors(xa, up).normalize(), ya = v3().crossVectors(za, xa);
+      m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xa, ya, za));   // Modell +x (Kopf) zeigt zum Boden
+      m.position.copy(head).sub(v3(.59, .012, 0).applyQuaternion(m.quaternion));
+      // Kopf (Fransen hinter dem Metallgelenk, x > .47) klappt am Gelenk flach auf den Boden
+      if (!H.mopHead) { H.mopHead = []; m.traverse(o => { if (o.isMesh && o !== m) { o.geometry.computeBoundingBox(); if (o.geometry.boundingBox.min.x > .47) H.mopHead.push(o); } }); }
+      const el = Math.asin(clamp(xa.dot(up), -1, 1)), piv = v3(.485, .012, 0), qh = _q.setFromAxisAngle(Z, -el);
+      for (const o of H.mopHead) { o.quaternion.copy(qh); o.position.copy(piv).sub(piv.clone().applyQuaternion(qh)); }
+    } else {
+      const p = this.app.player, sw = Math.sin(p?.bob || 0) * .06 * (p?.bobAmt ?? 1), up = this._body(v3(0, 1, 0), 1);
+      const fw = this._body(v3(0, 0, -1), 1), q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(fw.clone().negate(), up, v3().crossVectors(fw.clone().negate(), up)));
+      q.multiply(_q3.setFromAxisAngle(X, sw));   // Pendeln um die Henkelachse
+      m.quaternion.copy(q); m.position.copy(at).sub(v3(0, .432, 0).applyQuaternion(q));
+    }
   }
   _cradle(H) {
     const m = H.meshes[0], q = m.quaternion, U = H.under;
@@ -545,6 +640,7 @@ export class Hands {
         return out;
       }
       case 'point': { const r = pose(v3(.17, -.24, -.4), v3(-.4, -1, 0), v3(-.1, .1, -1), { ...C.fist, i1: -.02, i2: -.04, t1: .45 }); return [r, pose(L, v3(.3, -1, 0), v3(0, .35, -1), C.relax)]; }
+      case 'small': { const r = pose(v3(.13, -.255, -.37), v3(-.22, 1, .18), v3(-.42, .05, -1), C.cradle); return [r, pose(L, v3(.3, -1, 0), v3(0, .35, -1), C.relax)]; }
       case 'open': { const r = pose(v3(.17, -.27, -.4), v3(-.2, -1, 0), v3(-.1, .1, -1), C.open); return [r, mirror(r)]; }
       case 'fist': { const r = pose(v3(.17, -.27, -.4), v3(-.2, -1, 0), v3(-.1, .1, -1), C.fist); return [r, mirror(r)]; }
     }
@@ -577,6 +673,12 @@ export class Hands {
         const up = e.open !== false, a = v3(.08, up ? -.36 : -.05, -.55), b = v3(.08, up ? -.04 : -.34, -.6);
         const reach = x < .3 ? ease(x / .3) : 1, mv = x < .3 ? 0 : x < .75 ? ease((x - .3) / .45) : 1, back = x > .75 ? ease((x - .75) / .25) : 0, w = reach * (1 - back);
         out.P.lerp(a.clone().lerp(b, mv), w); out.Q.slerp(qNF(v3(0, up ? 1 : -1, -.3), v3(0, .1, -1)), w); mixC(out.c, up ? C.hook : C.palm, w, out.c);
+      } else if (e.k === 'press') {
+        if ((e.hand ?? 0) !== i) continue;
+        const w = x < .42 ? ease(x / .42) : x < .58 ? 1 : 1 - ease((x - .58) / .42), s = i ? -1 : 1;
+        const at = e.dir ? e.dir.clone() : v3(s * .08, -.18, -.5); if (at.length() > .6) at.setLength(.6); at.z = Math.min(at.z, -.3);
+        const fw = at.clone().normalize(), Pp = anchor(at, v3(-s * .35, -.6, 0).addScaledVector(fw, -.3), fw.clone().add(v3(0, .15, 0)), TIP, C.point);
+        out.P.lerp(Pp.P, w); out.Q.slerp(Pp.Q, w); mixC(out.c, C.point, w, out.c);
       } else if (e.k === 'screw') {
         if (!right) continue;
         const w = x < .2 ? ease(x / .2) : x > .82 ? 1 - ease((x - .82) / .18) : 1;
@@ -586,9 +688,82 @@ export class Hands {
         mixC(out.c, C.pinch, w, out.c);
       }
     }
+    if (i === 0 && this.eat) this._eatAnim(out);
     return out;
   }
+  // Ware zum Mund (rechte Hand, Ware auf der Handfläche wie beim Tragen): hoch, trinken (Kippen zum Gesicht) bzw. zweimal abbeißen, dann nach unten aus dem Bild
+  _eatAnim(out) {
+    const E = this.eat, x = (this.app.time - E.t0) / E.dur;
+    if (x >= 1) { E.m?.removeFromParent(); this.eat = null; return; }
+    const drink = E.kind === 'drink', G = this._grip(E);
+    const up = ease(clamp(x / .26, 0, 1)), down = ease(clamp((x - .74) / .2, 0, 1)), fade = ease(clamp((x - .92) / .08, 0, 1));
+    // Achse der Ware: Becher/Dose kippt über die Waagerechte (Boden steigt vor dem Gesicht), Riegel/Tüte zeigt mit einem Ende zum Mund
+    const a = .3 + 1.45 * ease(clamp((x - .2) / .42, 0, 1)), U = drink ? v3(0, Math.cos(a), Math.sin(a)) : v3(-.22, .16, 1).normalize();
+    const bite = drink ? 0 : bell(clamp((x - .3) / .2, 0, 1)) + bell(clamp((x - .52) / .2, 0, 1));
+    const T = drink ? v3(-.01, -.072, -.12) : v3(-.01, -.08, -.13 + .03 * bite);   // Rand bzw. vorderes Ende am Mund (knapp unter dem Bild)
+    const n = v3(-.7, .62, .1); n.addScaledVector(U, -n.dot(U)).normalize();   // Hand rechts unter der Ware (Handfläche schräg nach oben): Ware bleibt sichtbar
+    const xl = U.clone().negate(), yl = n.clone().negate(), Q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(xl, yl, v3().crossVectors(xl, yl)));
+    const ctr = T.clone().addScaledVector(U, -G.L / 2), P = ctr.sub(G.c.clone().applyQuaternion(Q));
+    P.lerp(v3(.2, -.66, -.28), down);
+    const w = up * (1 - fade);
+    out.P.lerp(P, w); out.Q.slerp(Q, w); mixC(out.c, drink ? C.cup : C.bar, w, out.c);
+    E.x = x; E.show = x < .9;
+  }
+  // seitlicher Griff um verzehrte Ware (Handkoordinaten): Achse der Ware = −x der Hand (Daumenseite), Handfläche liegt an;
+  //   c = Mitte der Ware, L = Länge entlang der Achse, R = Drehung Modell → Hand (Becher: Modell +y, Henkel nach vorn unter die Finger; Riegel: Modell +x)
+  _grip(E) {
+    if (E.G) return E.G;
+    const drink = E.kind === 'drink', sz = E.K.size, r = drink ? Math.min(sz.x, sz.z) / 2 : Math.min(sz.y, sz.z) / 2, L = drink ? sz.y : sz.x;
+    const R = drink ? new THREE.Quaternion().setFromAxisAngle(Z, Math.PI / 2).multiply(_q.setFromAxisAngle(Y, Math.PI / 2)) : new THREE.Quaternion().setFromAxisAngle(Y, Math.PI);
+    return (E.G = { L, R, c: v3(drink ? 0 : -L * .24, -.019 - r, -.052) });
+  }
+  // Mesh der verzehrten Ware: am Anfang wie beim Tragen auf der Handfläche, dann in den seitlichen Griff (verdeckt durch die Bewegung)
+  _eatMesh(E) {
+    const a = this.arms[0].p.hand, m = E.m, G = this._grip(E), bb = E.K.bbox;
+    this._onPalm(m, bb); const p0 = m.position.clone(), q0 = m.quaternion.clone();
+    const Qg = a.quaternion.clone().multiply(G.R), pg = G.c.clone().applyQuaternion(a.quaternion).add(a.position).sub(bbCenter(bb).applyQuaternion(Qg));
+    const g = ease(clamp((E.x || 0) / .22, 0, 1)); m.position.lerpVectors(p0, pg, g); m.quaternion.slerpQuaternions(q0, Qg, g);
+  }
+  // Ware auf der Handfläche der rechten Hand (Tragen einzelner kleiner Ware, Verzehren)
+  _onPalm(m, bb) {
+    const a = this.arms[0].p.hand;
+    const Qi = _q2.copy(a.quaternion).multiply(_q.setFromAxisAngle(X, Math.PI)).multiply(_q3.setFromAxisAngle(Y, Math.PI / 2 + .3));
+    const at = PALM.clone().add(v3(0, -.003, .004)).applyQuaternion(a.quaternion).add(a.position);
+    m.quaternion.copy(Qi); m.position.copy(at).sub(v3((bb.min.x + bb.max.x) / 2, bb.min.y, (bb.min.z + bb.max.z) / 2).applyQuaternion(Qi));
+  }
+  // Zigarette zwischen Zeige- und Mittelfinger (quer durch die Hand: Filter auf der Handflächenseite, Glut auf dem Handrücken); Dartpfeil zwischen Daumen und Zeigefinger
+  _heldExtras() {
+    const Cn = this.app.consume, ia = this.app.interact, R = this.arms[0].p, hq = R.hand.quaternion;
+    if (Cn?.view) {
+      const S = this._smoke(), v = Cn.view;
+      if (v.parent !== this.root) { fpify(v); this.root.add(v); const bb = new THREE.Box3().setFromObject(v); v.userData.half = (bb.max.x - bb.min.x) / 2 / Math.max(v.scale.x, 1e-6); }
+      v.visible = !!S; Cn.viewByHand = true;
+      if (S) {
+        this.root.updateMatrixWorld(true);
+        const j = this.root.worldToLocal(R.index2.getWorldPosition(v3())).add(this.root.worldToLocal(R.middle2.getWorldPosition(v3()))).multiplyScalar(.5);
+        const local = j.clone().sub(R.hand.position).applyQuaternion(hq.clone().invert()).add(v3(0, -.004, .004));
+        this.cigFilter = local.clone().add(v3(0, -(v.userData.half || .04) * .85, 0));
+        v.quaternion.copy(hq).multiply(_q.setFromAxisAngle(Z, -Math.PI / 2));   // Modell +x (Filter) → Hand −y (Handfläche), Glut (−x) zum Handrücken
+        v.position.copy(local.applyQuaternion(hq).add(R.hand.position));
+      }
+    }
+    // Dart
+    const ready = !this.hold && !ia?.carry && Cn?.dartReady?.(ia), th = this.ev.find(e => e.k === 'throw' && (this.app.time - e.t0) / e.dur < 1);
+    if (ready && !this.dart) { this.dart = fpify(Cn._dartMesh(0)); this.dart.traverse(o => { o.castShadow = false; }); this.root.add(this.dart); }
+    if (this.dart) {
+      const x = th ? (this.app.time - th.t0) / th.dur : 0; this.dart.visible = !!ready && !(th && x > .28 && x < .85);
+      if (this.dart.visible) {
+        this.root.updateMatrixWorld(true);
+        const pin = this.root.worldToLocal(R.index2.getWorldPosition(v3())).add(this.root.worldToLocal(R.thumb2.getWorldPosition(v3()))).multiplyScalar(.5);
+        this.dart.position.copy(pin).add(v3(-.012, .006, -.012)); this.dart.quaternion.setFromAxisAngle(X, .12);   // Spitze nach vorn (Modell: Spitze im Ursprung, Körper +z)
+      }
+    }
+  }
 }
+const MOP_R = 1.2;   // Abstand rechte Hand – Moppkopf entlang des Stiels
+const TIP = v3(.012, -.012, -.17);   // Spitze des gestreckten Zeigefingers (Handkoordinaten, ungefähr)
+// Verzehr-Bewegung je Ware (consume.js CONSUME): Pizza (zwei Hände an der Schachtel) und Erste-Hilfe-Koffer ohne
+const EAT = { coffee: 'drink', water: 'drink', energy: 'drink', shake: 'drink', whisky: 'drink', pills: 'drink', choco: 'bite', chips: 'bite', doner: 'bite', gum: 'bite', cigs: 'smoke', cigar: 'smoke' };
 const AIM_S = v3(.13, -.16, -.36), AIM_L = v3(.14, -.17, -.24);   // Anschlag aus der Hüfte: Griffpunkt Pistole / Langwaffe (defense.js)
 const CROSS_S = v3(.02, -.2, -.42), BUNDLE_S = v3(0, -.235, -.47);   // Mitte der getragenen Waffe (lang/kurz), Waffenstapel flach
 // Mitte einer quer getragenen Langwaffe: längere weiter weg und etwas nach rechts (Schaft bleibt im Bild, Hände sichtbar)

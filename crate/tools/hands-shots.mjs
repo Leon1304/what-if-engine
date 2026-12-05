@@ -111,6 +111,32 @@ if (want('down') || want('down-walk')) {
   if (want('down')) await snap('down');
   if (want('down-walk')) { await E(() => { __cc.player.keys.KeyW = true; }); await W(700); await snap('down-walk'); await E(() => { __cc.player.keys.KeyW = false; }); await W(300); }
 }
+// Putzzeug: Mopp mit beiden Fäusten am Stiel (Abstand Faustmitte – Stielachse), Kopf beim Blick nach unten im Bild; Eimer hängt an der rechten Faust
+if (want('mop') || want('mop-down') || want('bucket')) {
+  const onStick = () => E(() => { const H = __cc.hands, m = H.hold?.meshes?.[0]; if (H.hold?.mode !== 'mop' || !m) return null; m.updateMatrix();
+    const V = m.position.constructor, a = new V(-.6, .025, 0).applyMatrix4(m.matrix), b = new V(.4, .025, 0).applyMatrix4(m.matrix), d = b.clone().sub(a).normalize();
+    return H.arms.map(A => { const f = new V(-.002, -.03, -.066).applyQuaternion(A.p.hand.quaternion).add(A.p.hand.position).sub(a); return +f.sub(d.clone().multiplyScalar(f.dot(d))).length().toFixed(3); }); });
+  await look(); await E(() => __give('c:mop', 1)); await W(800); if (want('mop')) await snap('mop');
+  let g = await onStick(); ok(g && g.every(x => x < .05), `Mopp: beide Fäuste am Stiel (${g})`);
+  await E(() => { __cc.player.pitch = -.95; __cc.player.sync(0); __cc.events('wipe', {}); }); await W(900); if (want('mop-down')) await snap('mop-down');
+  g = await onStick(); ok(g && g.every(x => x < .05), `Mopp beim Wischen nach unten: beide Fäuste am Stiel (${g})`);
+  const head = await E(() => { const m = __cc.hands.hold.meshes[0]; m.updateMatrixWorld(true); const v = new m.position.constructor(.6, 0, 0).applyMatrix4(m.matrixWorld).project(__cc.camera); return Math.abs(v.x) < 1 && Math.abs(v.y) < 1; });
+  ok(head, 'Mopp: Kopf beim Blick nach unten im Bild');
+  await look(); await E(() => __give('c:bucket', 1)); await W(800); if (want('bucket')) await snap('bucket');
+  const bk = await E(() => { const H = __cc.hands, m = H.hold?.meshes?.[0], A = H.arms[0].p.hand, V = m.position.constructor; m.updateMatrix();
+    return H.hold.mode === 'bucket' && new V(0, .432, 0).applyMatrix4(m.matrix).distanceTo(new V(-.002, -.03, -.066).applyQuaternion(A.quaternion).add(A.position)) < .02; });
+  ok(bk, 'Eimer: Henkel in der rechten Faust');
+}
+// Verzehren: Kaffee zum Mund (Becher in der Hand sichtbar, danach weg); E an einer Wand ohne Aktion → keine Handbewegung
+if (want('drink')) {
+  await look(); await E(() => { __give('f:coffee', 1); }); await W(600);
+  await E(() => __cc.consume._key('KeyF', __cc.interact)); await W(750); await snap('drink');
+  const mid = await E(() => { window.__eatM = __cc.hands.eat?.m; return !!__eatM?.visible && __eatM.parent === __cc.hands.root; });
+  await W(1500); const end = await E(() => !__cc.hands.eat && !__eatM.parent);
+  ok(mid && end, 'Trinken: Becher am Mund sichtbar, danach entfernt');
+  const n0 = await E(() => { __empty(); const sp = __cc.world.spawnPose(); __cc.player.spawn(sp.p, sp.yaw + Math.PI / 2); __cc.player.pitch = 0; __cc.player.sync(0); __cc.interact.aim(); const n = __cc.hands.ev.length; __cc.hands.poke(); return [__cc.interact.prompt().keys.some(k => k[0] === 'E'), __cc.hands.ev.length - n]; });
+  ok(n0[0] || n0[1] === 0, 'E ohne Aktion: keine Handbewegung');
+}
 ok(errs === 0, 'keine Seitenfehler');
 await browser.close(); srv.close();
 console.log(fails ? 'HANDS FEHLER' : 'HANDS OK'); process.exit(fails ? 1 : 0);

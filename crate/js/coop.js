@@ -129,7 +129,9 @@ export class Coop {
       key: (code, ia) => {
         if (!this.guest) return false;
         const L = app.lab; if (code === 'Space' && L?.mini?.type === 'reactor' && L._near(L.mini.st, 3.2)) { this.sync.send('key', code); return true; }   // Reaktor: gegensteuern
-        if (!GUEST_KEYS.has(code)) return false; if (code === 'KeyE' && this._guestUse(ia)) return true; this.sync.send('key', code); return true;
+        if (!GUEST_KEYS.has(code)) return false; if (code === 'KeyE' && this._guestUse(ia)) return true;
+        if (code === 'KeyF' && !ia.carry) { const top = ia.hand[ia.hand.length - 1]; if (top?.key.startsWith('f:')) app.hands?._eatStart?.({ id: top.key.slice(2), aid: app.consume?.myAid?.() ?? 0 }); }   // Verzehren: eigene Handbewegung sofort (der Host rechnet)
+        this.sync.send('key', code); return true;
       },
     });
     app.on((name, d) => {
