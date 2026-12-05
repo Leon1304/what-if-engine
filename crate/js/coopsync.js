@@ -31,7 +31,7 @@ const objPose = obj => poseOf({ p: obj.position, q: obj.quaternion });
 export const KEYS = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyR', 'KeyF', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 export const keyBits = k => KEYS.reduce((b, c, i) => b | (k[c] ? 1 << i : 0), 0);
 export const fromBits = b => Object.fromEntries(KEYS.map((c, i) => [c, !!(b & (1 << i))]));
-const newSent = () => ({ i: new Map(), c: new Map(), v: new Map(), pl: new Map(), tt: new Map(), e: '', st: '', h: '', pi: '', lb: '', wc: '' });
+const newSent = () => ({ i: new Map(), c: new Map(), v: new Map(), pl: new Map(), tt: new Map(), e: '', st: '', h: '', pi: '', lb: '', wc: '', av: '' });
 
 export class Sync {
   constructor(coop) {
@@ -121,6 +121,7 @@ export class Sync {
     }
     if (lab?.st.length || lab?.door.open || lab?.door.hold || this.sent.lb) { const ls = JSON.stringify(lab.coopState()); if (ls !== this.sent.lb) { this.sent.lb = ls; m.lb = JSON.parse(ls); } }
     if (a.woodcrate) { const wc = a.woodcrate.coopState(), ws = JSON.stringify(wc); if (ws !== this.sent.wc) { this.sent.wc = ws; m.wc = wc; } }   // Holzkisten (Lage, Deckel, Lkw)
+    if (a.automation?.coopVis) { const av = a.automation.coopVis(), s = JSON.stringify(av); if (s !== this.sent.av) { this.sent.av = s; m.av = av; } }   // Automaten: Arme, Klappe, Blitz, Presse, Lampen, Drohnen
   }
   carrier(C) {
     if (C.onCart) return -2;   // auf der Sackkarre (Ladung kommt mit dem Fahrzeug)
@@ -318,6 +319,7 @@ export class Sync {
     this.retryPending();
     if (m.lb) { this.lastLb = m.lb; a.lab?.coopApply(m.lb); }
     if (m.wc) a.woodcrate?.coopApply(m.wc);
+    if (m.av) a.automation?.applyVis?.(m.av);
     if (m.c) for (const row of m.c) this.applyCase(row);
     if (m.cr) for (const id of m.cr) { const C = a.cases.list.get(id); if (C) { this.cmv.delete(C); if (a.interact.carry === C) a.interact.carry = null; a.cases.remove(C); } }
     if (m.i || m.ir) { this.rehang(); this.app.stations.rebind?.(); }

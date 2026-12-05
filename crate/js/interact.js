@@ -405,7 +405,8 @@ export class Interact {
       P.title = t('hud.truck', { n: T.i + 1 }); P.sub = t('hud.truckLoad', { n: on.filter(c => c.sealed).length, cap: this.app.eco.truckCap() });
       if (tr?.status === 'dock') keys.push(['E', t('key.dispatch')]);
     } else if (st) {
-      P.title = t('st.' + st.type);
+      // Titel nur, wenn kein Haken ihn schon gesetzt hat (Labor setzt Titel/Tasten und gibt weiter) – nie den rohen Schlüssel zeigen
+      if (!P.title) { const k = st.up ? 'up.' + st.up : 'st.' + st.type, s = t(k); P.title = s === k ? '' : s; }
       if (st.type === 'desk') keys.push(['E', t('key.laptop')]);
       if (st.type === 'chute') { P.sub = t('hud.chute', { n: S.chuteQueue.length }); if (S.chuteQueue.length) keys.push(['E', t('key.lever')]); }
       if (st.type === 'chutepanel') {

@@ -497,7 +497,7 @@ export class Coop {
     const on = this.active && this.app.ui?.mode !== 'menu'; b.hidden = !on; if (!on) return;
     const tl = document.querySelector('.hud-tl')?.getBoundingClientRect(), top = tl && tl.height ? Math.round(tl.bottom + 8) + 'px' : '';   // unter Konto/Uhr/Kosten (Höhe wechselt)
     if (b.style.top !== top) b.style.top = top;
-    const html = `<b>${esc(this.app.t('coop.badge'))} · ${esc(this.code)}</b>` + this.list().map(p => `<span><i style="background:${LOOK_COL[p.look] || '#999'}"></i>${esc(p.name)}${p.me ? ' ·' : ''}${p.away ? ` <em>${esc(this.app.t('coop.away'))}</em>` : ''}${p.ms ? ` <small class="${p.lag ? 'lag' : ''}">${p.ms} ms</small>` : ''}</span>`).join('');
+    const html = `<b>${esc(this.app.t('coop.badge'))} · ${esc(this.code)}</b>` + this.list().map(p => `<span><i style="background:${LOOK_COL[p.look] || '#999'}"></i>${esc(p.name)}${p.me ? ` <small class="me">(${esc(this.app.t('coop.you'))})</small>` : ''}${p.away ? ` <em>${esc(this.app.t('coop.away'))}</em>` : ''}${p.ms ? ` <small class="${p.lag ? 'lag' : ''}">${p.ms} ms</small>` : ''}</span>`).join('');
     if (html !== this.badgeHtml) { this.badgeHtml = html; b.innerHTML = html; }
   }
   page() {
@@ -558,7 +558,7 @@ function nameTag(name, col) {
 const CSS = `
 #coopBadge { position: fixed; left: 20px; top: 176px; z-index: 5; display: flex; flex-direction: column; gap: 3px; padding: 8px 12px 9px; background: rgba(18,20,22,.72); border-left: 3px solid var(--hz); pointer-events: none;
   font: 600 14px var(--cond); letter-spacing: .03em; color: var(--text); }
-#coopBadge small { font: 600 12px var(--cond); color: #8fd68a; } #coopBadge small.lag { color: #ff6f63; } #coopBadge em { font-style: normal; color: #e7b21e; font-size: 12px; }
+#coopBadge small { font: 600 12px var(--cond); color: #8fd68a; } #coopBadge small.lag { color: #ff6f63; } #coopBadge small.me { color: #a9a596; } #coopBadge em { font-style: normal; color: #e7b21e; font-size: 12px; }
 #coopBadge b { font: 700 12px var(--cond); color: var(--hz); text-transform: uppercase; letter-spacing: .12em; }
 #coopBadge span { display: flex; align-items: center; gap: 7px; } #coopBadge i, .co-list i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 #ui[data-mode=laptop] #coopBadge { display: none; }

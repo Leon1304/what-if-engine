@@ -431,8 +431,9 @@ export class UI {
   // ---------- Meldungen ----------
   toast(text, kind = '') {
     const box = this.$('#toasts'); if (!box) return;
+    for (const c of box.children) if (c.dataset.txt === text && !c.classList.contains('out')) return;   // gleiche Meldung steht schon da (Automaten, Personal) → nicht doppelt stapeln
     const icn = { good: 'check', bad: 'warn', money: 'cart', level: 'star', info: 'clock' }[kind] || 'doc';
-    const d = document.createElement('div'); d.className = 'toast ' + kind; d.innerHTML = `${ic(icn)}<span>${padText(esc(text))}</span>`;
+    const d = document.createElement('div'); d.className = 'toast ' + kind; d.dataset.txt = text; d.innerHTML = `${ic(icn)}<span>${padText(esc(text))}</span>`;
     box.appendChild(d);
     while (box.children.length > 5) box.firstChild.remove();
     setTimeout(() => { d.classList.add('out'); setTimeout(() => d.remove(), 400); }, kind === 'level' ? 4800 : 3600);
@@ -489,7 +490,7 @@ export class UI {
     this.$('.lt-help').title = t('tour.btn');
   }
   relabel() {
-    this.applyLangDom(); this.cache = {}; this.hudT = 99;
+    this.applyLangDom(); this.cache = {}; this.hudT = 99; this.app.events?.('lang', getLang());   // 3D-Schilder (Kisten-Etiketten) neu schreiben
     if (this.mode === 'menu' || this.mode === 'pause') this.renderMenu();
     if (this.mode === 'laptop') this.renderLaptop();
   }
@@ -770,7 +771,7 @@ export class UI {
     this.setText('.h-rep small', L.need ? `${t('hud.rep')} · ${Math.floor(L.cur)} / ${L.need}` : `${t('hud.rep')} · ${t('hud.max')}`);
     this.$('.h-bar i').style.width = (L.frac * 100).toFixed(1) + '%';
     // Lohn je Minute + Streik-Warnung (unter dem Ruf)
-    const wpm = eco.wagePerMin(), wg = this.$('.h-wage'), fix = (eco.rentPerHour?.() || 0) + (eco.powerPerHour?.() || 0);
+    const wpm = eco.wagePerMin(), wg = this.$('.h-wage'), fix = ((eco.rentPerHour?.() || 0) + (eco.powerPerHour?.() || 0)) / 60;   // je Minute wie der Lohn (Kosten gelten je 3 600 s Spielzeit, nicht je Uhr-Stunde: die dauert 50 s)
     wg.hidden = !(wpm > 0 || fix > 0);
     if (wpm > 0 || fix > 0) this.setHtml('.h-wage span', (wpm > 0 ? `${ic('user')}${esc(t('ui2.hud.wage', { n: money(wpm) }))}` : '') + (fix > 0 ? `${ic('bolt')}${esc(t('lu.hud.costs', { n: money(fix) }))}` : ''));
     this.hudHeat(dt);
@@ -924,12 +925,22 @@ export class UI {
     if (ords.length) html += `<h5>${esc(t('hud.deliveries'))}</h5>${ords.join('')}`;
     if (crew.length) html += `<h5>${esc(t('ui2.hud.staff'))}</h5>${crew.join('')}`;
     if (!html) html = `<div class="sc idle"><span>${esc(t('hud.noContracts'))}</span><em>${cap('Tab')}</em></div>`;
-    if (this.cache['.h-side'] !== html) {
-      this.setHtml('.h-side', html);
-      // passt nicht alles ins Fenster: hintere Karten auf Kopf + Fortschritt zusammenklappen (die erste bleibt immer ganz)
-      const side = this.$('.h-side'), cards = [...side.querySelectorAll('.oc')];
-      for (let i = cards.length - 1; i > 0 && side.scrollHeight > side.clientHeight + 1; i--) cards[i].classList.add('mini');
+    const side = this.$('.h-side');
+    if (this.cache['.h-side'] !== html || side.clientHeight !== this.sideH) { this.setHtml('.h-side', html); this.fitSide(side); }   // auch nach Größenänderung des Fensters neu einpassen
+  }
+  // passt nicht alles ins Fenster: hintere Karten auf Kopf + Fortschritt zusammenklappen (die erste bleibt immer ganz);
+  // reicht das nicht, Zeilen, die unten nicht mehr ganz hineinpassen, ausblenden (vorher halb abgeschnitten) – samt Überschrift ohne Zeilen
+  fitSide(side) {
+    const cards = [...side.querySelectorAll('.oc')];
+    for (const c of cards) c.classList.remove('mini');
+    for (const el of side.children) el.hidden = false;
+    for (let i = cards.length - 1; i > 0 && side.scrollHeight > side.clientHeight + 1; i--) cards[i].classList.add('mini');
+    if (side.scrollHeight > side.clientHeight + 1) {
+      const bot = side.getBoundingClientRect().top + side.clientHeight, els = [...side.children];
+      for (const el of els) if (el !== els[0] && el !== cards[0] && el.getBoundingClientRect().bottom > bot + 1) el.hidden = true;
+      for (let i = els.length - 1; i >= 0; i--) { const el = els[i]; if (el.tagName !== 'H5' || el.hidden) continue; let n = el.nextElementSibling; while (n && n.tagName !== 'H5' && n.hidden) n = n.nextElementSibling; if (!n || n.tagName === 'H5') el.hidden = true; }
     }
+    this.sideH = side.clientHeight;
   }
 
   // =====================================================================
@@ -1613,10 +1624,10 @@ export class UI {
       <div class="bribe"><button class="btn ${canBribe ? 'hz' : 'ghost'}" data-act="bribe"${canBribe ? '' : ' disabled'}>${ic('coin')}${esc(t('lu.bribe'))}</button><span>${esc(heat > .5 ? t('lu.bribeD', { cost: money(cost), n: drop }) : t('lu.noHeat'))}</span></div>
       <div class="tipbar${eco.has('lawyer') ? '' : ' off'}">${ic(eco.has('lawyer') ? 'check' : 'doc')}${esc(t(eco.has('lawyer') ? 'lu.lawyerOn' : 'lu.lawyerOff'))}</div>
       <div class="ac-meta"><span>${esc(t('lu.h.bribes'))} <b>${money(st.bribes || 0)}</b></span><span>${esc(t('lu.h.fines'))} <b>${money(st.fines || 0)}</b></span><span>${esc(t('lu.h.raids'))} <b>${st.raids || 0}</b></span><span>${esc(t('lu.h.seized'))} <b>${money(st.seized || 0)}</b></span></div></section>`;
-    const C = eco.costBreakdown(), mx = Math.max(1, C.rent, C.power, C.wages);
+    const C = Object.fromEntries(Object.entries(eco.costBreakdown()).map(([k, v]) => [k, v / 60])), mx = Math.max(1, C.rent, C.power, C.wages);   // je Minute (wie Lohn im HUD; „je Spielstunde“ war falsch: Uhr-Stunde = 50 s)
     const crow = (k, v) => `<li><span>${esc(t('lu.cost.' + k))}</span><i><u style="width:${(v / mx * 100).toFixed(0)}%"></u></i><b>${v ? '−' + money(v) : money(0)}</b></li>`;
     const costCard = `<section class="situ-c costs"><header>${ic('bolt')}<b>${esc(t('lu.cost.title'))}</b><small>${esc(t('lu.cost.sub'))}</small></header>
-      ${C.total ? `<ul class="cl">${crow('rent', C.rent)}${crow('power', C.power)}${crow('wages', C.wages)}</ul><div class="ct"><span>${esc(t('lu.cost.total'))}</span><b>−${money(C.total)} /h</b></div>` : `<div class="empty sm">${esc(t('lu.cost.none'))}</div>`}
+      ${C.total ? `<ul class="cl">${crow('rent', C.rent)}${crow('power', C.power)}${crow('wages', C.wages)}</ul><div class="ct"><span>${esc(t('lu.cost.total'))}</span><b>−${money(C.total)} /min</b></div>` : `<div class="empty sm">${esc(t('lu.cost.none'))}</div>`}
       ${C.rent + C.power ? `<p class="pg-note">${ic('clock')} ${esc(t('lu.cost.next', { t: clock((S.costs?.at || 0) - S.time) }))}</p>` : ''}
       <p class="pg-note">${esc(t('lu.cost.paid', { a: money(st.rent || 0), b: money(st.power || 0) }))}</p></section>`;
     return `<h3>${esc(t('lu.heat.title'))}<small>${esc(t('lu.heat.sub'))}</small></h3><div class="situ">${heatCard}${costCard}</div>`;

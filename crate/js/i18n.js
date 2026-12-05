@@ -11,6 +11,7 @@ export function setLang(l) { if (!LANGS.includes(l)) return; lang = l; try { loc
 export const S = {
   // ---------- Stationen ----------
   'st.rack': ['Schwerlastregal', 'Heavy-duty rack'], 'st.bench': ['Werkbank', 'Workbench'], 'st.pack': ['Packplatz', 'Packing station'],
+  'st.halldoor': ['Hoftür', 'Yard door'], 'st.xshelf': ['Regalfach', 'Shelf'], 'st.whiteboard': ['Whiteboard', 'Whiteboard'],
   'st.desk': ['Büro-PC', 'Office PC'], 'st.safe': ['Tresor', 'Safe'], 'st.chute': ['Lieferschacht', 'Delivery chute'],
   'st.pegwall': ['Ausstellungswand', 'Display wall'], 'st.range': ['Schießstand', 'Shooting range'], 'st.neon': ['Leuchtschild', 'Neon sign'],
   // ---------- Hinweise ----------
@@ -596,7 +597,7 @@ Object.assign(S, {
   'why.shop': ['Ladenverkauf', 'Shop sale'], 'why.rent': ['Miete', 'Rent'], 'why.power': ['Strom', 'Power'], 'why.bribe': ['Bestechung', 'Bribe'], 'why.fine': ['Bußgeld (Razzia)', 'Fine (raid)'],
   'why.event': ['Vorfall', 'Incident'], 'why.ev.customs': ['Zollkontrolle', 'Customs check'], 'why.ev.breakdown': ['Panne', 'Breakdown'], 'why.ev.robbery': ['Überfall', 'Robbery'], 'why.ev.raid': ['Razzia', 'Raid'],
   // HUD
-  'lu.hud.heat': ['Hitze', 'Heat'], 'lu.hud.costs': [v => `Fixkosten −${v.n}/h`, v => `Running costs −${v.n}/h`], 'lu.hud.costPaid': [v => `${v.n} Miete/Strom`, v => `${v.n} rent/power`],
+  'lu.hud.heat': ['Hitze', 'Heat'], 'lu.hud.costs': [v => `Fixkosten −${v.n}/min`, v => `Running costs −${v.n}/min`], 'lu.hud.costPaid': [v => `${v.n} Miete/Strom`, v => `${v.n} rent/power`],
   'lu.raid.t': ['Razzia!', 'Raid!'], 'lu.raid.s': [v => `Bußgeld −${v.n} · Ware außerhalb des Verstecks wird beschlagnahmt`, v => `Fine −${v.n} · goods outside the stash get seized`],
   'lu.toUp': ['Zum Ausbau', 'To upgrades'], 'lu.toLab': ['Zum Labor', 'To the lab'], 'lu.toStore': ['Zum Laden', 'To the shop'],
   // Großhandel: Schattenlieferant
@@ -645,7 +646,7 @@ Object.assign(S, {
   'lu.bribed': [v => `Bestochen: Hitze −${v.n}`, v => `Bribed: heat −${v.n}`], 'lu.noHeat': ['Keine Hitze – nichts zu bestechen', 'No heat – nothing to bribe'],
   'lu.lawyerOn': ['Anwalt: Bußgelder halbiert', 'Lawyer: fines halved'], 'lu.lawyerOff': ['Tipp: Ausbau „Anwalt“ halbiert Bußgelder', 'Tip: the “Lawyer” upgrade halves fines'],
   'lu.h.bribes': ['Bestechungen', 'Bribes'], 'lu.h.fines': ['Bußgelder', 'Fines'], 'lu.h.raids': ['Razzien', 'Raids'], 'lu.h.seized': ['Beschlagnahmt', 'Seized'],
-  'lu.cost.title': ['Kosten pro Stunde', 'Costs per hour'], 'lu.cost.sub': ['je Spielstunde', 'per game hour'], 'lu.cost.rent': ['Miete', 'Rent'], 'lu.cost.power': ['Strom', 'Power'],
+  'lu.cost.title': ['Kosten pro Minute', 'Costs per minute'], 'lu.cost.sub': ['Echtzeit bei normalem Tempo', 'real time at normal speed'], 'lu.cost.rent': ['Miete', 'Rent'], 'lu.cost.power': ['Strom', 'Power'],
   'lu.cost.wages': ['Löhne', 'Wages'], 'lu.cost.total': ['Gesamt', 'Total'], 'lu.cost.next': [v => `Nächste Abbuchung Miete/Strom in ${v.t}`, v => `Next rent/power charge in ${v.t}`],
   'lu.cost.paid': [v => `Bisher bezahlt: Miete ${v.a} · Strom ${v.b}`, v => `Paid so far: rent ${v.a} · power ${v.b}`], 'lu.cost.none': ['Noch keine laufenden Kosten', 'No running costs yet'],
 });

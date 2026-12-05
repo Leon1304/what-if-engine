@@ -205,13 +205,16 @@ export class Automation {
     return m;
   }
   _setLamp(m, state) {
-    if (!m) return; const mat = m.material, blink = Math.sin(this.app.time * 9) > 0;
+    if (!m) return; m.userData.st = state; const mat = m.material, blink = Math.sin(this.app.time * 9) > 0;
     const c = state === 'warn' ? (blink ? 0xff8a10 : 0x301500) : state === 'run' ? 0x2bd65a : 0x0a0a0a;
     if (mat.userData.c !== c) { mat.userData.c = c; mat.emissive.setHex(c); mat.color.setHex(state === 'idle' ? 0x2a2a2a : c); mat.emissiveIntensity = state === 'idle' ? 0 : 2.4; }
   }
   _warn(M, key, vars) {
-    const txt = key ? this.app.t(key, vars) : null;
-    if (txt && txt !== M.warn && this.app.time - (M.toastAt ?? -99) > 25) { M.toastAt = this.app.time; this.app.ui?.toast(txt, 'bad'); this.app.audio?.play('alarm', { vol: .5 }); }
+    const txt = key ? this.app.t(key, vars) : null, now = this.app.time;
+    if (txt && txt !== M.warn && now - (M.toastAt ?? -99) > 25) {
+      if (now - (this.toastAt ?? -99) < 6) return;   // ein anderer Automat hat gerade gemeldet: später noch einmal (vorher stapelten sich 4–5 Meldungen über Laptop/HUD); Lampe zeigt es sofort
+      M.toastAt = this.toastAt = now; this.app.ui?.toast(txt, 'bad'); this.app.audio?.play('alarm', { vol: .5 });
+    }
     M.warn = txt;
   }
 
@@ -471,7 +474,7 @@ export class Automation {
     const line = this._path(from, to), q0 = it.pose.q.clone();
     if (it.state !== 'auto') this.app.items.show(it, it.pose.p, q0, 'auto');
     this.busyIt.add(it.id);
-    const job = { it, line, T: line.L / DRONE_V + .9, t: 0, onArrive, hold, from, to, q1: q0, drone: this._droneMesh(), leave: -1, holdS: !!from.front, holdE: !!to.front };
+    const job = { n: this.flightN = (this.flightN || 0) + 1, it, line, T: line.L / DRONE_V + .9, t: 0, onArrive, hold, from, to, q1: q0, drone: this._droneMesh(), leave: -1, holdS: !!from.front, holdE: !!to.front };
     this.flights.push(job); this.app.audio?.play('drone', { vol: this._vol(from.p), pos: from.p });
     return job;
   }
@@ -1031,6 +1034,41 @@ export class Automation {
   }
   idle() { const c = this.counts(); return !c.belt && !c.sorter && !c.flights && !c.asm && !this.mb?.job && !this.pbs.some(p => p.job || p.arm.busy()) && !c.loader && !this.app.stations.chuteQueue.length; }
 
+  // ================= Koop: Bewegtes spiegeln =================
+  // Der Gast rechnet keine Automaten (coop.js GUEST_SKIP): Ware kam an, aber Arme standen still, Sortierklappe/Scan-Blitz/Presse rührten sich nicht,
+  // Lampen blieben aus und Ware flog ohne Drohne durch die Halle. Host: coopVis() → coopsync 'av' (nur bei Änderung); Gast: applyVis(), frame() führt weich nach.
+  _arms() { return [this.mb?.arm, ...this.pbs.map(P => P.arm)].filter(Boolean); }
+  _lampList() { return [this.sorter?.lamp, this.asm?.lamp, this.mb?.lamp, ...this.pbs.map(P => P.lamp), ...this.loaders.map(L => L.lamp)]; }
+  coopVis() {
+    const r = v => Math.round(v * 1000) / 1000, S = this.sorter, press = this.asm?.st.parts.press;
+    return { a: this._arms().map(A => [r(A.tcp.x), r(A.tcp.y), r(A.tcp.z)]), g: r(S?.st.parts.gate?.userData.k || 0), f: r(S?.flash.material.opacity || 0),
+      p: press?.userData.restP ? r(press.position.distanceTo(press.userData.restP)) : 0,
+      l: this._lampList().map(m => ({ warn: 'w', run: 'r' })[m?.userData.st] || 'i').join(''),
+      d: this.flights.map(j => [j.n, r(j.drone.position.x), r(j.drone.position.y), r(j.drone.position.z), r(j.drone.scale.x), r(j.drone.userData.cable.scale.y)]) };
+  }
+  applyVis(v) { this.vis = v; }
+  frame(dt) {
+    const v = this.vis; if (!v || !this.app.coop?.guest) return;
+    const k = 1 - Math.exp(-dt * 16);   // wie die gespiegelte Ware (coopsync guestFrame): Drohne und Last bleiben beieinander
+    this._arms().forEach((A, i) => { const t = v.a?.[i]; if (!t) return; _v.fromArray(t); const d = A.tcp.distanceTo(_v); if (d < 1e-4) return; if (d > 2) A.tcp.copy(_v); else A.tcp.lerp(_v, k); A.solve(A.tcp); });
+    const S = this.sorter;
+    if (S) {
+      const gate = S.st.parts.gate;
+      if (gate?.userData.rest) { gate.userData.k = (gate.userData.k || 0) + ((v.g || 0) - (gate.userData.k || 0)) * k; gate.quaternion.copy(gate.userData.rest).multiply(_q.setFromAxisAngle(UP, gate.userData.k * .9)); }
+      S.flash.material.opacity = v.f || 0; if (v.f) S.flash.position.copy(this.app.world.markWorld(S.st, 'm_scan').p).addScaledVector(UP, .45);
+    }
+    const press = this.asm?.st.parts.press; if (press?.userData.restP) press.position.copy(press.userData.restP).addScaledVector(UP, -(v.p || 0));
+    this._lampList().forEach((m, i) => this._setLamp(m, { w: 'warn', r: 'run' }[v.l?.[i]] || 'idle'));
+    const D = (this.gd ||= new Map()), live = new Set();
+    for (const [n, x, y, z, sc, L] of v.d || []) {
+      live.add(n); let g = D.get(n); const nw = !g; if (nw) D.set(n, g = this._droneMesh());
+      _a.set(x, y, z); if (nw || g.position.distanceTo(_a) > 2) g.position.copy(_a); else g.position.lerp(_a, k);
+      g.scale.setScalar(sc); g.userData.cable.scale.y = L; g.userData.hook.position.y = -.045 - L;
+      for (const [j, pr] of g.userData.props.entries()) pr.rotation.y = this.app.time * 70 + j;
+    }
+    for (const [n, g] of D) if (!live.has(n)) { this.app.scene.remove(g); g.scale.setScalar(1); this.dronePool.push(g); D.delete(n); }
+  }
+
   // ================= Speichern / Laden =================
   save() {
     const e = (it, x = {}) => ({ id: it.id, key: it.key, mods: it.mods, ...x }), known = new Set();
@@ -1068,6 +1106,8 @@ export class Automation {
   clear() {
     for (const j of this.flights) { this.app.scene.remove(j.drone); j.drone.scale.setScalar(1); this.dronePool.push(j.drone); }
     this.flights = []; this.resv.clear(); this.busyIt.clear();
+    for (const g of this.gd?.values() || []) { this.app.scene.remove(g); g.scale.setScalar(1); this.dronePool.push(g); }
+    this.gd?.clear(); this.vis = null;
     if (this.belt) { this.belt.items = []; this.belt.falls = []; }
     if (this.sorter) this.sorter.cur = null;
     if (this.asm) Object.assign(this.asm, { queue: [], inflight: 0, cur: null, hold: null, warn: null });

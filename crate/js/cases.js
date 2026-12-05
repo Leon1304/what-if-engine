@@ -12,7 +12,9 @@ const UP = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
 const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _v2 = new THREE.Vector3(), _up = new THREE.Vector3();
 
 export class Cases {
-  constructor(app) { this.app = app; this.list = new Map(); this.nextId = 1; this.tpl = null; this.auto = new AutoTidy(); this.autoT = 0; }
+  constructor(app) { this.app = app; this.list = new Map(); this.nextId = 1; this.tpl = null; this.auto = new AutoTidy(); this.autoT = 0; app.on?.(n => { if (n === 'lang') this.relabel(); }); }
+  // Sprachwechsel: Etiketten (Kunde, Ziel) neu schreiben – sonst blieben sie bis zum Neuladen in der alten Sprache
+  relabel() { for (const C of this.list.values()) { const old = C.obj?.children.find(m => m.userData.caseLabel); if (!old) continue; C.obj.remove(old); old.geometry.dispose(); old.material.map?.dispose(); old.material.dispose(); C.obj.add(this._label(C)); } }
   _template() {
     if (this.tpl) return this.tpl;
     const r = A.tpl('case_contract');
@@ -45,7 +47,7 @@ export class Cases {
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = THREE.Texture.DEFAULT_ANISOTROPY;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(.36, .135), new THREE.MeshStandardMaterial({ map: tex, roughness: .8 }));
     const lm = this.tpl.marks.m_label; if (lm) { m.position.copy(lm.p); m.quaternion.copy(lm.q); m.translateZ(.004); }
-    return m;
+    m.userData.caseLabel = true; return m;
   }
   // neue Kiste für einen Auftrag an einer Pose (Welt)
   create(cid, pos, quat, opt = {}) {
