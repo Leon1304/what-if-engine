@@ -202,7 +202,7 @@ export class Logistics {
       let B = this.boards[i];
       if (!B || B.st !== b.st) {
         if (B) B.mesh.parent?.remove(B.mesh);
-        const cv = document.createElement('canvas'); cv.width = 768; cv.height = 520; const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+        const cv = document.createElement('canvas'); cv.width = 768; cv.height = 520; const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = THREE.Texture.DEFAULT_ANISOTROPY;
         const mesh = new THREE.Mesh(new THREE.PlaneGeometry(BOARD.w, BOARD.h), new THREE.MeshStandardMaterial({ map: tex, roughness: .6, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: .55 }));
         const frame = new THREE.Mesh(new THREE.BoxGeometry(BOARD.w + .03, BOARD.h + .03, .018), new THREE.MeshStandardMaterial({ color: '#1b1d20', roughness: .5, metalness: .4 })); frame.position.z = -.011; mesh.add(frame);
         const hz = b.st.marks.m_hang_0?.p?.z ?? -.385; mesh.position.set(0, BOARD.y, hz + .045); b.st.obj.add(mesh);
@@ -251,7 +251,7 @@ export class Logistics {
       if (C.state !== 'world' && C.state !== 'truck') continue; live.add(C.id);
       let S = this.sheets.get(C.id);
       if (!S || S.obj !== C.obj) {
-        const cv = document.createElement('canvas'); cv.width = 512; cv.height = 392; const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+        const cv = document.createElement('canvas'); cv.width = 512; cv.height = 392; const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = THREE.Texture.DEFAULT_ANISOTROPY;
         const mesh = new THREE.Mesh(new THREE.PlaneGeometry(SHEET.w, SHEET.h), new THREE.MeshStandardMaterial({ map: tex, roughness: .9, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: .12, polygonOffset: true, polygonOffsetFactor: -2, side: THREE.FrontSide }));
         this._onLid(C, mesh);
         S = { obj: C.obj, mesh, cv, tex, sig: '' }; this.sheets.set(C.id, S);

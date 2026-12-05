@@ -96,7 +96,7 @@ export class Radio {
   // ---------- Anzeige am Radio (LCD) und Whiteboard ----------
   _plane(st, mark, w, h, cw, ch) {
     const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
-    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = THREE.Texture.DEFAULT_ANISOTROPY;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }));
     const node = st.marks?.[mark];
     if (node) { st.obj.updateMatrixWorld(true); const M = this.app.world.markWorld(st, mark); m.position.copy(M.p); m.quaternion.copy(st.obj.quaternion); }
@@ -107,7 +107,7 @@ export class Radio {
   // Display als Kind des Radios (wandert beim Umstellen mit)
   _lcd(st) {
     const cv = document.createElement('canvas'); cv.width = 200; cv.height = 60;
-    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = THREE.Texture.DEFAULT_ANISOTROPY;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(.1, .03), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }));
     const node = st.marks?.m_lcd; if (node) m.position.copy(node.p); m.position.z += .004; st.obj.add(m);
     return { m, cv, g: cv.getContext('2d'), tex, key: null };

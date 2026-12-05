@@ -159,9 +159,15 @@ Jede feste Fläche, auf der etwas liegen oder an der etwas abprallen soll, brauc
   Prüfung: `node crate/tools/qa-test.mjs [--report]` (Würfe/Ausschütten von ~2000 Standpunkten × 8 Richtungen, Hitbox-Abdeckung je Eckpunkt) → `QA OK`.
   Bildzeit je Grafikstufe und Ort: `node crate/tools/fps-test.mjs [--only=high] [--fixed]` → `FPS OK`.
 - **Leistung (Stand 03.12.2026)**: Punktlichter außer Reichweite überspringt der Shader (`lightpool.js`, Bild unverändert, +20–30 % bei vielen
-  Lampen). „Auflösung automatisch“ (Einstellung `autoRes`, Mittel/Hoch an, `main.js autoRes`) senkt das Pixelverhältnis in 0,125-Schritten,
+  Lampen). „Auflösung automatisch“ (Einstellung `autoRes`, alle Stufen an, `main.js autoRes`) senkt das Pixelverhältnis in 0,125-Schritten,
   wenn das Bild 2 s unter 48 fps liegt, und hebt es wieder, wenn es 4 s über 57 fps hält. Engpass auf Hoch ist die Pixelarbeit (Retina × 1,5),
   nicht die Zahl der Zeichenaufrufe (gemessen: Bündelzellen 12/24/40 m ohne Unterschied).
+- **Schärfe (Stand 05.12.2026, Leon: „bei allen Grafikeinstellungen alles scharf, auch was weiter weg ist“)**: jede Stufe rendert in voller
+  Bildschirmauflösung (Pixelverhältnis bis 2; die Automatik geht höchstens auf 75 %), Mittel/Hoch mit MSAA 4× im Szenenpuffer plus SMAA,
+  Filmkorn erst NACH SMAA (sonst flackern Säume an allen feinen Kanten), kein Randfarbsaum, kein Klemmen vor AgX (dunkelblaue Kantenpunkte),
+  Lichtstrahlen ohne Punktraster (Versatz nur mit TAA), Raumdunst .0045/m, breite Bloom-Stufen schwach, Glas klar (Deckkraft .12),
+  Texturen mit höchster anisotroper Filterung. Prüfung: `node crate/tools/sharp-shots.mjs [ordner] [--dpr=2]` → `SHARP OK`
+  (Schärfe/Schleier je Entfernung gegen eine doppelt fein gerenderte Referenz, Flacker-Prüfung bei stillstehender Kamera).
 
 ## Packen (letzter Schritt nach jedem Blender-Export)
 Alle GLBs werden zusätzlich mit EXT_meshopt_compression gepackt (verlustfrei, ca. −40 % Datei, −40 % Übertragung).

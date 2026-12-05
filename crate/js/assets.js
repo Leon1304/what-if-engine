@@ -27,7 +27,8 @@ export function material(src) {
     if (src.emissive && (src.emissive.r + src.emissive.g + src.emissive.b) > 0) { m.emissive.copy(src.emissive); m.emissiveIntensity = src.emissiveIntensity ?? 1; }
     if (src.transparent || src.opacity < 1 || name === 'glass') { m.transparent = true; m.opacity = Math.min(src.opacity ?? .35, .45); m.depthWrite = false; }
   }
-  if (name === 'glass') { m.transparent = true; m.opacity = .3; m.depthWrite = false; m.roughness = .05; m.metalness = 0; m.envMapIntensity = 1.5; }
+  // klarer (Leon 05.12.2026 „was weiter weg ist, scharf“): Deckkraft .3 → .12, Spiegelung 1,5 → 0,8 – durch Büro-/Hallenfenster lag sonst ein Grauschleier
+  if (name === 'glass') { m.transparent = true; m.opacity = .12; m.depthWrite = false; m.roughness = .05; m.metalness = 0; m.envMapIntensity = .8; }
   if (name === 'lab_film') { m.transparent = true; m.opacity = .26; m.depthWrite = false; m.roughness = .12; m.metalness = 0; m.envMapIntensity = 1.8; }   // Klarsichtfolie der Drogenpäckchen
   mats.set(name, m); return m;
 }
@@ -291,7 +292,7 @@ export function trayLabelMat(k) {
     g.font = '600 34px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillStyle = '#4a4a4a'; g.fillText(w.cls.toUpperCase() + '  ·  ' + (w.ammo || '').toUpperCase(), 22, 232);
     for (let i = 0; i < 34; i++) { g.fillStyle = '#1d1d1f'; g.fillRect(300 + i * 6, 250, i % 3 ? 2 : 4, 34); }
   }
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = THREE.Texture.DEFAULT_ANISOTROPY;
   const m = new THREE.MeshStandardMaterial({ map: tex, roughness: .75, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2 }); m.name = 'tray_label_' + key;
   _labelMats.set(key, m); return m;
 }

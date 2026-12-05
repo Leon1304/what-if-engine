@@ -42,7 +42,7 @@ export class Cases {
     g.fillStyle = '#1e1e1e'; g.font = 'bold 64px "Black Ops One", Impact, sans-serif'; g.textAlign = 'center'; g.fillText('#' + String(C.cid).padStart(3, '0'), 256, 88);
     g.font = 'bold 34px "Barlow Condensed", Arial Narrow, sans-serif'; g.fillText(c ? this.app.t('client.' + c.client).toUpperCase() : '', 256, 140);
     g.font = '24px "Barlow Condensed", sans-serif'; g.fillText(c ? '→ ' + this.app.t('region.' + c.region).toUpperCase() : '', 256, 172);
-    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = THREE.Texture.DEFAULT_ANISOTROPY;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(.36, .135), new THREE.MeshStandardMaterial({ map: tex, roughness: .8 }));
     const lm = this.tpl.marks.m_label; if (lm) { m.position.copy(lm.p); m.quaternion.copy(lm.q); m.translateZ(.004); }
     return m;

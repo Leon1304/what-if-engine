@@ -2,7 +2,7 @@
 // Alles freigeschaltet, Personal eingestellt, Aufträge + Lieferungen laufen, ~400 Teile Ware in der Halle. Für jede Grafikstufe und jeden
 // Blickpunkt (Halle, Docks mit Band, Halle 2, Labor, Hof, Büro) 3 s Rundumblick; gemessen je Bild:
 //   Bildabstand (echte Bildzeit, Mittel + 95-%-Wert) und die CPU-Anteile Logik (Module, Physik) und Render (Aufrufe an die GPU).
-// Retina wie auf dem Mac: 1440×900 bei deviceScaleFactor 2 (Pixelverhältnis im Spiel ≤ 1,5; „Auflösung automatisch“ senkt es bei Bedarf,
+// Retina wie auf dem Mac: 1440×900 bei deviceScaleFactor 2 (Pixelverhältnis im Spiel = 2 auf jeder Stufe; „Auflösung automatisch“ senkt es bei Bedarf bis 1,5,
 // --fixed schaltet das ab und misst die volle Auflösung).
 //   node crate/tools/fps-test.mjs [--only=high] [--budget=30] [--fixed]   → endet mit FPS OK, wenn auf „hoch“ jeder Blickpunkt im Mittel ≤ Budget liegt
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { chromium } from 'playwright';

@@ -61,7 +61,7 @@ function noiseTexture(N = 256) {
   const data = new Uint8Array(N * N * 4);
   for (let i = 0; i < N * N; i++) for (let c = 0; c < 4; c++) data[i * 4 + c] = Math.round(ch[c][i] * 255);
   const t = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = THREE.Texture.DEFAULT_ANISOTROPY; t.needsUpdate = true;
   return t;
 }
 
@@ -173,7 +173,7 @@ function atlas() {
     for (let i = 0; i < 7; i++) blob(x + w * (.25 + r() * .5), y + h * (.35 + r() * .3), h * (.15 + r() * .2), .3, .7);
     for (let i = 0; i < 20; i++) blob(x + w * (.1 + r() * .8), y + h * (.15 + r() * .7), h * (.02 + r() * .04), .5, .7);
     g.restore(); }
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.NoColorSpace; t.anisotropy = THREE.Texture.DEFAULT_ANISOTROPY; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
   return t;
 }
 const uvRect = name => { const [x, y, w, h] = TILES[name]; return [x / AT, 1 - (y + h) / AT, (x + w) / AT, 1 - y / AT]; };   // flipY: Canvas oben = v 1

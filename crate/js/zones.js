@@ -265,7 +265,7 @@ export class Zones {
     fitText(g, money(u.cost), 'bold', 92, 490); g.fillText(money(u.cost), 256, H * .4);
     const sub = t('zones.lvl', { n: u.lvl }) + ' · ' + t('up.' + id);
     fitText(g, sub, '600', 34, 490); g.fillStyle = '#b3261e'; g.fillText(sub.toUpperCase(), 256, H * .82);
-    const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; return tx;
+    const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = THREE.Texture.DEFAULT_ANISOTROPY; return tx;
   }
   _dropFence(F, anim) {
     const all = [...F.panels, F.sign].filter(Boolean);
@@ -390,7 +390,7 @@ export class Zones {
         const ic = app.icons?.canvas(k); g.fillStyle = '#e9e4d6'; g.fillRect(cell.x, cell.y, kinds.length === 1 ? 300 : 232, kinds.length === 1 ? 312 : 154);
         if (ic) g.drawImage(ic, cell.x + 4, cell.y + 2, cell.s, cell.s);
       });
-      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = THREE.Texture.DEFAULT_ANISOTROPY;
       const w = +(sp.ud?.w || .5), h = +(sp.ud?.h || .4);
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: .7 }));
       m.position.copy(sp.p).add(new THREE.Vector3(0, 0, .012).applyQuaternion(sp.q)); m.quaternion.copy(sp.q); app.scene.add(m); this.signs.push(m);
@@ -413,7 +413,7 @@ export class Zones {
       g.fillStyle = '#141518'; g.textBaseline = 'middle'; g.textAlign = 'left';
       fitText(g, a, 'bold', 58, 322); g.fillText(a, 184, rest.length ? 58 : 80);
       if (rest.length) { const r = '+ ' + rest.join(' + '); fitText(g, r, '600', 36, 322); g.fillStyle = '#2f5d8a'; g.fillText(r, 184, 112); }
-      const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
+      const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = THREE.Texture.DEFAULT_ANISOTROPY;
       const m = new THREE.MeshStandardMaterial({ map: tx, roughness: .7, polygonOffset: true, polygonOffsetFactor: -2 }); m.userData.img = true; this.texCache.set(id, m); return m;
     }
     const c = document.createElement('canvas'); c.width = 512; c.height = 120; const g = c.getContext('2d');
@@ -421,7 +421,7 @@ export class Zones {
     g.strokeStyle = '#1d1e21'; g.lineWidth = 6; g.strokeRect(3, 3, 506, 114);
     const name = this.kindName(k); g.fillStyle = '#141518'; g.textBaseline = 'middle'; g.textAlign = 'left';
     fitText(g, name, 'bold', 60, 460); g.fillText(name, 40, 62);
-    const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+    const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = THREE.Texture.DEFAULT_ANISOTROPY;
     const m = new THREE.MeshStandardMaterial({ map: tx, roughness: .7, polygonOffset: true, polygonOffsetFactor: -2 }); this.texCache.set(id, m); return m;
   }
   kindName(k) { const [key, mods] = String(k).split('|'); return itemName(this.app.t, { key, mods: mods ? mods.split(',') : [] }); }

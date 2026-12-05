@@ -90,25 +90,30 @@ app.gfx = k => app.settings[k] ?? GFX_DEF[app.settings.quality]?.[k] ?? true;
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
+// Texturen (Schilder, Etiketten, Boden-Abnutzung) in der Ferne/schräg scharf: höchste anisotrope Filterung, die die Grafikkarte kann (Mac 16, vorher fest 4–8)
+THREE.Texture.DEFAULT_ANISOTROPY = Math.max(1, Math.min(16, renderer.capabilities.getMaxAnisotropy()));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = .92; renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(app.settings.fov, innerWidth / innerHeight, .1, 600);   // near 0,1 (vorher 0,03): 3,3× Tiefengenauigkeit gegen flackernde Wandschriften; nächstes Teil (MG in der Hand) 0,18 m
 scene.add(camera);
 Object.assign(app, { renderer, scene, camera });
 app.post = new Post(app);
-// Höchstes Pixelverhältnis je Qualität (Retina: Hoch 2 = volle Schärfe · Mittel 1,5 · Niedrig 1)
+// Höchstes Pixelverhältnis (Retina: 2 = volle Schärfe, auf jeder Stufe)
 // Leon 04.12.2026 „in der Tiefe alles unscharf, selbst Text an der Werkbank“: Hoch war auf 1,5 begrenzt und die Automatik ging bis 0,9 → Bild > 2× hochgezogen
-const prMax = () => app.settings.quality === 'low' ? 1 : Math.min(devicePixelRatio, app.settings.quality === 'high' ? 2 : 1.5);
+// Leon 05.12.2026 „bei allen Grafikeinstellungen alles scharf, auch was weiter weg ist“: jede Stufe rendert in voller Bildschirmauflösung
+// (Retina vorher: Niedrig 1 = halbe, Mittel 1,5 = ¾ Auflösung → hochgezogen, Schrift/Ferne weich). Die Stufen unterscheiden sich nur noch in Effekten.
+const prMax = () => Math.min(devicePixelRatio, 2);
 // Untergrenze der Automatik: nie unter 1 Bildpunkt je Punkt (darunter wird hochgezogen und alles matschig).
 // Leon 04.12.2026 „alles unscharf“ (Full-HD-Bildschirm): vorher ohne Retina bis 0,75 → 1440×810 auf 1920×1080 gestreckt.
-const prMin = max => Math.min(max, Math.max(1, max * .6));
-// Auflösung automatisch (Leon 03.12.2026: „auf hoher Grafik spielen, ohne dass das Spiel laggt“; Schalter app.gfx('autoRes'), Mittel/Hoch an):
+// Retina: höchstens auf 1,5 (vorher 1,2) – darunter wird die Ferne sichtbar weich.
+const prMin = max => Math.min(max, Math.max(1, max * .75));
+// Auflösung automatisch (Leon 03.12.2026: „auf hoher Grafik spielen, ohne dass das Spiel laggt“; Schalter app.gfx('autoRes'), alle Stufen an):
 // fällt das Bild 2 s lang unter 48 fps, sinkt das Pixelverhältnis um 0,125 (bis prMin); hält es 4 s über 57 fps,
 // steigt es wieder bis zum Stufenwert – aber 30 s lang nicht auf die Stufe, die zu langsam war (kein Hin und Her). Schnitt in TAA/AO: setSize.
 let resSlow = 0, resFast = 0, resCap = Infinity, resCapT = 0;
 function autoRes() {
   const max = prMax(), cur = renderer.getPixelRatio(), now = performance.now();
-  if (!app.gfx('autoRes') || app.settings.quality === 'low' || document.hidden || !app.fps) { resSlow = resFast = 0; if (cur > max + 1e-3) setPR(max); return; }
+  if (!app.gfx('autoRes') || document.hidden || !app.fps) { resSlow = resFast = 0; if (cur > max + 1e-3) setPR(max); return; }
   const min = prMin(max), step = .125;
   if (now - resCapT > 30000) resCap = Infinity;
   if (app.fps < 48) { resFast = 0; if (++resSlow >= 2 && cur > min + 1e-3) { resCap = cur; resCapT = now; setPR(Math.max(min, cur - step)); resSlow = 0; } }
@@ -313,7 +318,7 @@ let last = performance.now(), fpsAcc = 0, fpsN = 0;
 function loop() {
   requestAnimationFrame(loop);
   const now = performance.now(), dt = Math.min(.05, (now - last) / 1000); last = now;
-  fpsAcc += dt; fpsN++; if (fpsAcc > 1) { app.fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; safe('autoRes', autoRes); }
+  fpsAcc += dt; fpsN++; if (fpsAcc > 1) { app.fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; safe('autoRes', () => app.autoRes()); }
   // app.timeScale (Tests/Zeitraffer): mehrere Spielschritte je Bild
   if (!app.paused) for (let k = 0, n = Math.max(1, app.timeScale | 0); k < n; k++) {
     app.time += dt;

@@ -70,7 +70,7 @@ export class GI {
     if (this.files[f]) return this.files[f];
     const rt = new THREE.WebGLRenderTarget(res, res, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
     rt.texture.channel = 1;   // uv1 (TEXCOORD_1)
-    rt.texture.anisotropy = 4;
+    rt.texture.anisotropy = THREE.Texture.DEFAULT_ANISOTROPY;
     const uniforms = { uHemiSky: { value: new THREE.Vector3() }, uHemiGround: { value: new THREE.Vector3() }, uEnv: { value: 0 }, uSat: { value: 1 } }; for (const ch of CH) { uniforms['t' + ch[0].toUpperCase() + ch.slice(1)] = { value: this.black }; uniforms['k' + ch[0].toUpperCase() + ch.slice(1)] = { value: new THREE.Vector3() }; }
     const mat = new THREE.ShaderMaterial({ uniforms, vertexShader: VS, fragmentShader: FS, depthTest: false, depthWrite: false });
     const F = this.files[f] = { f, rt, mat, quad: new FullScreenQuad(mat), tex: {}, scale: {}, loaded: false, key: null };

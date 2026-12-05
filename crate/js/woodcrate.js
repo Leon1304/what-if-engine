@@ -470,7 +470,7 @@ export class WoodCrate {
     }
     geo.computeVertexNormals();
     const cv = document.createElement('canvas'); cv.width = 512; cv.height = Math.round(512 * .62);
-    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = THREE.Texture.DEFAULT_ANISOTROPY;
     const paper = new THREE.MeshStandardMaterial({ map: tex, roughness: .88, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
     const sheet = new THREE.Mesh(geo, paper); sheet.receiveShadow = true; sheet.castShadow = false;
     const lm = t.marks?.m_label, lp = lm ? lm.p.clone() : new THREE.Vector3(0, t.floor.y + t.area.h * .45, t.size.z / 2);

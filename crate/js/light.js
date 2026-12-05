@@ -16,7 +16,9 @@ const HALL2 = { x0: -36.55, x1: -16.45, z0: -11.3, z1: 11.3 };   // Halle 2 (Anb
 // überdachte Flächen (x0, z0, x1, z1, Dachhöhe): dort kein Regen, keine Nässe, keine künstlichen Außenlampen
 const ROOFS = [[-16.1, -11.1, 16.1, 11.1, 9.6], [-36.95, -11.65, -16.1, 11.65, 7.7], [-48.65, -4.65, -36.7, 4.65, 3.5], [32.7, 16.35, 37.2, 20.05, 2.95]];
 // Dunst-Räume (min, max, Dichte je m, Farbe): Halle 1, Halle 2, Labor
-const HAZE = [[[-16.05, 0, -11.05], [16.05, 7.6, 11.05], .011], [[-36.55, 0, -11.3], [-16.45, 7, 11.3], .011], [[-48.2, 0, -4.4], [-36.8, 2.95, 4.4], .02]];
+// Dichte je Meter (Leon 05.12.2026 „was weiter weg ist, soll scharf sein“): .011 → .0045 – vorher lag über der gegenüberliegenden Hallenwand (30 m)
+// ein Drittel Grauschleier; der Lampenschein im Dunst (scat) bleibt unverändert
+const HAZE = [[[-16.05, 0, -11.05], [16.05, 7.6, 11.05], .0045], [[-36.55, 0, -11.3], [-16.45, 7, 11.3], .0045], [[-48.2, 0, -4.4], [-36.8, 2.95, 4.4], .009]];
 const lerp = (a, b, k) => a + (b - a) * k, sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const col = h => new THREE.Color(h);
 // Himmelsfarben je Sonnenhöhe (Grad): oben, Mitte, Horizont/unten, Stadtschein
@@ -213,7 +215,9 @@ void main() {
   if (tf > (t0 + t1) * .5) discard;
 #endif
   t0 = max(t0, .45); if (t1 <= t0) discard;   // nicht direkt vor der Kamera (Hände, gehaltene Ware)
-  float L = t1 - t0, j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), acc = 0.;
+  // Versatz je Pixel (IGN) nur mit TAA – das mittelt ihn über die Bilder weg. Ohne TAA (SMAA/MSAA) blieb er als festes Punktraster
+  // über allem hinter dem Strahl stehen (Leon 05.12.2026 „weiter weg unscharf“): dort mehr Schritte, Versatz nur schwach (JIT)
+  float L = t1 - t0, j = .5 + JIT * (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5), acc = 0.;
   for (int i = 0; i < STEPS; i++) {
     float t = t0 + L * (float(i) + j) / float(STEPS);
     vec3 p = O + D * t, q = q0 + qd * t;
@@ -410,7 +414,7 @@ export class Light {
     }
   }
   _buildRays() {
-    const q = this.app.settings.quality, B = { position: [], aC0: [], aE1: [], aE2: [], aN: [], aBox: [], aUV: [], aEnd: [] }, idx = [];
+    const q = this.app.settings.quality, taa = this.app.post?.aa === 'taa', B = { position: [], aC0: [], aE1: [], aE2: [], aN: [], aBox: [], aUV: [], aEnd: [] }, idx = [];
     const UV = [[0, 0], [1, 0], [1, 1], [0, 1]];
     for (const w of this.windows) {
       const base = B.aEnd.length;
@@ -426,9 +430,9 @@ export class Light {
     for (const [k, v] of Object.entries(B)) g.setAttribute(k, new THREE.Float32BufferAttribute(v, sz[k]));
     g.setIndex(idx);
     if (this.rays) { this.app.fx.scene2.remove(this.rays); this.rays.geometry.dispose(); this.app.fx.removeMaterial(this.rays.material); }
-    const m = this.app.fx.addMaterial(new THREE.ShaderMaterial({ uniforms: { ...this.U, uRayK: { value: .02 } }, vertexShader: RAY_VS, fragmentShader: RAY_FS, defines: { STEPS: q === 'high' ? 5 : 3 },
+    const m = this.app.fx.addMaterial(new THREE.ShaderMaterial({ uniforms: { ...this.U, uRayK: { value: .02 } }, vertexShader: RAY_VS, fragmentShader: RAY_FS, defines: { STEPS: taa ? (q === 'high' ? 5 : 3) : (q === 'high' ? 12 : 8), JIT: taa ? '1.' : '.35' },
       transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }));
-    this.rays = new THREE.Mesh(g, m); this.rays.frustumCulled = false; this.rays.renderOrder = 1; this.app.fx.scene2.add(this.rays); this.raysQ = q;
+    this.rays = new THREE.Mesh(g, m); this.rays.frustumCulled = false; this.rays.renderOrder = 1; this.app.fx.scene2.add(this.rays); this.raysQ = q + (taa ? ':taa' : '');
   }
   _buildMotes() {
     const q = this.app.settings.quality, per = q === 'high' ? 18 : 10;
@@ -501,7 +505,7 @@ export class Light {
   }
   applySettings() {
     const on = this.app.gfx('rays'), q = this.app.settings.quality;
-    if (this.rays && this.raysQ !== q) this._buildRays();
+    if (this.rays && this.raysQ !== q + (this.app.post?.aa === 'taa' ? ':taa' : '')) this._buildRays();
     if (this.motes && this.motesQ !== q) this._buildMotes();
     this.raysOn = on; this.hazeOn = this.app.gfx('haze');
     if (this.rays) this.rays.visible = on; if (this.motes) this.motes.visible = on;

@@ -24,8 +24,8 @@ export const GFX_DEF = {
   high: { post: true, rays: true, life: true, intro: true, camBob: true, dayCycle: true, gi: true, decals: true, grain: true, floorRefl: true, aa: 'smaa' },
 };
 
-for (const [q, on] of [['low', false], ['mid', true], ['high', true]]) GFX_DEF[q].laptop3d = on;
-for (const [q, on] of [['low', false], ['mid', true], ['high', true]]) GFX_DEF[q].autoRes = on;   // Auflösung automatisch senken, wenn das Bild unter 48 fps fällt (main.js autoRes)   // Laptop auf dem Büro-Bildschirm (laptop3d.js), niedrig: flach
+for (const [q, on] of [['low', false], ['mid', true], ['high', true]]) GFX_DEF[q].laptop3d = on;   // Laptop auf dem Büro-Bildschirm (laptop3d.js), niedrig: flach
+for (const [q, on] of [['low', true], ['mid', true], ['high', true]]) GFX_DEF[q].autoRes = on;   // Auflösung automatisch senken, wenn das Bild unter 48 fps fällt (main.js autoRes); Niedrig seit 05.12.2026 auch (rendert jetzt in voller Auflösung)
 for (const [q, on] of [['low', false], ['mid', true], ['high', true]]) Object.assign(GFX_DEF[q], { weather: on, haze: on });   // Regen/Nässe + Raumdunst (weather.js, light.js), niedrig: aus
 
 const FINAL = {
@@ -36,18 +36,20 @@ const FINAL = {
     #include <tonemapping_pars_fragment>
     uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uTime, uGrade, uVig, uGrain, uCA, uFade, uSharp; varying vec2 vUv;
     float h12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
-    vec3 tm(vec3 c) { return sRGBTransferOETF(vec4(AgXToneMapping(c), 1.)).rgb; }
+    vec3 tm(vec3 c) { return sRGBTransferOETF(vec4(AgXToneMapping(c), 1.)).rgb; }   // AgX klemmt selbst (nach der Kanalmischung)
     void main() {
       vec2 d = vUv - .5; vec3 c;
       if (uCA > 0.) {   // Randfarbsaum: nur am Bildrand, sehr fein
         vec2 o = d * dot(d, d) * uCA;
         c = vec3(texture2D(tDiffuse, vUv - o).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv + o).b);
       } else c = texture2D(tDiffuse, vUv).rgb;
-      c = tm(max(c, 0.));
+      // ohne Vorab-Klemmen: AgX mischt die Kanäle (Inset) und klemmt erst danach – wie Niedrig. max(c, 0) vorher machte aus leicht
+      // negativen Lightmap-Ecken (−R, −G, +B winzig) dunkelblaue Punkte an Kanten
+      c = tm(c);
       if (uSharp > 0.) {   // leichtes Nachschärfen nach TAA (Kreuz-Nachbarn im Anzeigeraum, begrenzt gegen Säume)
         vec2 px = 1. / uRes;
-        vec3 n = tm(max(texture2D(tDiffuse, vUv + vec2(px.x, 0.)).rgb, 0.)) + tm(max(texture2D(tDiffuse, vUv - vec2(px.x, 0.)).rgb, 0.))
-          + tm(max(texture2D(tDiffuse, vUv + vec2(0., px.y)).rgb, 0.)) + tm(max(texture2D(tDiffuse, vUv - vec2(0., px.y)).rgb, 0.));
+        vec3 n = tm(texture2D(tDiffuse, vUv + vec2(px.x, 0.)).rgb) + tm(texture2D(tDiffuse, vUv - vec2(px.x, 0.)).rgb)
+          + tm(texture2D(tDiffuse, vUv + vec2(0., px.y)).rgb) + tm(texture2D(tDiffuse, vUv - vec2(0., px.y)).rgb);
         c = clamp(c + clamp((c - n * .25) * uSharp, -.06, .06), 0., 1.);
       }
       // Farbkorrektur im Anzeigeraum: kühle Schatten, warme Lichter, sanfte S-Kurve, etwas Sättigung
@@ -70,6 +72,38 @@ const FINAL = {
     }`,
 };
 
+// Filmkorn als eigener letzter Schritt hinter SMAA/FXAA (Anzeigeraum, wie im Abschluss: fein, in hellen Bereichen schwächer)
+const GRAIN = {
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uGrain: { value: 0 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+  fragmentShader: /* glsl */`
+    uniform sampler2D tDiffuse; uniform float uTime, uGrain; varying vec2 vUv;
+    float h12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+    void main() {
+      vec4 c = texture2D(tDiffuse, vUv); float l = dot(c.rgb, vec3(.2126, .7152, .0722));
+      c.rgb += (h12(gl_FragCoord.xy + fract(uTime * 7.13) * 917.) - .5) * uGrain * (1. - l * .6);
+      gl_FragColor = vec4(c.rgb, 1.);
+    }`,
+};
+// Szene mit MSAA in einen eigenen Puffer, danach Farbe + Tiefe per blitFramebuffer in den Lesepuffer des Composers
+// (die übrigen Durchläufe arbeiten ohne MSAA weiter; Tiefentextur/-puffer für AO, Dunst, weiche Partikel bleibt wie bei RenderPass)
+class MSAAScenePass extends Pass {
+  constructor(scene, camera, w, h, samples) {
+    super(); this.scene = scene; this.camera = camera; this.needsSwap = false;
+    this.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples });
+    this.rt.depthTexture = new THREE.DepthTexture(w, h); this.rt.depthTexture.type = THREE.UnsignedIntType;   // gleiches Tiefenformat wie die Composer-Puffer (Blit verlangt es)
+  }
+  setSize(w, h) { this.rt.setSize(w, h); }
+  render(r, write, read) {
+    r.setRenderTarget(this.rt); r.render(this.scene, this.camera);   // three löst MSAA am Ende von render() in rt.texture/rt.depthTexture auf
+    r.setRenderTarget(read);
+    const gl = r.getContext(), P = r.properties, src = P.get(this.rt).__webglFramebuffer, dst = P.get(read).__webglFramebuffer, w = read.width, h = read.height;
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, src); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, dst);
+    gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, dst);   // wie three es zuletzt gebunden hat (Zustands-Cache bleibt stimmig)
+  }
+  dispose() { this.rt.depthTexture?.dispose(); this.rt.dispose(); }
+}
 // merkt sich die Tiefentextur der Szene (für weiche Partikel), zeichnet nichts
 class DepthTap extends Pass { constructor(fx, post) { super(); this.fx = fx; this.post = post; this.needsSwap = false; } render(r, w, read) { if (this.fx) this.fx.U.tDepth.value = read.depthTexture; this.post.depthTex = read.depthTexture; } }
 // ---------- TAA: zeitliche Kantenglättung ----------
@@ -184,16 +218,20 @@ export class Post {
   constructor(app) { this.app = app; this.composer = null; this.fade = 0; this.t = 0; this.q = null; }
   setup() {
     const { renderer: R, scene, camera, fx, settings } = this.app, q = settings.quality, on = this.app.gfx('post');
-    this.composer?.dispose?.(); this.taa?.dispose(); this.composer = null; this.gtao = null; this.bloom = null; this.final = null; this.taa = null; this.smaa = null; this.fxaaPass = null; this.q = q;
+    this.composer?.dispose?.(); this.taa?.dispose(); this.scenePass?.dispose?.(); this.scenePass = null; this.composer = null; this.gtao = null; this.bloom = null; this.final = null; this.taa = null; this.smaa = null; this.fxaaPass = null; this.grain = null; this.q = q;
     const aa = this.aa = q === 'low' ? 'msaa' : String(this.app.gfx('aa'));
     if (q === 'low') { fx?.setSoft(false); return; }
     const pr = R.getPixelRatio(), w = Math.max(1, innerWidth * pr | 0), h = Math.max(1, innerHeight * pr | 0);
-    const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.samples ?? 0 });   // MSAA auf Halbfloat-Puffern ist sehr teuer → FXAA am Ende
+    const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType });
     rt.depthTexture = new THREE.DepthTexture(w, h); rt.depthTexture.type = THREE.UnsignedIntType;
     const C = this.composer = new EffectComposer(R, rt);
     // zweiter Puffer braucht eine eigene Tiefentextur (clone() teilt sie sonst → Rückkopplung/überschriebene Tiefe)
     C.renderTarget2.depthTexture = new THREE.DepthTexture(w, h); C.renderTarget2.depthTexture.type = THREE.UnsignedIntType;
-    C.addPass(new RenderPass(scene, camera));
+    // MSAA 4× nur für den Szenen-Durchlauf (Mittel/Hoch; Leon 05.12.2026 „auch was weiter weg ist, scharf“): ohne zerfielen dünne/ferne Teile
+    // (Zaungitter, Schrift auf Schildern, Regalkanten) in Pixelsplitter, die SMAA nicht mehr zusammensetzen kann. Eigener Puffer + ein Kopieren
+    // (Farbe + Tiefe) in den Composer-Puffer – MSAA auf beiden Composer-Puffern verdoppelte die Bildzeit. post.samples = 0 schaltet ab.
+    const ns = this.samples ?? 4;
+    C.addPass(this.scenePass = ns > 0 ? new MSAAScenePass(scene, camera, w, h, ns) : new RenderPass(scene, camera));
     C.addPass(new DepthTap(fx, this)); if (fx) fx.setSoft(true);
     if (q === 'high') {
       const g = this.gtao = new GTAOPass(scene, camera, w, h); g.updateGtaoMaterial({ radius: .45, distanceExponent: 1.4, thickness: 1, scale: 1.15 }); g.blendIntensity = .9;
@@ -216,15 +254,20 @@ export class Post {
       // grobe untere Stufen kaum gewichten (sonst eckige Lichthöfe)
       // sehr helle Stellen (Leuchtenrahmen direkt am Punktlicht) deckeln → keine eckigen Höfe
       const hp = b.materialHighPassFilter; hp.fragmentShader = hp.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = texture2D( tDiffuse, vUv ); texel.rgb *= min(1., 5. / max(1e-4, luminance(texel.rgb)));'); hp.needsUpdate = true;
-      b.bloomFactors = q === 'high' ? [1, .75, .4, .14, .04] : [1, .6, .25, .06, 0]; b.compositeMaterial.uniforms.bloomFactors.value = b.bloomFactors;
+      // breite Stufen schwach: sie legten einen Lichtschleier über die ganze Ferne (Kontrast der gegenüberliegenden Hallenwand −10 %)
+      b.bloomFactors = q === 'high' ? [1, .55, .22, .06, .01] : [1, .45, .15, .03, 0]; b.compositeMaterial.uniforms.bloomFactors.value = b.bloomFactors;
       C.addPass(b);
     }
     const f = this.final = new FinalPass(); C.addPass(f);
     if (aa === 'smaa') C.addPass(this.smaa = new SMAAPass(w, h));
     else if (aa === 'fxaa' && this.fxaa !== false) { const fx2 = this.fxaaPass = new ShaderPass(FXAAShader); fx2.uniforms.resolution.value.set(1 / w, 1 / h); C.addPass(fx2); }
+    // Filmkorn erst NACH SMAA/FXAA (Leon 05.12.2026 „weiter weg unscharf“): vorher hielt SMAA das Korn für Kanten und verschmierte es
+    // jedes Bild anders → flackernde türkis/blaue Säume an allen feinen Kanten (Zaun, Regale; Hallenblick 12 000 → 8 Pixel je Bild)
+    const grain = on ? (q === 'high' ? .022 : .016) : 0, late = !!(this.smaa || this.fxaaPass);
+    if (late && grain > 0) { const g = this.grain = new ShaderPass(GRAIN); g.uniforms.uGrain.value = grain; C.addPass(g); }
     const u = f.mat.uniforms;
     u.uSharp.value = aa === 'taa' ? .8 : 0;   // Leon 04.12.2026 „in der Tiefe unscharf“: .35 → .8 (Ferne so scharf wie SMAA, Säume bleiben durch ±0,06 begrenzt)
-    u.uGrade.value = on ? 1 : 0; u.uVig.value = on ? .32 : 0; u.uGrain.value = on ? (q === 'high' ? .022 : .016) : 0; u.uCA.value = on && q === 'high' ? .006 : 0;
+    u.uGrade.value = on ? 1 : 0; u.uVig.value = on ? .32 : 0; u.uGrain.value = late ? 0 : grain; u.uCA.value = 0;   // Randfarbsaum aus (Leon 05.12.2026 „alles scharf“): mischte im HDR-Bild Nachbarpixel → blaue Säume an jeder Kante
     C.setPixelRatio(1); C.setSize(w, h);
   }
   setSize(w, h) { if (this.composer) { const pr = this.app.renderer.getPixelRatio(), W = w * pr | 0, H = h * pr | 0; this.composer.setSize(W, H); this.fxaaPass?.uniforms.resolution.value.set(1 / W, 1 / H); } }
@@ -239,6 +282,7 @@ export class Post {
   _render(R, scene, camera, fx, dt) {
     if (this.composer) {
       const u = this.final.mat.uniforms; u.uTime.value = this.t; u.uFade.value = this.fade;
+      if (this.grain) this.grain.uniforms.uTime.value = this.t;
       const T = this.taa; if (T) { const rt = this.composer.readBuffer; T.jitter(camera, rt.width, rt.height); }
       try { this.composer.render(dt); } finally { T?.unjitter(camera); }
     } else {

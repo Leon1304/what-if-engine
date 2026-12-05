@@ -197,7 +197,7 @@ export class Clipboard {
   init(app) {
     this.app = app; app.clipboard = this;
     const cv = this.cv = document.createElement('canvas'); cv.width = PW; cv.height = PH;
-    const tex = this.tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const tex = this.tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = THREE.Texture.DEFAULT_ANISOTROPY;
     const g = this.grp = new THREE.Group(); g.name = 'clipboard';
     const M = (c, r = .7, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
     const board = new THREE.Mesh(new THREE.BoxGeometry(.24, .335, .007), M('#7a4f2c', .78)); board.castShadow = true; board.receiveShadow = true; g.add(board);

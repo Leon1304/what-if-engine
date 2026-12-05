@@ -95,7 +95,7 @@ export function drawBadge(cv, B, layout = 'wide', neon = false) {
 const metal = (c, r = .45, m = .6) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
 const rbox = (w, h, d, rad = .02) => new RoundedBoxGeometry(w, h, d, 3, Math.min(rad, w / 2.2, h / 2.2, d / 2.2));
 function faceMat(tex) { return new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: '#ffffff', emissiveIntensity: .8, roughness: .32, metalness: 0 }); }
-function canvasTex(cv, app) { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8, app.renderer?.capabilities?.getMaxAnisotropy?.() || 4); return t; }
+function canvasTex(cv, app) { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = THREE.Texture.DEFAULT_ANISOTROPY; return t; }
 
 export class Signs {
   constructor(app) {
