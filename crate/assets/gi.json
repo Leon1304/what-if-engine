@@ -6,18 +6,18 @@
    "maps": {
     "sky": {
      "file": "gi/shop_sky.jpg",
-     "scale": 0.73442,
-     "bytes": 101343
+     "scale": 0.73431,
+     "bytes": 101470
     },
     "sun": {
      "file": "gi/shop_sun.jpg",
-     "scale": 0.31962,
-     "bytes": 104073
+     "scale": 0.32,
+     "bytes": 103748
     },
     "lamp": {
      "file": "gi/shop_lamp.jpg",
      "scale": 6.2487,
-     "bytes": 65613
+     "bytes": 65644
     },
     "ny": {
      "file": "gi/shop_ny.png",
@@ -32,28 +32,28 @@
    "maps": {
     "sky": {
      "file": "gi/hall_sky.jpg",
-     "scale": 0.74448,
-     "bytes": 219451
+     "scale": 0.74424,
+     "bytes": 220503
     },
     "sun": {
      "file": "gi/hall_sun.jpg",
-     "scale": 0.42338,
-     "bytes": 238839
+     "scale": 0.43512,
+     "bytes": 242027
     },
     "lamp": {
      "file": "gi/hall_lamp.jpg",
-     "scale": 1.02,
-     "bytes": 357802
+     "scale": 1.0025,
+     "bytes": 365334
     },
     "night": {
      "file": "gi/hall_night.jpg",
-     "scale": 0.1217,
-     "bytes": 262495
+     "scale": 0.16015,
+     "bytes": 275530
     },
     "ny": {
      "file": "gi/hall_ny.png",
      "scale": 1,
-     "bytes": 13031
+     "bytes": 13182
     }
    },
    "gain": {}
@@ -63,18 +63,18 @@
    "maps": {
     "sky": {
      "file": "gi/hall2_sky.jpg",
-     "scale": 0.48499,
-     "bytes": 284496
+     "scale": 0.48448,
+     "bytes": 283554
     },
     "sun": {
      "file": "gi/hall2_sun.jpg",
-     "scale": 0.40095,
-     "bytes": 339104
+     "scale": 0.40377,
+     "bytes": 347220
     },
     "lamp": {
      "file": "gi/hall2_lamp.jpg",
-     "scale": 1.7725,
-     "bytes": 315841
+     "scale": 1.7708,
+     "bytes": 315530
     },
     "ny": {
      "file": "gi/hall2_ny.png",
@@ -89,18 +89,18 @@
    "maps": {
     "sky": {
      "file": "gi/lab_sky.jpg",
-     "scale": 0.7329,
-     "bytes": 86416
+     "scale": 0.73241,
+     "bytes": 86421
     },
     "sun": {
      "file": "gi/lab_sun.jpg",
-     "scale": 0.38122,
-     "bytes": 88237
+     "scale": 0.38072,
+     "bytes": 88218
     },
     "lamp": {
      "file": "gi/lab_lamp.jpg",
-     "scale": 3.2752,
-     "bytes": 98676
+     "scale": 3.2725,
+     "bytes": 98618
     },
     "ny": {
      "file": "gi/lab_ny.png",
