@@ -115,7 +115,7 @@ r = await waitFor(async () => { const x = await E(() => !__cc.burglars.R); retur
 const trail = { ...(await untrack()), ...(await E(() => { const A = __cc, R = A.burglars.R; A.timeScale = 1;
   return { last: A.burglars.last, st: A.guards.state(), raid: R ? { ph: R.phase, t: Math.round(R.t), b: R.list.map(b => [b.st, Math.round(b.hp), !!b.down, !!b.gone, +b.w.pos.x.toFixed(1), +b.w.pos.z.toFixed(1)]) } : null }; })) };
 ok(trail.n > 20 && trail.stuck === 0 && trail.wall === 0, `Einsatz: Wachleute laufen nicht durch Wände/stecken nicht fest (${trail.n} Schritte) ${trail.worst}`);
-ok(!!trail.last && trail.st.list.every(g => g.st === 'duty'), 'Einbruch vorbei, Wachleute wieder im Dienst (verletzte wieder auf den Beinen) ' + JSON.stringify({ rep: trail.last, raid: trail.raid, g: trail.st.list.map(g => [g.st, g.hp, g.p, g.moving]) }));
+ok(!!trail.last && trail.st.list.every(g => g.st === 'duty'), 'Einbruch vorbei, Wachleute wieder im Dienst (verletzte wieder auf den Beinen) ' + JSON.stringify({ rep: trail.last, raid: trail.raid, g: trail.st.list.map(g => [g.st, g.hp, g.p, g.moving, g.why, g.tgt, g.path]) }));
 
 // 7) Speichern/Laden: alter Spielstand ohne Imperium lädt (keine Wachleute), mit Imperium kommen die Figuren wieder
 r = await E(() => { const A = __cc; A.save('3'); const l = A.load('3'); A.ui.play(); A.pause(false); return l; }); await W(800); s = await st();

@@ -306,6 +306,8 @@ export class Burglars {
       if (b.seen) { b.seeT += dt; b.lostT = 0; } else { b.seeT = Math.max(0, b.seeT - dt * .5); b.lostT += dt; }
       if (b.st !== 'flee' && b.st !== 'fight' && b.st !== 'cover' && b.seen && b.seeT > .6) { b.resume = b.st; b.st = 'fight'; b.fightT = 0; w.path = null; }
       if (app.defense?.noise && app.defense.noise.t > (b.heardT || -1) && app.defense.noise.p.distanceTo(w.pos) < app.defense.noise.r) { b.heardT = app.defense.noise.t; b.alert = app.defense.noise.p.clone(); }
+      // lange Schießerei (z. B. gegen Wachleute) → gibt auf und flieht, damit der Einbruch endet
+      if (b.st === 'fight' || b.st === 'cover') { b.fightTot = (b.fightTot || 0) + dt; if (b.fightTot > 60) { w.act = null; b.st = 'flee'; w.speed = 3.6; this._go(b, R.outP); app.events?.('burglarFlee', { id: b.id }); } }
       switch (b.st) {
         case 'enter': if (w.arrived) { this._assign(b); if (b.target) { b.st = 'go'; this._go(b, b.target.p); } else { b.st = 'leave'; this._go(b, R.outP); } } break;
         case 'go': if (w.arrived && b.target && w.pos.distanceTo(_v.set(b.target.p.x, 0, b.target.p.z)) > (b.target.safe ? 1.6 : 2.5)) { b.skip = (b.skip || 0) + 1; if (b.target.safe) R.safeBad = true; else for (const it of b.target.items || []) R.bad.add(it.id); b.target = null; if (b.skip < 3) { this._assign(b, true); if (b.target) { this._go(b, b.target.p); break; } } b.st = 'leave'; this._go(b, R.outP); break; }

@@ -154,7 +154,7 @@ export class Guards {
   // Ziele für die Einbrecher (burglars._players): stehende Wachleute
   targets() { return this.list.filter(g => g.st !== 'hurt').map(g => ({ aid: -1, p: g.w.pos, moving: (g.w.speedNow || 0) > .3, guard: g })); }
   // ---------- Wege ----------
-  _route(a, b) {
+  _route(a, b, skip = 0) {
     const N = this.nav, R = this.app.burglars?.R, sn = this.app.staff?.nav, aIn = inHall(a), bIn = inHall(b);
     if (!aIn && !bIn) return N.path(a, b);
     if (aIn && bIn) return sn?.path?.(a, b) || null;
@@ -162,6 +162,7 @@ export class Guards {
     const vias = [], yard = this.app.hallDoor?.door?.('door_yard');
     if (R && R.T?.open > .5) vias.push([R.outP.clone(), R.inP.clone()]);
     vias.push(yard ? [yard.mid.clone().add(new THREE.Vector3(1.4, 0, 0)), yard.mid.clone().add(new THREE.Vector3(-1.2, 0, 0))] : [new THREE.Vector3(17.6, 0, -10.3), new THREE.Vector3(15.0, 0, -10.3)]);
+    for (let k = 0; k < skip % vias.length; k++) vias.push(vias.shift());   // nach Hänger: anderen Eingang zuerst
     for (const [out, inn] of vias) {
       const o = N.nearFree(out, .3, 1.2) || out;
       if (!aIn) { const p1 = N.path(a, o), p2 = sn?.path?.(inn, b); if (p1 && p2) return [...p1, inn, ...p2]; }
@@ -170,7 +171,7 @@ export class Guards {
     return null;
   }
   _go(g, p, speed) {
-    const path = this._route(g.w.pos, p); g.w.speed = speed; g.goal = p.clone();
+    const path = this._route(g.w.pos, p, g.st === 'fight' ? g.viaSkip || 0 : 0); g.w.speed = speed; g.goal = p.clone();
     if (path?.length) { walk(g.w, path); g.at = false; return true; }
     g.w.path = null; g.at = true; return false;
   }
@@ -221,7 +222,7 @@ export class Guards {
   // Dienst: Tag am Platz, nachts Streife
   _duty(g, night, dt) {
     const w = g.w; g.seen = null; g.gun.visible = false; w.speed = 1.45;
-    if (g.st !== 'duty') { g.st = 'duty'; g.goalName = null; }
+    if (g.st !== 'duty') { g.st = 'duty'; g.goalName = null; g.viaSkip = 0; g.progP = null; }
     const want = night && this.route.length ? null : this._daySpot(g.i);
     if (want) {   // Tag: an den Platz, dort umschauen
       if (g.goalName !== want || g.mode !== 'day') { g.mode = 'day'; g.goalName = want; const p = this._standAt(g, want); if (p.distanceTo(w.pos) > .3) this._go(g, p, 1.45); else { w.path = null; g.at = true; } }
@@ -265,10 +266,12 @@ export class Guards {
       return;
     }
     // hin: zum nächsten Einbrecher, vorher (noch keiner da) in Deckung vor dem aufgehebelten Tor
+    // kommt er 3 s nicht voran (Rolltor verstellt, Lkw davor …) → anderen Eingang nehmen
+    if (w.path) { if (!g.progP || g.progP.distanceTo(w.pos) > .5) { g.progP = w.pos.clone(); g.progT = 0; } else if ((g.progT += dt) > 3) { g.progT = 0; g.viaSkip = (g.viaSkip || 0) + 1; g.replanT = 0; } } else g.progP = null;
     g.replanT -= dt; if (g.replanT > 0 && w.path) return; g.replanT = 1.2;
     const tgt = live.sort((x, y) => x.w.pos.distanceTo(w.pos) - y.w.pos.distanceTo(w.pos))[0];
     const p = tgt ? tgt.w.pos.clone() : this._standOff(g, R);
-    if (p.distanceTo(w.pos) > .6) this._go(g, p, 3.3); else { w.path = null; g.at = true; this._look(g, dt, Math.atan2(R.outP.x - w.pos.x, R.outP.z - w.pos.z)); }
+    if (p.distanceTo(w.pos) > .6) { if (!this._go(g, p, 3.3) && tgt) this._go(g, this._standOff(g, R), 3.3); } else { w.path = null; g.at = true; this._look(g, dt, Math.atan2(R.outP.x - w.pos.x, R.outP.z - w.pos.z)); }
   }
   // Platz vor dem aufgehebelten Tor (schräg versetzt, kein Lkw dort)
   _standOff(g, R) {
@@ -356,7 +359,7 @@ export class Guards {
     const r2 = v => Math.round(v * 100) / 100;
     return { want: this.want(), n: this.list.length, night: this.app.eco ? this.night() : false, route: this.route.slice(), spots: Object.fromEntries(Object.entries(this.spots).map(([k, p]) => [k, [r2(p.x), r2(p.z)]])),
       grid: this.nav?.grid ? { nx: this.nav.grid.nx, nz: this.nav.grid.nz, lot: this.nav.lot } : null, shots: this.shots, hits: this.hits, taken: Math.round(this.taken),
-      list: this.list.map(g => ({ i: g.i, role: g.role, st: g.st, mode: g.mode || null, hp: Math.round(g.hp), p: [r2(g.w.pos.x), r2(g.w.pos.z)], h: r2(g.w.heading), goal: g.goalName, at: !!g.at, moving: !!g.w.path, gun: g.gun.visible, model: !!g.w.model })) };
+      list: this.list.map(g => ({ i: g.i, role: g.role, st: g.st, mode: g.mode || null, hp: Math.round(g.hp), p: [r2(g.w.pos.x), r2(g.w.pos.z)], h: r2(g.w.heading), goal: g.goalName, at: !!g.at, moving: !!g.w.path, gun: g.gun.visible, model: !!g.w.model, why: g.why || null, tgt: g.goal ? [r2(g.goal.x), r2(g.goal.z)] : null, path: g.w.path?.length || 0 })) };
   }
 }
 const WP_LOT = new Set(['gy', 'gl', 'gar', 'le', 'lw']);
