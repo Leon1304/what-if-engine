@@ -141,9 +141,10 @@ Budget ≈ 7 k Dreiecke je Arm. Fehlt die Datei, läuft das Spiel ohne Hände we
 Haltungen (`hands.js`): eine Waffe quer vor dem Körper (Mündung rechts) – linke Faust am Pistolengriff (Ursprung der Waffe), rechte Faust am
 Vordergriff bzw. rechte Hand von unten um den Handschutz (Stelle per Strahl hinter `m_under`); Pistole nur links, rechte Hand locker. Kiste: beide
 Hände an der Vorderkante, im Bild. Mopp (`c:mop`): beide Fäuste am Stiel, geradeaus schräg getragen, beim Blick nach unten Kopf am Boden
-(Fransen x > .47 klappen am Gelenk flach), Ereignis `wipe` schwenkt ihn; Eimer (`c:bucket`): rechte Faust am Henkelgriff (y ≈ .43), hängt senkrecht.
+(Fransen x > .47 klappen am Gelenk flach), Ereignis `wipe` schwenkt ihn, `dip` stößt ihn zweimal auf und ab; Eimer (`c:bucket`): rechte Faust am Henkelgriff (y ≈ .43), hängt senkrecht.
 Bedienen: E an allem, wofür die Hinweiszeile E zeigt → Zeigefinger zum Zielpunkt (`hands.poke`, aus `interact`). Verzehren (`consume`):
-Becher/Dose/Flasche seitlich gegriffen zum Mund gekippt, Riegel/Tüte/Döner zweimal abgebissen; Zigarette/Zigarre (`v_cig`/`v_cigar`) zwischen
+Becher/Dose/Flasche seitlich gegriffen zum Mund gekippt, Riegel/Tüte/Döner zweimal abgebissen, Pizza: ein Stück (eigenes Modell in `hands.js`,
+Käse oben) flach auf der Hand zum Mund, Karton bleibt; Verbandskasten: rechte Hand hebt ihn vor die Brust, linke greift hinein; Zigarette/Zigarre (`v_cig`/`v_cigar`) zwischen
 Zeige- und Mittelfinger mit Zügen; Dart: Pfeil (`v_dart`) zwischen Daumen und Zeigefinger, solange `consume.dartReady`, Wurf = `throw`.
 Prüfung: `node crate/tools/hands-shots.mjs` → `HANDS OK`.
 **Eigener Körper** (`js/egobody.js`): Figur `f_cust_1` aus `people.glb` (Jacke im Braun der Ärmel), Kopf und Arme aus (Kopf wirft nur Schatten);

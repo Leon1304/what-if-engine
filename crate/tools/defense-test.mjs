@@ -265,16 +265,17 @@ await W(500);
 const cl = await E(() => { const { a, V } = T, ia = a.interact, Bl = a.blood, { X, Z, st, atSink, water } = window.__cl, bucket = a.items.map.get(window.__cl.bucket); a.pause(true);
   const [mop] = a.defense.give('c:mop');
   const dip = () => { T.look([X, 0, Z + 1.6], [X + .9, .2, Z + .5]); const on = ia.tItem() === bucket; ia.use(); T.look([X, 0, Z + 1.6], [X, 0, Z]); return on; };
-  T.look([X, 0, Z + 1.6], [X, 0, Z]); const a0 = st.a; ia.primary(); const a1 = st.a;
-  const onB = dip(); const wet = Bl.gear(mop).wet;
-  for (let i = 0; i < 6; i++) ia.primary(); const a2 = st.a, m = { ...Bl.gear(mop) };
-  dip(); const red = Bl.gear(bucket).red;
-  for (let i = 0; i < 40 && Bl.stains.includes(st); i++) { ia.primary(); if (Bl.gear(mop).wet < .1) dip(); }
-  a.pause(false); return { a0, a1, atSink, water, onB, wet, a2: +a2.toFixed(2), m, red: +red.toFixed(2), gone: !Bl.stains.includes(st) }; });
-ok(cl.a1 === cl.a0, 'trockener Mopp wischt nicht');
+  T.look([X, 0, Z + 1.6], [X, 0, Z]); const a0 = st.a; ia.primary(); const a1 = st.a, autoWet = Bl.gear(mop).wet;   // trocken + Eimer in der Nähe: taucht von selbst ein
+  Bl.gear(mop).wet = 0; const onB = dip(); const wet = Bl.gear(mop).wet;
+  ia.primary(); const a2 = st.a, m = { ...Bl.gear(mop) };
+  const sp = Bl.splat(new V(X + .25, .004, Z - .1), new V(0, 1, 0), .1, 'splat');   // Spritzer daneben: derselbe Zug nimmt ihn mit
+  dip(); const red = Bl.gear(bucket).red; let n = 1;
+  const trace = []; for (; n < 30 && (Bl.stains.includes(st) || Bl.stains.includes(sp)); n++) { ia.primary(); trace.push([+st.a.toFixed(2), +sp.a.toFixed(2), +sp.p.distanceTo(st.p).toFixed(2)]); }
+  a.pause(false); return { a0, a1, autoWet, atSink, water, onB, wet, a2: +a2.toFixed(2), m, red: +red.toFixed(2), gone: !Bl.stains.includes(st), sp: !Bl.stains.includes(sp), n, trace: trace.slice(0, 8) }; });
+ok(cl.a1 === cl.a0 && cl.autoWet === 1, 'trockener Mopp wischt nicht, taucht in den nahen Eimer ' + JSON.stringify([cl.a1, cl.autoWet]));
 ok(cl.atSink === 'sink' && cl.water === 1, 'Eimer am Waschbecken gefüllt ' + JSON.stringify([cl.atSink, cl.water]));
 ok(cl.onB && cl.wet === 1 && cl.a2 < cl.a0 && cl.m.dirt > 0 && cl.m.wet < 1, 'nasser Mopp: Fleck verblasst (' + cl.a2 + '), Mopp schmutziger/trockener ' + JSON.stringify(cl.m));
-ok(cl.red > 0 && cl.gone, 'Eintauchen färbt das Wasser (' + cl.red + '), Fleck ganz weg');
+ok(cl.red > 0 && cl.gone && cl.sp && cl.n <= 6, 'Eintauchen färbt das Wasser (' + cl.red + '), Fleck und Spritzer daneben nach ' + cl.n + ' Zügen weg (≤ 6, unter 1 s gehalten) ' + JSON.stringify([cl.gone, cl.sp, cl.trace]));
 await snap(A, '05-putzen');
 
 // ---------- 9. Bewusstlos ----------

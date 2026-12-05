@@ -175,7 +175,7 @@ export class Hands {
   clear() { this.exit(); this.ev = []; this.hold = null; }
   // ---------- Ereignisse → kurze Bewegungen ----------
   _event(name, d) {
-    const map = { wipe: 'wipe', pick: 'pick', put: 'put', placeCase: 'put', throw: 'throw', lever: 'lever', lid: 'lid', kit: 'screw', asmStep: 'screw', attach: 'screw', unmod: 'screw', carry: 'pick' };
+    const map = { wipe: 'wipe', dip: 'dip', pick: 'pick', put: 'put', placeCase: 'put', throw: 'throw', lever: 'lever', lid: 'lid', kit: 'screw', asmStep: 'screw', attach: 'screw', unmod: 'screw', carry: 'pick' };
     if (name === 'placeCase' && this.carried) { unfpify(this.carried.obj); this.carried = null; }   // sofort normale Tiefe (kein Aufblitzen vor Wänden)
     if (name === 'consume') return this._eatStart(d);
     if (name === 'dart' && d?.aid === this._me()) name = 'throw';   // Dartpfeil aus der rechten Hand
@@ -184,7 +184,7 @@ export class Hands {
     this.ev = this.ev.filter(e => !(e.k === 'press' && this.app.time - e.t0 < .2));   // eigene Bewegung ersetzt das Drücken (poke)   // Schaltpult: Hand folgt dem echten Hebel
     let dir = null; const ia = this.app.interact, cam = this.app.camera;
     if (ia?.target?.point) { cam.updateMatrixWorld(true); dir = this.root.worldToLocal(ia.target.point.clone()); }
-    this.ev.push({ k, t0: this.app.time, dur: { pick: .34, put: .32, throw: .42, lever: .75, lid: .7, screw: 1.0, wipe: .5 }[k], dir, open: d?.open });
+    this.ev.push({ k, t0: this.app.time, dur: { pick: .34, put: .32, throw: .42, lever: .75, lid: .7, screw: 1.0, wipe: .5, dip: .6 }[k], dir, open: d?.open });
     if (this.ev.length > 4) this.ev.shift();
   }
   _me() { return this.app.consume?.myAid?.() ?? 0; }
@@ -202,8 +202,10 @@ export class Hands {
     const kind = EAT[d?.id]; if (!kind || d.aid !== this._me() || !this.ok) return;
     if (this.eat?.m) this.eat.m.removeFromParent();
     let m = null, K = null;
-    if (kind !== 'smoke') { K = A.kind('f:' + d.id); m = fpify(A.kindMesh(K)); m.traverse(o => { if (o.isMesh) o.renderOrder = 2; }); m.visible = false; this.root.add(m); }
-    this.eat = { id: d.id, kind, t0: this.app.time, dur: { drink: 1.75, bite: 1.6, smoke: 0 }[kind], m, K };
+    if (kind === 'slice') { m = fpify(pizzaSlice()); K = { size: SLICE_SZ, bbox: new THREE.Box3().setFromObject(m) }; }   // Pizza: ein Stück aus dem Karton (der Karton bleibt in der linken Hand)
+    else if (kind !== 'smoke') { K = A.kind('f:' + d.id); m = fpify(A.kindMesh(K)); }
+    if (m) { m.traverse(o => { if (o.isMesh) o.renderOrder = 2; }); m.visible = false; this.root.add(m); }
+    this.eat = { id: d.id, kind, t0: this.app.time, dur: { drink: 1.75, bite: 1.6, slice: 1.7, kit: 1.9, smoke: 0 }[kind], m, K };
     if (kind === 'smoke') this.eat = null;   // Zigarette: eigene Haltung, solange consume.view lebt
   }
   _panelNear() {
@@ -529,7 +531,11 @@ export class Hands {
     const kd = ease(clamp((-(this.app.player?.pitch || 0) - .3) / .45, 0, 1));
     const gripC = v3(.16, -.19, -.43), headC = gripC.clone().addScaledVector(v3(-.5, -.72, -.48).normalize(), MOP_R);
     const gripF = floor.clone().addScaledVector(this._body(v3(.06, -.45, -.3), .55).sub(floor).normalize(), MOP_R);
-    return { head: headC.lerp(floor, kd), grip: gripC.lerp(gripF, kd) };
+    const ed = this.ev.find(e => e.k === 'dip' && (t - e.t0) / e.dur < 1), xd = ed ? (t - ed.t0) / ed.dur : 0;   // Eintauchen: Mopp zweimal auf und ab
+    const dy = ed ? (.07 * bell(xd) - .05 * Math.abs(Math.sin(xd * Math.PI * 2))) : 0;
+    const head = headC.lerp(floor, kd), grip = gripC.lerp(gripF, kd);
+    if (dy) { const u = this._body(v3(0, dy, 0), 1); head.add(u); grip.add(u); }
+    return { head, grip };
   }
   _mopPose(H) {
     const M = this._mopHead(), head = M.head, dir = M.grip.sub(head).normalize();
@@ -689,24 +695,26 @@ export class Hands {
       }
     }
     if (i === 0 && this.eat) this._eatAnim(out);
+    else if (i === 1 && this.eat?.kind === 'kit') this._kitLeft(out);
     return out;
   }
   // Ware zum Mund (rechte Hand, Ware auf der Handfläche wie beim Tragen): hoch, trinken (Kippen zum Gesicht) bzw. zweimal abbeißen, dann nach unten aus dem Bild
   _eatAnim(out) {
     const E = this.eat, x = (this.app.time - E.t0) / E.dur;
     if (x >= 1) { E.m?.removeFromParent(); this.eat = null; return; }
+    if (E.kind === 'kit') return this._kitRight(out, x);
     const drink = E.kind === 'drink', G = this._grip(E);
     const up = ease(clamp(x / .26, 0, 1)), down = ease(clamp((x - .74) / .2, 0, 1)), fade = ease(clamp((x - .92) / .08, 0, 1));
     // Achse der Ware: Becher/Dose kippt über die Waagerechte (Boden steigt vor dem Gesicht), Riegel/Tüte zeigt mit einem Ende zum Mund
     const a = .3 + 1.45 * ease(clamp((x - .2) / .42, 0, 1)), U = drink ? v3(0, Math.cos(a), Math.sin(a)) : v3(-.22, .16, 1).normalize();
     const bite = drink ? 0 : bell(clamp((x - .3) / .2, 0, 1)) + bell(clamp((x - .52) / .2, 0, 1));
-    const T = drink ? v3(-.01, -.072, -.12) : v3(-.01, -.08, -.13 + .03 * bite);   // Rand bzw. vorderes Ende am Mund (knapp unter dem Bild)
-    const n = v3(-.7, .62, .1); n.addScaledVector(U, -n.dot(U)).normalize();   // Hand rechts unter der Ware (Handfläche schräg nach oben): Ware bleibt sichtbar
+    const sl = E.kind === 'slice', T = drink ? v3(-.01, -.072, -.12) : v3(-.01, sl ? -.09 : -.08, -.13 + .03 * bite);   // Rand bzw. vorderes Ende am Mund (knapp unter dem Bild)
+    const n = sl ? v3(-.25, 1, .15) : v3(-.7, .62, .1); n.addScaledVector(U, -n.dot(U)).normalize();   // Pizzastück liegt flach auf den Fingern (Käse oben)   // Hand rechts unter der Ware (Handfläche schräg nach oben): Ware bleibt sichtbar
     const xl = U.clone().negate(), yl = n.clone().negate(), Q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(xl, yl, v3().crossVectors(xl, yl)));
     const ctr = T.clone().addScaledVector(U, -G.L / 2), P = ctr.sub(G.c.clone().applyQuaternion(Q));
     P.lerp(v3(.2, -.66, -.28), down);
     const w = up * (1 - fade);
-    out.P.lerp(P, w); out.Q.slerp(Q, w); mixC(out.c, drink ? C.cup : C.bar, w, out.c);
+    out.P.lerp(P, w); out.Q.slerp(Q, w); mixC(out.c, drink ? C.cup : sl ? C.palm : C.bar, w, out.c);
     E.x = x; E.show = x < .9;
   }
   // seitlicher Griff um verzehrte Ware (Handkoordinaten): Achse der Ware = −x der Hand (Daumenseite), Handfläche liegt an;
@@ -714,15 +722,31 @@ export class Hands {
   _grip(E) {
     if (E.G) return E.G;
     const drink = E.kind === 'drink', sz = E.K.size, r = drink ? Math.min(sz.x, sz.z) / 2 : Math.min(sz.y, sz.z) / 2, L = drink ? sz.y : sz.x;
-    const R = drink ? new THREE.Quaternion().setFromAxisAngle(Z, Math.PI / 2).multiply(_q.setFromAxisAngle(Y, Math.PI / 2)) : new THREE.Quaternion().setFromAxisAngle(Y, Math.PI);
+    const R = drink ? new THREE.Quaternion().setFromAxisAngle(Z, Math.PI / 2).multiply(_q.setFromAxisAngle(Y, Math.PI / 2)) : new THREE.Quaternion().setFromAxisAngle(E.kind === 'slice' ? Z : Y, Math.PI);   // Stück: Käse (+y) von der Handfläche weg
     return (E.G = { L, R, c: v3(drink ? 0 : -L * .24, -.019 - r, -.052) });
   }
   // Mesh der verzehrten Ware: am Anfang wie beim Tragen auf der Handfläche, dann in den seitlichen Griff (verdeckt durch die Bewegung)
   _eatMesh(E) {
-    const a = this.arms[0].p.hand, m = E.m, G = this._grip(E), bb = E.K.bbox;
-    this._onPalm(m, bb); const p0 = m.position.clone(), q0 = m.quaternion.clone();
+    const a = this.arms[0].p.hand, m = E.m, bb = E.K.bbox;
+    this._onPalm(m, bb); if (E.kind === 'kit') return;   // Verbandskasten bleibt auf der Handfläche
+    const p0 = m.position.clone(), q0 = m.quaternion.clone(), G = this._grip(E);
     const Qg = a.quaternion.clone().multiply(G.R), pg = G.c.clone().applyQuaternion(a.quaternion).add(a.position).sub(bbCenter(bb).applyQuaternion(Qg));
-    const g = ease(clamp((E.x || 0) / .22, 0, 1)); m.position.lerpVectors(p0, pg, g); m.quaternion.slerpQuaternions(q0, Qg, g);
+    const g = E.kind === 'slice' ? 1 : ease(clamp((E.x || 0) / .22, 0, 1)); m.position.lerpVectors(p0, pg, g); m.quaternion.slerpQuaternions(q0, Qg, g);   // Pizzastück: gleich im Griff (die Hand nimmt es aus dem Karton)
+  }
+  // Verbandskasten: rechte Hand hebt ihn vor die Brust, die linke greift hinein (Verband), dann beide aus dem Bild
+  _kitRight(out, x) {
+    const E = this.eat, up = ease(clamp(x / .2, 0, 1)), down = ease(clamp((x - .78) / .18, 0, 1)), fade = ease(clamp((x - .94) / .06, 0, 1));
+    const P = v3(.07, -.235, -.36).lerp(v3(.2, -.66, -.28), down), w = up * (1 - fade);
+    out.P.lerp(P, w); out.Q.slerp(qNF(v3(-.1, 1, .25), v3(-.3, .05, -1)), w); mixC(out.c, C.cradle, w, out.c);
+    E.x = x; E.show = x < .94;
+  }
+  _kitLeft(out) {
+    const E = this.eat, x = E.x ?? 0; if (!E.m?.visible) return;
+    const reach = ease(clamp((x - .22) / .16, 0, 1)) * (1 - ease(clamp((x - .66) / .14, 0, 1)));
+    const top = bbCenter(E.K.bbox).setY(E.K.bbox.max.y); E.m.localToWorld(top); this.root.worldToLocal(top);   // Deckelmitte (Wurzel der Hände = Kamera)
+    const dig = Math.sin(clamp((x - .38) / .28, 0, 1) * Math.PI * 2) * .012;
+    const P = top.add(v3(.01, .012 + dig, -.01)).sub(TIP.clone().multiplyScalar(.85).applyQuaternion(_q2.copy(qNF(v3(.2, -1, -.35), v3(.45, -.25, -1)))));   // Fingerspitzen im Kasten
+    out.P.lerp(P, reach); out.Q.slerp(qNF(v3(.2, -1, -.35), v3(.45, -.25, -1)), reach); mixC(out.c, C.pinch, reach, out.c);
   }
   // Ware auf der Handfläche der rechten Hand (Tragen einzelner kleiner Ware, Verzehren)
   _onPalm(m, bb) {
@@ -763,11 +787,27 @@ export class Hands {
 const MOP_R = 1.2;   // Abstand rechte Hand – Moppkopf entlang des Stiels
 const TIP = v3(.012, -.012, -.17);   // Spitze des gestreckten Zeigefingers (Handkoordinaten, ungefähr)
 // Verzehr-Bewegung je Ware (consume.js CONSUME): Pizza (zwei Hände an der Schachtel) und Erste-Hilfe-Koffer ohne
-const EAT = { coffee: 'drink', water: 'drink', energy: 'drink', shake: 'drink', whisky: 'drink', pills: 'drink', choco: 'bite', chips: 'bite', doner: 'bite', gum: 'bite', cigs: 'smoke', cigar: 'smoke' };
+const EAT = { pizza: 'slice', medkit: 'kit', coffee: 'drink', water: 'drink', energy: 'drink', shake: 'drink', whisky: 'drink', pills: 'drink', choco: 'bite', chips: 'bite', doner: 'bite', gum: 'bite', cigs: 'smoke', cigar: 'smoke' };
 const AIM_S = v3(.13, -.16, -.36), AIM_L = v3(.14, -.17, -.24);   // Anschlag aus der Hüfte: Griffpunkt Pistole / Langwaffe (defense.js)
 const CROSS_S = v3(.02, -.2, -.42), BUNDLE_S = v3(0, -.235, -.47);   // Mitte der getragenen Waffe (lang/kurz), Waffenstapel flach
 // Mitte einer quer getragenen Langwaffe: längere weiter weg und etwas nach rechts (Schaft bleibt im Bild, Hände sichtbar)
 const crossL = L => v3(.05 + (L - .85) * .15, -.25, -.38 - .27 * L);   // so nah, dass die linke Hand den Griff erreicht (Arm .57 m + 16 cm Vorbeugen)
 // quer getragene Waffe: Mündung rechts und etwas von der Kamera weg, Oberseite zur Kamera gekippt → linke Seite + Visier sichtbar
 function crossQ(long, i) { return new THREE.Quaternion().setFromAxisAngle(X, (long ? .34 : .42) + i * .03).multiply(_q.setFromAxisAngle(Y, (long ? .34 : .3) + i * .02)); }
+// Pizzastück (für die Essbewegung): Spitze nach +x zum Mund, Rand bei x = 0, Käse oben (+y), Belag
+const SLICE_SZ = new THREE.Vector3(.15, .016, .11);
+let sliceT = null;
+function pizzaSlice() {
+  if (!sliceT) {
+    const g = new THREE.Group(), M = c => new THREE.MeshStandardMaterial({ color: c, roughness: .8 });
+    const sh = new THREE.Shape(); sh.moveTo(0, -.055); sh.lineTo(.15, 0); sh.lineTo(0, .055); sh.closePath();
+    const base = new THREE.ExtrudeGeometry(sh, { depth: .007, bevelEnabled: false }); base.rotateX(-Math.PI / 2);
+    const dough = new THREE.Mesh(base, M(0xd9a35a)); g.add(dough);
+    const cheese = new THREE.Mesh(base.clone().scale(.93, .55, .9).translate(.008, .007, 0), M(0xe9b84a)); g.add(cheese);
+    const crust = new THREE.Mesh(new THREE.CylinderGeometry(.0075, .0075, .114, 8), M(0xc07a3a)); crust.position.set(.002, .007, 0); crust.rotation.x = Math.PI / 2; g.add(crust);
+    for (const [px, pz] of [[.04, -.022], [.045, .024], [.085, .002]]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.011, .011, .003, 12), M(0xa8352a)); p.position.set(px, .0125, pz); g.add(p); }
+    g.position.y = -.008; sliceT = new THREE.Group().add(g);
+  }
+  return sliceT.clone(true);   // Geometrie geteilt, fpify ersetzt nur die Materialien
+}
 const bbCenter = bb => v3((bb.min.x + bb.max.x) / 2, (bb.min.y + bb.max.y) / 2, (bb.min.z + bb.max.z) / 2);

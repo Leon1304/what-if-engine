@@ -137,6 +137,19 @@ if (want('drink')) {
   const n0 = await E(() => { __empty(); const sp = __cc.world.spawnPose(); __cc.player.spawn(sp.p, sp.yaw + Math.PI / 2); __cc.player.pitch = 0; __cc.player.sync(0); __cc.interact.aim(); const n = __cc.hands.ev.length; __cc.hands.poke(); return [__cc.interact.prompt().keys.some(k => k[0] === 'E'), __cc.hands.ev.length - n]; });
   ok(n0[0] || n0[1] === 0, 'E ohne Aktion: keine Handbewegung');
 }
+// Pizza: ein Stück aus dem Karton zum Mund (Karton bleibt), Verbandskasten: rechte Hand hebt ihn, linke greift hinein
+if (want('pizza') || want('kit')) {
+  for (const [id, n, at] of [['pizza', 'pizza', 700], ['medkit', 'kit', 750]]) {
+    await look(); await E(i => { __give('f:' + i, 1); }, id); await W(600);
+    await E(() => __cc.consume._key('KeyF', __cc.interact)); await W(at);
+    const r = await E(() => { const H = __cc.hands, m = H.eat?.m; window.__eatM = m; if (!m?.visible) return null; m.updateMatrixWorld(true);
+      const p = m.getWorldPosition(new m.position.constructor()).project(__cc.camera); return [+p.x.toFixed(2), +p.y.toFixed(2), H.hold?.mode || null]; });
+    if (want(n)) await snap(id === 'medkit' ? 'medkit' : n);
+    await W(1800); const end = await E(() => !__cc.hands.eat && !__eatM?.parent);
+    ok(r && Math.abs(r[0]) < .9 && Math.abs(r[1]) < .9 && end, `${id}: Ware/Stück in der Hand im Bild, danach entfernt ${JSON.stringify(r)}`);
+  }
+}
+if (want('dip')) { await look(); await E(() => { __give('c:mop', 1); }); await W(700); await E(() => __cc.events('dip', {})); await W(200); await snap('dip'); }
 ok(errs === 0, 'keine Seitenfehler');
 await browser.close(); srv.close();
 console.log(fails ? 'HANDS FEHLER' : 'HANDS OK'); process.exit(fails ? 1 : 0);

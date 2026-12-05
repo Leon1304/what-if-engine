@@ -128,7 +128,9 @@ Hochregale: Etikett je Palettenplatz.
 - **Körper** bleiben liegen (Lache, Hitze +2,5/min je Körper), LMB über die Schulter (langsamer), RMB/E am Hof-Container (`spot_dumpster`) hinein;
   Müllabfuhr leert ihn morgens. Razzia mit Körpern/Blut: 2 500 $ je Körper + 250 $ je Fleck (höchstens 20).
 - **Blut & Putzen**: Spritzer, Lachen, Tropfspur beim Tragen. Putzecke (`spot_sink`, sonst Ostwand zwischen Tor 2 und 3) mit Waschbecken, je ein Mopp und Eimer ab Spielbeginn.
-  Eimer in den Händen am Becken füllen/ausleeren (E), abstellen, Mopp im Eimer tränken (E), wischen (LMB/E halten). Trockener Mopp wischt nicht, das Wasser wird rot.
+  Eimer kommt gefüllt, am Becken ausleeren/neu füllen (E). Wischen (LMB/E halten): ein Zug nimmt alle Flecken im Umkreis ~0,45 m mit, ein voller Fleck ist nach ~5 Zügen
+  (< 1 s) weg, Reste unter 10 % verschwinden. Trockener/blutiger Mopp taucht von selbst in einen Eimer mit Wasser im Umkreis 3,2 m (abgestellt oder in der Hand; E dort ebenso),
+  am Waschbecken wird er ausgewaschen. Das Wasser wird langsam rot.
   Kundschaft, die Blut sieht, kostet Ruf; Personal macht einen Bogen.
 
 ## 7. Logistik-Hilfen (logistics.js – Leon 03.12.2026)

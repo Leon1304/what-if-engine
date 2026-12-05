@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import * as A from './assets.js';
 import { BURGLARY } from './data.js';
 
-const MAX = 400, REACH = 2.8, WIPE = .075, UP = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
+const MAX = 400, REACH = 2.8, WIPE = .25, SWEEP = .45, DIP_R = 3.2, UP = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 const SINK_FALLBACK = [15.62, 0, -2.6, -Math.PI / 2];   // Putzecke an der Ostwand zwischen Tor 2 und Tor 3 (Rampe), Front zur Halle
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _v = new THREE.Vector3();
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -86,35 +86,50 @@ export class Blood {
   visibleCount(min = .15) { return this.stains.filter(s => s.a > min).length; }
   avoidList() { return this.stains.filter(s => s.a > .2 && s.n.y > .7).map(s => ({ p: s.p, r: Math.max(.5, s.r + .25) })); }
   // ---------- Zubehör ----------
-  gear(it) { let d = this.cx.get(it.id); if (!d) this.cx.set(it.id, d = it.key === 'c:bucket' ? { water: 0, red: 0 } : { wet: 0, dirt: 0 }); return d; }
+  gear(it) { let d = this.cx.get(it.id); if (!d) this.cx.set(it.id, d = it.key === 'c:bucket' ? { water: 1, red: 0 } : { wet: 0, dirt: 0 }); return d; }
   _target(ia) {   // Fleck in Blickrichtung
     if (!ia.origin) return null; const hit = this.app.phys.ray(ia.origin, ia.dir, REACH, ((0xffff) << 16) | 1); if (!hit) return null;
     let best = null, bd = 1e9;
-    for (const s of this.stains) { if (s.a <= .01) continue; const d = s.p.distanceTo(hit.point); const R = this.size(s) * .5 + .12; if (d < R && d < bd) { bd = d; best = s; } }
+    for (const s of this.stains) { if (s.a <= .01) continue; const d = s.p.distanceTo(hit.point); const R = this.size(s) * .5 + .3; if (d < R && d < bd) { bd = d; best = s; } }   // großzügig: der Mopp ist breit, Spritzer neben dem Fleck zählen mit
     return best;
   }
   _inHand(ia, key) { return ia.hand.find(it => it.key === key) || null; }   // ein Stapel, eine Warenart: Mopp ODER Eimer in den Händen
   atSink(ia) { const st = ia.tStation?.(); return st?.type === 'sink' || (this.sink && this.app.player.pos.distanceTo(this.sink.obj.position) < 1.6 && ia.target?.toi < 2.2 && st?.obj === this.sink.obj); }
-  clean(st, eff) { const before = st.a; st.a = Math.max(0, st.a - WIPE * eff); if (st.a <= .02) { st.a = 0; } this.ver++; return before - st.a; }
+  _near(ia) {   // Eimer mit Wasser in der Nähe (abgestellt oder in eigener Hand) – Mopp taucht ein, ohne genau zielen zu müssen
+    const p = ia?.origin || this.app.player.pos, own = ia?.hand || []; let best = null, bd = DIP_R;   // origin: auch Koop-Gast (Host führt dessen Tasten aus)
+    for (const b of this.app.items.map.values()) {
+      if (b.key !== 'c:bucket' || (b.state !== 'free' && !own.includes(b))) continue;
+      const d = b.state === 'free' ? Math.hypot(b.pose.p.x - p.x, b.pose.p.z - p.z) : 0; if (d < bd && this.gear(b).water >= .1) { bd = d; best = b; }
+    }
+    return best;
+  }
+  clean(st, eff) { const before = st.a; st.a = Math.max(0, st.a - WIPE * eff); if (st.a <= .1) st.a = 0; this.ver++; return before - st.a; }   // Rest unter 10 % ist kaum zu sehen: weg (sonst blieb ein blasser Saum, auf den man extra zielen musste)
   wipe(ia) {
     const app = this.app, t = app.t, mop = this._inHand(ia, 'c:mop'); if (!mop) return false;
     const st = this._target(ia); if (!st) return false;
     const d = this.gear(mop);
-    if (d.wet < .05) { this._msg(t('bl.dry')); app.audio?.play('deny'); return true; }
-    const eff = d.wet * (1 - d.dirt * .85), got = this.clean(st, eff);
-    d.wet = Math.max(0, d.wet - .05); d.dirt = Math.min(1, d.dirt + got * .5 + .01);
-    if (st.a <= 0) { this.stains = this.stains.filter(x => x !== st); this.ver++; app.events?.('bloodClean', {}); }
-    if (d.dirt > .8) this._msg(t('bl.dirty'));
+    if (d.wet < .05 || d.dirt > .8) {   // trocken/voller Blut: von selbst im nahen Eimer bzw. am Waschbecken tränken (Leon 05.12.2026: „Tunken soll einfacher sein“)
+      if (this.atSink(ia)) return this.rinse(ia);
+      const b = this._near(ia); if (b) return this.dip(ia, b);
+      this._msg(t(d.wet < .05 ? 'bl.dry' : 'bl.dirty')); app.audio?.play('deny'); return true;
+    }
+    // ein Wischzug nimmt alle Flecken um die Mopp-Stelle mit (Spritzer, Tropfen, Pfütze) – vorher nur einen Fleck, ~14 Züge je Fleck
+    const eff = (.45 + .55 * d.wet) * (1 - d.dirt * .5); let got = 0;
+    for (const s of this.stains) { if (s.a <= 0) continue; const k = s === st ? 1 : clamp(3 - 2 * s.p.distanceTo(st.p) / SWEEP, 0, 1); if (k > 0) got += this.clean(s, eff * k); }
+    d.wet = Math.max(0, d.wet - .025); d.dirt = Math.min(1, d.dirt + got * .12 + .003);
+    const gone = this.stains.filter(x => x.a <= 0).length;
+    if (gone) { this.stains = this.stains.filter(x => x.a > 0); this.ver++; for (let i = 0; i < gone; i++) app.events?.('bloodClean', {}); }
     app.audio?.play('df_mop', { vol: .5 }); app.events?.('wipe', { a: st.a, eff }); return true;
   }
   dip(ia, bucket) {
     const app = this.app, mop = this._inHand(ia, 'c:mop'); if (!mop || !bucket) return false;
     const b = this.gear(bucket), m = this.gear(mop);
     if (b.water < .1) { this._msg(app.t('bl.noWater')); app.audio?.play('deny'); return true; }
-    b.red = Math.min(1, b.red + m.dirt * .22 + .02); b.water = Math.max(0, b.water - .06);
-    m.wet = 1; m.dirt = clamp(b.red * .6, 0, 1);
+    b.red = Math.min(1, b.red + m.dirt * .12 + .01); b.water = Math.max(0, b.water - .03);
+    m.wet = 1; m.dirt = clamp(b.red * .35, 0, 1);
     app.audio?.play('df_splash'); app.events?.('dip', { red: b.red }); this._msg(app.t(b.red > .6 ? 'bl.redWater' : 'bl.dipped')); return true;
   }
+  rinse(ia) { const m = this.gear(this._inHand(ia, 'c:mop')); m.wet = 1; m.dirt = 0; this.app.audio?.play('df_splash'); this.app.events?.('dip', { red: 0 }); this._msg(this.app.t('bl.rinsed')); return true; }
   fill(ia) {
     const app = this.app, bucket = this._inHand(ia, 'c:bucket'); if (!bucket) return false;
     const b = this.gear(bucket), had = b.red > .05;
@@ -129,9 +144,9 @@ export class Blood {
     if (this._inHand(ia, 'c:bucket') && ia.tStation?.()?.type === 'sink') return this.fill(ia);
     if (this._inHand(ia, 'c:mop')) {
       if (it?.key === 'c:bucket') return this.dip(ia, it);
-      const hb = this._inHand(ia, 'c:bucket'); if (hb && !it && !this._target(ia)) return this.dip(ia, hb);
+      if (ia.tStation?.()?.type === 'sink') return this.rinse(ia);
+      const b = !it && this._near(ia); if (b) return this.dip(ia, b);   // E irgendwo in Eimer-Nähe: eintauchen
       if (this._target(ia)) return this.wipe(ia);
-      if (ia.tStation?.()?.type === 'sink') { const m = this.gear(this._inHand(ia, 'c:mop')); m.wet = 1; m.dirt = 0; this.app.audio?.play('df_splash'); this._msg(this.app.t('bl.rinsed')); return true; }
     }
     return false;
   }
@@ -143,10 +158,10 @@ export class Blood {
     const s = this._target(ia);
     if (s && (mop || !ia.handCount())) {
       P.title = t('bl.stain'); P.sub = t('bl.stainSub', { n: Math.round(s.a * 100) }) + (mop ? ' · ' + t('bl.mopState', { w: Math.round(this.gear(mop).wet * 100), d: Math.round(this.gear(mop).dirt * 100) }) : ' · ' + t('bl.needMop'));
-      if (mop) P.keys.push(['LMB', t('bl.k.wipe')]); if (mop && bucket) P.keys.push(['E', t('bl.k.dip')]);
+      if (mop) P.keys.push(['LMB', t('bl.k.wipe')]); if (mop && !it && this._near(ia)) P.keys.push(['E', t('bl.k.dip')]);
       return true;
     }
-    if (mop && !it && !st) { const m = this.gear(mop); P.sub = t('bl.mopState', { w: Math.round(m.wet * 100), d: Math.round(m.dirt * 100) }); if (bucket) P.keys.push(['E', t('bl.k.dip')]); }
+    if (mop && !it && !st) { const m = this.gear(mop); P.sub = t('bl.mopState', { w: Math.round(m.wet * 100), d: Math.round(m.dirt * 100) }); if (this._near(ia)) P.keys.push(['E', t('bl.k.dip')]); }
     return false;
   }
   // ---------- pro Schritt ----------
