@@ -243,6 +243,7 @@ export class Burglars {
     const app = this.app, out = [], D = app.defense;
     if (!D?.S(0).ko) out.push({ aid: 0, p: app.player.pos, moving: !!(app.player.keys.KeyW || app.player.keys.KeyA || app.player.keys.KeyS || app.player.keys.KeyD) });
     for (const P of app.coop?.players?.values?.() || []) if (P.w && P.id && !D?.S(P.id).ko) out.push({ aid: P.id, p: P.w.pos, moving: false });
+    for (const P of app.guards?.targets?.() || []) out.push(P);   // Wachleute (guards.js) sind auch Ziel: {aid: -1, p, moving, guard}
     return out;
   }
   _playerPos(aid) { if (!aid) return this.app.player.pos.clone(); return this.app.coop?.players?.get(aid)?.w?.pos.clone() || this.app.player.pos.clone(); }
@@ -259,7 +260,9 @@ export class Burglars {
     const vol = clamp(1 - app.player.pos.distanceTo(hand) / 40, .15, 1);
     app.audio?.play('shot', { cls: 'pistol', vol, pos: hand });
     app.defense?.fxq.push(['s', ...hand.toArray().map(v => Math.round(v * 100) / 100), ...tgt.toArray().map(v => Math.round(v * 100) / 100), 0, -1]);
-    if (hit) app.defense?.hurt(P.aid, BURGLARY.dmg[0] + Math.random() * (BURGLARY.dmg[1] - BURGLARY.dmg[0]), hand);
+    const dmg = BURGLARY.dmg[0] + Math.random() * (BURGLARY.dmg[1] - BURGLARY.dmg[0]);
+    if (hit && P.guard) app.guards?.hurt(P.guard, dmg, hand);   // Wachmann (Weste, Hocke bei 0 LP – guards.js)
+    else if (hit) app.defense?.hurt(P.aid, dmg, hand);
     else { const h = app.phys.ray(hand, tgt.clone().sub(hand).normalize(), 40, ((0xffff) << 16) | G.STATIC); if (h) app.defense?._impact(h.point, h.normal || UP, false); }
     b.w.act = { kind: 'aim', t: 0, dur: .3 };
   }

@@ -1,5 +1,5 @@
 // Figuren außerhalb des Personals (Kundschaft, Verkäufer, Polizei) – gemeinsame Helfer für shop.js / police.js.
-// Figur aus people.glb (f_cust_0..5, f_clerk, f_cop_0..1; Aufbau wie staff.glb) über staff._figure, Gang/Posen über staff._animate.
+// Figur aus people.glb (f_cust_0..5, f_clerk, f_cop_0..1, f_burglar_0..2, f_guard_0..2; Aufbau wie staff.glb) über staff._figure, Gang/Posen über staff._animate.
 // Bewegung: Wegpunkte (Liste), weich in Laufrichtung drehen, nur vorwärts gehen; Gang = Funktion der gelaufenen Strecke.
 // Sprechblase: Sprite mit Warenbild, Menge und Geduld-Balken (Canvas).
 import * as THREE from 'three';
@@ -8,7 +8,7 @@ import * as A from './assets.js';
 const PARTS = ['hips', 'torso', 'head', 'arm_l', 'forearm_l', 'arm_r', 'forearm_r', 'leg_l', 'shin_l', 'leg_r', 'shin_r'];
 const TURN = 7;
 // Ersatzfarben (people.glb fehlt): Oberteil je Rolle
-const TINT = { cust_0: 0x3d5a80, cust_1: 0x6b3a2a, cust_2: 0x2e7d4f, cust_3: 0x2b2d31, cust_4: 0xb5651d, cust_5: 0x4a6fa5, clerk: 0x7a1f2b, cop_0: 0x1d2f5c, cop_1: 0x1d2f5c };
+const TINT = { cust_0: 0x3d5a80, cust_1: 0x6b3a2a, cust_2: 0x2e7d4f, cust_3: 0x2b2d31, cust_4: 0xb5651d, cust_5: 0x4a6fa5, clerk: 0x7a1f2b, cop_0: 0x1d2f5c, cop_1: 0x1d2f5c, guard_0: 0x2b313a, guard_1: 0x2b313a, guard_2: 0x2b313a };
 const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 let nextId = 1000;
 // Sonderfiguren (Zufallsereignisse, events.js): Rolle → { base: 'cust_5', tint: { Materialname: 0xRRGGBB }, hide: [Materialname], acc: ['hat_cloche', …] }.

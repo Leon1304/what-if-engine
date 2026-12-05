@@ -5,7 +5,11 @@
 // Sichtbarkeit = reine Funktion der Ausbauten (eco.has) → stimmt nach Kauf, Laden und im Koop (Gast spiegelt die Wirtschaft des Hosts).
 // Bewegliche Teile (Blender-Achsen: x → x, y → −z, z → y):
 //   lot_gate        Schiebetor (axis y, slide): öffnet automatisch bei Spieler/Koop-Mitspieler/Auto in der Nähe; vor lot_south abgeschlossen (Hinweis, Rütteln)
-//   gdoor_0..2      Sektionaltore (axis x, open −π/2, Drehpunkt oben): öffnen bei Nähe innen/außen
+//   gdoor_0..2      Garagentore (axis x, open −π/2, Drehpunkt oben innen): öffnen bei Nähe innen/außen. Bewegung wie ein Deckenlauf-/Sektionaltor
+//                   (nicht mehr als Schwingtor um die Oberkante – das schwenkte in ein geparktes Auto): die Unterkante läuft senkrecht in der
+//                   Torebene nach oben, die Oberkante gleitet waagrecht in den Schienen gdoor_track_* unter der Decke nach innen; Endlage
+//                   waagrecht unter der Decke. Torblatt = starre Platte der Länge L (Drehpunkt → Unterkante): Kippwinkel φ = |open|·v,
+//                   Oberkante um L·sin φ nach innen, Unterkante bleibt in der Torebene auf Höhe L·(1 − cos φ). Kollision fährt mit.
 //   ldoor_l/_r      Glastüren der Lounge (axis z, open ±π/2): Automatiktür
 //   slot_reel_0..2, slot_lever   Spielautomat an m_slot_0 (E = Hebel ziehen, T = Einsatz 100/1 000/10 000) → app.empAct('slot') bzw. Koop-RPC;
 //                   Walzen halten auf dem Ergebnis (Symbol-Farben wie im Bauskript: SYM), m_slot_1 ist Deko
@@ -99,9 +103,10 @@ export class Estate {
       const kind = pud.kind || (pn === 'lot_gate' ? 'lot_gate' : null);
       if (DOOR[kind]) {   // Tür/Tor: eigene Kollision, fährt mit
         P.boxes = A.colBoxes(node, node);
-        const bb = new THREE.Box3().setFromObject(g);
-        Object.assign(P, { kind, door: true, v: 0, hold: 0, mid: bb.getCenter(new THREE.Vector3()).setY(0), G,
+        const bb = new THREE.Box3().setFromObject(g), sz = bb.getSize(new THREE.Vector3());
+        Object.assign(P, { kind, door: true, v: 0, hold: 0, mid: bb.getCenter(new THREE.Vector3()).setY(0), half: Math.max(sz.x, sz.z) / 2, G,   // half: halbe Öffnungsbreite (guards.js: Laufraster)
           amount: kind === 'lot_gate' ? +(pud.slide ?? -5.35) : +(pud.open ?? (Math.PI / 2)) });   // slide entlang der Achse (y → −z: −5,35 heißt +5,35 m in z)
+        if (kind === 'garage_door') this._trackSetup(P);
         P.cols = P.boxes.length ? app.phys.addStatic(P.boxes, g, { type: 'estdoor', est: P }) : [];
         this.doors.push(P);
       }
@@ -109,7 +114,7 @@ export class Estate {
     }
     // Glastür-Paar: gemeinsame Mitte (beide Flügel öffnen zusammen)
     const pair = Object.values(G.parts).filter(P => P.kind === 'lounge_door');
-    if (pair.length > 1) { const c = pair.reduce((a, P) => a.add(P.mid), new THREE.Vector3()).multiplyScalar(1 / pair.length); for (const P of pair) P.mid = c.clone(); }
+    if (pair.length > 1) { const c = pair.reduce((a, P) => a.add(P.mid), new THREE.Vector3()).multiplyScalar(1 / pair.length), h = Math.max(...pair.map(P => P.mid.distanceTo(c) + P.half)); for (const P of pair) { P.mid = c.clone(); P.half = h; } }
     // Lichter: innen echte Punktlichter (lightpool wählt die nächsten), außen Außenlampen von light.js (nachts, ohne Lichterzahl)
     for (const [mn, m] of Object.entries(G.marks)) {
       if (!mn.startsWith('light_')) continue;
@@ -185,9 +190,21 @@ export class Estate {
     this._pose(D);
     if ((prev === 0 && D.v > 0) || (prev === 1 && D.v < 1)) this.app.audio?.play?.(spec.snd, { pos: D.mid, range: 24 });
   }
+  // Deckenlauf: Vektor Drehpunkt → Unterkante (Teil-Rahmen) und die Endlage dieser Unterkante (Rahmen der Gruppe = „nach innen“ · L)
+  _trackSetup(P) {
+    const g = P.obj, bb = new THREE.Box3(); g.updateMatrixWorld(true); _i.copy(g.matrixWorld).invert();
+    g.traverse(o => { if (o.isMesh) { o.geometry.computeBoundingBox(); bb.union(o.geometry.boundingBox.clone().applyMatrix4(_m.multiplyMatrices(_i, o.matrixWorld))); } });
+    const down = new THREE.Vector3(0, bb.isEmpty() ? -2.42 : bb.min.y, 0);
+    P.track = { down, L: down.length(), inL: down.clone().applyQuaternion(_q.setFromAxisAngle(P.axis, P.amount)).applyQuaternion(P.restQ) };
+  }
   _pose(D) {
     const e = sstep(D.v), g = D.obj;
     if (D.kind === 'lot_gate') { g.position.copy(D.restP).addScaledVector(D.axis, D.amount * e); g.quaternion.copy(D.restQ); }
+    else if (D.track) {   // Deckenlauf: kippen um die Oberkante (Gegenrichtung zum alten Schwenk), Oberkante gleitet nach innen
+      const phi = Math.abs(D.amount) * e;
+      g.position.copy(D.restP).addScaledVector(D.track.inL, Math.sin(phi) / Math.max(1e-3, Math.sin(Math.abs(D.amount))));
+      g.quaternion.copy(D.restQ).multiply(_q.setFromAxisAngle(D.axis, -D.amount * e));
+    }
     else { g.position.copy(D.restP); g.quaternion.copy(D.restQ).multiply(_q.setFromAxisAngle(D.axis, D.amount * e)); }
     g.updateMatrixWorld(true);
     D.cols.forEach((c, i) => {

@@ -49,7 +49,7 @@ Abo je Spieltag; erster Tag beim Abschluss, dann zu Tagesbeginn. Fehlt das Geld,
 ## Schutz – Sicherheitsdienst (`EMP_GUARDS`)
 Braucht den Ausbau **Wachhaus** (Sicherheit, 15 000 $, Stufe 4). Bis 3 Wachleute: Einstellen 6 000 $, Lohn 1 800 $ je Spieltag.
 Einbruchchance ×1 / 0,7 / 0,45 / 0,25 (`burglars.chance()` fragt `empire.guardF()`). Lohn nicht bezahlt → alle kündigen.
-Geplant (Phase 3): Wachleute als Figuren, nachts auf Streife, schießen auf Einbrecher.
+Als Figuren unterwegs (Phase 3, `js/guards.js`, siehe unten).
 
 ## Luxus
 Neue Ausbau-Kategorie **Luxus**:
@@ -68,9 +68,24 @@ Neue Ausbau-Kategorie **Luxus**:
    Einbau im Spiel (fertig): `js/estate.js` (`app.estate`), Texte `js/i18n_estate.js`, Test `node crate/tools/estate-test.mjs` → `ESTATE OK`.
    - Gruppen je Ausbau sichtbar/unsichtbar samt Kollision und Lichtern (innen Punktlichter über lightpool, außen Außenlampen von light.js nachts); reine Funktion von `eco.has` → stimmt nach Kauf, Laden, im Koop.
    - Schiebetor `lot_gate`: vor `lot_south` zu und abgeschlossen (Hinweis „Abgeschlossen – Grundstück Süd kaufen“ am Tor bzw. an der Verschalung davor, E rüttelt), danach automatisch bei Spieler/Mitspieler/Auto (`addOpener`, `app.cars.positions()`), Kollision fährt mit.
-   - Sektionaltore `gdoor_*` und Glastüren `ldoor_*`: Automatik bei Nähe. Hallentür `door_lot` (hall.glb, `lock_until`): `halldoor.js` führt jetzt alle `door_*`-Teile, abgeschlossen bis zum Kauf.
+   - Sektionaltore `gdoor_*` (Deckenlauf: Unterkante fährt senkrecht in der Torebene hoch, Oberkante gleitet waagrecht unter der Decke nach innen, offen waagrecht in Torhöhe, Kollider fährt mit; Durchfahrt ≥ 2,2 m) und Glastüren `ldoor_*`: Automatik bei Nähe. Hallentür `door_lot` (hall.glb, `lock_until`): `halldoor.js` führt jetzt alle `door_*`-Teile, abgeschlossen bis zum Kauf.
    - Spielautomat an `m_slot_0`: T = Einsatz 100 / 1 000 / 10 000, E = Hebel → `empAct('slot')` (Koop-Gast per RPC, läuft lokal), Walzen halten auf dem Ergebnis, Klänge `est_*`. `m_slot_1` = Deko.
    - Fernseher `m_tv`: Canvas „C&C Business News“ (Imperiums-Zahlen, Index, Eilmeldung aus dem Imperiums-Log, Börsenlaufband), E schaltet (kein Spielstand).
    - Trophäen: goldene Kopie (`#e6b843`, Metall) je gekaufter Waffe mittig in `troph_<waffe>`.
    - Kein neuer Spielstand-Teil (SAVE_VERSION unverändert). Hooks für Phase 3: `carSpot(i)` (Marken `car_0..2`), `guardPost()` (`spot_guard_post`).
 3. Fahrbare Autos (Grundstück + Hof; Stellplätze über `estate.carSpot`, Tor öffnet über `estate.addOpener`), Wachleute als Figuren (`estate.guardPost`).
+   Wachleute als Figuren (fertig, `js/guards.js`, `app.guards`, Test `node crate/tools/guards-test.mjs` → `GUARDS OK`):
+   - Figuren `f_guard_0..2` in `people.glb` (b_people.py, `-- --guards` rendert nur deren Vorschau): dunkle Uniform, Plattenträger mit SECURITY vorn und hinten,
+     Funkgerät mit Spiralkabel und Schultermikro, Dienstgürtel mit Holster und Taschenlampe, Kappe bzw. Barett, Stiefel; drei Körper/Hauttöne/Frisuren.
+     Dreiecksgrenze für Wachleute 8 000 statt 6 000 (Weste, Holster, Funkgerät, Kappe; höchstens 3 gleichzeitig im Bild).
+   - Je eingestelltem Wachmann (`empire.S.guards`, nur mit `guardhouse`) eine Figur; Anzahl folgt dem Zustand, kein Spielstand-Teil (SAVE_VERSION unverändert).
+   - Tag (6–20 Uhr): Nr. 1 am Posten (`estate.guardPost()`), Nr. 2 am Hoftor, Nr. 3 im Nordhof bzw. mit Grundstück am Tor dorthin; schauen sich um.
+   - Nacht: Streife über feste Punkte (Posten, Hof SW, Hoftor, Hof NO/N; mit `lot_south` zusätzlich Tor, Grundstück, Garage, Lounge), versetzt je Wachmann.
+     Eigenes Laufraster (Hof + Grundstück, Hallen gesperrt) aus fester Kollision und gedockten Lkw; Neuaufbau bei Ausbauten, geparktem Schwarzmarkt-Wagen,
+     Firmenschild; Lkw an-/abgedockt → nur die Buchten neu. Tore/Türen öffnen für Wachleute (`estate.addOpener`, `halldoor`), sie warten, bis sie offen sind.
+     Fahrender Lkw/Stapler/Auto/Spieler direkt voraus → stehen bleiben (nie rückwärts), nach 2,5 s neuer Weg.
+   - Einbruch: zu den Einbrechern (durch das aufgehebelte Rolltor bzw. die Hoftür, in der Halle über `staff.nav`), Sichtlinie (feste Welt + Lkw) → stehen,
+     zielen, schießen mit `EMP_GUARDS` (dmg, rof, acc; Kopf ×1,5, Ziel in Bewegung ×0,75) über `burglars.ray/damage`; Mündungsfeuer, Leuchtspur, Knall; Koop über `defense.fxq`.
+   - Einbrecher schießen zurück (`burglars._players()` enthält die Wachleute): Weste fängt 40 % ab, bei 0 von 100 LP geht der Wachmann verletzt in die Hocke
+     und kämpft nicht mehr, nach dem Einbruch steht er wieder. Kein Tod (Wachleute sind Personal mit Lohn; ein Verlust bräuchte einen Spielstand-Teil).
+   - E am Wachmann: Name (Brandt, Okafor, Rossi) und ein Satz je Lage (Tag, Nacht, Einbruch, verletzt), DE + EN. Koop: Figuren als Puppen (`coopsync.figs`), Gast spricht sie lokal an.

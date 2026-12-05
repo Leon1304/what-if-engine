@@ -3,7 +3,7 @@
 //   (am Teil oder an der Marke): bis zu diesem Kauf abgeschlossen (zu, Kollision aktiv, Hinweis beim Anschauen).
 //   door_yard: Ostwand y 9,75…10,75 zum Lkw-Hof, von Anfang an offen (Leon 03.12.2026).
 //   door_lot: Tür zum Grundstück Süd (EMPIRE.md), lock_until 'lot_south' – fehlt in älteren hall.glb, dann läuft nur door_yard.
-// Automatiktür mit Obentürschließer: öffnet, sobald Spieler, Koop-Mitspieler oder Personal näher als OPEN_R an der Öffnung sind
+// Automatiktür mit Obentürschließer: öffnet, sobald Spieler, Koop-Mitspieler, Personal oder Wachleute näher als OPEN_R an der Öffnung sind
 // (auch Beamte bei einer Razzia, Besucher), und fällt CLOSE_DELAY s nach dem letzten Kontakt langsam wieder zu. Die Kollision (col-Quader des Teils) dreht mit dem Blatt.
 // Ein Prop zone am Teil/an der Marke (ältere hall.glb: z_dock3) wird ignoriert.
 // Öffnet der Spieler selbst die geschlossene Hoftür, geht app.events('yardDoor') (Erklär-Karte, firsttime.js).
@@ -56,6 +56,7 @@ export class HallDoor {
     for (const w of app.staff?.workers || []) if (w.pos && this.near(w.pos, OPEN_R, D)) return 'staff';
     for (const C of app.police?.R?.cops || []) if (C.w?.pos && this.near(C.w.pos, OPEN_R, D)) return 'police';
     for (const F of app.evVisit?.figs?.values?.() || []) if (F.w?.pos && this.near(F.w.pos, OPEN_R, D)) return 'visitor';   // Besucher (z. B. Pizza-Kurier, consume.js)
+    for (const w of app.guards?.figs?.() || []) if (this.near(w.pos, OPEN_R, D)) return 'guard';   // Wachleute (guards.js)
     return null;
   }
   update(dt) {

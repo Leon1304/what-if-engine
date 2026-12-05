@@ -1,4 +1,4 @@
-// Texte für Grundstück Süd, Garage, Chef-Lounge (estate.js) und die Hallentüren (halldoor.js), [de, en]. i18n.js übernimmt EST_S in S und EST_DYN in DYN.
+// Texte für Grundstück Süd, Garage, Chef-Lounge (estate.js), die Hallentüren (halldoor.js) und die Wachleute (guards.js), [de, en]. i18n.js übernimmt EST_S in S und EST_DYN in DYN.
 export const EST_S = {
   'est.locked': [v => `Abgeschlossen – ${v.up} kaufen`, v => `Locked – buy ${v.up}`],
   'est.gate.title': ['Tor zum Grundstück Süd', 'Gate to the south lot'],
@@ -23,5 +23,25 @@ export const EST_S = {
   'est.tv.index': ['C&C-INDEX', 'C&C INDEX'], 'est.tv.breaking': ['EILMELDUNG', 'BREAKING'], 'est.tv.market': ['BÖRSE', 'MARKETS'],
   'est.tv.quiet': ['Ruhiger Tag im Hafenviertel. Don Waschbär hält sich zurück – noch.', 'A quiet day in the harbour district. Don Raccoon is lying low – for now.'],
   'est.tv.tick': ['Hafenmeister dementiert alles', 'Harbour master denies everything'],
+  // Wachleute (guards.js)
+  'grd.title.0': [v => `Wachmann ${v.name}`, v => `Guard ${v.name}`], 'grd.title.1': [v => `Wachfrau ${v.name}`, v => `Guard ${v.name}`], 'grd.title.2': [v => `Wachmann ${v.name}`, v => `Guard ${v.name}`],
+  'grd.sub.day': ['Sicherheitsdienst – im Dienst', 'Security – on duty'], 'grd.sub.night': ['Sicherheitsdienst – auf Streife', 'Security – on patrol'],
+  'grd.sub.raid': ['Einbruch! Im Einsatz', 'Break-in! Responding'], 'grd.sub.hurt': ['Verletzt – kommt nach dem Einsatz wieder auf die Beine', 'Wounded – back on their feet after the fight'],
+  'grd.k.talk': ['Ansprechen', 'Talk'],
+  'grd.say': [v => `${v.name}: „${v.line}“`, v => `${v.name}: “${v.line}”`],
+  'grd.day.0': ['Alles ruhig, Chef.', 'All quiet, boss.'],
+  'grd.day.1': ['Lieferwagen sind durch, Tor ist frei.', 'Deliveries are through, the gate is clear.'],
+  'grd.day.2': ['Ich behalte den Hof im Auge.', 'I’m keeping an eye on the yard.'],
+  'grd.day.3': ['Kaffee wäre nett. Nur so ein Gedanke.', 'Coffee would be nice. Just saying.'],
+  'grd.night.0': ['Runde läuft. Bisher nichts.', 'On my round. Nothing so far.'],
+  'grd.night.1': ['Taschenlampe an, Augen auf.', 'Flashlight on, eyes open.'],
+  'grd.night.2': ['Wenn hier einer reinwill, merk ich das.', 'If anyone tries to get in, I’ll know.'],
+  'grd.night.3': ['Die Tauben schlafen, ich nicht.', 'The pigeons are asleep. I’m not.'],
+  'grd.raid.0': ['Runter! Wir haben Besuch!', 'Get down! We’ve got company!'],
+  'grd.raid.1': ['Ich geb Deckung – los!', 'I’ll cover you – go!'],
+  'grd.raid.2': ['Die kommen hier nicht raus.', 'They’re not getting out of here.'],
+  'grd.hurt.0': ['Hat mich erwischt … geht schon.', 'They got me… I’ll live.'],
+  'grd.hurt.1': ['Weste hat das Schlimmste abgehalten.', 'The vest stopped the worst of it.'],
+  'grd.down': [v => `${v.name} ist verletzt und fällt aus!`, v => `${v.name} is wounded and out of the fight!`],
 };
-export const EST_DYN = { 'est.door.': ['yard', 'lot'] };
+export const EST_DYN = { 'est.door.': ['yard', 'lot'], 'grd.title.': ['0', '1', '2'] };

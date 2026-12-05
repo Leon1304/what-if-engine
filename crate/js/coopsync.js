@@ -142,6 +142,7 @@ export class Sync {
     if (a.shop?.clerk) add(a.shop.clerk.w);
     for (const w of a.police?.R?.cops || []) add(w);
     for (const w of a.randomEvents?.figs?.() || []) add(w);   // Figuren der Zufallsereignisse (Schwarzhändler am Lieferwagen – events.js)
+    for (const w of a.guards?.figs?.() || []) add(w);   // Wachleute (guards.js, laufen nur beim Host)
     return out;
   }
   // für einen neuen Gast: alles als „geändert“ (welcome enthält den Spielstand; das hier gleicht Hände/Kisten/Stationen sofort ab)
@@ -557,6 +558,7 @@ export class Sync {
     for (const w of a.staff?.workers || []) off(w);
     for (const c of a.shop?.customers || []) off(c.w);
     off(a.shop?.clerk?.w); for (const w of a.police?.R?.cops || []) off(w); for (const w of a.randomEvents?.figs?.() || []) off(w);   // events.js
+    a.guards?.clear?.();   // Wachleute laufen nur beim Host; der Gast sieht sie als Puppen (figs)
   }
   // pro Bild beim Gast: Ware/Kisten/Puppen weich nachführen, Uhr weiterlaufen lassen
   guestFrame(dt) {

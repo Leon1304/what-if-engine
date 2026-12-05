@@ -10,9 +10,12 @@
 #             Einsatzgürtel mit Taschen – KEINE Waffe
 #   f_burglar_0..2  Einbrecher (Verteidigung, js/burglars.js): Sturmhaube mit Augenschlitz, dunkle Kleidung, Handschuhe –
 #             0 schwarzer Hoodie + Cargohose · 1 olivgrüne Bomberjacke + dunkle Jeans · 2 dunkelblaue Trainingsjacke (kräftig)
+#   f_guard_0..2  Wachleute (Sicherheitsdienst, js/guards.js): dunkle Uniform, Plattenträger-Weste mit SECURITY vorn/hinten, Funkgerät an der
+#             Schulter (Spiralkabel, Schultermikro), Einsatzgürtel mit Holster + Taschenlampe, Stiefel –
+#             0 Kappe (breit, hell, Stoppelbart) · 1 Barett (zierlich, Haut tiefbraun, Dutt) · 2 Kappe (kräftig, Haut mittel, Vollbart)
 #   v_police  Streifenwagen (Limousine schwarz/weiß, Lichtbalken als Teil `lightbar` mit Glow blau/rot, Räder wheel_0..3, Front +x)
 #
-#   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python crate/blender/b_people.py [-- --nopreview]
+#   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python crate/blender/b_people.py [-- --nopreview | --burglars | --guards]
 #
 # Figuren GENAU wie staff.glb (b_staff.py): gleiche Teile hips/torso/head/arm_*/forearm_*/leg_*/shin_*, gleiche Gelenkpositionen,
 # Hierarchie, Ruhepose, Marken m_hand_l/r, m_carry, m_head_top, drei col-Quader. Dafür wird der Hilfsteil von b_staff.py
@@ -101,6 +104,15 @@ PAL.update({
     'bg_cargo_d':    ('#1c1e1c', .88, 0),
     'bg_denim':      ('#252a33', .86, 0),      # dunkle Jeans
     'bg_denim_d':    ('#1a1e25', .86, 0),
+    # Wachleute
+    'ppl_sec':       ('#2b313a', .84, 0),      # Uniformhemd dunkles Schiefergrau
+    'ppl_sec_d':     ('#1b2027', .84, 0),      # Hose, Kragen, Nähte
+    'ppl_sec_v':     ('#141619', .72, 0),      # Plattenträger schwarz (Cordura)
+    'ppl_sec_w':     ('#1f2226', .66, 0),      # Gurtbänder/MOLLE etwas heller
+    'ppl_sec_t':     ('#ecebe4', .55, 0),      # Aufdruck SECURITY
+    'ppl_sec_y':     ('#d9a924', .45, .3),     # Ärmelabzeichen gold
+    'ppl_beret':     ('#4b1820', .95, 0),      # Barett weinrot (Filz)
+    'ppl_beret_d':   ('#2e0f14', .95, 0),
 })
 EMIT['pol_glow_b'] = 3.0; EMIT['pol_glow_r'] = 3.0
 
@@ -200,6 +212,15 @@ FIGS = {
     'f_burglar_2': dict(role='burglar', label='Burglar', outfit='burglar', var=2, body='heavy', skin='staff_skin_d', hair='bg_mask', style='buzz', mask=True, glove='bg_glove',
                      top='bg_navy', top_d='bg_navy_d', sleeve=.008, pants='bg_cargo', pants_d='bg_cargo_d', waist='elastic',
                      shoe='sneaker', shoe_mat='bg_black', sole='staff_sole', stripe='bg_navy_d', hand='bare', cuff='bg_navy_d', brow=(-.002, .002), nose=.96, beard=None),
+    'f_guard_0': dict(role='guard', label='Guard', outfit='guard', var=0, hat='cap', body='broad', skin='staff_skin_a', hair='staff_hair_dk', style='crop',
+                     top='ppl_sec', top_d='ppl_sec_d', sleeve=.005, pants='ppl_sec_d', pants_d='ppl_sec_v', waist='duty',
+                     shoe='boot', shoe_mat='staff_boot', sole='staff_sole', hand='bare', cuff='ppl_sec', brow=(.001, -.003), nose=1.06, beard='stubble'),
+    'f_guard_1': dict(role='guard', label='Guard', outfit='guard', var=1, hat='beret', body='fem', skin='ppl_skin_e', hair='staff_hair_bk', style='bun',
+                     top='ppl_sec', top_d='ppl_sec_d', sleeve=.005, pants='ppl_sec_d', pants_d='ppl_sec_v', waist='duty',
+                     shoe='boot', shoe_mat='staff_boot', sole='staff_sole', hand='bare', cuff='ppl_sec', brow=(-.003, .004), nose=.94, beard=None),
+    'f_guard_2': dict(role='guard', label='Guard', outfit='guard', var=2, hat='cap', body='heavy', skin='staff_skin_c', hair='staff_hair_bk', style='buzz',
+                     top='ppl_sec', top_d='ppl_sec_d', sleeve=.005, pants='ppl_sec_d', pants_d='ppl_sec_v', waist='duty',
+                     shoe='boot', shoe_mat='staff_boot_br', sole='staff_sole', hand='bare', cuff='ppl_sec', brow=(.003, .0), nose=1.1, beard='full'),
 }
 JACKET_SKIRT = {   # Saum über der Hose (am Becken): Material, z unten, z oben, Abstand, Lücke vorn (rad), Bund
     'hoodie': ('top', .915, 1.06, .017, 0.0, ('top_d', .915, .955)),
@@ -241,6 +262,15 @@ def build_hips(f, F, r, B):
             K(onsurf(P, 1.017, a, .07, rb(.012, .004, .012)), 'latch')
         m = face_to(P.nrm(.97, -.62)); c = P.ps(.97, -.62, .03)                                              # Taschenlampe im Ring
         K(mv(xf(cy(.016, .2, (0, -.006, -.06), seg=8), m), c), 'rubber'); K(mv(xf(cy(.021, .05, (0, -.006, .055), seg=8), m), c), 'rubber')
+        if o == 'guard':                                                                                   # Wachmann: Holster rechts, Schlüssel, Linse der Lampe
+            K(mv(xf(cy(.017, .006, (0, -.006, .082), seg=8), m), c), 'lens')
+            t = PI - .2; m = face_to(P.nrm(.95, t)); c = P.ps(.95, t, .045)
+            K(mv(xf(rb(.05, .05, .17, (0, -.004, -.055)), m), c), 'ppl_sec_v', bev=(.008, 1))                # Holstertasche
+            K(mv(xf(rb(.044, .042, .03, (0, -.004, -.15)), m), c), 'ppl_sec_v')                              # Mündungsende
+            K(mv(xf(rb(.034, .03, .075, (0, -.01, .055), m=Matrix.Rotation(.22, 4, 'X')), m), c), 'staff_radio', bev=(.006, 1))   # Pistolengriff
+            K(mv(xf(rb(.054, .056, .014, (0, -.004, .018)), m), c), 'latch', bev=(.003, 1))                 # Sicherungsriemen + Druckknopf
+            K(mv(xf(cy(.007, .005, (0, -.033, .018), seg=6, m=Matrix.Rotation(PI / 2, 4, 'X')), m), c), 'gun_steel')
+            K(mv(xf(rb(.06, .014, .06, (0, .03, .04)), m), c), 'ppl_sec_v')                                  # Gürtelschlaufe
     else:
         K(patch(P, -PI / 2, 3 * PI / 2, 20, .975, 1.025, 2, .010, closed=True), 'staff_belt')
         K(onsurf(P, 1.0, -PI / 2, .014, rb(.054, .010, .044)), 'latch', bev=(.004, 1))
@@ -285,6 +315,11 @@ def stand_collar(K, T, mat, off=.016, z0=1.40, z1=1.50, gap=.2):
 def police_text(K, T, z, t, off, size, mat, plate=None, pw=None):
     if plate: K(onsurf(T, z, t, off - .001, rb(pw, .004, size * 1.35)), plate, bev=(.004, 1))
     K(onsurf(T, z, t, off + .002, text_bm('POLICE', size, maxw=pw and pw * .9, fnt='din', res=1)), mat)
+
+def word_text(K, T, z, t, off, size, mat, word, plate=None, pw=None, ph=None):
+    """Schriftzug (Impact/DIN) flach auf die Fläche, optional auf einem Schild (Breite pw, Höhe ph)."""
+    if plate: K(onsurf(T, z, t, off - .001, rb(pw, .004, ph or size * 1.35)), plate, bev=(.003, 1))
+    K(onsurf(T, z, t, off + .002, text_bm(word, size, maxw=pw and pw * .88, fnt='din', res=1)), mat)
 
 def build_torso(f, F, hips, B):
     T = B['TOR']; K = Part(f, 'torso', SPINE, hips); o = F['outfit']; top, td = F['top'], F['top_d']
@@ -434,6 +469,39 @@ def build_torso(f, F, hips, B):
         sp = [c + Vector((-.01, -.01, -.04)), c + Vector((.02, -.03, -.08)), T.ps(1.42, -.35, .03), T.ps(1.445, .05, .02)]
         K(sweep(sp, [.006] * len(sp), n=4), 'rubber')
         K(onsurf(T, 1.43, -.2, .035, rb(.04, .025, .05)), 'staff_radio')                     # Schultermikro
+    if o == 'guard':
+        v, vs, vw = F.get('var', 0), 'ppl_sec_v', 'ppl_sec_w'
+        K(patch(T, -PI / 2 - .04, -PI / 2 + .04, 2, 1.0, 1.43, 8, .004, lip=.003), td)                      # Knopfleiste
+        stand_collar(K, T, top, .012, 1.40, 1.49, .3)
+        for s in (1, -1): K(ell(Vector((s * .038, -.056, 1.458)), (.03, .008, .02), 5, 3, Matrix.Rotation(-s * .55, 4, 'Y')), top)   # Kragenecken
+        vz = ftab([(0, 1.33), (.3, 1.36), (.5, 1.425), (.7, 1.44), (PI, 1.445)])                         # Plattenträger: Front/Rücken + Schultergurte
+        K(patch(T, -PI / 2, 3 * PI / 2, 16, 1.0, vz, 7, .028, closed=True), vs)
+        K(patch(T, -PI / 2, 3 * PI / 2, 16, 1.0, 1.02, 2, .03, closed=True, lip=.004), vw)                 # Saumband
+        for z0 in (1.09, 1.15):                                                                              # MOLLE-Schlaufen vorn und hinten
+            for c0 in (-PI / 2, PI / 2):
+                K(patch(T, c0 - .62, c0 + .62, 6, z0, z0 + .024, 2, .03, lip=.003), vw)
+        for s in (1, -1):
+            K(patch(T, s * .0 + (0 if s > 0 else PI) - .2, (0 if s > 0 else PI) + .2, 3, 1.02, 1.26, 3, .031, lip=.004), vw)   # Seitenteile (Kummerbund)
+            K(onsurf(T, 1.1, -PI / 2 + s * .62, .046, rb(.07, .036, .095)), vs, bev=(.008, 1))              # Magazin-/Handschuhtaschen
+            K(onsurf(T, 1.16, -PI / 2 + s * .62, .066, rb(.074, .01, .025)), vw, bev=(.003, 1))
+            K(onsurf(T, 1.155, -PI / 2 + s * .62, .072, rb(.014, .004, .014)), 'latch')
+        word_text(K, T, 1.27, PI / 2, .031, .06, 'ppl_sec_t', 'SECURITY', None, .3)                         # SECURITY hinten (groß)
+        word_text(K, T, 1.215, -PI / 2, .031, .026, 'ppl_sec_t', 'SECURITY', vw, .16, .04)                  # SECURITY vorn auf dem Klettschild
+        K(onsurf(T, 1.31, -PI / 2 - .42, .03, rb(.055, .004, .075)), 'staff_white', bev=(.003, 1))          # Dienstausweis am Clip (rechts)
+        K(onsurf(T, 1.315, -PI / 2 - .42, .033, rb(.04, .002, .028)), 'ppl_sec_d')
+        K(onsurf(T, 1.282, -PI / 2 - .42, .033, rb(.045, .002, .008)), 'gun_red')
+        K(onsurf(T, 1.355, -PI / 2 - .42, .034, rb(.016, .006, .02)), 'latch', bev=(.002, 1))
+        c = T.ps(1.385, -PI / 2 + .42, .044); m = face_to(T.nrm(1.385, -PI / 2 + .42))                    # Funkgerät am Schultergurt links + Spiralkabel
+        K(mv(xf(rb(.052, .032, .09), m), c), 'staff_radio', bev=(.006, 1))
+        K(mv(xf(cy(.005, .055, (.016, 0, .07), seg=6), m), c), 'rubber')
+        K(mv(xf(rb(.038, .004, .042, (0, -.017, .012)), m), c), 'staff_pants_d')
+        K(mv(xf(cy(.006, .004, (-.014, -.018, -.03), seg=6, m=Matrix.Rotation(PI / 2, 4, 'X')), m), c), 'gun_red')
+        sp = [c + Vector((-.012, -.012, -.045)), c + Vector((.01, -.03, -.085)), T.ps(1.38, -.6, .034), T.ps(1.43, -.2, .034), T.ps(1.448, .1, .024)]
+        K(sweep(sp, [.006] * len(sp), n=4), 'rubber')
+        K(onsurf(T, 1.438, -.22, .036, rb(.042, .026, .055)), 'staff_radio', bev=(.006, 1))                # Schultermikro mit Taste
+        K(onsurf(T, 1.438, -.22, .062, rb(.018, .006, .018)), 'gun_red')
+        K(onsurf(T, 1.33, PI / 2, .037, rb(.12, .02, .06)), vs, bev=(.006, 1))                              # Tragegriff hinten
+        if v == 1: K(onsurf(T, 1.30, -PI / 2 + .5, .032, rb(.016, .006, .09)), 'staff_cutter')               # Kugelschreiber
     return K
 
 # ---------------------------------------------------------------- Kopf (head)
@@ -508,7 +576,7 @@ def build_head(f, F, torso):
         top_z = HEAD_TOP + .002
     else:
         hoff = {'crop': .011, 'part': .016, 'long': .015, 'short': .009, 'buzz': .007, 'slick': .012, 'bun': .01}[st]
-        covered = o in ('hoodie', 'denim', 'cop')                                                          # unter Kapuze/Mütze: einfache Kappe
+        covered = o in ('hoodie', 'denim', 'cop') or (o == 'guard' and F.get('hat') == 'cap')                                                          # unter Kapuze/Mütze: einfache Kappe
         K(patch(HEAD, -PI / 2, 3 * PI / 2, 12 if covered else 16, ftab(HL[st]), 1.783, 2 if covered or st == 'buzz' else 4, hoff, closed=True, pole=HEAD_TOP, lip=.007), hair)
         top_z = HEAD_TOP + hoff
     if st == 'slick' and not F.get('mask'):                                                                # zurückgekämmt, Tolle
@@ -589,6 +657,42 @@ def build_head(f, F, torso):
             ro.append(row); ri.append([p + Vector((0, 0, -.006)) for p in row])
         K(sheet(ro, ri), 'ppl_visor', sharp=50)
         top_z = HEAD_TOP + .07
+    if o == 'guard' and F.get('hat') == 'cap':                                                            # Baseballkappe mit SECURITY
+        cz = ftab([(0, 1.705), (1.3, 1.688), (PI, 1.652)])
+        K(patch(HEAD, -PI / 2, 3 * PI / 2, 16, cz, 1.783, 4, .024, closed=True, pole=HEAD_TOP + .008, lip=.006), 'ppl_sec_v')
+        K(patch(HEAD, -PI / 2, 3 * PI / 2, 16, cz, lambda t: cz(t) + .012, 2, .027, closed=True, lip=.004), 'ppl_sec_w')     # Schweißband-Kante
+        for k in range(6):                                                                                 # Nähte der sechs Bahnen
+            t = -PI / 2 + 2 * PI * k / 6
+            K(sweep([HEAD.ps(cz(t) + .014, t, .025), HEAD.ps(1.745, t, .025), HEAD.ps(1.775, t, .02)], [.0028] * 3, n=3), 'ppl_sec_w')
+        K(ell(Vector((0, 0, HEAD_TOP + .03)), (.011, .011, .005), 6, 3), 'ppl_sec_w')                           # Knopf
+        for s in (1, -1): K(onsurf(HEAD, 1.738, -PI / 2 + s * 1.05, .026, cy(.004, .004, seg=6, m=Matrix.Rotation(PI / 2, 4, 'X'))), 'latch')   # Luftlöcher
+        K(onsurf(HEAD, 1.73, -PI / 2, .03, rb(.07, .003, .024)), 'ppl_sec_t', bev=(.003, 1))               # Stickerei-Schild (weiß, Goldstreifen)
+        K(onsurf(HEAD, 1.73, -PI / 2, .032, rb(.06, .002, .006)), 'ppl_sec_y')
+        K(onsurf(HEAD, cz(PI / 2) + .02, PI / 2, .026, rb(.05, .006, .016)), 'ppl_sec_w', bev=(.003, 1))     # Verschluss hinten
+        ro, ri = [], []                                                                                    # Schirm (vorgebogen)
+        us = [-1 + 2 * i / 8 for i in range(9)]
+        for k, fr in enumerate((0, .5, 1)):
+            row = []
+            for u in us:
+                t = -PI / 2 + u * .95; base_ = HEAD.ps(cz(t) + .003, t, .024)
+                d = HEAD.nrm(cz(t), t); d = Vector((d.x, d.y, 0)).normalized()
+                L = .074 * (1 - u * u) ** .5 + .004
+                row.append(base_ + d * L * fr + Vector((0, 0, -.016 * fr - .008 * fr * fr * (1 - abs(u)))))
+            ro.append(row); ri.append([p + Vector((0, 0, -.007)) for p in row])
+        K(sheet(ro, ri), 'ppl_sec_v', sharp=50)
+        K(sweep([r_ + Vector((0, 0, -.0035)) for r_ in ro[2][1:-1]], [.0035] * 7, n=4), 'ppl_sec_w')        # Schirmkante
+        top_z = HEAD_TOP + .032
+    if o == 'guard' and F.get('hat') == 'beret':                                                          # Barett (nach links gezogen) mit Abzeichen rechts
+        bz = ftab([(0, 1.712), (1.4, 1.70), (PI, 1.678)])
+        K(patch(HEAD, -PI / 2, 3 * PI / 2, 18, bz, lambda t: bz(t) + .018, 2, .016, closed=True, lip=.004), 'ppl_beret_d')   # Lederband
+        K(patch(HEAD, -PI / 2, 3 * PI / 2, 16, lambda t: bz(t) + .012, 1.783, 3, .02, closed=True, pole=HEAD_TOP + .012, lip=.005), 'ppl_beret')   # Krone über dem Kopf
+        K(ell(Vector((.04, .012, HEAD_TOP - .004)), (.118, .114, .03), 14, 5, Matrix.Rotation(.24, 4, 'Y')), 'ppl_beret')   # Stoff nach links gezogen
+        K(ell(Vector((.0, .0, HEAD_TOP + .012)), (.008, .008, .006), 6, 3), 'ppl_beret_d')                    # Zipfel
+        c = HEAD.ps(bz(-PI / 2 - .55) + .045, -PI / 2 - .55, .03); m = face_to(HEAD.nrm(bz(-PI / 2 - .55) + .04, -PI / 2 - .55))
+        K(mv(xf(rb(.034, .006, .04), m), c), 'ppl_sec_y', bev=(.006, 1))                                 # Abzeichen (Schild)
+        K(mv(xf(rb(.02, .004, .022, (0, -.004, .002)), m), c), 'ppl_sec_v')
+        for s in (1, -1): K(sweep([HEAD.ps(bz(PI / 2) + .004, PI / 2 + s * .04, .02), HEAD.ps(bz(PI / 2) - .03, PI / 2 + s * .07, .022)], [.002] * 2, n=3), 'ppl_beret_d')   # Bandenden
+        top_z = HEAD_TOP + .03
     K.top_z = top_z
     return K
 
@@ -602,6 +706,12 @@ def build_arm(f, F, torso, s, B):
     if o == 'cop':
         S(patch(U, -.4, .4, 4, -.13, -.05, 2, e + .004, lip=.004), 'ppl_cop_d')                              # Ärmelabzeichen
         S(rb(.1, .045, .012, (-.02, 0, .05)), 'ppl_cop_d', bev=(.004, 1))                                     # Schulterklappe
+    if o == 'guard':
+        S(rb(.1, .046, .012, (-.02, 0, .05)), F['top_d'], bev=(.004, 1))                                     # Schulterklappe + Knopf
+        S(cy(.006, .005, (.02, 0, .058), seg=6), 'ppl_badge')
+        S(onsurf(U, -.09, 0, e + .003, rb(.07, .004, .08)), 'ppl_sec_v', bev=(.01, 1))                    # Ärmelabzeichen (Schild)
+        S(onsurf(U, -.09, 0, e + .006, rb(.05, .003, .012)), 'ppl_sec_y')
+        S(onsurf(U, -.113, 0, e + .006, rb(.032, .003, .012)), 'ppl_sec_y')
     if o == 'denim' or o == 'work':
         S(patch(U, PI / 2 - .04, PI / 2 + .04, 2, -.3, .02, 6, e + .002, lip=.003), F['top_d'])              # Naht hinten
     if o == 'leather':
@@ -629,6 +739,10 @@ def build_forearm(f, F, arm, s, B):
         S(solid(Prof([(-.262, .034, .033, .033, 0, 0), (-.236, .037, .036, .036, 0, 0), (-.222, .035, .034, .034, 0, 0)]), [-.262, -.236, -.222], 8, off=e + .002), F['glove'])
         S(rb(.012, .056, .02, (-.03, -.002, -.322)), 'bg_glove_d', bev=(.004, 1))
     else: hand(S, skin, False)
+    if s > 0 and o == 'guard':   # Armbanduhr links (schwarz, Taucheruhr)
+        S(torus(.033, .005, at=(0, 0, -.212), seg=8, seg2=3, axis='Z'), 'staff_radio')
+        S(cy(.013, .008, (.035, 0, -.212), seg=8, m=Matrix.Rotation(PI / 2, 4, 'Y')), 'gun_steel')
+        S(cy(.0105, .002, (.04, 0, -.212), seg=8, m=Matrix.Rotation(PI / 2, 4, 'Y')), 'lens')
     if s > 0 and o == 'suit':   # Armbanduhr links (gold)
         S(torus(.033, .0045, at=(0, 0, -.212), seg=8, seg2=3, axis='Z'), 'gold' if o == 'suit' else 'staff_radio')
         S(cy(.012, .007, (.034, 0, -.212), seg=8, m=Matrix.Rotation(PI / 2, 4, 'Y')), 'gold' if o == 'suit' else 'gun_steel')
@@ -643,7 +757,7 @@ def build_leg(f, F, hips, s, B):
     Th = B['THIGH']; sfx = 'l' if s > 0 else 'r'; pv = HIP if s > 0 else mx(HIP)
     K = Part(f, 'leg_' + sfx, pv, hips); S = Side(K, s); o = F['outfit']
     S(solid(Th, THIGH_Z, 8, .44, .995), F['pants'])
-    if o == 'work' or (o == 'burglar' and F.get('var') != 1):                                            # Cargotaschen
+    if o == 'work' or o == 'guard' or (o == 'burglar' and F.get('var') != 1):                            # Cargotaschen
         S(onsurf(Th, .69, 0, .012, rb(.12, .024, .14)), F['pants'], bev=(.006, 1))
         S(onsurf(Th, .75, 0, .024, rb(.125, .012, .04)), F['pants_d'], bev=(.004, 1))
         S(onsurf(Th, .75, 0, .032, cy(.006, .004, seg=6, m=Matrix.Rotation(PI / 2, 4, 'X'))), 'latch')
@@ -718,6 +832,7 @@ def build_shin(f, F, leg, s, B):
         for dt in (-.13, 0, .13): S(patch(P, dt - .035, dt + .035, 2, zs[0] + .045, .53, 3, .003, lip=.003), 'staff_white')
     if o == 'suit': S(patch(P, -PI / 2 - .025, -PI / 2 + .025, 2, zs[0] + .02, .53, 4, .002, lip=.003), F['pants_d'])
     if o == 'cop': S(patch(P, -.035, .035, 2, zs[0] + .02, .53, 4, .003, lip=.003), 'ppl_vest_k')
+    if o == 'guard': S(patch(P, -PI / 2 - .5, -PI / 2 + .5, 4, .44, .52, 2, .004, lip=.003), F['top_d'])   # Kniedoppelung
     if o == 'work': S(patch(P, -PI / 2 - .8, -PI / 2 + .8, 6, .43, .53, 3, .005, lip=.004), F['pants_d'])
     if o == 'burglar' and F.get('var') != 1: S(patch(P, -PI / 2 - .8, -PI / 2 + .8, 4, .43, .53, 2, .005, lip=.004), F['pants_d'])   # Knieschoner-Polster
     shoe(S, F, low)
@@ -994,7 +1109,8 @@ def check():
             if o.type == 'EMPTY' and o is not r and not (o.get('mark') or o.get('pivot')): bad.append(f'{o.name}: Empty ohne mark')
             if o.type == 'MESH' and o.name.startswith('_k'): bad.append(f'{o.name}: Rest-Objekt')
         tris = sum(len(p.vertices) - 2 for o in names.values() if o.type == 'MESH' and not o.get('col') for p in o.data.polygons)
-        if tris > 6000: bad.append(f'{f}: {tris} Dreiecke > 6000')
+        lim = 8000 if FIGS[f]['role'] == 'guard' else 6000   # Wachleute: Plattenträger, Holster, Funkgerät, Kappe – höchstens 3 gleichzeitig im Bild
+        if tris > lim: bad.append(f'{f}: {tris} Dreiecke > {lim}')
     names = {o.name: o for o in _desc(POL)}
     for i in range(4):
         w = names.get(f'v_police.wheel_{i}')
@@ -1035,7 +1151,7 @@ if '--tris' in ARGS:
 export_lib(roots, 'people')
 
 # ---------------------------------------------------------------- Vorschau (nach export_lib)
-if '--nopreview' not in ARGS and '--burglars' not in ARGS:
+if '--nopreview' not in ARGS and '--burglars' not in ARGS and '--guards' not in ARGS:
     for o in bpy.data.objects:
         if o.get('col'): o.hide_render = True
     names = list(FIGS)
@@ -1080,4 +1196,26 @@ if '--burglars' in ARGS:   # nur die Einbrecher ansehen (schnell): vorn, Gesicht
     preview('burglars-front', (0, -4.2, 1.1), (0, 0, .95), lens=40, res=(1400, 900))
     preview('burglars-faces', (0, -2.4, 1.66), (0, 0, 1.64), lens=55, res=(1400, 600))
     preview('burglars-back', (1.2, 4.0, 1.5), (0, 0, .95), lens=40, res=(1400, 900), sun=(.9, .2, 2.6))
+if '--guards' in ARGS or ('--nopreview' not in ARGS and '--burglars' not in ARGS):   # Wachleute: vorn, schräg, Gesichter, hinten, Laufpose
+    for o in bpy.data.objects:
+        if o.get('col'): o.hide_render = True
+    for f in FIGS:
+        if not f.startswith('f_guard'):
+            for o in _desc(FIG[f][0]): o.hide_render = True
+        else:
+            for o in _desc(FIG[f][0]): o.hide_render = bool(o.get('col'))
+    for o in _desc(POL): o.hide_render = True
+    GU = ['f_guard_0', 'f_guard_1', 'f_guard_2']
+    for i, f in enumerate(GU): FIG[f][0].location = (-.8 + .8 * i, 0, 0)
+    bpy.context.view_layer.update()
+    preview('guards-front', (0, -4.2, 1.1), (0, 0, .95), lens=40, res=(1400, 900))
+    preview('guards-oblique', (-2.6, -3.4, 1.7), (0, 0, 1.0), lens=40, res=(1400, 900), sun=(.9, .2, -.5))
+    preview('guards-faces', (0, -2.4, 1.68), (0, 0, 1.66), lens=55, res=(1400, 600))
+    preview('guards-back', (1.2, 4.0, 1.5), (0, 0, .95), lens=40, res=(1400, 900), sun=(.9, .2, 2.6))
+    preview('guards-side', (3.6, -.6, 1.2), (0, 0, .95), lens=40, res=(1400, 900), sun=(.9, .2, 1.4))
+    preview('guards-heads-back', (.4, 2.2, 1.75), (0, 0, 1.62), lens=55, res=(1400, 600), sun=(.9, .2, 2.6))
+    for i, f in enumerate(GU): FIG[f][0].location = (0 if i == 0 else 30, 0, 0)
+    pose(FIG['f_guard_0'][1], POSE_WALK); bpy.context.view_layer.update()
+    preview('guards-walk', (-2.3, -2.6, 1.25), (0, 0, .9), lens=40, res=(1100, 900))
+    pose(FIG['f_guard_0'][1], {})
 print('DONE', 'CHECK OK' if ok else 'CHECK FEHLER')

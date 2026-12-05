@@ -80,6 +80,27 @@ for (const [n, dz] of [['gdoor_1', 2.2], ['ldoor_l', -2]]) {
   const m = s.doors[n].mid; await at([m[0], 0, m[2] + dz], 0);
   const x = await waitFor(async () => { const y = await st(); return y.doors[n].v >= 1 ? y : null; }, 6000) || await st();
   ok(x.doors[n].v >= 1, `${n} öffnet bei Nähe (v ${x.doors[n].v})`);
+  if (n !== 'gdoor_1') continue;
+  // Garagentor = Sektional-/Deckenlauf: offen waagrecht unter der Decke, Durchfahrt ≥ 2,2 m (Blatt und Kollider);
+  // unterwegs bleibt die Unterkante in der Torebene und die Oberkante auf Laufschienenhöhe (kein Ausschwenken nach außen)
+  const g = await E(n => { const A = __cc, E = A.estate, D = E.doors.find(d => d.name === n), B = A.camera.position.constructor, r2 = v => Math.round(v * 1000) / 1000;
+    const wb = () => { D.obj.updateMatrixWorld(true); let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; const v = new B();
+      D.obj.traverse(o => { if (!o.isMesh) return; const P = o.geometry.attributes.position; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); const a = v.toArray(); for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], a[k]); hi[k] = Math.max(hi[k], a[k]); } } });
+      return { lo: lo.map(r2), hi: hi.map(r2) }; };
+    const colLo = () => Math.min(...D.cols.map(c => { const t = c.translation(), h = c.halfExtents(), q = c.rotation(), Q = new A.camera.quaternion.constructor(q.x, q.y, q.z, q.w); let m = 1e9;
+      for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) m = Math.min(m, new B(sx * h.x, sy * h.y, sz * h.z).applyQuaternion(Q).y + t.y); return m; }));
+    const open = { ...wb(), col: r2(colLo()) }, v0 = D.v, mid = [];
+    for (const v of [0, .25, .5, .75]) { D.v = v; E._pose(D); mid.push({ v, ...wb() }); }
+    D.v = v0; E._pose(D);
+    return { open, mid, back: wb() }; }, n);
+  const o = g.open, flat = o.hi[1] - o.lo[1], c0 = g.mid[0];
+  ok(flat < .2 && o.lo[1] >= 2.2 && g.open.col >= 2.2, `gdoor_1 ganz offen: waagrecht unter der Decke (Dicke ${flat.toFixed(2)} m, Unterkante ${o.lo[1]} m, Kollider ab ${g.open.col} m – Durchfahrt ≥ 2,2 m)`);
+  // Torebene = geschlossene Lage (dünnste Achse x oder z); unterwegs darf nichts nach außen ragen und die Oberkante nicht sinken
+  const ax = (c0.hi[0] - c0.lo[0]) < (c0.hi[2] - c0.lo[2]) ? 0 : 2, plane = [c0.lo[ax], c0.hi[ax]];
+  const inward = Math.sign(((o.lo[ax] + o.hi[ax]) / 2) - (plane[0] + plane[1]) / 2);
+  const bad = g.mid.slice(1).filter(m => (inward > 0 ? m.lo[ax] < plane[0] - .06 : m.hi[ax] > plane[1] + .06) || m.hi[1] < c0.hi[1] - .08 || m.hi[1] > c0.hi[1] + .25);
+  ok(!bad.length, 'gdoor_1 unterwegs: Unterkante in der Torebene, Oberkante gleitet waagrecht nach innen (nichts schwenkt nach außen) ' + JSON.stringify(bad.length ? bad : g.mid.map(m => [m.v, m.lo[1], m.hi[1], m.lo[ax], m.hi[ax]])));
+  await at([s.doors[n].mid[0] + 1.5, 0, s.doors[n].mid[2] + 4.5], 0); await E(() => { __cc.player.pitch = .35; }); await W(500); await snap('03g-garagentor-offen');
 }
 await snap('03-lounge-tuer');
 // 4) Spielautomat
