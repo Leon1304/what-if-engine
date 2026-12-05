@@ -54,6 +54,7 @@ import { Defense } from './defense.js';
 import { EgoBody } from './egobody.js';   // eigener Körper beim Blick nach unten (Beine, Schuhe, Jacke)
 import { AmmoBox } from './ammobox.js';   // offene Munitionsschachteln beim Magazinfüllen (Deckel, Patronen werden weniger)
 import { Burglars } from './burglars.js';
+import { Cars } from './cars.js';   // fahrbare Luxusautos aus der Garage (EMPIRE.md Phase 3)
 import { Guards } from './guards.js';   // Wachleute als Figuren: Posten, Streife, Einsatz bei Einbruch (EMPIRE.md Phase 3)
 import { Blood } from './blood.js';
 import { Consume } from './consume.js';   // Konsumgüter, Pausenecke, Dart, Lieferdienst (consume.js)
@@ -313,6 +314,7 @@ async function boot() {
   app.defense = app.use(new Defense());   // Waffen ziehen/schießen, Magazine, Gürtel, Weste, Lebenspunkte (Haken direkt nach coop)
   app.egoBody = app.use(new EgoBody());   // nach defense: übernimmt dessen Gürtel/Weste-Lage
   app.use(new Guards());   // Wachleute (guards.js, setzt app.guards; nach estate/burglars/defense: Posten, Tor-Öffner, Ziele, Schuss-FX)
+  app.use(new Cars());   // Luxusautos (cars.js, setzt app.cars; nach Guards eingehängt → sein Haken kommt zuerst: am Steuer gehören die Tasten dem Auto)
   app.ammobox = app.use(new AmmoBox());   // angebrochene/gerade gefüllte Munitionsschachteln offen mit sichtbaren Patronen (ammobox.js)
   app.use(new FirstTime());   // Erstmals-Hinweise: app.firstTime(id) (firsttime.js, crate/TUTORIAL.md)
   app.vault = app.use(new Vault());   // geheimer Waffenraum (nach police/coop: hängt sich in Razzia und Bestand ein)

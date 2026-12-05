@@ -294,3 +294,20 @@ Vorderseite −y. Prüfung im Skript: Wandstücke ragen nicht hinter y = 0, Bode
 | `hd_banner` | Banner an Messingstange mit Wandhaltern und Fransen; Tuchvorderseite Material `hd_banner` (das Spiel legt das Firmenlogo darauf, UV planar) |
 | `hd_neon` | Neonschild: Pistole aus gebogenen Röhren (Umriss, Schlittenfuge, Abzug, Spann- und Griffrillen, Mündungsblitz), „OPEN“ als Röhrenbuchstaben im Rahmen, Acrylplatte mit runden Ecken, Röhrenhalter, Trafo mit Typenschild, Zugschalter, Kabel. Marke `light_glow` |
 Prüfung im Spiel: `node tools/decor-test.mjs` → `DECOR OK`.
+
+## cars.glb – fahrbare Luxusautos (Bauskript `blender/b_cars.py`, Logik `js/cars.js`, siehe `EMPIRE.md` Phase 3)
+Wurzeln `car_coupe`, `car_muscle`, `car_suv`, `car_hyper`; Front +x (Blender), Boden z = 0. Lädt nicht mit dem Spielstart, sondern bei Bedarf (`assets.loadFile('cars')`); autocol überspringt die Datei.
+Props der Wurzel: `kind = car`, `id`, `name`, `plate`, `cost`, `wheelbase`, `track`, `track_r`, `wheel_r`, `wheel_r_r`, `drive` (rwd/awd), `doors` (swing/gull).
+| Teil / Marke | Bedeutung |
+|---|---|
+| `body`, `glass` | Karosserie, Scheiben (statisch, im Spiel gebündelt je Auto) |
+| `col_0…` | Kollisionsquader der Karosserie (Abfragen im Spiel ab 12 cm Höhe) |
+| `wheel_0…3` | `part = wheel`, `axis = y`, `radius`, `idx`, `steer` (1 = vorn), `drive`; eigenes `col_0` |
+| `brake_0…3` | `part = brake_<i>`, `wheel`, `steer` – Bremssattel lenkt mit, rollt nicht |
+| `steer` | Lenkrad, dreht um seine lokale Säulenachse |
+| `door_l`, `door_r` | `part`, `axis` (z Drehtür, x Flügeltür), `open` (rad, aus der GLB gelesen; Stiletto X ±1,75), `kind`; Kinder `col_0`, `glass` |
+| `light_head_l/r` | Scheinwerfer (`aim`, `angle`, `power`) |
+| `light_tail_l/r` | Rücklicht (Punkt, rot) – Bremslicht/Rückfahrlicht sitzen daneben |
+| `m_seat`, `m_eye`, `m_exit_l`, `m_exhaust_*` | Fahrersitz, Augpunkt der Cockpit-Kamera, Aussteigepunkt links (rechts gespiegelt), Auspuff |
+Leuchtenmaterialien: `car_led` (Tagfahr-/Scheinwerfer), `car_tail` (Rück-/Bremslicht, 3. Bremsleuchte), `car_refl` (hintere Segmente = Rückfahrlicht im Spiel), `car_amber`, `car_lens`.
+

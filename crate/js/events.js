@@ -411,7 +411,8 @@ export class RandomEvents {
       });
       V.mk = mk; V.boxes = A.colBoxes(A.tpl('ev_van'), A.tpl('ev_van')); app.scene.add(V.obj); this.V.van = V;
     }
-    const V = this.V.van, P = this.vanPose(cur, now);
+    const V = this.V.van, nowV = app.cars?.pathTime ? app.cars.pathTime('evvan', now, x => { const Q = this.vanPose(cur, x); return { x: Q.p.x, z: Q.p.z, ry: Q.yaw }; }, { obj: V.obj }) : now;   // Luxusauto im Weg → bremst/wartet
+    const P = this.vanPose(cur, nowV);
     V.obj.position.copy(P.p); V.obj.rotation.set(0, P.yaw, 0); V.obj.updateMatrixWorld(true);
     for (const w of V.wheels) w.quaternion.copy(w.userData.rest).multiply(_q.setFromAxisAngle(ZAX, -P.dist / .36));
     for (const [n, s] of [['door_l', -1.75], ['door_r', 1.75]]) { const d = V.parts[n]; if (d) d.quaternion.copy(d.userData.rest).multiply(_q.setFromAxisAngle(UP, s * P.door * P.door * (3 - 2 * P.door))); }

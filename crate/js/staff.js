@@ -279,6 +279,18 @@ export class Staff {
     const c = Math.cos(dh); let v = w.speed * (c > .7 ? (c - .7) / .3 : 0);   // > 45° daneben: erst auf der Stelle drehen
     if (last) v *= clamp(d / .7 + .25, .25, 1);
     if (w.case) v *= .75; else if (w.carry.length) v *= .92;
+    // Luxusauto voraus (cars.js): geparkt → außen herum (Umweg um den Umriss), fahrend/besetzt → warten (nie hindurch, auch nicht nach Wartezeit)
+    const Cs = this.app.cars, fr = Cs?.list?.length ? this._front(w, .55) : null, car = fr ? Cs.blocks(fr.x, fr.z, .22) : null;
+    if (car) {
+      w.carT = (w.carT || 0) + dt;
+      if (car.rest && car.by == null && w.carT > .2) {
+        let k = w.pi; while (k < w.path.length - 1 && Cs.blocks(w.path[k].x, w.path[k].z, .5) === car) k++;
+        const pts = Cs.detour(car, w.pos, w.path[k]);
+        if (pts?.length) { w.path = [...pts, ...w.path.slice(k)]; w.pi = 0; w.carT = 0; return; }
+      }
+      w.speedNow = 0; w.blockedBy = 'car'; return;
+    }
+    w.carT = 0;
     const blk = w.ghostT > 0 ? null : this._blocked(w); w.blockedBy = blk;
     if (blk) {
       v = 0; w.waitT += dt;

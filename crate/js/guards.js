@@ -50,7 +50,7 @@ class GuardNav extends Nav {
     const ph = this.app.phys, own = ph.owner, E = this.app.estate; let hit = false;
     ph.world.intersectionsWithShape({ x: p.x, y: .95, z: p.z }, { x: 0, y: 0, z: 0, w: 1 }, this._shape(r), () => { hit = true; return false; }, undefined, WORLD | G.TRUCK, undefined, undefined,
       c => { const o = own.get(c.handle); if (o && (o.type === 'labdoor' || o.type === 'halldoor' || (o.type === 'estdoor' && this._inGap(p, o.est, E)))) return false;
-        return o?.type === 'truck' || c.parent()?.isFixed?.() !== false; });
+        return o?.type === 'truck' || (o?.type === 'car' && o.C?.rest) || c.parent()?.isFixed?.() !== false; });   // geparkte Luxusautos (cars.js) wie Wände
     return !hit;
   }
   // Punkt in der Öffnung eines (nicht abgeschlossenen) Tors/einer Tür des Grundstücks? Nur dort zählt das Blatt nicht als Wand –
@@ -69,6 +69,12 @@ class GuardNav extends Nav {
     const g = this.grid; if (!g) return; this.version++; this._sync();
     const ix = x => clamp(Math.floor((x - g.x0) / CELL), 0, g.nx), iz = z => clamp(Math.floor((z - g.z0) / CELL), 0, g.nz);
     this._fill(ix(DOCK.x0), ix(DOCK.x1), iz(DOCK.z0), iz(DOCK.z1));
+  }
+  // Rechtecke [x0, x1, z0, z1] neu rastern (geparkte Luxusautos: ab-/umgeparkt)
+  patchRects(rects) {
+    const g = this.grid; if (!g || !rects.length) return; this.version++; this._sync();
+    const ix = x => clamp(Math.floor((x - g.x0) / CELL), 0, g.nx), iz = z => clamp(Math.floor((z - g.z0) / CELL), 0, g.nz);
+    for (const [x0, x1, z0, z1] of rects) this._fill(ix(x0 - 1), ix(x1 + 1) + 1, iz(z0 - 1), iz(z1 + 1) + 1);
   }
   _fill(ax, bx, az, bz) {
     const { x0, z0, nx, nz, s, near } = this.grid, p = new THREE.Vector3();
@@ -101,7 +107,7 @@ export class Guards {
     // + feste Hindernisse, die zur Laufzeit kommen/gehen: Schwarzmarkt-Lieferwagen geparkt (events.js), Firmenschild-Pylon (brand.js)
     const app = this.app, eco = app.eco, van = app.randomEvents?.V?.van, vp = van?.cols ? van.obj.position : null;
     const k = ['lot_south', 'guardhouse', 'garage3', 'lounge', 'hall2'].map(id => eco?.has?.(id) ? 1 : 0).join('') + (vp ? `v${Math.round(vp.x)},${Math.round(vp.z)}` : '') + (app.custom?.signs?.on ? 's' : '');
-    if (k === this.key && this.nav) return; this.key = k; this.dockSig = null;
+    if (k === this.key && this.nav) return; this.key = k; this.dockSig = null; this.carSig = null; this.carRects = [];
     this.nav ||= new GuardNav(this.app); this.nav.build();
     const N = this.nav, post = this.post(), sp = { post: N.nearFree(post.p, .3, 1.2) || post.p.clone() };
     for (const [n, a] of Object.entries(WP)) { if (!N.lot && WP_LOT.has(n)) continue; const q = N.nearFree(V2(a), .34, 1.8); if (q) sp[n] = q; }
@@ -117,6 +123,14 @@ export class Guards {
     const sig = (this.app.stations?.trucks || []).map(T => T.obj && T.body && T.home && T.obj.position.distanceTo(T.home.p) < .5 ? 'd' : '-').join('');
     if (sig === this.dockSig) return; const first = this.dockSig == null; this.dockSig = sig; if (first || !this.nav?.grid) return;
     this.nav.patchDock();
+    for (const g of this.list) if (g.w.path && g.goal) { g.replanT = 0; this._go(g, g.goal, g.w.speed); }
+  }
+  // Luxusautos ab-/umgeparkt (cars.navRects) → nur diese Flächen neu rastern, laufende Wege neu planen
+  _cars() {
+    const r = this.app.cars?.navRects?.() || [], sig = JSON.stringify(r);
+    if (sig === this.carSig) return; const old = this.carRects || []; this.carSig = sig; this.carRects = r;
+    if (!this.nav?.grid) return;
+    this.nav.patchRects([...old, ...r]);
     for (const g of this.list) if (g.w.path && g.goal) { g.replanT = 0; this._go(g, g.goal, g.w.speed); }
   }
   _daySpot(i) { if (i === 0) return 'post'; const n = i === 2 && this.nav?.lot && this.spots.gy ? 'gy' : DAY[i]; return this.spots[n] ? n : 'post'; }
@@ -166,7 +180,7 @@ export class Guards {
     const ax = w.pos.x + Math.sin(w.heading) * .75, az = w.pos.z + Math.cos(w.heading) * .75, app = this.app;
     if (Math.hypot(app.player.pos.x - ax, app.player.pos.z - az) < .55) return 'player';
     for (const P of app.coop?.players?.values?.() || []) if (P.w?.pos && Math.hypot(P.w.pos.x - ax, P.w.pos.z - az) < .55) return 'coop';
-    for (const q of app.cars?.positions?.() || []) if (q && Math.hypot(q.x - ax, q.z - az) < 2.2) return 'car';
+    if (app.cars?.blocks?.(ax, az, .3)) return 'car';   // Luxusauto (Umriss, fahrend + Bereich voraus)
     for (const o of this.list) if (o !== g && Math.hypot(o.w.pos.x - ax, o.w.pos.z - az) < .45 && o.at) return 'guard';
     if (app.phys.inBox({ x: ax, y: 1.0, z: az }, { x: .28, y: .7, z: .28 }, { x: 0, y: 0, z: 0, w: 1 }, TRUCKQ).some(o => o.type === 'truck' || o.type === 'vehicle')) return 'truck';
     // Tor/Tür (Grundstück, Hallentür) noch nicht offen → warten, bis sie aufgefahren ist
@@ -181,7 +195,7 @@ export class Guards {
     const app = this.app; if (!app.eco) return;
     if (app.coop?.guest) { if (this.list.length) this.clear(); return; }
     const n = this.want();
-    if (n) { this._plan(); this._dock(); }
+    if (n) { this._plan(); this._dock(); this._cars(); }
     while (this.list.length > n) this._despawn(this.list[this.list.length - 1]);
     for (let i = 0; i < n; i++) if (!this.list.some(g => g.i === i)) this._spawn(i);
     if (!n) return;

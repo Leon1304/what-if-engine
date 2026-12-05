@@ -767,7 +767,7 @@ export class Stations {
     return this.app.cases.all().filter(C => !C.carried && C.state === 'world' && bb.containsPoint(C.obj.position.clone().applyMatrix4(inv)));
   }
   dispatch(T) {
-    const eco = this.app.eco, tr = eco.S.trucks[T.i]; if (!tr || tr.status !== 'dock') return { ok: false, err: 'busy' };
+    const eco = this.app.eco, tr = eco.S.trucks[T.i]; if (!tr || tr.status !== 'dock' || T.dShow > .3) return { ok: false, err: 'busy' };   // dShow: wartet noch vor einem Auto
     const on = this.casesOnBed(T), sealed = on.filter(C => C.sealed).slice(0, eco.truckCap());
     if (!sealed.length) return { ok: false, err: on.length ? 'notSealed' : 'empty' };
     // nichts Loses mitnehmen: offene/überzählige Kisten oder freie Ware auf der Pritsche → erst aufräumen
@@ -788,11 +788,17 @@ export class Stations {
       const tr = eco.S.trucks?.[T.i];
       let d = 0, vis = !!T.obj, want = 0;
       if (T.obj && tr) {
-        const ph = eco.truckPhase(tr);
-        if (ph.phase === 'dock') { d = 0; want = 1; }
-        else if (ph.phase === 'leaving') { d = 48 * ph.p * ph.p; want = ph.p < .4 ? 1 : 0; }
-        else if (ph.phase === 'away') { d = 48; vis = false; want = 0; }
-        else { d = 48 * (1 - ph.p) ** 2; want = ph.p > .45 ? 1 : 0; }
+        // Strecke: Abstand d vom Dock entlang der Fahrzeugachse; Luxusauto im Weg → Lkw bremst/hält (cars.pathTime, Zeit läuft für ihn langsamer)
+        const dOf = ph => ph.phase === 'dock' ? 0 : ph.phase === 'leaving' ? 48 * ph.p * ph.p : ph.phase === 'away' ? 48 : 48 * (1 - ph.p) ** 2;
+        const fw = new THREE.Vector3(1, 0, 0).applyQuaternion(T.home.q), ry = Math.atan2(-fw.z, fw.x);
+        const tm = this.app.cars?.pathTime ? this.app.cars.pathTime('truck' + T.i, eco.S.time, x => { const dd = dOf(eco.truckPhase(tr, x)); return { x: T.home.p.x + fw.x * dd, z: T.home.p.z + fw.z * dd, ry }; }, { obj: T.obj }) : eco.S.time;
+        const ph = eco.truckPhase(tr, tm);
+        d = dOf(ph);
+        if (ph.phase === 'dock') want = 1;
+        else if (ph.phase === 'leaving') want = ph.p < .4 ? 1 : 0;
+        else if (ph.phase === 'away') { vis = false; want = 0; }
+        else want = ph.p > .45 ? 1 : 0;
+        T.dShow = d;
         const fwd = _v.set(1, 0, 0).applyQuaternion(T.home.q);
         T.obj.position.copy(T.home.p).addScaledVector(fwd, d); T.obj.visible = vis;
         const roll = d / .52; for (const w of T.wheels) w.quaternion.copy(w.userData.rest).multiply(_q.setFromAxisAngle(new THREE.Vector3(0, 0, 1), -roll));

@@ -74,6 +74,32 @@ Neue Ausbau-Kategorie **Luxus**:
    - Trophäen: goldene Kopie (`#e6b843`, Metall) je gekaufter Waffe mittig in `troph_<waffe>`.
    - Kein neuer Spielstand-Teil (SAVE_VERSION unverändert). Hooks für Phase 3: `carSpot(i)` (Marken `car_0..2`), `guardPost()` (`spot_guard_post`).
 3. Fahrbare Autos (Grundstück + Hof; Stellplätze über `estate.carSpot`, Tor öffnet über `estate.addOpener`), Wachleute als Figuren (`estate.guardPost`).
+   Fahrbare Autos (fertig, `js/cars.js`, `app.cars`, Texte `js/i18n_cars.js`, Modell `assets/cars.glb` aus `blender/b_cars.py`, Test `node crate/tools/cars-test.mjs` → `CARS OK`):
+   - Gekaufte Autos (`empire.S.cars`, nur mit `garage3`) stehen auf `estate.carSpot(i)`, Front zum nächsten Garagentor; mehr Autos als Stellplätze → feste,
+     mit den Kollidern geprüfte Plätze auf dem Grundstück (Reihe vor der Hallen-Südwand). Ohne Garage kein Auto; Verkauf → Auto weg (`sellCar` sperrt, solange jemand fährt).
+     `cars.glb` (~5,6 MB) lädt erst, wenn es ein Auto gibt (`assets.loadFile`).
+   - **Tasten:** E am Auto einsteigen (Fahrertür öffnet animiert, Stiletto X als Flügeltür; Winkel `open` aus der GLB), sitzen an `m_seat`, Kamera an `m_eye`;
+     W/S Gas/Bremse/Rückwärts, A/D lenken (Vorderräder mit Ackermann, Bremssättel, Lenkrad), Leertaste Handbremse (Heck bricht aus), H Hupe,
+     V Cockpit ↔ Verfolgerkamera (Strahlen gegen Wände/Fahrzeuge, rückt heran), E aussteigen (erst im Stand; `m_exit_l`, sonst rechts/vorn/hinten, sonst Hinweis „Kein Platz“). Controller: Stick lenkt/gibt Gas, RB Handbremse.
+   - Fahren arcade, aber glaubwürdig: Fahrradmodell um die Hinterachse (Radstand aus dem Modell), Lenkwinkel sinkt mit dem Tempo, Querbeschleunigung ≤ μ·g;
+     Beschleunigung aus `LUX_CARS.acc`, Höchsttempo auf dem kleinen Gelände 70 % von `vmax`, Gänge (5–7) mit Drehzahl und Schaltpause; Karosserie nickt/wankt (gedämpfte Feder).
+     Fahrbereich: Grundstück Süd + Hof, nie in die Hallen. Garagentore und Hoftor öffnen über `positions()` (Motor an). Kollision mit Wänden, Zäunen, Gebäuden, Toren,
+     Lkw/Staplern/anderen Autos, Kisten: gleiten oder stehen, Aufprall mit Klang und Wackeln. Figuren (alle aus `people.js` + Personal + Spieler + Koop) → Bremszone voraus,
+     nie hindurch. Das Auto ist ein kinematischer Körper (Gruppe truck): man läuft nicht hindurch.
+   - Licht: Tagfahrlicht/Scheinwerfer und Rück-/Bremslicht über eigene Materialkopien, Rückfahrlicht = hintere Reflektor-Segmente; nachts automatisch an.
+     Ein SpotLight (immer in der Szene, ohne Schatten) für das nächste Auto mit Licht, Brems-/Rückfahrlicht als Punktlicht über lightpool.
+   - Klang synthetisch je Auto (V12 Coupé, V8 Muscle blubbernd mit Fehlzündungen, SUV leise, Hyper kreischend): Drehzahl aus Tempo und Gang, Reifen/Fahrtwind,
+     Quietschen, Anlasser, Türen, Hupe, Aufprall. HUD: Tacho km/h, Gang (R/N/1…), Drehzahlband, Licht/Handbremse/„Person im Weg“; DE + EN.
+   - Spielstand: `mods.cars = { p: { id: [x, z, yaw] }, drive }` (Parkposition je Auto); fehlt der Teil (alte Stände), stehen die Autos auf den Stellplätzen. SAVE_VERSION unverändert.
+   - Koop: Host rechnet, Zeilen `coopRows()` → `m.car` → Gast `coopApply` (weich nachgeführt). Gast steigt per E (Aktion an den Host) ein, fährt mit seinen Tasten
+     (`coopsync.KEYS` + Leertaste/H), eigene Kamera; Fahrer sitzen sichtbar am Steuer (`coop._seat` → `cars.seat`).
+   - Wachleute und Personal: `cars.blocks(x, z, r)` (Umriss, fahrend + Bereich voraus) → anhalten; geparkte Autos sind im Laufraster der Wachleute (`navRects`, nur die Flächen neu);
+     Personal geht um geparkte Autos herum (`cars.detour`) und wartet vor fahrenden (kein Durchgehen nach Wartezeit).
+   - Fahrzeuge auf festen Strecken (Lkw `stations`, Polizei, Großabnehmer-Lieferwagen `bulk`, Schwarzmarkt-Wagen `events`) laufen über `cars.pathTime(key, t, pose, opt)`:
+     Umriss + 3,5 m Bremsweg in Fahrtrichtung gegen die Auto-Umrisse → weich bremsen, unter 0,7 m frei stehen, alle ~4 s hupen; frei → aufholen (×1,5).
+     Auto ohne Fahrer blockiert > 45 s → abgeschleppt auf den Stellplatz (Meldung DE/EN); mit Fahrer nach 10 s alle 10 s Hinweis „bitte wegfahren“.
+     Lkw: `eco.truckPhase(tr, now)` zeigt die verzögerte Lage; beladen erst, wenn er wirklich im Dock steht. Stapler/Hubwagen: Autos sind Gruppe TRUCK → Wand.
+     Koop: Host rechnet, die Verzögerungen gehen mit `m.car` (Zeile `_gd`) an den Gast.
    Wachleute als Figuren (fertig, `js/guards.js`, `app.guards`, Test `node crate/tools/guards-test.mjs` → `GUARDS OK`):
    - Figuren `f_guard_0..2` in `people.glb` (b_people.py, `-- --guards` rendert nur deren Vorschau): dunkle Uniform, Plattenträger mit SECURITY vorn und hinten,
      Funkgerät mit Spiralkabel und Schultermikro, Dienstgürtel mit Holster und Taschenlampe, Kappe bzw. Barett, Stiefel; drei Körper/Hauttöne/Frisuren.

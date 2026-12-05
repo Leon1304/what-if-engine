@@ -2,6 +2,7 @@ import { HALL_S, HALL_DYN } from './i18n_hall.js';   // Hallen-Ereignisse
 import { CONS_S, CONS_DYN } from './i18n_consume.js';   // Konsumgüter, Pausenecke, Dart (consume.js)
 import { EMP_S, EMP_DYN } from './i18n_empire.js';   // Imperium, Macht & Schutz, Luxus (empire.js)
 import { EST_S, EST_DYN } from './i18n_estate.js';   // Grundstück Süd, Garage, Lounge, Hallentüren (estate.js, halldoor.js)
+import { CAR_S, CAR_DYN } from './i18n_cars.js';   // fahrbare Luxusautos (cars.js)
 // Sprachen Deutsch/Englisch. t(key, vars) → Text der aktuellen Sprache; {name} wird ersetzt. Einträge: [de, en] (String oder v => String).
 // Standard: Englisch; gespeicherte Wahl in localStorage 'crate.lang'. Waffennamen sind Eigennamen (data.js) und werden nicht übersetzt.
 export const LANGS = ['en', 'de'];
@@ -1200,6 +1201,7 @@ Object.assign(S, HALL_S); for (const [k, l] of Object.entries(HALL_DYN)) { if (D
 Object.assign(S, CONS_S); Object.assign(DYN, CONS_DYN); DYN['lt.tab.'].push('pause'); DYN['why.'].push('consume'); DYN['lt.cat.'].push('r');
 Object.assign(S, EMP_S); Object.assign(DYN, EMP_DYN); DYN['lt.tab.'].push('empire'); DYN['why.'].push('empire', 'contact', 'guards', 'rivals', 'lux', 'slot'); DYN['ui2.cat.'].push('lux');
 Object.assign(S, EST_S); Object.assign(DYN, EST_DYN);
+Object.assign(S, CAR_S); Object.assign(DYN, CAR_DYN);
 export function t(key, v = {}) {
   const e = S[key]; if (!e) return key;
   const x = e[lang === 'de' ? 0 : 1]; return typeof x === 'function' ? x(v) : x;

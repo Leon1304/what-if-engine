@@ -713,9 +713,10 @@ export class Economy {
     return { ok: true, dur, fuel, premium, sale: sell };
   }
   // Reine Funktion der Zeit. Verzögerung = Halt auf halber Hinfahrt (p bleibt stehen, hold = Art), p erreicht 0,5 bei Ankunft.
-  truckPhase(t) {
-    if (!t || t.status === 'dock' || !(t.dur > 0)) return { phase: 'dock', p: 0 };
-    const d = t.delay || 0, e = this.S.time - t.t0, T = 2 * t.dur + d, hs = t.dur / 2;
+  // now: anderer Zeitpunkt (cars.pathTime: Lkw hält vor einem Luxusauto und zeigt eine frühere Lage, auch wenn er laut Wirtschaft schon da ist)
+  truckPhase(t, now = this.S.time) {
+    if (!t || !(t.dur > 0) || (t.status === 'dock' && (now === this.S.time || !(now - t.t0 < 2 * t.dur + (t.delay || 0))))) return { phase: 'dock', p: 0 };
+    const d = t.delay || 0, e = now - t.t0, T = 2 * t.dur + d, hs = t.dur / 2;
     if (e >= T) return { phase: 'dock', p: 0 };
     if (e < TRUCK_RAMP) return { phase: 'leaving', p: Math.max(0, e / TRUCK_RAMP) };
     if (e >= T - TRUCK_RAMP) return { phase: 'arriving', p: Math.min(1, (e - (T - TRUCK_RAMP)) / TRUCK_RAMP) };

@@ -442,7 +442,7 @@ export class Coop {
     if (!this.active) return;
     const a = this.app, now = performance.now();
     // eigene Lage senden: in Bewegung oft, sonst als Lebenszeichen
-    const kb = this.guest && a.vehicles?.drive && a.player.enabled ? keyBits(a.player.keys) : 0;   // Gast fährt: Tasten gehen mit
+    const kb = this.guest && (a.vehicles?.drive || a.cars?.mine?.()) && a.player.enabled ? keyBits(a.player.keys) : 0;   // Gast fährt (Stapler/Luxusauto): Tasten gehen mit
     const me = this._myPose(), moved = !this.last || Math.hypot(me.p[0] - this.last.p[0], me.p[1] - this.last.p[1], me.p[2] - this.last.p[2]) > .004 || Math.abs(me.y - this.last.y) > .004 || Math.abs(me.a - this.last.a) > .01;
     this.sendT += dt;
     if (this.sendT >= (moved ? SEND_MOVE : SEND_IDLE) || kb !== (this.lastK || 0)) {
@@ -477,8 +477,9 @@ export class Coop {
     }
     if (dt > 0 && (this.badgeT = (this.badgeT || 0) + dt) > .5) { this.badgeT = 0; this._badge(); }
   }
-  // Fahrersitz des Staplers, den Spieler id gerade fährt (Figur sitzt dort): {p, h, y}
+  // Fahrersitz des Staplers bzw. Luxusautos, den Spieler id gerade fährt (Figur sitzt dort): {p, h, y}
   _seat(id) {
+    const car = this.app.cars?.seat?.(id); if (car) return car;   // Luxusauto (cars.js)
     const V = Object.values(this.app.vehicles?.V || {}).find(V => V.by === id && V.mode === 'drive'); if (!V) return null;
     const m = V.M.marks.m_seat?.p || new THREE.Vector3(0, 1, .3); V.obj.updateMatrixWorld(true);
     const p = m.clone().applyMatrix4(V.obj.matrixWorld); return { p: p.setY(V.pos.y), h: V.yaw + Math.PI, y: Math.max(.3, m.y) };

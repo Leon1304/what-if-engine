@@ -12,7 +12,7 @@
 // alles, was erst über 2,0 m beginnt oder unter 0,12 m endet.
 import * as THREE from 'three';
 
-const SKIP_FILE = new Set(['weapons', 'mods', 'labgoods', 'people', 'staff', 'traffic', 'hands', 'vehicles', 'events']);   // events: Kostüm-Zubehör der Besucher, Ereignis-Fahrzeuge
+const SKIP_FILE = new Set(['weapons', 'mods', 'labgoods', 'people', 'staff', 'traffic', 'hands', 'vehicles', 'events', 'cars']);   // cars: Luxusautos bringen eigene col-Quader mit (cars.js)   // events: Kostüm-Zubehör der Besucher, Ereignis-Fahrzeuge
 const SKIP_ROOT = /^(w_|kit_|mod_|mag_|vest_|clean_|ammo_|x_|t_|case_|p_tote|p_pallet|wcrate_|belt_rig|veh_|v_|ev_|acc_|p_truck|vault)/;   // vault/vault_door: Waffenraum mit eigenen Kollisionsgruppen (Käfig, Schränke, Haken)
 export const SKIP_MAT = /(glass|film|neon|glow|light|lamp|led|beam|ray|ivy|leaf|weed|grass|bark|tarp|foil|curtain|strip|banner|sign|poster|paper|label|ink|cable|wire|chain|rope|decal|grime|dirt|stain|mist|ember|fire|smoke|screen|lcd|cash|sticker|tape|flamingo)/i;
 const NEAR = .12, MIN_FILL = .3, MIN_COVER = .55, MAX_SIDE = 3.2, MIN_H = .12, TOP_MIN = .12, BOT_MAX = 2.0;

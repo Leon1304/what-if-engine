@@ -65,14 +65,29 @@ export function flatMat(name, hex, rough = .7, metal = 0) {
   return m;
 }
 
+const loaded = new Set();
+export const isLoaded = f => loaded.has(f);
+async function loadOne(loader, f) {
+  const g = await loader.loadAsync(`assets/${f}.glb?v=${window.__CC_BUILD || 1}`);
+  g.scene.updateMatrixWorld(true);
+  for (const c of [...g.scene.children]) { roots.set(c.name, c); c.userData.file = f; }
+  loaded.add(f); return [...g.scene.children];
+}
+// Nachladen bei Bedarf (Leon spielt meist ohne Luxusautos: cars.glb ~5,6 MB kommt erst mit der Garage, cars.js) → true = da
+const lazy = new Map();
+export function loadFile(f) {
+  if (loaded.has(f)) return Promise.resolve(true);
+  if (!lazy.has(f)) lazy.set(f, (async () => {
+    try { const list = await loadOne(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), f); for (const r of list) { try { autoCols(r, f); } catch (e) { console.warn('[autocol]', r.name, e.message); } } return true; }
+    catch (e) { console.warn('[assets] fehlt:', f, e.message); missing.add(f); return false; }
+  })());
+  return lazy.get(f);
+}
+
 export async function loadAll(onProgress) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); let done = 0;
   await Promise.all(FILES.map(async f => {
-    try {
-      const g = await loader.loadAsync(`assets/${f}.glb?v=${window.__CC_BUILD || 1}`);
-      g.scene.updateMatrixWorld(true);
-      for (const c of [...g.scene.children]) { roots.set(c.name, c); c.userData.file = f; }
-    } catch (e) { console.warn('[assets] fehlt:', f, e.message); missing.add(f); }
+    try { await loadOne(loader, f); } catch (e) { console.warn('[assets] fehlt:', f, e.message); missing.add(f); }
     onProgress?.(++done / FILES.length);
   }));
   // fehlende Hitboxen (autocol.js): einmal je statischer Vorlage, bevor irgendwer colBoxes() liest

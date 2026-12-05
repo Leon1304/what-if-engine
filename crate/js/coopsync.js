@@ -2,7 +2,7 @@
 //   Host → Gäste  w {e, i, ir, c, cr, st, h, f}  (10×/s nur Geändertes): e = Wirtschaft (eco.S ohne Uhr, ≤ 2×/s), i/ir = Ware (geändert/weg),
 //                 c/cr = Auftragskisten, st = Schacht/Hebel/Werkbank, h = Hände aller Spieler, f = Figuren (Personal, Kundschaft, Polizei)
 //                 v = Fahrzeuge (Lage, Gabel, wer schiebt/fährt, Ladung der Sackkarre), pl/pi = Paletten (geändert/alle Ids),
-//                 tt = Sammelkisten (Lage oder Träger + Inhalt), lb = Labor (Tür, Stationen, Minispiel, Qualität), wc = Holzkisten (woodcrate.coopState)
+//                 tt = Sammelkisten (Lage oder Träger + Inhalt), lb = Labor (Tür, Stationen, Minispiel, Qualität), wc = Holzkisten (woodcrate.coopState), car = Luxusautos (cars.coopRows)
 //                 tk {k, v, kind} = Meldung als Textschlüssel (Lieferung, bezahlt …) · toast/sfx = Rückmeldung zur eigenen Aktion · lt = Laptop öffnen
 //                 tp {p, y} = Gast versetzen (aus dem Stapler gestiegen)
 //   Gast → Host   a {a, o, d, p, y, code, mt}: Aktion (primary, lhold, secondary, use, throw, pour, put1, unmod, tidy, key) mit Blickstrahl und Standort;
@@ -28,10 +28,10 @@ const _v = new THREE.Vector3(), _q = new THREE.Quaternion();
 const poseOf = o => [r3(o.p.x), r3(o.p.y), r3(o.p.z), r4(o.q.x), r4(o.q.y), r4(o.q.z), r4(o.q.w)];
 const objPose = obj => poseOf({ p: obj.position, q: obj.quaternion });
 // Staplertasten des Gasts als Bitmaske (coop.js schickt sie mit „p“)
-export const KEYS = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyR', 'KeyF', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+export const KEYS = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyR', 'KeyF', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyH'];   // Space/H: Handbremse/Hupe im Luxusauto (cars.js)
 export const keyBits = k => KEYS.reduce((b, c, i) => b | (k[c] ? 1 << i : 0), 0);
 export const fromBits = b => Object.fromEntries(KEYS.map((c, i) => [c, !!(b & (1 << i))]));
-const newSent = () => ({ i: new Map(), c: new Map(), v: new Map(), pl: new Map(), tt: new Map(), e: '', st: '', h: '', pi: '', lb: '', wc: '', av: '' });
+const newSent = () => ({ i: new Map(), c: new Map(), v: new Map(), pl: new Map(), tt: new Map(), e: '', st: '', h: '', pi: '', lb: '', wc: '', av: '', car: '' });
 
 export class Sync {
   constructor(coop) {
@@ -122,6 +122,7 @@ export class Sync {
     if (lab?.st.length || lab?.door.open || lab?.door.hold || this.sent.lb) { const ls = JSON.stringify(lab.coopState()); if (ls !== this.sent.lb) { this.sent.lb = ls; m.lb = JSON.parse(ls); } }
     if (a.woodcrate) { const wc = a.woodcrate.coopState(), ws = JSON.stringify(wc); if (ws !== this.sent.wc) { this.sent.wc = ws; m.wc = wc; } }   // Holzkisten (Lage, Deckel, Lkw)
     if (a.automation?.coopVis) { const av = a.automation.coopVis(), s = JSON.stringify(av); if (s !== this.sent.av) { this.sent.av = s; m.av = av; } }   // Automaten: Arme, Klappe, Blitz, Presse, Lampen, Drohnen
+    if (a.cars?.list?.length) { const cr = a.cars.coopRows(), cs = JSON.stringify(cr); if (cs !== this.sent.car) { this.sent.car = cs; m.car = cr; } }   // Luxusautos (Lage, Tempo, Lenkung, Türen, Licht, Fahrer)
   }
   carrier(C) {
     if (C.onCart) return -2;   // auf der Sackkarre (Ladung kommt mit dem Fahrzeug)
@@ -322,6 +323,7 @@ export class Sync {
     if (m.lb) { this.lastLb = m.lb; a.lab?.coopApply(m.lb); }
     if (m.wc) a.woodcrate?.coopApply(m.wc);
     if (m.av) a.automation?.applyVis?.(m.av);
+    if (m.car) a.cars?.coopApply(m.car);
     if (m.c) for (const row of m.c) this.applyCase(row);
     if (m.cr) for (const id of m.cr) { const C = a.cases.list.get(id); if (C) { this.cmv.delete(C); if (a.interact.carry === C) a.interact.carry = null; a.cases.remove(C); } }
     if (m.i || m.ir) { this.rehang(); this.app.stations.rebind?.(); }

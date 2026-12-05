@@ -123,11 +123,14 @@ export class Bulk {
     const S = this.app.eco?.S; if (!S) return;
     const r = this.runs[0], van = this._van();
     if (!r) { if (van) van.obj.visible = false; return; }
-    const t = S.time - r.t0, P = this._path(), T1 = BIG.tIn, T2 = T1 + BIG.tUn, T3 = T2 + BIG.tOut;
+    const P = this._path(), T1 = BIG.tIn, T2 = T1 + BIG.tUn, T3 = T2 + BIG.tOut;
+    const sOf = x => x < T1 ? P.L * smooth(x / T1) : x < T2 ? P.L : P.L * (1 - smooth(Math.min(1, (x - T2) / BIG.tOut)));
+    // Luxusauto im Weg → Lieferwagen bremst/wartet (cars.pathTime: gezeigte Zeit läuft langsamer)
+    const t = van && this.app.cars?.pathTime ? this.app.cars.pathTime('bulk', S.time - r.t0, x => { const a = this._at(sOf(x)); return { x: a.p.x, z: a.p.z, ry: Math.atan2(-a.dir.z, a.dir.x) }; }, { obj: van.obj }) : S.time - r.t0;
     if (!r.dropped && t >= T1 + BIG.drop) this._drop(r);
     if (t >= T3) { this.runs.shift(); if (van) van.obj.visible = false; return; }
     if (!van) return;
-    const s = t < T1 ? P.L * smooth(t / T1) : t < T2 ? P.L : P.L * (1 - smooth((t - T2) / BIG.tOut));
+    const s = sOf(t);
     const { p, dir } = this._at(s);
     van.obj.visible = true; van.obj.position.copy(p); van.obj.rotation.set(0, Math.atan2(-dir.z, dir.x), 0);
     const roll = s / .36; for (const w of van.wheels || []) w.quaternion.copy(w.userData.rest).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -roll));

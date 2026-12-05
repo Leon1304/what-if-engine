@@ -44,6 +44,16 @@ export class Police {
     app.ui?.toast(app.t('police.raid', { n: Math.round(ev.fine || 0).toLocaleString() }), 'bad'); app.audio?.play('siren');
     app.events?.('raidStart', { fine: ev.fine }); return true;
   }
+  // Lage bei Weglänge d (ohne Setzen) → {x, z, ry}
+  _poseAt(d) {
+    const P = this.R.pts || this.R.rt.pts; let acc = 0;
+    for (let i = 1; i < P.length; i++) {
+      const L = P[i].distanceTo(P[i - 1]);
+      if (d <= acc + L || i === P.length - 1) { const k = Math.min(1, (d - acc) / L); return { x: P[i - 1].x + (P[i].x - P[i - 1].x) * k, z: P[i - 1].z + (P[i].z - P[i - 1].z) * k, ry: Math.atan2(-(P[i].z - P[i - 1].z), P[i].x - P[i - 1].x) }; }
+      acc += L;
+    }
+    return { x: P[0].x, z: P[0].z, ry: 0 };
+  }
   _carAt(d) {
     const P = this.R.pts || this.R.rt.pts; let acc = 0;
     for (let i = 1; i < P.length; i++) {
@@ -130,6 +140,10 @@ export class Police {
     if (this.far > 0) { this.sirenT -= dt; if (this.sirenT <= 0) { this.sirenT = 2.2; this.far--; app.audio?.play('siren', { vol: .22 }); } }
     const R = this.R; if (!R) return;
     R.t += dt;
+    // Luxusauto auf der Zufahrt → Streifenwagen bremst/wartet (cars.pathTime, Parameter = Fahrzeit)
+    const gate = (key, t0, dOf) => app.cars?.pathTime ? app.cars.pathTime(key, R.t - t0, x => this._poseAt(dOf(x)), { obj: this.car.obj, stateful: true }) + t0 : R.t;
+    if (R.phase === 'arrive') R.t = gate('police', 0, x => { const k = Math.min(1, x / 9); return R.len * (1 - (1 - k) * (1 - k)); });
+    else if (R.phase === 'leave') R.t = gate('police_out', R.t0, x => { const k = Math.min(1, x / 12); return R.len * k * k; });
     if (R.phase === 'arrive') {
       const k = Math.min(1, R.t / 9); R.d = R.len * (1 - (1 - k) * (1 - k)); this._carAt(R.d);
       this.sirenT -= dt; if (this.sirenT <= 0) { this.sirenT = 1.8; const d = app.camera.position.distanceTo(this.car.obj.position); app.audio?.play('siren', { vol: Math.max(.15, 1 - d / 70) }); }

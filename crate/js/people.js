@@ -36,6 +36,9 @@ function dress(fig, L) {
   }
 }
 
+// Alle Figuren aus makePerson (Personal kommt über staff.workers dazu): cars.js hält vor jeder an (nichts fährt durch Figuren).
+// Wer gerade zählt, entscheidet der Abfragende (in der Szene, sichtbar); removePerson trägt aus.
+export const live = new Set();
 // Neue Figur (nicht in der Szene). role = 'cust_3' | 'clerk' | 'cop_0' … | Sonderfigur aus LOOKS
 export function makePerson(app, role, speed = 2.4) {
   const L = LOOKS[role], base = L?.base || role;
@@ -50,6 +53,7 @@ export function makePerson(app, role, speed = 2.4) {
   const w = { id: nextId++, role, speed, ...fig, pos: new THREE.Vector3(), heading: 0, dist: 0, walkW: 0, speedNow: 0, turning: false, act: null,
     carry: [], case: null, sit: null, cur: {}, stepN: 0, path: null, pi: 0, dt: 0, arrived: true };
   for (const n of PARTS) w.cur[n] = [0, 0, 0]; w.cur.hy = 0;
+  live.add(w);
   return w;
 }
 export function placePerson(app, w, p, heading = 0) {
@@ -57,6 +61,7 @@ export function placePerson(app, w, p, heading = 0) {
   if (!w.obj.parent) app.scene.add(w.obj);
 }
 export function removePerson(w) {
+  live.delete(w);
   w.obj.parent?.remove(w.obj);
   if (w.bub) { w.bub.material.map.dispose(); w.bub.material.dispose(); w.bub = null; }
 }
