@@ -61,7 +61,7 @@ function noiseTexture(N = 256) {
   const data = new Uint8Array(N * N * 4);
   for (let i = 0; i < N * N; i++) for (let c = 0; c < 4; c++) data[i * 4 + c] = Math.round(ch[c][i] * 255);
   const t = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = THREE.Texture.DEFAULT_ANISOTROPY; t.needsUpdate = true;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.userData.crisp = false;   // Boden-Atlas: kein Schrift-Bias (crisp.js), sonst flimmert die Ferne t.anisotropy = THREE.Texture.DEFAULT_ANISOTROPY; t.needsUpdate = true;
   return t;
 }
 

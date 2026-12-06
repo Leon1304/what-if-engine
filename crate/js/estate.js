@@ -135,7 +135,7 @@ export class Estate {
     const tv = G.marks.m_tv;
     if (tv) {
       const w = +(tv.ud?.w || 2.36), h = +(tv.ud?.h || 1.27), cv = document.createElement('canvas'); cv.width = 1024; cv.height = Math.round(1024 * h / w);
-      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = THREE.Texture.DEFAULT_ANISOTROPY;
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w * .985, h * .975), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }));
       mesh.position.copy(tv.p).add(_v.set(0, 0, 1).applyQuaternion(tv.q).multiplyScalar(.006)); mesh.quaternion.copy(tv.q); mesh.name = 'est_tv_screen';
       G.body.add(mesh); this.tvS = { mesh, cv, g: cv.getContext('2d'), tex, w, h, mark: tv, last: -1 };

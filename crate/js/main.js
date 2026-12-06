@@ -3,6 +3,7 @@
 // Schnittstelle für ui.js: app.acceptOffer(id) · app.order(cart) · app.buyUpgrade(id) · app.dispatchTruck(i) · app.save(slot) · app.load(slot) · app.newGame()
 //   app.pause(bool) · app.settings (sens, vol, quality, lang) · app.applySettings() · app.events(name, data) (Tutorial/Statistik hängen sich hier ein)
 import * as THREE from 'three';
+import './crisp.js';   // zuerst: Schrift-Texturen scharf (Shader-Baustein + Material-Haken, bevor ein Modul Materialien anlegt)
 import * as A from './assets.js';
 import { Physics } from './physics.js';
 import { World } from './world.js';

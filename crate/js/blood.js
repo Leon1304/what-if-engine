@@ -32,7 +32,7 @@ export class Blood {
     for (let i = 0; i < 22; i++) { const a = rnd() * 6.28, d = rnd() * 70; blob(128 + Math.cos(a) * d, S + 128 + Math.sin(a) * d, 38 + rnd() * 40); }
     // 3 Wischspur: Bogen aus Schlieren
     for (let i = 0; i < 40; i++) { const t = i / 40, a = -1.2 + t * 2.4; blob(S + 128 + Math.sin(a) * 85, S + 150 - Math.cos(a) * 60, 16 + rnd() * 8, .5 + rnd() * .3); }
-    const tex = new THREE.CanvasTexture(cv); tex.anisotropy = THREE.Texture.DEFAULT_ANISOTROPY;
+    const tex = new THREE.CanvasTexture(cv); tex.anisotropy = THREE.Texture.DEFAULT_ANISOTROPY; tex.userData.crisp = false;
     const mat = new THREE.MeshStandardMaterial({ color: 0x5a0606, roughness: .25, metalness: 0, alphaMap: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
     mat.name = 'blood';
     mat.onBeforeCompile = sh => {

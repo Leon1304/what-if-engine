@@ -910,7 +910,7 @@ function dropTex() {
   const c = document.createElement('canvas'); c.width = 64; c.height = 80; const g = c.getContext('2d');
   g.fillStyle = '#3aa0ff'; g.strokeStyle = '#ffffff'; g.lineWidth = 5;
   g.beginPath(); g.moveTo(32, 6); g.bezierCurveTo(32, 6, 8, 40, 8, 52); g.arc(32, 52, 24, Math.PI, 0, true); g.bezierCurveTo(56, 40, 32, 6, 32, 6); g.fill(); g.stroke();
-  _drop = new THREE.CanvasTexture(c); _drop.colorSpace = THREE.SRGBColorSpace; return _drop;
+  _drop = new THREE.CanvasTexture(c); _drop.colorSpace = THREE.SRGBColorSpace; _drop.userData.crisp = false; return _drop;
 }
 // Ersatz-Stationen (labkit.glb fehlt): einfache Formen mit denselben Teilen/Marken
 const FB_SIZE = { growbox: [1.2, 2, 1.2], dryrack: [1.4, 1.8, .6], reactor: [1.1, 1.5, 1.1], press: [1, 1.5, .8], packtable: [1.6, .9, .8], stash: [1, .06, .8],

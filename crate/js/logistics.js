@@ -202,7 +202,7 @@ export class Logistics {
       let B = this.boards[i];
       if (!B || B.st !== b.st) {
         if (B) B.mesh.parent?.remove(B.mesh);
-        const cv = document.createElement('canvas'); cv.width = 768; cv.height = 520; const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = THREE.Texture.DEFAULT_ANISOTROPY;
+        const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 694; const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = THREE.Texture.DEFAULT_ANISOTROPY;   // Aufteilung wie 768 × 520 (drawBoard skaliert), feinere Schrift
         const mesh = new THREE.Mesh(new THREE.PlaneGeometry(BOARD.w, BOARD.h), new THREE.MeshStandardMaterial({ map: tex, roughness: .6, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: .55 }));
         const frame = new THREE.Mesh(new THREE.BoxGeometry(BOARD.w + .03, BOARD.h + .03, .018), new THREE.MeshStandardMaterial({ color: '#1b1d20', roughness: .5, metalness: .4 })); frame.position.z = -.011; mesh.add(frame);
         const hz = b.st.marks.m_hang_0?.p?.z ?? -.385; mesh.position.set(0, BOARD.y, hz + .045); b.st.obj.add(mesh);
@@ -422,30 +422,31 @@ function drawTag(cv, v, t) {
   else if (v.auto != null) g.fillText(t('logi.t.auto', { s: `${Math.floor(v.auto / 60)}:${String(v.auto % 60).padStart(2, '0')}` }), 196, 100);
 }
 function drawBoard(cv, v, t) {
-  const g = cv.getContext('2d'), W = cv.width, H = cv.height;
+  const g = cv.getContext('2d'), W = 640, H = 434;   // Zeichenfläche 640 × 434 auf 1024 × 694 skaliert: Schrift 1,2× größer als vorher (768er Fläche) – aus 2–3 m lesbar (Leon 06.12.2026)
+  g.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
   g.fillStyle = '#16181b'; g.fillRect(0, 0, W, H);
-  g.fillStyle = '#e7b21e'; g.fillRect(0, 0, W, 64);
-  g.fillStyle = '#16181b'; g.font = '700 38px "Black Ops One", Impact, sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText(v.title.toUpperCase(), 22, 34);
-  g.textAlign = 'right'; g.font = '600 28px "Barlow Condensed", Arial Narrow, sans-serif'; g.fillText(`${v.lbl.wall} ${v.hung}/${v.cap}`, W - 20, 34);
-  let y = 104; g.textAlign = 'left';
-  if (!v.rows.length) { g.fillStyle = '#8a8f96'; g.font = '600 32px "Barlow Condensed", sans-serif'; g.fillText(v.lbl.none, 26, y); y += 46; }
+  g.fillStyle = '#e7b21e'; g.fillRect(0, 0, W, 58);
+  g.fillStyle = '#16181b'; g.font = '700 38px "Black Ops One", Impact, sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText(v.title.toUpperCase(), 18, 31);
+  g.textAlign = 'right'; g.font = '600 28px "Barlow Condensed", Arial Narrow, sans-serif'; g.fillText(`${v.lbl.wall} ${v.hung}/${v.cap}`, W - 16, 31);
+  let y = 94; g.textAlign = 'left';
+  if (!v.rows.length) { g.fillStyle = '#8a8f96'; g.font = '600 32px "Barlow Condensed", sans-serif'; g.fillText(v.lbl.none, 20, y); y += 44; }
   v.rows.slice(0, 4).forEach((r, i) => {
     const on = i === 0 && r.on;
-    g.fillStyle = on ? 'rgba(231,178,30,.16)' : 'rgba(255,255,255,.04)'; g.fillRect(16, y - 24, W - 32, 46);
-    g.fillStyle = on ? '#e7b21e' : '#8a8f96'; g.font = '700 26px "Barlow Condensed", sans-serif'; g.fillText(on ? (r.st === 'asm' ? v.lbl.asm : v.lbl.now) : `${v.lbl.tray} ${i + (v.rows[0]?.on ? 0 : 1)}`, 28, y);
-    g.fillStyle = '#f2efe6'; g.font = '700 32px "Barlow Condensed", sans-serif'; g.fillText(fit(g, r.n, 300), 170, y);
+    g.fillStyle = on ? 'rgba(231,178,30,.16)' : 'rgba(255,255,255,.04)'; g.fillRect(12, y - 23, W - 24, 44);
+    g.fillStyle = on ? '#e7b21e' : '#8a8f96'; g.font = '700 26px "Barlow Condensed", sans-serif'; g.fillText(on ? (r.st === 'asm' ? v.lbl.asm : v.lbl.now) : `${v.lbl.tray} ${i + (v.rows[0]?.on ? 0 : 1)}`, 22, y);
+    g.fillStyle = '#f2efe6'; g.font = '700 32px "Barlow Condensed", sans-serif'; g.fillText(fit(g, r.n, 250), 150, y);
     g.textAlign = 'right'; g.fillStyle = r.c != null ? '#3ee06a' : '#9aa1a8'; g.font = '600 28px "Barlow Condensed", sans-serif';
-    g.fillText(r.c != null ? `${v.lbl.order} #${String(r.c).padStart(3, '0')}` : v.lbl.stock, W - 28, y); g.textAlign = 'left';
-    y += 52;
+    g.fillText(r.c != null ? `${v.lbl.order} #${String(r.c).padStart(3, '0')}` : v.lbl.stock, W - 22, y); g.textAlign = 'left';
+    y += 48;
   });
-  y += 4; g.fillStyle = '#2b2f34'; g.fillRect(16, y - 28, W - 32, 2);
+  y += 2; g.fillStyle = '#2b2f34'; g.fillRect(12, y - 26, W - 24, 2);
   g.fillStyle = '#9aa1a8'; g.font = '600 30px "Barlow Condensed", sans-serif';
-  g.fillText(fit(g, `${t('logi.b.mods')}: ${v.mods.length ? v.mods.join(', ') : '–'}`, W - 50), 26, y + 6); y += 52;
+  g.fillText(fit(g, `${t('logi.b.mods')}: ${v.mods.length ? v.mods.join(', ') : '–'}`, W - 40), 20, y + 6); y += 46;
   g.fillStyle = v.miss.length ? '#ffb22e' : '#3ee06a'; g.font = '700 32px "Barlow Condensed", sans-serif';
-  g.fillText(v.miss.length ? v.lbl.miss + (v.more ? ` (+${v.more})` : '') : v.lbl.ok, 26, y); y += 40;
+  g.fillText(v.miss.length ? v.lbl.miss + (v.more ? ` (+${v.more})` : '') : v.lbl.ok, 20, y); y += 38;
   g.font = '600 30px "Barlow Condensed", sans-serif'; g.fillStyle = '#f2efe6';
-  for (const m of v.miss) { if (y > H - 60) break; g.fillText(fit(g, '• ' + m, W - 50), 34, y); y += 36; }
-  if (v.miss.length) { g.fillStyle = '#e7b21e'; g.font = '700 28px "Barlow Condensed", sans-serif'; g.fillText(v.lbl.e, 26, H - 24); }
+  for (const m of v.miss) { if (y > H - 56) break; g.fillText(fit(g, '• ' + m, W - 40), 26, y); y += 34; }
+  if (v.miss.length) { g.fillStyle = '#e7b21e'; g.font = '700 28px "Barlow Condensed", sans-serif'; g.fillText(v.lbl.e, 20, H - 22); }
 }
 function drawSheet(cv, v) {
   const g = cv.getContext('2d'), W = cv.width, H = cv.height;
