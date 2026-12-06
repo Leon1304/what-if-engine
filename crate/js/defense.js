@@ -27,7 +27,7 @@ const OPTIC = { rmr: [.7, .8], reddot: [.65, .78], holo: [.62, .75], scope4: [.4
 export const isGun = it => !!it && it.key.startsWith('w:');
 
 export class Defense {
-  constructor() { this.name = 'defense'; this.xd = new Map(); this.st = new Map(); this.fxq = []; this.marks = []; this.sendT = 0; this.flashT = 0; this.hurtFx = 0; }
+  constructor() { this.name = 'defense'; this.xd = new Map(); this.st = new Map(); this.fxq = []; this.marks = []; this.sendT = 0; this.flashT = 0; this.hurtFx = 0; this.parked = new Map(); }
   init(app) {
     this.app = app; app.defense = this;
     this._sounds();
@@ -95,8 +95,28 @@ export class Defense {
   aid() { return this.app.remoteActor ? this.app.remoteActor.id : 0; }
   S(aid = this.aid()) {
     let s = this.st.get(aid);
-    if (!s) this.st.set(aid, s = { hp: PLAYER_HP.hp, vest: null, armed: false, holster: null, belt: Array(BELT).fill(null), reload: null, shotT: -9, hurtT: -99, ads: false, lowT: -9, ko: null, fill: null, emptyMsg: 0 });
+    if (!s) this.st.set(aid, s = this._fresh());
     return s;
+  }
+  _fresh() { return { hp: PLAYER_HP.hp, vest: null, armed: false, holster: null, belt: Array(BELT).fill(null), reload: null, shotT: -9, hurtT: -99, ads: false, lowT: -9, ko: null, fill: null, emptyMsg: 0 }; }
+  // ---------- Koop: Ausrüstung eines Gasts beim Verlassen unter seinem Namen merken, beim Wiedereinstieg zurückgeben (Leon 06.12.2026) ----------
+  // Holster, Gürtel und Weste bleiben beim Host verwahrt (Ware im Zustand 'belt', ref.o = -1); eine Waffe in der Hand kommt ins Holster, wenn es frei ist.
+  // Gespeichert wird das im Spielstand des Hosts (save().parked), überlebt also auch einen Neustart.
+  park(P) {
+    const app = this.app; if (!P?.name || !app.coop?.host) return;
+    const S = this.st.get(P.id) || this._fresh(), live = id => { const it = this.item(id); return it && it.state === 'belt' ? it : null; };
+    const gun = (P.hand || []).find(it => isGun(it) && app.items.map.get(it.id) === it && it.state === 'hand');
+    if (gun && !live(S.holster)) { P.hand.splice(P.hand.indexOf(gun), 1); app.items.stash(gun, 'belt', { o: -1, s: 'h' }); S.holster = gun.id; }
+    for (const [k, id] of [['h', S.holster], ...S.belt.map((x, i) => [i, x])]) { const it = live(id); if (it) it.ref = { o: -1, s: k }; else if (k === 'h') S.holster = null; else S.belt[k] = null; }
+    Object.assign(S, { armed: false, ads: false, reload: null, ko: null, fill: null });
+    this.st.delete(P.id);
+    if (S.holster != null || S.belt.some(id => id != null) || S.vest) this.parked.set(P.name, S);
+  }
+  unpark(id, name) {
+    const S = this.parked.get(name); if (!S) return false; this.parked.delete(name);
+    for (const [k, iid] of [['h', S.holster], ...S.belt.map((x, i) => [i, x])]) { const it = this.item(iid); if (it && it.state === 'belt') it.ref = { o: id, s: k }; else if (k === 'h') S.holster = null; else S.belt[k] = null; }
+    S.hp = clamp(S.hp || PLAYER_HP.hp, 1, PLAYER_HP.hp); S.hurtT = -99; this.st.set(id, S);
+    this.app.events?.('coopGear', { id, name }); return true;
   }
   x(it) { let d = this.xd.get(it.id); if (!d) this.xd.set(it.id, d = {}); return d; }
   rounds(it) {
@@ -738,6 +758,7 @@ export class Defense {
       if (!aid) ids.forEach(id => host.add(id));
       else { const P = this.app.coop?.players?.get(aid); for (const id of ids) gp.set(id, P?.w?.pos || this.app.player.pos); }
     }
+    for (const S of this.parked.values()) [...S.belt, S.holster].forEach(id => { if (id != null) host.add(id); });   // verwahrte Gast-Ausrüstung bleibt
     const out = [];
     for (const s of list) {
       if (s.s === 'inwpn') { host.add(s.id); continue; }
@@ -751,17 +772,23 @@ export class Defense {
   save() {
     const s = this.S(0), xd = {};
     for (const [id, d] of this.xd) if (this.app.items.map.get(id) && Object.keys(d).length) xd[id] = d;
-    return { xd, items: this._extra || [], hp: Math.round(s.hp), vest: s.vest ? { id: s.vest.id, ap: Math.round(s.vest.ap) } : null, holster: s.holster, belt: s.belt, armed: s.armed };
+    const parked = {}; for (const [n, S] of this.parked) parked[n] = { hp: Math.round(S.hp), vest: S.vest ? { id: S.vest.id, ap: Math.round(S.vest.ap) } : null, holster: S.holster, belt: S.belt };
+    return { xd, items: this._extra || [], parked, hp: Math.round(s.hp), vest: s.vest ? { id: s.vest.id, ap: Math.round(s.vest.ap) } : null, holster: s.holster, belt: s.belt, armed: s.armed };
   }
   load(d) {
-    this.st.clear(); this.xd.clear(); const s = this.S(0); if (!d) return;
+    this.st.clear(); this.xd.clear(); this.parked.clear(); const s = this.S(0); if (!d) return;
     for (const r of d.items || []) { const it = this.app.items.create(r.key, r.mods || [], r.id); this.app.items.stash(it, r.s, r.ref); }
     for (const [id, x] of Object.entries(d.xd || {})) if (this.app.items.map.get(+id)) this.xd.set(+id, { ...x });
     s.hp = clamp(+d.hp || PLAYER_HP.hp, 1, PLAYER_HP.hp); s.vest = d.vest && VESTS[d.vest.id] ? { id: d.vest.id, ap: clamp(+d.vest.ap || 0, 0, VESTS[d.vest.id].ap) } : null;
     s.holster = this.item(d.holster) ? d.holster : null; s.belt = Array.from({ length: BELT }, (_, i) => this.item(d.belt?.[i]) ? d.belt[i] : null);
     s.armed = !!d.armed;
+    for (const [n, p] of Object.entries(d.parked || {})) {   // verwahrte Ausrüstung von Koop-Gästen (ältere Spielstände: keine)
+      const S = this._fresh(); S.hp = clamp(+p.hp || PLAYER_HP.hp, 1, PLAYER_HP.hp); S.vest = p.vest && VESTS[p.vest.id] ? { id: p.vest.id, ap: clamp(+p.vest.ap || 0, 0, VESTS[p.vest.id].ap) } : null;
+      S.holster = this.item(p.holster) ? p.holster : null; S.belt = Array.from({ length: BELT }, (_, i) => this.item(p.belt?.[i]) ? p.belt[i] : null);
+      if (S.holster != null || S.belt.some(x => x != null) || S.vest) this.parked.set(n, S);
+    }
   }
-  clear() { this.st.clear(); this.xd.clear(); for (const m of this.marks) this.app.scene.remove(m); this.marks = []; this.rep = null; this.bodyKey = ''; }
+  clear() { this.st.clear(); this.xd.clear(); this.parked.clear(); for (const m of this.marks) this.app.scene.remove(m); this.marks = []; this.rep = null; this.bodyKey = ''; }
   // ---------- Tests ----------
   state(aid = 0) {
     const s = this.S(aid), ia = this.app.interact, w = !aid ? this.gun(ia, s) : null;

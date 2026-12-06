@@ -224,7 +224,7 @@ export class Coop {
     if (!this.active) return;
     const was = this.role;
     const copy = was === 'guest' && why !== 'quiet' ? this.sync.copySnapshot() : null;   // Koop-Kopie: Stand vor dem Abbau festhalten
-    if (this.host) { this._toAll({ t: 'end' }); for (const P of this.players.values()) this.sync.dropFor(P); }
+    if (this.host) { this._toAll({ t: 'end' }); for (const P of this.players.values()) { this.app.defense?.park?.(P); this.sync.dropFor(P); } }
     else if (why !== 'lost' && why !== 'hostLeft') this._send(0, { t: 'bye' });
     if (was === 'guest') this.sync.unpatchGuest();
     const net = this.net; this.net = null; setTimeout(() => net?.close(), 60);
@@ -311,7 +311,7 @@ export class Coop {
   _gone(id) {
     if (this.guest && id === 0) { this.leave('lost'); return; }
     const P = this.players.get(id); if (!P) return;
-    const name = P.name; if (this.host) this.sync.dropFor(P); this._removeAvatar(id);
+    const name = P.name; if (this.host) { this.app.defense?.park?.(P); this.sync.dropFor(P); } this._removeAvatar(id);   // Waffe/Gürtel/Weste merkt sich defense (park)
     if (this.host && name) { this._toAll({ t: 'leave', id }); this.app.ui?.toast(this.app.t('coop.t.left', { name }), ''); this.app.save?.(); }
     this._refresh();
   }
@@ -330,6 +330,7 @@ export class Coop {
       const look = ((m.look | 0) % LOOKS + LOOKS) % LOOKS, spawn = this._spawnFor(name);
       Object.assign(P, { pending: false, name, look });
       this._addAvatar(id, name, look, spawn.p, spawn.yaw);
+      a.defense?.unpark?.(id, name);   // Wiedereinstieg: gemerkte Waffe, Gürtel und Weste zurück
       const me = this._myPose(), players = [{ id: 0, name: a.settings.coopName, look: a.settings.coopLook, p: me.p, y: me.y }];
       for (const [i, x] of this.players) if (i !== id && !x.pending && x.w) players.push({ id: i, name: x.name, look: x.look, p: x.w.pos.toArray(), y: x.tgt.y });
       a.save?.();   // frischer Stand

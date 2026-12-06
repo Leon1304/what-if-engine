@@ -378,6 +378,21 @@ const gc = await Bp.evaluate(async () => { const a = __cc, V = a.camera.position
 const hc = await E(() => __cc.burglars.bodies.map(B => B.by));
 ok(gc.lying && hc.includes(gid) && gc.by === gid, 'Koop-Gast hebt einen Körper auf (Host + Spiegel) ' + JSON.stringify([hc, gc.by]));
 await snap(Bp, '07-gast');
+// Gast verlässt das Spiel (Waffe gezogen, Magazin am Gürtel) → Host verwahrt die Ausrüstung → Wiedereinstieg unter gleichem Namen: alles wieder da
+const free0 = await E(() => [...__cc.items.map.values()].filter(i => i.key === 'w:vexp9' && i.state === 'free').length);
+await Bp.evaluate(() => __cc.coop.leave('quiet')); await W(1500);
+await A.waitForFunction(id => !__cc.coop.players.get(id), gid, { timeout: 15000 }).catch(() => {});
+const pk = await E(() => { const d = __cc.defense, S = d.parked.get('Bea'), sv = d.save(); return { S: S ? { h: d.item(S.holster)?.key || null, b: S.belt.filter(x => x != null).length } : null, saved: !!sv.parked?.Bea, free: [...__cc.items.map.values()].filter(i => i.key === 'w:vexp9' && i.state === 'free').length }; });
+ok(pk.S && pk.S.h === 'w:vexp9' && pk.S.b >= 1 && pk.saved && pk.free === free0, 'Gast weg: Waffe ins Holster, Gürtel verwahrt (nicht auf dem Boden), im Spielstand ' + JSON.stringify(pk));
+await Bp.evaluate(c => __cc.coop.joinRoom(c, 'Bea'), code).catch(() => {});
+await Bp.waitForFunction(() => __cc.coop.guest && __cc.ui.mode === 'play', null, { timeout: 30000 }).catch(() => {});
+await W(1500); gid = await Bp.evaluate(() => __cc.coop.myId);
+await A.waitForFunction(id => !!__cc.coop.players.get(id)?.name, gid, { timeout: 20000 }).catch(() => {});
+const rj = await E(id => { const d = __cc.defense, s = d.state(id); return { holster: s.holster, belt: s.belt.filter(Boolean).map(x => x.n), parked: d.parked.has('Bea') }; }, gid);
+ok(rj.holster === 'w:vexp9' && rj.belt.length >= 1 && !rj.parked, 'Wiedereinstieg: Waffe im Holster und Gürtel wieder beim Gast ' + JSON.stringify(rj));
+await Bp.evaluate(() => __cc.coop.sync.send('key', 'KeyH')); await W(600);
+const dr = await E(id => ({ armed: __cc.defense.state(id).armed, gun: !!__cc.coop.players.get(id)?.hand?.some(i => i.key === 'w:vexp9') }), gid);
+ok(dr.armed && dr.gun, 'Wiedereinstieg: H zieht die Waffe wieder ' + JSON.stringify(dr));
 await Bp.close();
 
 await browser.close(); srv.close();
