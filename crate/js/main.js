@@ -108,24 +108,37 @@ const prMax = () => Math.min(devicePixelRatio, 2);
 // Retina: höchstens auf 1,5 (vorher 1,2) – darunter wird die Ferne sichtbar weich.
 const prMin = max => Math.min(max, Math.max(1, max * .75));
 // Auflösung automatisch (Leon 03.12.2026: „auf hoher Grafik spielen, ohne dass das Spiel laggt“; Schalter app.gfx('autoRes'), alle Stufen an):
-// fällt das Bild 2 s lang unter 48 fps, sinkt das Pixelverhältnis um 0,125 (bis prMin); hält es 4 s über 57 fps,
-// steigt es wieder bis zum Stufenwert – aber 30 s lang nicht auf die Stufe, die zu langsam war (kein Hin und Her). Schnitt in TAA/AO: setSize.
+// fällt das Bild 2 s lang unter 48 fps, schaltet sie zuerst MSAA ab (Mittel/Hoch ohne Retina, nur bei voller Auflösung an), dann sinkt das Pixelverhältnis
+// um 0,125 (bis prMin); hält es 4 s über 57 fps, geht es dieselbe Leiter wieder hinauf – aber 30 s lang nicht auf die Stufe,
+// die zu langsam war (kein Hin und Her). Schnitt in TAA/AO: setSize.
 let resSlow = 0, resFast = 0, resCap = Infinity, resCapT = 0;
+const MSAA_LV = .0625;   // MSAA zählt auf der Leiter als halbe Stufe über voller Auflösung
 function autoRes() {
-  const max = prMax(), cur = renderer.getPixelRatio(), now = performance.now();
-  if (!app.gfx('autoRes') || document.hidden || !app.fps) { resSlow = resFast = 0; if (cur > max + 1e-3) setPR(max); return; }
-  const min = prMin(max), step = .125;
+  const P = app.post, max = prMax(), cur = renderer.getPixelRatio(), now = performance.now(), canMSAA = !!P.composer && P.msaaSamples > 0;
+  if (!app.gfx('autoRes') || document.hidden || !app.fps) { resSlow = resFast = 0; if (cur > max + 1e-3) setPR(max); if (canMSAA && !P.msaaOn && cur >= max - 1e-3) P.setMSAA(true); return; }
+  const min = prMin(max), step = .125, lv = cur + (P.msaaOn ? MSAA_LV : 0);
   if (now - resCapT > 30000) resCap = Infinity;
-  if (app.fps < 48) { resFast = 0; if (++resSlow >= 2 && cur > min + 1e-3) { resCap = cur; resCapT = now; setPR(Math.max(min, cur - step)); resSlow = 0; } }
-  else if (app.fps > 57) { resSlow = 0; const up = Math.min(max, cur + step); if (++resFast >= 4 && up > cur + 1e-3 && up < resCap - 1e-3) { setPR(up); resFast = 0; } }
-  else resSlow = resFast = 0;
+  if (app.fps < 48) {
+    resFast = 0;
+    if (++resSlow >= 2) {
+      if (P.msaaOn) { resCap = lv; resCapT = now; P.setMSAA(false); resSlow = 0; }
+      else if (cur > min + 1e-3) { resCap = lv; resCapT = now; setPR(Math.max(min, cur - step)); resSlow = 0; }
+    }
+  } else if (app.fps > 57) {
+    resSlow = 0;
+    if (++resFast >= 4) {
+      const up = Math.min(max, cur + step);
+      if (up > cur + 1e-3) { if (up < resCap - 1e-3) { setPR(up); resFast = 0; } }
+      else if (canMSAA && !P.msaaOn && max + MSAA_LV < resCap - 1e-3) { P.setMSAA(true); resFast = 0; }
+    }
+  } else resSlow = resFast = 0;
 }
 function setPR(p) { renderer.setPixelRatio(p); app.post.setSize(innerWidth, innerHeight); app.resScale = p / prMax(); }
 app.autoRes = autoRes;
 app.applySettings = () => {
   camera.fov = app.settings.fov; camera.updateProjectionMatrix();
   if (app.player) app.player.sens = app.settings.sens;
-  renderer.setPixelRatio(prMax()); resCap = Infinity;
+  renderer.setPixelRatio(prMax()); resCap = Infinity; app.post.msaaOff = false;
   renderer.shadowMap.enabled = app.settings.quality !== 'low';
   if (app.world?.sun) { const s = app.settings.quality === 'high' ? 4096 : 2048; if (app.world.sun.shadow.mapSize.x !== s) { app.world.sun.shadow.mapSize.set(s, s); app.world.sun.shadow.map?.dispose(); app.world.sun.shadow.map = null; } }
   app.audio?.setVolume(app.settings.vol, app.settings.music);

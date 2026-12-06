@@ -163,7 +163,7 @@ Jede feste Fläche, auf der etwas liegen oder an der etwas abprallen soll, brauc
   wenn das Bild 2 s unter 48 fps liegt, und hebt es wieder, wenn es 4 s über 57 fps hält. Engpass auf Hoch ist die Pixelarbeit (Retina × 1,5),
   nicht die Zahl der Zeichenaufrufe (gemessen: Bündelzellen 12/24/40 m ohne Unterschied).
 - **Schärfe (Stand 05.12.2026, Leon: „bei allen Grafikeinstellungen alles scharf, auch was weiter weg ist“)**: jede Stufe rendert in voller
-  Bildschirmauflösung (Pixelverhältnis bis 2; die Automatik geht höchstens auf 75 %), Mittel/Hoch mit MSAA 4× im Szenenpuffer plus SMAA,
+  Bildschirmauflösung (Pixelverhältnis bis 2; die Automatik geht höchstens auf 75 %), Mittel/Hoch mit SMAA, ohne Retina zusätzlich MSAA 4× für die Szene (auf Retina gemessen ohne Gewinn; die Automatik schaltet es bei Rucklern zuerst ab),
   Filmkorn erst NACH SMAA (sonst flackern Säume an allen feinen Kanten), kein Randfarbsaum, kein Klemmen vor AgX (dunkelblaue Kantenpunkte),
   Lichtstrahlen ohne Punktraster (Versatz nur mit TAA), Raumdunst .0045/m, breite Bloom-Stufen schwach, Glas klar (Deckkraft .12),
   Texturen mit höchster anisotroper Filterung. Prüfung: `node crate/tools/sharp-shots.mjs [ordner] [--dpr=2]` → `SHARP OK`

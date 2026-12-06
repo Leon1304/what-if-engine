@@ -88,13 +88,16 @@ const GRAIN = {
 // Szene mit MSAA in einen eigenen Puffer, danach Farbe + Tiefe per blitFramebuffer in den Lesepuffer des Composers
 // (die übrigen Durchläufe arbeiten ohne MSAA weiter; Tiefentextur/-puffer für AO, Dunst, weiche Partikel bleibt wie bei RenderPass)
 class MSAAScenePass extends Pass {
-  constructor(scene, camera, w, h, samples) {
-    super(); this.scene = scene; this.camera = camera; this.needsSwap = false;
-    this.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples });
-    this.rt.depthTexture = new THREE.DepthTexture(w, h); this.rt.depthTexture.type = THREE.UnsignedIntType;   // gleiches Tiefenformat wie die Composer-Puffer (Blit verlangt es)
+  constructor(scene, camera, w, h, samples) { super(); this.scene = scene; this.camera = camera; this.needsSwap = false; this.w = w; this.h = h; this.rt = null; this.setSamples(samples); }
+  // 0 = ohne MSAA direkt in den Composer-Puffer (die Automatik schaltet so um, ohne die Kette neu zu bauen)
+  setSamples(n) {
+    if (n === this.samples) return; this.samples = n; this.dispose();
+    if (n > 0) { this.rt = new THREE.WebGLRenderTarget(this.w, this.h, { type: THREE.HalfFloatType, samples: n });
+      this.rt.depthTexture = new THREE.DepthTexture(this.w, this.h); this.rt.depthTexture.type = THREE.UnsignedIntType; }   // gleiches Tiefenformat wie die Composer-Puffer (Blit verlangt es)
   }
-  setSize(w, h) { this.rt.setSize(w, h); }
+  setSize(w, h) { this.w = w; this.h = h; this.rt?.setSize(w, h); }
   render(r, write, read) {
+    if (!this.rt) { r.setRenderTarget(read); r.render(this.scene, this.camera); return; }
     r.setRenderTarget(this.rt); r.render(this.scene, this.camera);   // three löst MSAA am Ende von render() in rt.texture/rt.depthTexture auf
     r.setRenderTarget(read);
     const gl = r.getContext(), P = r.properties, src = P.get(this.rt).__webglFramebuffer, dst = P.get(read).__webglFramebuffer, w = read.width, h = read.height;
@@ -102,7 +105,7 @@ class MSAAScenePass extends Pass {
     gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, dst);   // wie three es zuletzt gebunden hat (Zustands-Cache bleibt stimmig)
   }
-  dispose() { this.rt.depthTexture?.dispose(); this.rt.dispose(); }
+  dispose() { this.rt?.depthTexture?.dispose(); this.rt?.dispose(); this.rt = null; }
 }
 // merkt sich die Tiefentextur der Szene (für weiche Partikel), zeichnet nichts
 class DepthTap extends Pass { constructor(fx, post) { super(); this.fx = fx; this.post = post; this.needsSwap = false; } render(r, w, read) { if (this.fx) this.fx.U.tDepth.value = read.depthTexture; this.post.depthTex = read.depthTexture; } }
@@ -230,8 +233,9 @@ export class Post {
     // MSAA 4× nur für den Szenen-Durchlauf (Mittel/Hoch; Leon 05.12.2026 „auch was weiter weg ist, scharf“): ohne zerfielen dünne/ferne Teile
     // (Zaungitter, Schrift auf Schildern, Regalkanten) in Pixelsplitter, die SMAA nicht mehr zusammensetzen kann. Eigener Puffer + ein Kopieren
     // (Farbe + Tiefe) in den Composer-Puffer – MSAA auf beiden Composer-Puffern verdoppelte die Bildzeit. post.samples = 0 schaltet ab.
-    const ns = this.samples ?? 4;
-    C.addPass(this.scenePass = ns > 0 ? new MSAAScenePass(scene, camera, w, h, ns) : new RenderPass(scene, camera));
+    // Die Auflösungs-Automatik schaltet MSAA zuerst ab (setMSAA), bevor sie die Auflösung senkt – kostet auf Retina ~25 % Bildzeit, bringt dort aber wenig.
+    // Retina (Pixelverhältnis ≥ 1,75): kein MSAA – gemessen gleich scharf (sharp-shots --dpr=2), spart dort ~25 % Bildzeit.
+    C.addPass(this.scenePass = new MSAAScenePass(scene, camera, w, h, this.msaaOff ? 0 : this.msaaSamples));
     C.addPass(new DepthTap(fx, this)); if (fx) fx.setSoft(true);
     if (q === 'high') {
       const g = this.gtao = new GTAOPass(scene, camera, w, h); g.updateGtaoMaterial({ radius: .45, distanceExponent: 1.4, thickness: 1, scale: 1.15 }); g.blendIntensity = .9;
@@ -270,6 +274,9 @@ export class Post {
     u.uGrade.value = on ? 1 : 0; u.uVig.value = on ? .32 : 0; u.uGrain.value = late ? 0 : grain; u.uCA.value = 0;   // Randfarbsaum aus (Leon 05.12.2026 „alles scharf“): mischte im HDR-Bild Nachbarpixel → blaue Säume an jeder Kante
     C.setPixelRatio(1); C.setSize(w, h);
   }
+  get msaaOn() { return (this.scenePass?.samples ?? 0) > 0; }
+  get msaaSamples() { return this.samples ?? (Math.min(devicePixelRatio, 2) >= 1.75 ? 0 : 4); }   // post.samples setzt es fest (Tests)
+  setMSAA(on) { this.msaaOff = !on; this.scenePass?.setSamples(on ? this.msaaSamples : 0); }
   setSize(w, h) { if (this.composer) { const pr = this.app.renderer.getPixelRatio(), W = w * pr | 0, H = h * pr | 0; this.composer.setSize(W, H); this.fxaaPass?.uniforms.resolution.value.set(1 / W, 1 / H); } }
   render(dt = 0) {
     const { renderer: R, scene, camera, fx } = this.app; this.t += dt;
