@@ -124,11 +124,14 @@ export class LightPool {
     const roots = new Set(this.fresh.splice(0));
     if (this.par == null) this.par = !!R.extensions?.has?.('KHR_parallel_shader_compile');
     if (!this.par || !R.compile) return;
-    const meshes = [], sc = this.app.scene;
+    // als Menge: hängt ein Modul im selben Bild erst die Gruppe und dann ein Teil darin ein (Werkbank + Bau-Tafel), käme das Teil doppelt –
+    // das zweite _hide merkte sich dann „unsichtbar“ als Wunsch, und das Teil blieb für immer weg (Bau-Tafel auf Mittel/Hoch, 06.12.2026)
+    const found = new Set(), sc = this.app.scene;
     for (const o of roots) {
       let x = o; while (x.parent) x = x.parent; if (x !== sc) continue;   // (noch) nicht in der Szene
-      o.traverse(m => { if ((m.isMesh || m.isPoints || m.isLine || m.isSprite) && m.material && !this.gated.has(m)) meshes.push(m); });
+      o.traverse(m => { if ((m.isMesh || m.isPoints || m.isLine || m.isSprite) && m.material && !this.gated.has(m)) found.add(m); });
     }
+    const meshes = [...found];
     if (!meshes.length) return;
     // erst prüfen, ob überhaupt ein Material neu ist (billig), sonst gar nicht übersetzen
     const mats = m => Array.isArray(m.material) ? m.material : [m.material];
@@ -140,6 +143,7 @@ export class LightPool {
   }
   _ready(mat) { const P = this.app.renderer.properties.get(mat).currentProgram; return !!P && (!P.isReady || P.isReady()); }
   _hide(m, mats, t0) {   // sichtbar-Schalter des Teils überbrücken: Module dürfen weiter visible setzen, der Wert gilt ab dem Zeigen
+    if (this.gated.has(m)) return;
     const g = { mats, t0, want: m.visible };
     Object.defineProperty(m, 'visible', { configurable: true, enumerable: true, get: () => false, set: v => { g.want = v; } });
     this.gated.set(m, g);
