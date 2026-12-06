@@ -806,9 +806,10 @@ export class UI {
       if (g) hh += `<div class="hd-gat${g.n >= g.max ? ' full' : ''}"><em>${esc(t('hud.gather'))}</em><b>${g.n} / ${g.max}</b></div>`;
     }
     else hh = `<div class="hd-n dim"><b>${esc(t('hud.handEmpty'))}</b></div>`;
+    { const c = a.vault?.carried?.() || 0; if (c > 0) hh = (I.carry || a.tote?.carry || hand.length ? hh : '') + `<div class="hd-n"><b>${esc(t('hud.cash', { n: Math.round(c).toLocaleString('en-US') }))}</b></div>`; }   // getragenes Bargeld (vault.js)
     hh += `<div class="hd-cap" title="${esc(t('hud.handCap'))}">${Array.from({ length: cap0 }, (_, i) => `<i class="${i < w ? 'f' : ''}"></i>`).join('')}<span>${w}/${cap0}</span></div>`;
     this.setHtml('.h-hand', hh);
-    this.$('.h-hand').classList.toggle('idle', !(I.handCount ? I.handCount() : hand.length) && !I.carry);
+    this.$('.h-hand').classList.toggle('idle', !(I.handCount ? I.handCount() : hand.length) && !I.carry && !(a.vault?.carried?.() > 0));
     // Hinweis „klicken“ ohne Maussperre
     this.$('.h-lock').hidden = this.locked || this.hideLockHint || !this.lockedOnce;
     // Ziel des Tutorials

@@ -378,17 +378,20 @@ export class Zones {
     const app = this.app; for (const m of this.signs || []) { app.scene.remove(m); m.material.map?.dispose(); m.material.dispose(); } this.signs = [];
     for (const st of app.stations.racks) {
       const n = st.spot.replace('spot_rack_', ''), sp = app.world.spots['sign_rack_' + n]; if (!sp) continue;
-      const kinds = [...new Set(Object.entries(labels).filter(([id]) => id.startsWith('rack_' + n + ':')).map(([, k]) => k))].slice(0, 4);
+      const kinds = [...new Set(Object.entries(labels).filter(([id]) => id.startsWith('rack_' + n + ':')).map(([, k]) => k))].slice(0, 6);   // Regal = 6 Fächer
       const cv = document.createElement('canvas'); cv.width = 512; cv.height = 410; const g = cv.getContext('2d');
       g.fillStyle = '#1c1e21'; g.fillRect(0, 0, 512, 410); g.fillStyle = '#e7b21e'; g.fillRect(0, 0, 512, 74);
       g.fillStyle = '#1c1e21'; g.font = '700 54px "Black Ops One", Impact, sans-serif'; g.textBaseline = 'middle';
       const aisle = sp.ud?.aisle ? String(sp.ud.aisle) : '';
       g.textAlign = 'left'; g.fillText((aisle ? aisle + ' · ' : '') + (getLang() === 'de' ? 'REGAL ' : 'RACK ') + n, 20, 40);
       if (!kinds.length) { g.fillStyle = '#8a8f96'; g.font = '600 34px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.fillText(getLang() === 'de' ? 'frei – Etikett mit L' : 'free – label with L', 256, 240); }
+      // Raster: 1 Bild groß, bis 4 als 2×2, bis 6 als 3×2 (jedes Fach des Regals eine Kachel)
+      const nk = kinds.length, cols = nk === 1 ? 1 : nk <= 4 ? 2 : 3, rows = Math.ceil(nk / cols), gap = 8, x0 = 16, y0 = 84;
+      const cw = nk === 1 ? 300 : (512 - 2 * x0 - (cols - 1) * gap) / cols, ch = nk === 1 ? 312 : (410 - y0 - 10 - (rows - 1) * gap) / rows;
       kinds.forEach((k, i) => {
-        const cell = kinds.length === 1 ? { x: 106, y: 84, s: 300 } : { x: 16 + (i % 2) * 248, y: 84 + Math.floor(i / 2) * 162, s: 150 };
-        const ic = app.icons?.canvas(k); g.fillStyle = '#e9e4d6'; g.fillRect(cell.x, cell.y, kinds.length === 1 ? 300 : 232, kinds.length === 1 ? 312 : 154);
-        if (ic) g.drawImage(ic, cell.x + 4, cell.y + 2, cell.s, cell.s);
+        const cx = nk === 1 ? 106 : x0 + (i % cols) * (cw + gap), cy = y0 + Math.floor(i / cols) * (ch + gap), sz = Math.min(cw, ch) - 6;
+        const ic = app.icons?.canvas(k); g.fillStyle = '#e9e4d6'; g.fillRect(cx, cy, cw, ch);
+        if (ic) g.drawImage(ic, cx + (cw - sz) / 2, cy + (ch - sz) / 2, sz, sz);
       });
       const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = THREE.Texture.DEFAULT_ANISOTROPY;
       const w = +(sp.ud?.w || .5), h = +(sp.ud?.h || .4);

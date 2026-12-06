@@ -154,6 +154,16 @@ await E(() => { __cc.automation.speed = 4; });
 ok(await until(n => __cc.automation.idle() && __cc.automation.stats.fed >= 10 + 2 * n + 6 + 60, 180, NP), 'alles einsortiert');
 { const uE = await UNITS(); ok(uE === U1 + 7 + 60, 'Mengenbilanz am Ende: ' + uE + ' (soll ' + (U1 + 67) + ')');
   if (uE !== U1 + 67) console.log('  Bestand: ' + JSON.stringify(await E(() => { const h = {}; for (const it of __cc.items.map.values()) if (it.state !== 'gone') { const k = it.key + '@' + it.state; h[k] = (h[k] || 0) + 1; } return h; }))); }
+// Fächer ohne Etikett, die der Sortierer belegt, beschriftet er selbst → Fach- und Regalschild zeigen das Warenbild (Leon 06.12.2026)
+{ const s0 = await E(() => { const A = __cc.automation, Z = __cc.zones, it = __cc.items.create('m:laser');
+    __cc.items.free(it, __cc.world.markWorld(A.sorter.st, 'm_out').p.clone().setY(1.2), new __cc.camera.quaternion.constructor());
+    const r = A._routeSorted(it); if (r.type !== 'slot') return { type: r.type };
+    const was = Z.slot(r.s.id).label; A._send(it, { p: it.pose.p.clone() }, r); window.__lsl = r.s.id; return { type: r.type, id: r.s.id, was, rack: r.s.id.split(':')[0] }; });
+  ok(s0.type === 'slot' && !s0.was, 'Zusatzteil ohne Etikett geht in ein freies Fach: ' + JSON.stringify(s0));
+  ok(await until(() => __cc.zones.slot(window.__lsl)?.label === 'm:laser' && __cc.zones.plaques.has(window.__lsl), 40), 'Sortierer beschriftet das belegte Fach selbst (Fachschild mit Bild)');
+  const sg = await E(r => { const Z = __cc.zones, n = r.replace('rack_', ''); return { sign: !!__cc.world.spots['sign_rack_' + n], labels: Object.entries(__cc.eco.labels?.() || __cc.eco.S.labels).filter(([id]) => id.startsWith(r + ':')).map(([, k]) => k) }; }, s0.rack || 'rack_1');
+  ok(!sg.sign || sg.labels.includes('m:laser'), 'Regal-Stirnschild zeigt das neue Warenbild: ' + JSON.stringify(sg));
+  await shot('e02-autolabel', await E(id => { const s = __cc.zones.slot(id), p = s.p.clone().addScaledVector(s.front, 1.6).setY(1.5); return { p: p.toArray(), t: s.p.toArray() }; }, s0.id || 'rack_1:slot_0_0')); }
 const pr = await E(() => { const ia = __cc.interact, o = ia.tStation, A = __cc.automation, out = {};
   for (const [n, st] of [['server', A.server.st], ['assembler', A.asm.st], ['modbot', A.mb.st], ['belt', A.belt.st]]) { ia.tStation = () => st; const P = { title: '', sub: '', keys: [] }; A._prompt(ia, P); out[n] = P.title + ' · ' + P.sub; }
   ia.tStation = o; return out; });

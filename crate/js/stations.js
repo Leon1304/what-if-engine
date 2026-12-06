@@ -663,11 +663,12 @@ export class Stations {
   }
   panelState() { return { auto: this.chuteAuto, lever: this.lever.f, busy: this.lever.busy, lamp: { g: this.lampMats?.g?.userData.v ?? 0, y: this.lampMats?.y?.userData.v ?? 0 } }; }
   // ---------- Tresor: Geldbündel/Goldbarren je nach Kontostand ----------
+  // frustumCulled = false: sonst berechnet three.js die Hüllkugel beim ersten Bild mit 0 Bündeln (leer) → Geld im Tresor nie gezeichnet (Leon 06.12.2026)
   _safeVisual() {
     const s = this.safe; if (!s?.st) return;
     const mk = (name, cap) => {
       const grp = A.staticGroup(name); if (!grp) return null;
-      const ims = grp.children.map(m => { const im = new THREE.InstancedMesh(m.geometry, m.material, cap); im.count = 0; im.castShadow = true; im.receiveShadow = true; this.app.scene.add(im); return im; });
+      const ims = grp.children.map(m => { const im = new THREE.InstancedMesh(m.geometry, m.material, cap); im.count = 0; im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; this.app.scene.add(im); return im; });
       const bb = new THREE.Box3(); for (const m of grp.children) { m.geometry.computeBoundingBox(); bb.union(m.geometry.boundingBox); }
       return { ims, size: bb.getSize(new THREE.Vector3()), min: bb.min.clone() };
     };

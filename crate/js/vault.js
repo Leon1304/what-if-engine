@@ -7,7 +7,7 @@
 // Props w/d/h (Raum) und t (Wandstärke; sonst aus dem Abstand der beiden Marken). Fehlen sie (Halle noch ohne Raum), steht der Raum als
 // Ersatz außen vor der Bürowand (FB) mit eigener Hülle (Teil shell); die Hallenwand bekommt dort eine Öffnung (Kollision geteilt, Bild geclippt).
 //
-// Zustand in eco.S.vault = { open, cash, found, btn, btnT, cabs: [0|1, 0|1] } → mit dem Spielstand gespeichert, im Koop an die Gäste gespiegelt.
+// Zustand in eco.S.vault = { open, cash, found, btn, btnT, cabs: [0|1, 0|1], carry ($ Bargeld in der Hand, Leon 06.12.2026) } → mit dem Spielstand gespeichert, im Koop an die Gäste gespiegelt.
 // Ware im Raum: Waffen/Westen hängen als items 'display' mit ref { vault: 'cab', row, x } bzw. { vault: 'vest', hook }; Munition/Aufsätze liegen
 // frei ('free') in den Regalfächern. Bestand (automation._stockAll) zählt die hängenden Teile mit; Razzia (police.contraband) sieht bei
 // geschlossener Tür nichts im Raum; Geld im Geldlager zählt nicht zum Kontostand (Strafe = Anteil des Kontos).
@@ -33,7 +33,7 @@ const TN = .24, DOOR_W = 1.0, DOOR_H = 2.1;    // Nennwandstärke im Modell, Öf
 const LEAF = { w: .945, d: .24 };               // Türblatt (hinge-lokal: x −w…0, z 0…d Richtung Büro)
 const OPEN_S = 1.35, FIG_R = .34;               // Dauer Auf/Zu (s), Figurenradius für den Schwenkbereich
 const BOOK_R = .045, REACH = 2.4;               // Treffer-Radius Schalter-Buch / Hebel, Reichweite
-const BUNDLE = 10000, STEP = 10000, CASH_CAP = 900;   // $ je Geldbündel auf der Palette, $ je Klick, höchstens so viele Bündel sichtbar
+const BUNDLE = 10000, STEP = 10000, CASH_CAP = 900, HELD_MAX = 8;   // HELD_MAX: so viele Bündel sind in der Hand zu sehen   // $ je Geldbündel auf der Palette, $ je Klick, höchstens so viele Bündel sichtbar
 const XP_DOOR = 300;                             // Erfahrung beim ersten Öffnen der Geheimtür
 const SHELF_OK = k => k.startsWith('a:') || k.startsWith('m:') || k.startsWith('g:');   // Regal: Munition, Aufsätze, Magazine (Leon 03.12.2026: auch einzelne Magazine)
 const isVest = k => typeof k === 'string' && k.startsWith('v:');
@@ -44,6 +44,7 @@ export class Vault {
     const S = this.app.eco?.S; if (!S) return null;
     const V = S.vault ||= { open: false, cash: 0, found: false, btn: false, btnT: -1e9, cabs: [0, 0] };
     if (!Array.isArray(V.cabs)) V.cabs = [0, 0];
+    if (!(V.carry >= 0)) V.carry = 0;
     return V;
   }
   init(app) {
@@ -324,6 +325,60 @@ export class Vault {
   }
 
   // ======================================================================= Geld
+  // Bargeld wird getragen (Leon 06.12.2026: „Geld … kann nicht in den Geheimraum gebracht werden“):
+  // Büro-Tresor (Konto) → Hand → Geldkäfig und zurück. carry = $ in der Hand, gespeichert in eco.S.vault.
+  carried() { return this.S?.carry || 0; }
+  _deny(key) { this.app.ui?.toast(this.app.t(key), 'bad'); this.app.audio?.play('deny'); return 0; }
+  // Tresor → Hand (vom Konto abgebucht)
+  safeTake(n) {
+    const e = this.app.eco, V = this.S; if (!this.ok || !e || !V) return 0;
+    n = Math.floor(Math.min(n, e.S.money)); if (!(n > 0)) return this._deny('vault.toast.noMoney');
+    e.S.money -= n; V.carry += n; this.app.audio?.play('cash_out', { vol: .6 }); this.app.events?.('cashCarry', { n, carry: V.carry });
+    return n;
+  }
+  // Hand → Tresor (zurück aufs Konto)
+  safePut(n) {
+    const e = this.app.eco, V = this.S; if (!this.ok || !e || !V) return 0;
+    n = Math.floor(Math.min(n, V.carry)); if (!(n > 0)) return this._deny('vault.toast.noCarry');
+    V.carry -= n; e.S.money += n; this.app.audio?.play('cash', { vol: .6 }); this.app.events?.('cashCarry', { n: -n, carry: V.carry });
+    return n;
+  }
+  // Hand → Geldkäfig
+  cagePut(n) {
+    const V = this.S; if (!this.ok || !V) return 0;
+    n = Math.floor(Math.min(n, V.carry)); if (!(n > 0)) return this._deny('vault.toast.noCarry');
+    V.carry -= n; V.cash += n; this.app.audio?.play('cash_out', { vol: .6 }); this.app.events?.('vaultCash', { n, cash: V.cash });
+    return n;
+  }
+  // Geldkäfig → Hand
+  cageTake(n) {
+    const V = this.S; if (!this.ok || !V) return 0;
+    n = Math.floor(Math.min(n, V.cash)); if (!(n > 0)) return this._deny('vault.toast.empty');
+    V.cash -= n; V.carry += n; this.app.audio?.play('cash', { vol: .6 }); this.app.events?.('vaultCash', { n: -n, cash: V.cash });
+    return n;
+  }
+  _carryToast(n, at) { if (n) this.app.ui?.toast(this.app.t(at === 'safe' ? (n > 0 ? 'vault.toast.safeOut' : 'vault.toast.safeIn') : (n > 0 ? 'vault.toast.in' : 'vault.toast.out'), { n: fmt(Math.abs(n)), v: fmt(at === 'safe' ? this.app.eco.S.money : this.S.cash), c: fmt(this.S.carry) }), 'money'); }
+  _safe(ia) { return ia.tStation?.()?.type === 'safe'; }
+  _cashOK() { return this.ok && !this.app.coop?.guest; }   // Koop-Gast: Geld gehört dem Gastgeber
+  // Bargeld in der Hand: Bündel vor der Kamera (links unten), reine Funktion von carry
+  _heldDraw() {
+    const n = Math.min(HELD_MAX, Math.ceil(Math.max(0, this.S?.carry || 0) / BUNDLE));
+    if (n === this.heldShown) return; this.heldShown = n;
+    if (!this.held) {
+      const grp = A.staticGroup('cash_stack'); if (!grp) return;
+      const bb = new THREE.Box3(); for (const m of grp.children) { m.geometry.computeBoundingBox(); bb.union(m.geometry.boundingBox); }
+      const size = bb.getSize(new THREE.Vector3()), sc = .1 / Math.max(.01, size.x);
+      this.held = new THREE.Group(); this.held.name = 'held_cash'; this.held.renderOrder = 2;
+      for (let i = 0; i < HELD_MAX; i++) {
+        const b = new THREE.Group(); b.position.set(Math.sin(i * 7.3) * .004, (i * size.y - bb.min.y) * sc, Math.cos(i * 5.1) * .004); b.rotation.y = Math.sin(i * 3.7) * .06;
+        for (const m of grp.children) { const x = new THREE.Mesh(m.geometry, m.material); x.frustumCulled = false; x.castShadow = false; b.add(x); }
+        b.scale.setScalar(sc); this.held.add(b);
+      }
+      this.held.position.set(-.3, -.3, -.62); this.held.rotation.set(.45, .55, 0);
+      this.app.camera.add(this.held);
+    }
+    this.held.visible = n > 0; this.held.children.forEach((b, i) => { b.visible = i < n; });
+  }
   deposit(n) {
     const e = this.app.eco, V = this.S; if (!this.ok || !e || !V) return 0;
     n = Math.floor(Math.min(n, e.S.money)); if (!(n > 0)) { this.app.ui?.toast(this.app.t('vault.toast.noMoney'), 'bad'); this.app.audio?.play('deny'); return 0; }
@@ -447,19 +502,22 @@ export class Vault {
     if (it && isVest(it.key) && it.ref.vault === 'vest') { this.app.events?.('vestEquip', it); return true; }
     const cab = this._cabOf(ia);
     if (cab != null) { const V = this.S; V.cabs[cab] = V.cabs[cab] ? 0 : 1; this.app.audio?.play(V.cabs[cab] ? 'lid' : 'clunk', { vol: .7 }); return true; }
-    if (this._cage(ia)) { this._cashToast(this.deposit(this.app.eco.S.money)); return true; }
+    if (this._cage(ia) && this._cashOK()) { this._carryToast(this.cagePut(this.S.carry), 'cage'); return true; }
+    if (this._safe(ia) && this._cashOK() && this.S.carry > 0) { this._carryToast(-this.safePut(this.S.carry), 'safe'); return true; }
     return false;
   }
   _primary(ia) {
     if (!this.ok) return false;
-    if (this._cage(ia) && !ia.handCount()) { this._cashToast(-this.withdraw(STEP)); return true; }
+    if (this._cage(ia) && this._cashOK() && !ia.handCount()) { this._carryToast(-this.cageTake(STEP), 'cage'); return true; }
+    if (this._safe(ia) && this._cashOK() && !ia.handCount() && !ia.carry) { this._carryToast(this.safeTake(STEP), 'safe'); return true; }
     if (this._bookHit(ia)) return true;   // Buch nicht „aufheben“
     return false;
   }
   _secondary(ia) {
     if (!this.ok) return false;
     const h = ia.handKind();
-    if (this._cage(ia) && !h) { this._cashToast(this.deposit(STEP)); return true; }
+    if (this._cage(ia) && this._cashOK() && !h) { this._carryToast(this.cagePut(STEP), 'cage'); return true; }
+    if (this._safe(ia) && this._cashOK() && !h) { this._carryToast(-this.safePut(STEP), 'safe'); return true; }
     if (!h || ia.carry) return false;
     const o = this._ownerOf(ia), cab = this._cabOf(ia), pt = ia.target?.point;
     if (h.key.startsWith('w:') && cab != null) {
@@ -482,7 +540,8 @@ export class Vault {
   }
   _key(code, ia) {
     if (!this.ok || this.app.coop?.guest) return false;
-    if (code === 'KeyF' && this._cage(ia)) { this._cashToast(-this.withdraw(this.S.cash)); return true; }
+    if (code === 'KeyF' && this._cage(ia)) { this._carryToast(-this.cageTake(this.S.cash), 'cage'); return true; }
+    if (code === 'KeyF' && this._safe(ia) && !ia.handCount() && !ia.carry) { this._carryToast(this.safeTake(this.app.eco.S.money), 'safe'); return true; }
     if (code === 'KeyT' && this._ownerOf(ia)?.grp === 'shelf' && ia.target?.point) {
       const s = this._slotAt(ia.target.point), { area, its } = this._slotItems(s);
       if (its.length) { this.app.stations.lay(s.q, s.p, area, its); this.app.audio?.play('tidy'); }
@@ -497,9 +556,21 @@ export class Vault {
     if (this._leverHit(ia)) { P.title = t('vault.lever'); P.keys.push(['E', t(V.open ? 'vault.k.close' : 'vault.k.open')]); return true; }
     if (this._leafBack(ia)) { P.title = t('vault.door'); if (this.blocked) P.sub = t('vault.toast.blocked'); P.keys.push(['E', t(V.open ? 'vault.k.close' : 'vault.k.open')]); return true; }
     if (this._cage(ia)) {
-      P.title = t('vault.cash'); P.sub = t('vault.cash.sub', { v: fmt(V.cash), m: fmt(this.app.eco.S.money) });
-      if (!h) P.keys.push(['LMB', t('vault.k.take', { n: fmt(STEP) })], ['RMB', t('vault.k.put', { n: fmt(STEP) })]);
-      P.keys.push(['E', t('vault.k.putAll')], ['F', t('vault.k.takeAll')]);
+      P.title = t('vault.cash'); P.sub = t('vault.cash.sub', { v: fmt(V.cash), c: fmt(V.carry) });
+      if (this.app.coop?.guest) return true;
+      if (!h && V.cash > 0) P.keys.push(['LMB', t('vault.k.take', { n: fmt(Math.min(STEP, V.cash)) })]);
+      if (!h && V.carry > 0) P.keys.push(['RMB', t('vault.k.put', { n: fmt(Math.min(STEP, V.carry)) })]);
+      if (V.carry > 0) P.keys.push(['E', t('vault.k.putAll')]);
+      if (V.cash > 0) P.keys.push(['F', t('vault.k.takeAll')]);
+      if (!V.carry && !V.cash) P.sub += ' · ' + t('vault.cash.hint');
+      return true;
+    }
+    if (this._safe(ia) && !this.app.coop?.guest) {
+      const m = this.app.eco.S.money, free = !h && !ia.carry;
+      P.title = t('st.safe'); P.sub = t('vault.safe.sub', { m: fmt(m), c: fmt(V.carry) });
+      if (free && m > 0) P.keys.push(['LMB', t('vault.k.take', { n: fmt(Math.min(STEP, Math.floor(m))) })]);
+      if (!h && V.carry > 0) P.keys.push(['RMB', t('vault.k.put', { n: fmt(Math.min(STEP, V.carry)) })], ['E', t('vault.k.putAll')]);
+      if (free && m > 0) P.keys.push(['F', t('vault.k.takeAll')]);
       return true;
     }
     const it = this._gunIn(ia);
@@ -547,13 +618,13 @@ export class Vault {
   frame(dt) {
     if (!this.ok || !this.S) return;
     if (this.app.paused) dt = 0;
-    this._pose(dt); this._lightsOn(); this._cashDraw();
+    this._pose(dt); this._lightsOn(); this._cashDraw(); this._heldDraw();
   }
   save() { return { v: 1 }; }
   // Laden: hängende Ware an die (evtl. verschobenen) Plätze; was nicht mehr passt, fällt vor die Schränke
   load() {
     if (!this.ok) return;
-    const V = this.S; this.a = V.open ? 1 : 0; this.bk = this.lv = this.a; this.cab = V.cabs.map(c => c ? 1 : 0); this.cashShown = -1;
+    const V = this.S; this.a = V.open ? 1 : 0; this.bk = this.lv = this.a; this.cab = V.cabs.map(c => c ? 1 : 0); this.cashShown = -1; this.heldShown = -1;
     for (const it of this.hung()) {
       const r = it.ref;
       if (r.vault === 'cab' && this.marks['hook_' + r.row] && Number.isFinite(+r.x)) this._placeGun(it, r.row, +r.x);
@@ -562,14 +633,14 @@ export class Vault {
     }
     this._pose(1);
   }
-  clear() { this.a = 0; this.bk = this.lv = 0; this.cab = [0, 0]; this.cashShown = -1; this.blocked = false; if (this.ok) this._pose(1); }
+  clear() { this.a = 0; this.bk = this.lv = 0; this.cab = [0, 0]; this.cashShown = -1; this.heldShown = -1; this.blocked = false; if (this.ok) this._pose(1); }
 
   // ======================================================================= Tests
   state() {
     if (!this.ok) return { ok: false };
     const V = this.S, w = p => p.toArray().map(x => +x.toFixed(3));
     const D = this.dparts, book = this.bookMark && D.book ? this.bookMark.clone().applyMatrix4(D.book.matrixWorld) : null, lever = this.leverMark && D.lever ? this.leverMark.clone().applyMatrix4(D.lever.matrixWorld) : null;
-    return { ok: true, fb: this.fb, t: +this.t.toFixed(3), open: !!V.open, a: +this.a.toFixed(3), blocked: !!this.blocked, cash: V.cash, found: !!V.found, btn: !!V.btn, cabs: [...V.cabs],
+    return { ok: true, fb: this.fb, t: +this.t.toFixed(3), open: !!V.open, a: +this.a.toFixed(3), blocked: !!this.blocked, cash: V.cash, carry: V.carry || 0, held: this.heldShown, found: !!V.found, btn: !!V.btn, cabs: [...V.cabs],
       room: { p: w(this.room.position), ry: +new THREE.Euler().setFromQuaternion(this.room.quaternion, 'YXZ').y.toFixed(3) },
       door: { p: w(this.door.position), ry: +new THREE.Euler().setFromQuaternion(this.door.quaternion, 'YXZ').y.toFixed(3) },
       book: book && w(book), lever: lever && w(lever), cage: w(this._markW('m_cash').p), hooks: this._rows().map(R => ({ n: R.n, cab: R.cab, p: w(this._markW('hook_' + R.n).p) })),

@@ -157,29 +157,56 @@ a = await E(c => { __vt.give('w:viper'); const r = __vt.aim(c.stand[0], c.stand[
 ok(a.hand === 1, 'Waffe gehört nicht ins Munitionsregal (bleibt in der Hand)');
 await E(() => { const A = __cc; for (const it of A.interact.allHand()) { A.interact._fromHand(it); A.items.remove(it); } });
 
-// ---------- Geldlager ----------
-const cage = await E(() => { const c = __cc.vault.state().cage; return { stand: __vt.rl(1.45, 0, .75), at: __vt.rl(1.45, 1.0, -.3) }; });
-const m0 = await E(() => ({ money: __cc.eco.S.money, cash: __cc.vault.S.cash }));
+// ---------- Geldlager (Bargeld wird getragen: Büro-Tresor → Hand → Geldkäfig, Leon 06.12.2026) ----------
+const cage = await E(() => ({ stand: __vt.rl(1.45, 0, .75), at: __vt.rl(1.45, 1.0, -.3) }));
+const safe = await E(() => { const o = __cc.stations.safe.st.obj, f = new __vt.V(0, 0, 1).applyQuaternion(o.quaternion); return { stand: o.position.clone().addScaledVector(f, 1.3).toArray(), at: o.position.clone().setY(.75).toArray() }; });
+const m0 = await E(() => ({ money: __cc.eco.S.money, cash: __cc.vault.S.cash, carry: __cc.vault.S.carry }));
+ok(m0.carry === 0, 'Neues Spiel: kein Bargeld in der Hand');
+// Tresor sichtbar: Bündel/Barren gezeichnet (Hüllkugel darf das nicht wegschneiden)
+const sv = await E(() => { const s = __cc.stations.safe; return { n: __cc.stations.cashShown, g: __cc.stations.goldShown, culled: s.cash.ims.concat(s.gold.ims).some(im => im.frustumCulled) }; });
+ok(sv.n > 0 && !sv.culled, 'Tresor zeigt den Kontostand als Geld (' + sv.n + ' Bündel, ' + sv.g + ' Barren, ohne Frustum-Culling)');
+a = await E(c => __vt.aim(c.stand[0], c.stand[2], c.at), safe);
+ok(/Safe|Tresor/.test(a.title) && /LMB/.test(a.keys) && /F /.test(a.keys), 'Tresor angezielt: ' + a.title + ' · ' + a.sub + ' · ' + a.keys);
+await shot('05a-tresor');
+await E(c => { __vt.aim(c.stand[0], c.stand[2], c.at); __cc.interact.primary(); }, safe);
+let h = await E(() => ({ money: __cc.eco.S.money, carry: __cc.vault.S.carry }));
+await W(100); h.held = await E(() => __cc.vault.state().held);
+ok(h.money === m0.money - 10000 && h.carry === 10000 && h.held === 1, 'Tresor Linksklick: $10 000 in die Hand ' + JSON.stringify(h));
+await E(c => { __vt.aim(c.stand[0], c.stand[2], c.at); __cc.interact.secondary(); }, safe);
+h = await E(() => ({ money: __cc.eco.S.money, carry: __cc.vault.S.carry }));
+ok(h.money === m0.money && h.carry === 0, 'Tresor Rechtsklick: zurück aufs Konto');
+await E(c => { __vt.aim(c.stand[0], c.stand[2], c.at); __cc.interact._hook('key', 'KeyF'); }, safe);
+await W(400);
+h = await E(() => ({ money: __cc.eco.S.money, carry: __cc.vault.S.carry, held: __cc.vault.state().held, hud: document.querySelector('.h-hand')?.textContent || '' }));
+ok(h.money === 0 && h.carry === m0.money && h.held > 0, 'Tresor F: alles in die Hand ($' + h.carry + ', ' + h.held + ' Bündel zu sehen)');
+ok(/Cash|Bargeld/.test(h.hud), 'Hand-Anzeige zeigt das Bargeld: ' + h.hud.trim());
 a = await E(c => __vt.aim(c.stand[0], c.stand[2], c.at), cage);
-ok(a.grp === 'cage' && /Cash storage|Geldlager/.test(a.title), 'Geldkäfig angezielt: ' + a.title + ' · ' + a.sub + ' · ' + a.keys);
-await shot('05-geldlager-leer');
+ok(a.grp === 'cage' && /Cash storage|Geldlager/.test(a.title) && /E (Store everything|Alles einlagern)/.test(a.keys), 'Geldkäfig angezielt: ' + a.title + ' · ' + a.sub + ' · ' + a.keys);
+await shot('05-geldlager-hand');
 await E(() => __cc.interact.use()); await W(300);
-let m1 = await E(() => ({ money: __cc.eco.S.money, cash: __cc.vault.S.cash, shown: __cc.vault.state().cashShown }));
-ok(m1.money === 0 && m1.cash === m0.money + m0.cash && m1.shown === Math.ceil(m1.cash / 10000), `E: alles eingelagert ($${m1.cash}, ${m1.shown} Bündel sichtbar)`);
+let m1 = await E(() => ({ money: __cc.eco.S.money, cash: __cc.vault.S.cash, carry: __cc.vault.S.carry, shown: __cc.vault.state().cashShown }));
+ok(m1.carry === 0 && m1.cash === m0.money + m0.cash && m1.shown === Math.ceil(m1.cash / 10000), `E: getragenes Geld eingelagert ($${m1.cash}, ${m1.shown} Bündel sichtbar)`);
+await E(() => __cc.interact.use()); await W(100);
+ok(await E(() => __cc.vault.S.cash) === m1.cash, 'E ohne Bargeld in der Hand: nichts passiert (kein Fernzugriff aufs Konto)');
 await E(c => { __vt.aim(c.stand[0], c.stand[2], c.at); __cc.interact.primary(); __cc.interact.primary(); }, cage);
-let m2 = await E(() => ({ money: __cc.eco.S.money, cash: __cc.vault.S.cash }));
-ok(m2.money === 20000 && m2.cash === m1.cash - 20000, 'Linksklick ×2: $20 000 heraus');
+let m2 = await E(() => ({ money: __cc.eco.S.money, cash: __cc.vault.S.cash, carry: __cc.vault.S.carry }));
+ok(m2.carry === 20000 && m2.cash === m1.cash - 20000 && m2.money === 0, 'Linksklick ×2: $20 000 in die Hand');
 await E(c => { __vt.aim(c.stand[0], c.stand[2], c.at); __cc.interact.secondary(); }, cage);
-m2 = await E(() => ({ money: __cc.eco.S.money, cash: __cc.vault.S.cash }));
-ok(m2.money === 10000 && m2.cash === m1.cash - 10000, 'Rechtsklick: $10 000 wieder hinein');
+m2 = await E(() => ({ money: __cc.eco.S.money, cash: __cc.vault.S.cash, carry: __cc.vault.S.carry }));
+ok(m2.carry === 10000 && m2.cash === m1.cash - 10000, 'Rechtsklick: $10 000 wieder hinein');
+await E(c => { __vt.aim(c.stand[0], c.stand[2], c.at); __cc.interact.use(); }, safe);
+m2 = await E(() => ({ money: __cc.eco.S.money, cash: __cc.vault.S.cash, carry: __cc.vault.S.carry }));
+ok(m2.carry === 0 && m2.money === 10000, 'Tresor E: getragenes Geld zurück aufs Konto ($' + m2.money + ')');
 // Razzia: Strafe nur vom Konto, Geldlager bleibt
 const raid = await E(() => { const e = __cc.eco, S = e.S, cash = __cc.vault.S.cash, m = S.money; S.heat = 999; S.patrolAt = S.time; const r0 = e.rand; e.rand = () => 0; e.update(.01); e.rand = r0; return { fine: m - S.money, m, cash0: cash, cash1: __cc.vault.S.cash }; });
 ok(raid.cash1 === raid.cash0 && raid.fine <= Math.ceil(raid.m * .1) + 1, 'Razzia: Strafe ' + raid.fine + ' $ nur vom Konto, Geldlager unberührt ($' + raid.cash1 + ')');
 await E(c => __vt.aim(c.stand[0] - .5, c.stand[2] + .3, [c.at[0], c.at[1] - .3, c.at[2]]), cage); await shot('06-geldlager-voll');
 await E(c => { __vt.aim(c.stand[0], c.stand[2], c.at); __cc.interact._hook('key', 'KeyF'); }, cage);
-const m3 = await E(() => ({ money: __cc.eco.S.money, cash: __cc.vault.S.cash }));
-ok(m3.cash === 0 && m3.money === raid.m - raid.fine + raid.cash1, 'F: alles zurück aufs Konto ($' + m3.money + ')');
-await E(() => { __cc.eco.S.money = 300000; __cc.vault.deposit(150000); });
+const m3 = await E(() => ({ money: __cc.eco.S.money, cash: __cc.vault.S.cash, carry: __cc.vault.S.carry }));
+ok(m3.cash === 0 && m3.carry === raid.cash1, 'F: alles aus dem Lager in die Hand ($' + m3.carry + ')');
+await E(c => { __vt.aim(c.stand[0], c.stand[2], c.at); __cc.interact.use(); }, safe);
+ok(await E(() => __cc.vault.S.carry) === 0, 'zurück in den Tresor getragen');
+await E(() => { __cc.eco.S.money = 300000; __cc.vault.deposit(150000); __cc.vault.S.carry = 25000; });
 
 // ---------- Polizei / Laufnetz ----------
 const pol = await E(() => { const A = __cc, V = A.vault, it = A.items.create('d:haze'); A.items.free(it, new __vt.V(...__vt.rl(0, .3, -.2)), new A.camera.quaternion.constructor()); V.setOpen(false); V.a = 0;
@@ -227,13 +254,13 @@ await E(() => { __cc.player.keys.KeyC = false; }); await W(600);
 ok(await E(() => __cc.player.eye) > 1.55, 'C los: wieder Stehhöhe');
 
 // ---------- Speichern / Laden ----------
-const before = await E(() => { const A = __cc; A.vault.setOpen(true); A.vault.a = 1; A.save('vaulttest'); return { cash: A.vault.S.cash, hung: A.vault.hung().map(it => [it.key, it.ref.row, it.ref.x, ...it.pose.p.toArray()]).sort((p, q) => (p.join() < q.join() ? -1 : 1)), found: A.vault.S.found, btn: A.vault.S.btn }; });
-await E(() => { const A = __cc; A.vault.withdraw(A.vault.S.cash); for (const it of A.vault.hung()) A.items.remove(it); A.vault.setOpen(false); });
+const before = await E(() => { const A = __cc; A.vault.setOpen(true); A.vault.a = 1; A.save('vaulttest'); return { cash: A.vault.S.cash, carry: A.vault.S.carry, hung: A.vault.hung().map(it => [it.key, it.ref.row, it.ref.x, ...it.pose.p.toArray()]).sort((p, q) => (p.join() < q.join() ? -1 : 1)), found: A.vault.S.found, btn: A.vault.S.btn }; });
+await E(() => { const A = __cc; A.vault.withdraw(A.vault.S.cash); A.vault.S.carry = 0; for (const it of A.vault.hung()) A.items.remove(it); A.vault.setOpen(false); });
 ok(await E(() => __cc.load('vaulttest')), 'Spielstand geladen');
 await W(1200);
-const after = await E(() => { const A = __cc; return { cash: A.vault.S.cash, hung: A.vault.hung().map(it => [it.key, it.ref.row, it.ref.x, ...it.pose.p.toArray()]).sort((p, q) => (p.join() < q.join() ? -1 : 1)), found: A.vault.S.found, btn: A.vault.S.btn, open: A.vault.S.open, a: A.vault.a }; });
+const after = await E(() => { const A = __cc; return { cash: A.vault.S.cash, carry: A.vault.S.carry, hung: A.vault.hung().map(it => [it.key, it.ref.row, it.ref.x, ...it.pose.p.toArray()]).sort((p, q) => (p.join() < q.join() ? -1 : 1)), found: A.vault.S.found, btn: A.vault.S.btn, open: A.vault.S.open, a: A.vault.a }; });
 const sameHung = after.hung.length === before.hung.length && after.hung.every((h, i) => h.slice(0, 3).join() === before.hung[i].slice(0, 3).join() && h.slice(3).every((v, j) => Math.abs(v - before.hung[i][3 + j]) < .002));   // Lage auf 2 mm
-ok(after.cash === before.cash && sameHung && after.found && after.btn && after.open && after.a === 1, `Laden: Geldlager $${after.cash}, ${after.hung.length} Waffen an ihren Plätzen, Tür offen, Fundstatus erhalten`);
+ok(after.cash === before.cash && after.carry === 25000 && before.carry === 25000 && sameHung && after.found && after.btn && after.open && after.a === 1, `Laden: Geldlager $${after.cash}, ${after.hung.length} Waffen an ihren Plätzen, Tür offen, Fundstatus erhalten`);
 // alter Stand ohne eco.S.vault
 const old = await E(() => { const A = __cc, d = A.snapshot(); delete d.eco.vault; for (const s of d.items) if (s.ref?.vault) s.ref = null; d.items = d.items.filter(s => !(s.s === 'display' && !s.ref)); A.applySnapshot(d); const s = A.vault.state(); return { ok: s.ok, open: s.open, cash: s.cash, a: s.a, found: s.found }; });
 ok(old.ok && !old.open && old.cash === 0 && old.a === 0 && !old.found, 'Alter Stand ohne Waffenraum-Daten lädt: Tür zu, Lager leer ' + JSON.stringify(old));

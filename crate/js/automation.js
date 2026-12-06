@@ -423,7 +423,13 @@ export class Automation {
     if (this.stats[route.type] != null) this.stats[route.type]++;
     if (route.type === 'slot') {
       const s = route.s, to = { p: s.p.clone().addScaledVector(UP, .12 + hh(it)), front: s.front, depth: s.area.d };
-      this._fly(it, from, to, () => { this._unreserve(s.id, it); if (!this.app.zones.placeInto(s.id, it)) this._toPile(it, { p: centerOf(it, new THREE.Vector3()), front: s.front, depth: s.area.d }); else this.app.audio?.play('put', { vol: this._vol(s.p) }); });
+      this._fly(it, from, to, () => {
+        this._unreserve(s.id, it); const Z = this.app.zones;
+        if (!Z.placeInto(s.id, it)) return this._toPile(it, { p: centerOf(it, new THREE.Vector3()), front: s.front, depth: s.area.d });
+        this.app.audio?.play('put', { vol: this._vol(s.p) });
+        // Fach ohne Etikett belegt → automatisch beschriften: Fachschild und Regal-Stirnschild zeigen sofort das Warenbild (Leon 06.12.2026)
+        if (!Z.slot(s.id)?.label) Z.labelSlot(s.id, slotKind(it.key, it.mods));
+      });
     } else if (route.type === 'asm') {
       const m = this.app.world.markWorld(this.asm.st, 'm_in').p.clone().addScaledVector(UP, .3 + hh(it));
       this._fly(it, from, { p: m }, () => { this.asm.inflight = Math.max(0, this.asm.inflight - 1); this.app.items.stash(it, 'machine'); this.asm.queue.push(it); this.app.audio?.play('rattle', { vol: this._vol(m) * .5 }); });
