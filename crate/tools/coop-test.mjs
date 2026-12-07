@@ -72,6 +72,16 @@ const seenA = await B.evaluate(() => __cc.coop.players.get(0).w.pos.toArray()), 
 const dist = (p, q) => Math.hypot(p[0] - q[0], p[2] - q[2]);
 ok(dist(seenA, pos[0]) < .15, `Gast sieht Host an der richtigen Stelle (${dist(seenA, pos[0]).toFixed(3)} m)`);
 ok(dist(seenB, pos[1]) < .15 && dA < .15, `Host sieht Gast an der richtigen Stelle (${dist(seenB, pos[1]).toFixed(3)} m)`);
+// Mitspieler sind durchlässig: Host läuft geradewegs durch die Gast-Figur (Leon 07.12.2026: man blieb aneinander hängen)
+const thru = await A.evaluate(async () => {
+  const pl = __cc.player, P = [...__cc.coop.players.values()][0], g = P.w.pos.clone(), y = .3;
+  const s = g.clone().add({ x: Math.sin(y) * 1.4, y: 0, z: Math.cos(y) * 1.4 }); pl.spawn(s, y);
+  const d = g.clone().sub(s).setY(0).normalize(); pl.keys.KeyW = true;
+  await new Promise(r => setTimeout(r, 1300)); pl.keys.KeyW = false;
+  const e = pl.pos.clone(); return { past: +e.clone().sub(g).dot(d).toFixed(2), side: +Math.abs(e.clone().sub(g).cross(d).y).toFixed(2) };
+});
+ok(thru.past > .4 && thru.side < .6, 'Host läuft durch den Gast hindurch, ohne hängenzubleiben ' + JSON.stringify(thru));
+await A.evaluate(p => __cc.player.spawn(new __cc.player.pos.constructor(...p), 1.2), pos[0]); await W(600);
 // Gast läuft per Taste: Figur beim Host bewegt die Beine
 const d0 = await A.evaluate(() => [...__cc.coop.players.values()][0].w.dist);
 await B.evaluate(() => { __cc.player.keys.KeyW = true; });

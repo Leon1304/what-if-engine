@@ -15,7 +15,7 @@
 // Koop-Kopie (Gast): beim Verlassen auf Wunsch der gespiegelte Stand als eigener Platz „Koop-Kopie“ (save.js 'coop') – solo weiterspielbar.
 import * as THREE from 'three';
 import { makePerson, placePerson, removePerson } from './people.js';
-import { G, GROUPS } from './physics.js';
+import { G } from './physics.js';
 import { SAVE_VERSION } from './data.js';
 import { Sync, keyBits, fromBits } from './coopsync.js';
 import * as SAVE from './save.js';
@@ -416,18 +416,14 @@ export class Coop {
     w.pos.copy(p); placePerson(a, w, p, yaw + Math.PI); w.obj.position.y = p.y; w.isMate = true;
     w.obj.traverse(o => { o.userData.coop = id; });
     const tag = nameTag(name, LOOK_COL[look] || '#ccc'); tag.position.y = 2.12; w.obj.add(tag);
-    const ph = a.phys, R = ph.R;
-    const body = ph.world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(p.x, p.y + .9, p.z));
-    const col = ph.world.createCollider(R.ColliderDesc.capsule(.55, .28).setCollisionGroups(GROUPS.mate), body);
-    col.setEnabled(false);   // erst einschalten, wenn man nicht mehr ineinander steht
-    Object.assign(P, { name, look, w, tag, body, col, tgt: { p: p.clone(), y: yaw, a: 0 } });
+    // kein Kollisionskörper: Mitspieler laufen durcheinander durch (Leon 07.12.2026, man blieb aneinander hängen)
+    Object.assign(P, { name, look, w, tag, tgt: { p: p.clone(), y: yaw, a: 0 } });
     return P;
   }
   _dropAvatar(P) {
     if (!P?.w) return;
     removePerson(P.w); P.tag?.material.map.dispose(); P.tag?.material.dispose();
-    if (P.body) this.app.phys.world.removeRigidBody(P.body);
-    P.w = P.tag = P.body = P.col = null;
+    P.w = P.tag = null;
   }
   _removeAvatar(id) { this._dropAvatar(this.players.get(id)); this.players.delete(id); }
   _pose(id, m) {
@@ -462,19 +458,17 @@ export class Coop {
     this.lastFrameAt = now;
     for (const [id, P] of [...this.players]) if (now - (P.seen || now) > TIMEOUT * 1000) { if (this.guest && id === 0) { this.leave('lost'); return; } this.net?.close(id); this._gone(id); }
     // Figuren nachführen
-    const k = 1 - Math.exp(-dt * 12), mePos = a.player.pos;
+    const k = 1 - Math.exp(-dt * 12);
     for (const P of this.players.values()) {
       const w = P.w; if (!w) continue;
       const tp = P.tgt.p, ox = w.pos.x, oz = w.pos.z, seat = this._seat(P.id);
-      if (seat) { w.pos.copy(seat.p); w.heading = seat.h; w.sit = { k: 1, seat: seat.y }; if (P.col?.isEnabled()) P.col.setEnabled(false); }   // fährt Stapler: sitzt im Fahrersitz
+      if (seat) { w.pos.copy(seat.p); w.heading = seat.h; w.sit = { k: 1, seat: seat.y };}   // fährt Stapler: sitzt im Fahrersitz
       else { if (w.sit) w.sit = null; if (w.pos.distanceTo(tp) > 4) w.pos.copy(tp); else w.pos.lerp(tp, k); }
       const moved2 = seat ? 0 : Math.hypot(w.pos.x - ox, w.pos.z - oz), dh = seat ? 0 : wrap(P.tgt.y + Math.PI - w.heading);
       w.heading = wrap(w.heading + dh * k); w.dist += moved2 + Math.abs(dh * k) * .15; w.speedNow = dt > 0 ? moved2 / dt : 0; w.turning = Math.abs(dh) > .25;
       w.obj.position.copy(w.pos); w.obj.rotation.y = w.heading;
       a.staff?._animate(w, Math.max(dt, 1e-4));
       const head = w.parts.head; if (head) head.rotateX(-Math.max(-.7, Math.min(.7, P.tgt.a)) * .7);
-      P.body?.setNextKinematicTranslation({ x: w.pos.x, y: w.pos.y + .9, z: w.pos.z });
-      if (P.col && !P.col.isEnabled() && Math.hypot(w.pos.x - mePos.x, w.pos.z - mePos.z) > .75) P.col.setEnabled(true);
     }
     if (dt > 0 && (this.badgeT = (this.badgeT || 0) + dt) > .5) { this.badgeT = 0; this._badge(); }
   }

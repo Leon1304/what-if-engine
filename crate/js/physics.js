@@ -10,7 +10,7 @@ export const GROUPS = {
   item:   grp(G.ITEM, G.STATIC | G.ITEM | G.CASE | G.TRUCK),
   case:   grp(G.CASE, G.STATIC | G.ITEM | G.CASE | G.TRUCK | G.PLAYER),
   truck:  grp(G.TRUCK, G.ITEM | G.CASE | G.PLAYER),
-  player: grp(G.PLAYER, G.STATIC | G.CASE | G.TRUCK | G.MATE),
+  player: grp(G.PLAYER, G.STATIC | G.CASE | G.TRUCK),   // nicht G.MATE: Koop-Mitspieler sind durchlässig
   mate:   grp(G.MATE, G.PLAYER),
 };
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _v = new THREE.Vector3();
