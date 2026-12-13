@@ -16,3 +16,7 @@ sandbox/world.events.json
 # Red String: Build-Nebenprodukte (world.html liegt im Repo)
 krimi/cases/*/.world.check.mjs
 krimi/cases/*/world.events.json
+# Eonvale: Zwischenstände des Modellbaus (neu erzeugbar, siehe eonvale/README.md)
+eonvale/assets/raw/
+eonvale/blender/*.blend
+eonvale/blender/*.blend1

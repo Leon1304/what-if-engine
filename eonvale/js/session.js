@@ -5,7 +5,7 @@ import * as X from './sim.js';
 import { PeerNet, LocalNet, Wire, newCode } from './net.js';
 // Tests mit mehreren Tabs (?net=local&me=x) bekommen je Tab einen eigenen Speicher
 const q = new URLSearchParams(globalThis.location?.search || ''), PRE = 'eonvale.' + (q.get('net') === 'local' && q.get('me') ? `~${q.get('me')}.` : '');
-const PROTO = 1, KEY = PRE + 'v.', SNAP = .5, DEAD = 12000;
+const PROTO = 2, KEY = PRE + 'v.', SNAP = .5, DEAD = 12000;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 export const store = {
   get(k, d = null) { try { const s = localStorage.getItem(PRE + k); return s == null ? d : JSON.parse(s); } catch { return d; } },
@@ -17,7 +17,7 @@ export const makeId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)
 
 export class Session {
   // ev: { state(S), fx(f), status(id, vars), report(r), closed(why) }
-  constructor(me, ev, local = false) { this.me = me; this.ev = ev; this.local = local; this.role = null; this.S = null; this.guests = new Map(); this.stop = false; this.saveT = 0; this.snapT = 0; this.hits = new Map(); }
+  constructor(me, ev, local = false) { this.me = me; this.ev = ev; this.local = local; this.role = null; this.S = null; this.guests = new Map(); this.stop = false; this.saveT = 0; this.snapT = 0; }
   _net() { return this.local ? new LocalNet() : new PeerNet(); }
   get open() { return this.role === 'host' && !!this.net; }
   get connected() { return this.role === 'guest' ? !!this.net : !!this.S; }
@@ -31,7 +31,7 @@ export class Session {
     S.last = Date.now(); X.join(S, this.me.id, this.me); clearInterval(this.timer); this.timer = setInterval(() => this._tick(), 250);
     if (r) this.ev.report({ ...r, news: this._news(S, seen) }); this._save(); this.ev.state(S);
   }
-  _news(S, seen) { return seen ? S.log.filter(l => l.at > seen && ['build', 'tech', 'monument', 'leap', 'evWin', 'newValley'].includes(l.k)).slice(-6) : []; }
+  _news(S, seen) { return seen ? S.log.filter(l => l.at > seen && ['build', 'up', 'tech', 'monument', 'leap', 'evWin', 'raidWin', 'ruin', 'newValley'].includes(l.k)).slice(-6) : []; }
   async openRoom() {
     if (this.role !== 'host' || this.net || this.opening) return this.open; this.opening = true; this.ev.status('net.opening');
     try {
@@ -65,7 +65,7 @@ export class Session {
       const seen = this.S.players[pid]?.seen || 0; if (!X.join(this.S, pid, m.me || {})) return kick('version'); g.pid = pid;
       this.wire.send(id, { t: 'welcome', s: this._view(), news: this._news(this.S, seen) }); if (+m.rev > this.S.rev) this.wire.send(id, { t: 'want' }); this._broadcast();
     } else if (!g.pid) return;
-    else if (m.t === 'a') { const r = X.act(this.S, g.pid, m.a); if (r.ok) { this._fx(r.fx); if (m.a.t !== 'hit') this._broadcast(); } }
+    else if (m.t === 'a') { const r = X.act(this.S, g.pid, m.a); if (r.ok) { this._fx(r.fx); this._broadcast(); } }
     else if (m.t === 'give') this._adopt(m.s, g.pid);
     else if (m.t === 'bye') { this.net.close(id); this._gone(id); }
   }
@@ -111,7 +111,7 @@ export class Session {
     });
   }
   _rank() { return Math.max(0, Object.keys(this.S?.players || {}).filter(i => this.S.players[i].on && i !== this.S.host).sort().indexOf(this.me.id)); }
-  _mirror(raw) { const S = X.load(raw); if (!S) return; for (const i in S.players) S.players[i].on = !!raw.players?.[i]?.on; S.host = raw.host; S.ev = raw.ev; S.vote = raw.vote; S.fest = raw.fest; S.combo = raw.combo || {}; S.festIds = raw.festIds || []; this.S = S; this.ev.state(S); }
+  _mirror(raw) { const S = X.mirror(raw); if (!S) return; this.S = S; this.ev.state(S); }
   _guestTick() { this.wire?.send(0, { t: 'hb' }); if (performance.now() - this.heard > DEAD) this._lost(500 + this._rank() * 1500); if ((this.saveT += 1) >= 5) this._save(); }
   // Host weg: alle Gäste versuchen es der Reihe nach; wer zuerst niemanden findet, führt das Tal weiter
   async _lost(delay) {
@@ -122,13 +122,11 @@ export class Session {
   // ---------- für alle ----------
   act(a) {
     if (!this.S) return { ok: false };
-    if (this.role === 'host') { const r = X.act(this.S, this.me.id, a); if (r.ok) { this._fx(r.fx); if (a.t !== 'hit') { this._broadcast(); this.ev.state(this.S); } } return r; }
+    if (this.role === 'host') { const r = X.act(this.S, this.me.id, a); if (r.ok) { this._fx(r.fx); this._broadcast(); this.ev.state(this.S); } return r; }
     if (!this.net) return { ok: false, why: 'net' };
-    // Gast: Schläge bündeln, Wirkung sofort anzeigen
-    if (a.t === 'hit') { this.hits.set(a.node, (this.hits.get(a.node) || 0) + 1); this.hitT ||= setTimeout(() => { this.hitT = 0; for (const [node, n] of this.hits) this.wire?.send(0, { t: 'a', a: { t: 'hit', node, n } }); this.hits.clear(); }, 140); }
-    else this.wire.send(0, { t: 'a', a });
-    const ghost = X.load(JSON.parse(JSON.stringify(this.S))); for (const i in ghost.players) ghost.players[i].on = this.S.players[i].on; ghost.ev = this.S.ev && { ...this.S.ev, ids: [...this.S.ev.ids] }; ghost.combo = JSON.parse(JSON.stringify(this.S.combo)); ghost.vote = this.S.vote && { ...this.S.vote, v: { ...this.S.vote.v } };
-    const r = X.act(ghost, this.me.id, a); if (r.ok) { this.S = { ...ghost, host: this.S.host }; if (r.fx) this.ev.fx(r.fx); this.ev.state(this.S); } return r;
+    // Gast: zum Host schicken und die Wirkung sofort an einer Kopie anzeigen; der nächste Stand vom Host gilt
+    const ghost = X.mirror(JSON.parse(JSON.stringify(this.S))), r = X.act(ghost, this.me.id, a); if (!r.ok) return r;
+    this.wire.send(0, { t: 'a', a }); if (a.t !== 'place') { ghost.host = this.S.host; this.S = ghost; } if (r.fx) this.ev.fx(r.fx); this.ev.state(this.S); return r;
   }
   leave() {
     this.stop = true; clearInterval(this.timer); if (!this.S) return;

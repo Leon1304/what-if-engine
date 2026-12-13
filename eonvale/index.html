@@ -8,11 +8,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@800&family=Alegreya+Sans:wght@500;700;800&display=swap">
 <link rel="stylesheet" href="style.css">
-<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }</script>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
 </head><body>
 <div id="app">
   <main id="stage"><canvas id="c"></canvas><div id="names" aria-hidden="true"></div><div id="pins"></div><div id="floats" aria-hidden="true"></div>
-    <header id="top"><div id="res"></div></header><div id="bar"></div><div id="tools"></div><div id="banner" aria-live="polite"></div></main>
+    <header id="top"><div id="res"></div><div id="alerts"></div></header><div id="low"><div id="tip" hidden></div><section id="card" hidden></section><section id="place" hidden></section><div id="bar"></div></div><div id="tools"></div><div id="banner" aria-live="polite"></div></main>
   <aside id="panel"><section id="goal"></section><nav id="tabs" role="tablist"></nav><section id="tab"></section></aside>
 </div>
 <div id="menu"></div><div id="modal" hidden></div><div id="toast" role="status" aria-live="polite"></div>

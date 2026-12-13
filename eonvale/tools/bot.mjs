@@ -1,46 +1,44 @@
-// Bot-Partie fürs Balancing: spielt mit n Spielern bis zum Ende und meldet die Dauer je Zeitalter.
-//   node eonvale/tools/bot.mjs [spieler=1] [schläge/s=3]
-import * as X from '../js/sim.js';
-export function play(n = 1, cps = 3, seed = 7, maxT = 3 * 3600, hook) {
-  let s = seed; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  const S = X.create('BBBBB', 0), ids = Array.from({ length: n }, (_, i) => 'player' + i), paths = ['trade', 'lore', 'war'], marks = [];
-  ids.forEach((id, i) => X.join(S, id, { name: 'P' + i, role: X.ROLES[i % 3] }));
-  const A = (i, a) => X.act(S, ids[i % n], a, rnd);
-  let age = 0, stuck = 0;
-  while (!S.over && S.time < maxT) {
-    X.tick(S, 1, true, rnd); S.last += 1000;
-    if (S.age !== age) { marks.push(S.time); age = S.age; }
-    if (S.vote) { ids.forEach((_, i) => A(i, { t: 'vote', x: paths[(S.age + seed) % 3] })); continue; }
-    // Ziele: was fehlt gerade am meisten?
-    const want = {}; const add = c => { for (const r in c || {}) want[r] = (want[r] || 0) + c[r]; };
-    if (!S.mon.paid && !S.mon.done) add(X.monStage(S).cost);
-    const t = Object.keys(X.TECH).filter(k => X.TECH[k].age <= S.age && !S.tech.includes(k)).sort((a, b) => X.TECH[a].cost - X.TECH[b].cost)[0]; if (t) add({ know: X.techCost(S, t) });
-    if (S.fire < 45) A(0, { t: 'fire' });
-    if (t && S.res.know >= X.techCost(S, t)) A(0, { t: 'tech', id: t });
-    // bauen: Wohnraum, wenn voll; sonst das billigste mit Arbeitern
-    const cheap = Object.keys(X.BLD).filter(b => X.cost(S, b) && X.BLD[b].from <= S.age && S.bld[b] < X.BLD[b].max);
-    const full = S.pop >= X.housing(S) - 1, jobsFull = S.age && X.free(S) > 0;
-    const order = [...(S.age === 2 ? ['mill', 'bakery', 'mine', 'smith'].filter(b => !S.bld[b]) : []), ...(S.age === 1 && !S.bld.know ? ['know'] : []), ...(full ? ['home'] : []), ...(jobsFull || !S.age ? cheap.filter(b => b !== 'home').sort((a, b) => S.bld[a] - S.bld[b]) : [])];
-    const b = order.find(b => cheap.includes(b)); if (b) { if (X.canPay(S, X.cost(S, b))) A(1, { t: 'build', b }); else if (S.time % 3 < 2) add(X.cost(S, b)); }
-    if (S.pop < X.housing(S)) add({ [X.popRes(S)]: X.popCost(S) });
-    if (!S.mon.paid && !S.mon.done && X.canPay(S, X.monStage(S).cost)) A(0, { t: 'pay' });
-    if (S.age && S.festCd <= 0 && X.canPay(S, X.festCost(S))) A(0, { t: 'fest' });
-    if (S.fest > 0) for (let i = 1; i < n; i++) A(i, { t: 'fest' });
-    for (const p of new Set(S.paths)) if (!S.cd[p]) A(0, { t: 'power', p });
-    if (X.leapReady(S)) A(0, { t: 'leap' });
-    for (let i = 0; i < n; i++) {
-      let node = 'food';
-      if (S.ev) node = 'event'; else if (S.mon.paid && !S.mon.done) node = 'monument';
-      else { let best = -1; for (const r in want) { const lack = (want[r] - S.res[r]) / want[r]; if (lack > best) { best = lack; node = Object.keys(X.NODE_RES).find(k => X.NODE_RES[k] === r); } } }
-      const r = A(i, { t: 'hit', node, n: cps }); if (!r.ok && r.why === 'input') A(i, { t: 'hit', node: node === 'smith' ? 'mine' : node === 'bakery' ? 'mill' : 'food', n: cps });
-    }
-    hook?.(S); if (S.time - (marks.at(-1) || 0) > 3600) { stuck = 1; break; }
-  }
-  marks.push(S.time); return { S, marks, stuck };
+// Bot-Partie fürs Balancing: platziert, baut aus, sammelt, verteidigt und stimmt ab, bis zum Ende. Meldet Dauer je Zeitalter und Überfälle.
+//   node eonvale/tools/bot.mjs [spieler] [soldaten 0..1]
+import * as X from '../js/sim.js'; import * as G from '../js/grid.js';
+export const lcg = seed => { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
+// Entscheidungen einer Sekunde: A(i, aktion) führt als Spieler i aus. Auch im Browser benutzbar (play.mjs).
+export function think(S, A, n, { rnd = Math.random, army = 1, path = 'trade' } = {}) {
+  if (S.vote) { const o = S.vote.k === 'ev' ? X.voteOpts(S) : S.vote.k === 'path' ? [path] : ['flint']; for (let i = 0; i < n; i++) { if (!A(i, { t: 'vote', x: o[0] }).ok) A(i, { t: 'vote', x: o.at(-1) }); } }
+  if (!army) { S.auto = false; for (const f of S.folk) if (!f.j || ['guard', 'archer', 'scout'].includes(f.j)) { const j = X.JOBS.filter(j => !['guard', 'archer', 'scout', 'build'].includes(j) && S.jobs[j] < X.slots(S, j)).sort((a, b) => S.jobs[a] / X.slots(S, a) - S.jobs[b] / X.slots(S, b))[0]; if (j) A(0, { t: 'assign', id: f.i, j }); } }
+  const want = {}; const add = c => { for (const r in c || {}) want[r] = (want[r] || 0) + c[r]; };
+  if (!S.mon.paid && !S.mon.done) add(X.monStage(S).cost);
+  const t = Object.keys(X.TECH).filter(k => X.TECH[k].age <= S.age && !S.tech.includes(k)).sort((a, b) => X.TECH[a].cost - X.TECH[b].cost)[0]; if (t) { add({ know: X.techCost(S, t) }); A(0, { t: 'tech', id: t }); }
+  if (S.fire < 45) A(0, { t: 'fire' });
+  for (const b of S.b) if (b.d) { if (!A(1, { t: 'fix', id: b.id }).ok) add(X.fixCost(S, b)); }
+  // bauen: erst Wohnraum, wenn voll; sonst das Billigste
+  const full = S.pop >= X.housing(S) - 1, L = []; for (const k of X.SITES) if (X.canBuild(S, k) && (k !== 'tower' || X.of(S, 'tower').length < 1 + (S.raidN > 1)) && (k !== 'home' || full) && army + (k !== 'tower')) L.push([k, 'place', X.placeCost(S, k)]);
+  for (const b of S.b) if (!b.d && (b.t !== 'home' || full)) { const c = X.upCost(S, b); if (c) L.push([b.id, 'up', c]); }
+  const sum = c => Object.entries(c).reduce((a, [r, v]) => a + v, 0); L.sort((a, b) => sum(a[2]) * (a[1] === 'place' ? .6 : 1) * (a[0] === 'home' ? .4 : 1) - sum(b[2]) * (b[1] === 'place' ? .6 : 1) * (b[0] === 'home' ? .4 : 1));
+  if (L[0]) { const [k, what, c] = L[0]; if (X.canPay(S, c)) { if (what === 'up') A(1, { t: 'up', id: k }); else { const p = G.auto(S, k, rnd); if (p) A(1, { ...p, t: 'place', b: k }); else if (S.time % 60 < 1) console.log('kein Platz für', k, S.age); } } else if (S.time % 3 < 2) add(c); }
+  if (S.pop < X.housing(S)) add({ [X.popRes(S)]: X.popCost(S) });
+  if (!S.mon.paid && !S.mon.done && X.canPay(S, X.monStage(S).cost)) A(0, { t: 'pay' });
+  if (S.age && S.festCd <= 0 && X.canPay(S, X.festCost(S))) A(0, { t: 'fest' }); if (S.fest > 0) for (let i = 1; i < n; i++) A(i, { t: 'fest' });
+  for (const p of new Set(S.paths)) if (!S.cd[p]) A(0, { t: 'power', p });
+  if (X.leapReady(S)) A(0, { t: 'leap' });
+  for (let i = 0; i < n; i++) { let node = 'food'; if (X.canWork(S, 'event')) node = 'event'; else if (S.time % 4 >= 1) continue; else if (X.canWork(S, 'monument')) node = 'monument'; else { let best = -1; for (const r in want) { const k = Object.keys(X.NODE_RES).find(k => X.NODE_RES[k] === r), lack = (want[r] - S.res[r]) / want[r]; if (lack > best && X.canWork(S, k)) { best = lack; node = k; } } } A(i, { t: 'work', node }); }
 }
-if (import.meta.url === 'file://' + process.argv[1]) {
+export function play(n = 1, { seed = 7, maxT = 3 * 3600, army = 1, hook } = {}) {
+  const rnd = lcg(seed), S = X.create('BBBBB', 0, [], 1, rnd), ids = Array.from({ length: n }, (_, i) => 'player' + i), paths = ['trade', 'lore', 'war'], marks = [], st = { raids: 0, won: 0, ruin: 0, ev: 0, evWin: 0 };
+  ids.forEach((id, i) => X.join(S, id, { name: 'P' + i, role: X.ROLES[i % 3] })); const A = (i, a) => X.act(S, ids[i % n], a, rnd); A(0, { t: 'auto', on: true });
+  let age = 0, stuck = 0, seen = 0;
+  while (!S.over && S.time < maxT) {
+    for (let q = 0; q < 4; q++) X.tick(S, .25, true, rnd); S.last += 1000; hook?.(S);
+    for (const l of S.log) if (l.n > seen) { if (l.k === 'raid') st.raids++; if (l.k === 'raidWin') st.won++; if (l.k === 'ruin') st.ruin++; if (l.k === 'ev') st.ev++; if (l.k === 'evWin') st.evWin++; } seen = S.logN;
+    if (S.age !== age) { marks.push(S.time); age = S.age; }
+    think(S, A, n, { rnd, army, path: paths[(S.age + seed) % 3] });
+    if (S.time - (marks.at(-1) || 0) > 3600) { stuck = 1; break; }
+  }
+  marks.push(S.time); return { S, marks, stuck, st };
+}
+if (typeof process !== 'undefined' && import.meta.url === 'file://' + process.argv[1]) {
   const f = t => `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, '0')}`;
-  for (const [n, c] of process.argv[2] ? [[+process.argv[2], +process.argv[3] || 3]] : [[1, 1], [1, 3], [1, 6], [2, 3], [4, 3]]) {
-    const { S, marks, stuck } = play(n, c); console.log(`${n} Spieler, ${c} Schläge/s: ` + marks.map((m, i) => `Zeitalter ${i + 1} ${f(m - (marks[i - 1] || 0))}`).join(' · ') + ` · gesamt ${f(S.time)} · Einwohner ${S.pop}${stuck ? ' · HÄNGT ' + JSON.stringify({ age: S.age, res: S.res, mon: S.mon, bld: S.bld, tech: S.tech.length }) : ''}`);
+  for (const [n, army, seed] of process.argv[2] ? [[+process.argv[2], +(process.argv[3] ?? 1), 7]] : [[1, 1, 7], [1, 1, 99], [1, 0, 7], [2, 1, 7], [4, 1, 7]]) {
+    const { S, marks, stuck, st } = play(n, { army, seed }); console.log(`${n} Spieler, Soldaten ${army ? 'ja' : 'nein'}: ` + marks.map((m, i) => `Z${i + 1} ${f(m - (marks[i - 1] || 0))}`).join(' · ') + ` · gesamt ${f(S.time)} · ${S.pop} Leute · Überfälle ${st.won}/${st.raids} abgewehrt, ${st.ruin} zerstört · Ereignisse ${st.evWin}/${st.ev}${stuck ? ' · HÄNGT ' + JSON.stringify({ age: S.age, pop: S.pop, hous: X.housing(S), res: S.res, mon: S.mon, b: S.b.map(b => b.t + b.l + (b.d ? 'x' : '')).join(), tech: S.tech.length, jobs: S.jobs }) : ''}`);
   }
 }
