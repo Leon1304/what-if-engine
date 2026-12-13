@@ -50,9 +50,9 @@ export function win(S, k, n, A) {
 export function fail(S, k, A) {
   let t = 0; const cut = (f, ...rs) => { for (const r of rs) { const v = S.res[r] * f; S.res[r] -= v; t += v; } };
   switch (k) {
-    case 'quake': cut(.1, 'wood', 'stone'); for (const b of S.b) if (!b.d) b.hp = Math.max(1, b.hp - A.maxHp(S, b) * .45); if (S.mon.paid && !S.mon.done) S.mon.work *= .85; break;
+    case 'quake': cut(.1, 'wood', 'stone'); for (const b of S.b) if (!b.d) b.hp = Math.max(1, b.hp - A.maxHp(S, b) * .45); if (S.mon.c) S.mon.c.w *= .85; break;
     case 'drought': S.buff.drought = 40; cut(.15, 'food'); break;
-    case 'blaze': { cut(.1, 'wood'); const b = S.b.find(b => b.id === S.burn) || S.b.find(b => b.t === 'home' && !b.d); if (b) { b.d = 1; b.hp = 0; S.bv++; A.fit(S); A.log(S, 'ruin', '', b.t + '.' + S.age, b.id); } break; }
+    case 'blaze': { cut(.1, 'wood'); const b = S.b.find(b => b.id === S.burn) || S.b.find(b => b.t === 'home' && !b.d); if (b) { b.d = 1; b.hp = 0; delete b.c; S.bv++; A.fit(S); A.log(S, 'ruin', '', b.t + '.' + S.age, b.id); } break; }
     case 'rats': cut(.25, 'food', 'flour', 'bread'); break;
   } return t;
 }

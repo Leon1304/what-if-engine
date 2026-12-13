@@ -22,7 +22,7 @@ def rot(r): return Matrix.Rotation(r[0], 4, 'X') @ Matrix.Rotation(r[1], 4, 'Y')
 
 class Kit:
     def __init__(s, seed=1):
-        s.r = random.Random(seed * 7919 + 13); s.st = [Matrix()]; s.L = {'': ([], [], [], [])}; s.cur = ''; s.parts = {}; s.smoke = []; s.spots = []; s.fire = []; s.jit = .07; s.ao = 1.3; s.aos = .72
+        s.r = random.Random(seed * 7919 + 13); s.st = [Matrix()]; s.L = {'': ([], [], [], [])}; s.cur = ''; s.parts = {}; s.smoke = []; s.spots = []; s.fire = []; s.jit = .07; s.ao = 1.3; s.aos = .72; s.cull = True      # cull: Flächen, die unten im Boden stecken, weglassen (nicht bei Getragenem)
     def R(s, a=0., b=1.): return a + (b - a) * s.r.random()
     def pick(s, l): return s.r.choice(l)
     @contextmanager
@@ -105,7 +105,7 @@ class Kit:
         D = [(math.cos(i * 2.39996) * math.sqrt(1 - ((i + .5) / 14) ** 2 * .9), (i + .5) / 14, math.sin(i * 2.39996) * math.sqrt(1 - ((i + .5) / 14) ** 2 * .9)) for i in range(14)]
         for nm, (v, f, col, mat) in s.L.items():
             if not f: continue
-            o = Vector(s.parts.get(nm, {'p': (0, 0, 0)})['p']); P = [Vector(p) for p in v]; keep = [i for i, q in enumerate(f) if s.parts.get(nm) or not all(P[a].y < .012 for a in q) or (P[q[1]] - P[q[0]]).cross(P[q[2]] - P[q[0]]).y > 0]; me = bpy.data.meshes.new(name + nm)
+            o = Vector(s.parts.get(nm, {'p': (0, 0, 0)})['p']); P = [Vector(p) for p in v]; keep = [i for i, q in enumerate(f) if s.parts.get(nm) or not s.cull or not all(P[a].y < .012 for a in q) or (P[q[1]] - P[q[0]]).cross(P[q[2]] - P[q[0]]).y > 0]; me = bpy.data.meshes.new(name + nm)
             me.from_pydata([(p.x, -p.z, p.y) for p in P], [], [f[i] for i in keep]); M = sorted({mat[i] for i in keep}); [me.materials.append(material(m)) for m in M]; ca = me.color_attributes.new('Color', 'FLOAT_COLOR', 'CORNER'); me.color_attributes.active_color = ca; buf = []
             for i, pl in zip(keep, me.polygons):
                 pl.material_index = M.index(mat[i]); q = f[i]; a, b, c_ = P[q[0]], P[q[1]], P[q[2]]; N = (b - a).cross(c_ - a); N = N.normalized() if N.length > 1e-12 else Vector((0, 1, 0)); X = N.orthogonal().normalized(); Y = N.cross(X); mid = sum((P[k] for k in q), Vector()) / len(q)

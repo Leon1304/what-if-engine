@@ -5,7 +5,7 @@ import * as X from './sim.js';
 import { PeerNet, LocalNet, Wire, newCode } from './net.js';
 // Tests mit mehreren Tabs (?net=local&me=x) bekommen je Tab einen eigenen Speicher
 const q = new URLSearchParams(globalThis.location?.search || ''), PRE = 'eonvale.' + (q.get('net') === 'local' && q.get('me') ? `~${q.get('me')}.` : '');
-const PROTO = 3, KEY = PRE + 'v.', SNAP = .5, DEAD = 12000;
+const PROTO = 4, KEY = PRE + 'v.', SNAP = .5, DEAD = 12000;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 export const store = {
   get(k, d = null) { try { const s = localStorage.getItem(PRE + k); return s == null ? d : JSON.parse(s); } catch { return d; } },
@@ -31,7 +31,7 @@ export class Session {
     S.last = Date.now(); X.join(S, this.me.id, this.me); clearInterval(this.timer); this.timer = setInterval(() => this._tick(), 250);
     if (r) this.ev.report({ ...r, news: this._news(S, seen) }); this._save(); this.ev.state(S);
   }
-  _news(S, seen) { return seen ? S.log.filter(l => l.at > seen && ['build', 'up', 'tech', 'monument', 'leap', 'evWin', 'raidWin', 'ruin', 'newValley'].includes(l.k)).slice(-6) : []; }
+  _news(S, seen) { return seen ? S.log.filter(l => l.at > seen && ['ready', 'land', 'tech', 'monument', 'leap', 'evWin', 'raidWin', 'ruin', 'newValley'].includes(l.k)).slice(-6) : []; }
   async openRoom() {
     if (this.role !== 'host' || this.net || this.opening) return this.open; this.opening = true; this.ev.status('net.opening');
     try {

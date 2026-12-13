@@ -3,7 +3,7 @@
 import sys, os, bpy, zlib, importlib; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from kit import Kit, export
 AGES = [importlib.import_module(m) for m in ('age0', 'age1', 'age2') if os.path.exists(os.path.join(HERE, m + '.py'))]
-LIFE = [importlib.import_module(m) for m in ('nature', 'life', 'extra') if os.path.exists(os.path.join(HERE, m + '.py'))]
+LIFE = [importlib.import_module(m) for m in ('nature', 'life', 'extra', 'settle') if os.path.exists(os.path.join(HERE, m + '.py'))]
 TYPES = [['home', 'food', 'wood', 'stone', 'know', 'tower'], ['home', 'food', 'wood', 'stone', 'know', 'tower'], ['home', 'food', 'wood', 'stone', 'know', 'tower', 'mill', 'bakery', 'mine', 'smith']]
 def names():  # alle Modellnamen
     o = [f'{t}_{a}_{l}_{v}' for a, m in enumerate(AGES) for t in TYPES[a] if hasattr(m, t) for l in (1, 2, 3) for v in range(3 if t == 'home' else 2)]
@@ -22,7 +22,8 @@ def group(n):
     q = n.split('_')
     if n.startswith('mon2'): return 'age2'
     if n.startswith('mon') or n in ('ground', 'water', 'scaffold') or (n[0] == 'n' and n[1:].isdigit()) or q[0] in ('t', 'c'): return 'common'
-    if q[0] in ('man', 'hero', 'arm', 'leg', 'guard', 'archer', 'shield', 'plaza', 'bridge', 'foot', 'boat', 'link', 'ruin') or len(q) == 4: return 'age' + q[1]
+    if q[0] in ('scaf', 'found', 'cart') or n == 'a_donkey': return 'common'
+    if q[0] in ('post', 'bord', 'man', 'hero', 'arm', 'leg', 'guard', 'archer', 'shield', 'plaza', 'bridge', 'foot', 'boat', 'link', 'ruin') or len(q) == 4: return 'age' + q[1]
     if n in ('foe_wolf', 'foe_tribe', 'a_deer', 'a_boar', 'ev_mammoth', 'ev_meteor', 'ev_salmon', 'ev_wanderers'): return 'age0'
     if n in ('foe_pirate', 'foe_ship', 'foe_horde', 'foe_horse', 'a_goat', 'ev_games', 'ev_treasure', 'ev_quake', 'ev_drought', 'ev_oracle', 'ev_sage'): return 'age1'
     if n in ('foe_knight', 'foe_ram', 'foe_dragon', 'a_cow', 'a_dog', 'ev_fair', 'ev_rats', 'ev_taxes', 'ev_minstrel'): return 'age2'

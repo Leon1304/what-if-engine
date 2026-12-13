@@ -13,7 +13,8 @@ const lam = (o, x = snow) => patch(new THREE.MeshLambertMaterial({ vertexColors:
 const sway = s => { snow(s); s.uniforms.uT = TIME; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', 'vec3 transformed = position;\n#ifdef USE_INSTANCING\n float sw = position.y * position.y * .016; transformed.x += sin( uT * 1.3 + instanceMatrix[3].x * .7 + instanceMatrix[3].z ) * sw; transformed.z += cos( uT * 1.1 + instanceMatrix[3].z * .8 ) * sw * .7;\n#endif'); }; sway.key = 'y';
 export const MAT = { v: lam(), t: lam(), g: patch(new THREE.MeshBasicMaterial({ vertexColors: true })), ground: lam(), leaf: lam({}, sway) };
 export const ghostMat = () => ({ v: lam({ transparent: true, opacity: .72 }), t: lam({ transparent: true, opacity: .72 }), g: patch(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: .8 })) });
-export const clipMat = plane => ({ v: lam({ clippingPlanes: [plane], side: THREE.DoubleSide }), g: patch(new THREE.MeshBasicMaterial({ vertexColors: true, clippingPlanes: [plane] })) });
+export const tint = c => ({ ...MAT, t: lam({ color: c }) });          // eine Farbe für alle t-Teile (Fahnen)
+export const clipMat = plane => ({ v: lam({ clippingPlanes: [plane], side: THREE.DoubleSide }), t: lam({ clippingPlanes: [plane], side: THREE.DoubleSide }), g: patch(new THREE.MeshBasicMaterial({ vertexColors: true, clippingPlanes: [plane] })) });
 const wave = s => { s.uniforms.uT = TIME; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', 'vec3 transformed = position; transformed.y += sin( position.x * 1.9 + uT * 1.3 ) * .022 + sin( position.z * 2.3 - uT * 1.7 + position.x ) * .026;'); }; wave.key = 'w';
 MAT.water = lam({ transparent: true, opacity: .88 }, wave);
 
