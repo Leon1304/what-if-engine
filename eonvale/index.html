@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="de" data-age="0"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#33231b">
+<meta name="description" content="Eonvale: ein Tal von der Steinzeit bis ins Mittelalter, allein oder im Koop mit Freunden.">
+<title>Eonvale</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@800&family=Alegreya+Sans:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }</script>
+</head><body>
+<div id="app">
+  <main id="stage"><canvas id="c"></canvas><div id="names" aria-hidden="true"></div><div id="pins"></div><div id="floats" aria-hidden="true"></div>
+    <header id="top"><div id="res"></div></header><div id="bar"></div><div id="tools"></div><div id="banner" aria-live="polite"></div></main>
+  <aside id="panel"><section id="goal"></section><nav id="tabs" role="tablist"></nav><section id="tab"></section></aside>
+</div>
+<div id="menu"></div><div id="modal" hidden></div><div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="js/main.js"></script>
+</body></html>

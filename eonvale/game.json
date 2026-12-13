@@ -1,0 +1,35 @@
+{
+  "title": "Eonvale",
+  "tagline": "Ein Tal, drei Zeitalter, allein oder mit Freunden",
+  "description": "Idle-Aufbauspiel in der Draufsicht: Dasselbe Tal wächst von der Steinzeit über die Antike ins Mittelalter. Sammeln, bauen, forschen, große Bauwerke errichten und per Abstimmung den Weg wählen: Handel, Wissen oder Krieg. Koop für bis zu 6 Spieler über einen Link, ohne Konto. Das Tal wächst auch weiter, wenn niemand da ist. Deutsch und Englisch.",
+  "genre": "Idle · Koop",
+  "tags": [
+    "3D",
+    "Koop",
+    "Idle",
+    "Aufbau",
+    "Handy"
+  ],
+  "controls": [
+    "Maus",
+    "Touch"
+  ],
+  "status": "neu",
+  "added": "2026-12-13",
+  "order": 3,
+  "color": "#f39a4a",
+  "emoji": "🏛️",
+  "cover": "cover.jpg",
+  "files": [
+    "index.html",
+    "style.css",
+    "js"
+  ],
+  "save": "eonvale.",
+  "coverShot": {
+    "wait": 6000,
+    "click": [],
+    "eval": "(async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));const A=__ev;A.demoAge=2;A.demo();document.getElementById('menu').style.display='none';const s=A.scene;s.tx=-1.6;s.tz=1.7;s.zoom=1.04;s._camera();s.day=.35;await W(9000);s.day=.35;})()",
+    "after": 600
+  }
+}
