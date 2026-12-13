@@ -19,7 +19,7 @@ const dBox = (b, x, z) => { const [cx, cz] = mid(b), [w, h] = dims(b.t, b.r); re
 const alive = S => S.b.filter(b => !b.d);
 
 export function startRaid(S, k, rnd, A, warn) {
-  const R = RAID[k]; const at = R.at[Math.floor(rnd() * R.at.length)]; S.raid = { k, warn: warn ?? WARN + 8 * (S.eff.scout || 0), at, t: 0, u: [], a: [], lost: 0, steal: 0, n: 0, hurt: 0 }; S.raidN++; A.log(S, 'warn', '', k, S.raid.warn);
+  const R = RAID[k]; const at = R.at[Math.floor(rnd() * R.at.length)]; S.raid = { k, warn: warn ?? WARN + 8 * (S.eff.scout || 0), at, t: 0, u: [], a: [], lost: 0, steal: 0, n: 0, hurt: 0 }; S.raidN = Math.min(S.raidN + 1, 2 + Math.floor(S.pop / [4, 7, 13][S.age])); A.log(S, 'warn', '', k, S.raid.warn);
 }
 function spawn(S, rnd, A) {
   const r = S.raid, R = RAID[r.k], on = Math.max(1, A.online(S).length), n = R.fly ? 1 : R.n + Math.floor((S.raidN - 1) * .5) + (on - 1), [x, z] = center(...r.at), up = 1 + .08 * (S.raidN - 1) + (R.fly ? .4 * (on - 1) : 0);

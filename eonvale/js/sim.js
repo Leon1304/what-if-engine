@@ -159,14 +159,16 @@ export const pathN = (S, p) => S.paths.filter(x => x === p).length;
 export const heir = (S, h) => S.heirlooms.filter(x => x === h).length;
 export const popRes = S => (S.age === 2 ? 'bread' : 'food');
 export const popCost = S => (S.age === 2 ? Math.round(6 + S.pop * .7) : Math.round(5 * Math.pow(1.13, S.pop)));
-const scale = (S, base, k) => { if (!base) return null; const o = {}; for (const r in base) o[r] = Math.ceil(base[r] * k * Math.pow(.85, pathN(S, 'trade'))); return o; };
+// Zu mehreren kostet alles mehr, sonst wäre eine Partie zu viert nach 8 Minuten vorbei. Zählt, wer gerade da ist. Mehr als .2 hieße: zusammen langsamer als allein (tools/bot.mjs).
+export const COOP = .2, coop = S => 1 + COOP * Math.max(0, online(S).length - 1);
+const scale = (S, base, k) => { if (!base) return null; k *= coop(S); const o = {}; for (const r in base) o[r] = Math.ceil(base[r] * k * Math.pow(.85, pathN(S, 'trade'))); return o; };
 const steps = (S, t) => of(S, t).reduce((a, h) => a + h.l - (S.age ? 1 : 0), 0);
 export const canBuild = (S, t) => has(SITE, t) && SITE[t].from <= S.age && of(S, t).length < PLOT[t].n;
 // Preis fürs Platzieren, für die nächste Stufe (null = voll ausgebaut) und fürs Wiederaufbauen
 export const placeCost = (S, t) => scale(S, SITE[t].cost[S.age], t === 'home' || t === 'tower' ? Math.pow(SITE[t].grow, Math.max(0, steps(S, t) + (S.age ? of(S, t).length * .3 : 0))) : 1);
 export const upCost = (S, b) => (b.l >= SITE[b.t].max ? null : scale(S, SITE[b.t].cost[S.age], b.t === 'home' ? Math.pow(SITE.home.grow, steps(S, 'home')) : Math.pow(SITE[b.t].grow, b.l)));
 export const fixCost = (S, b) => scale(S, SITE[b.t].cost[S.age], .35 * (1 + .5 * (b.l - 1)));
-export const techCost = (S, t) => Math.ceil(TECH[t].cost * Math.pow(.8, pathN(S, 'lore')));
+export const techCost = (S, t) => Math.ceil(TECH[t].cost * coop(S) * Math.pow(.8, pathN(S, 'lore')));
 export const canPay = (S, c) => !!c && Object.keys(c).every(r => S.res[r] >= c[r]);
 const pay = (S, c) => { for (const r in c) S.res[r] -= c[r]; };
 export const tradeRate = S => [0, 3, 2, 1.5][Math.max(S.tech.includes('coins') || heir(S, 'coin') ? 1 : 0, pathN(S, 'trade') ? 1 + pathN(S, 'trade') : 0)];
@@ -231,7 +233,7 @@ export function handRate(S, node, pid) {
 const node = (S, n) => (n === 'event' ? (S.raid ? (S.raid.warn > 0 ? null : n) : S.ev && EV[S.ev.k].t !== 'buff' ? n : null) : n === 'monument' ? (S.mon.paid && !S.mon.done ? n : null) : has(NODE_RES, n) && SITE[n].from <= S.age && (SITE[n].from < 2 || lvl(S, n) > 0) ? n : null);
 export const canWork = (S, n) => !!node(S, n);
 export function leapReady(S) { return S.mon.done && S.pop >= NEED_POP[S.age] && S.tech.includes(Object.keys(TECH).find(t => TECH[t].age === S.age && TECH[t].req)) && !S.over; }
-export const monStage = S => MON[S.age].stages[S.mon.stage];
+export const monStage = S => { const m = MON[S.age].stages[S.mon.stage], k = coop(S); if (k === 1) return m; const cost = {}; for (const r in m.cost) cost[r] = Math.round(m.cost[r] * k / 5) * 5; return { cost, work: m.work * k }; };
 
 // ---------- Zeit ----------
 export function log(S, k, who = '', a = '', v = 0) { S.log.push({ n: ++S.logN, at: S.last, k, who, a, v: Math.round(v) }); if (S.log.length > 60) S.log.shift(); }
@@ -271,6 +273,7 @@ function step(S, dt, live, rnd) {
   const { d, g, chain } = flow(S);
   for (const r of RES) S.res[r] = Math.max(0, S.res[r] + d[r] * dt);
   if (S.age === 0 && live) S.fire = Math.max(0, S.fire - dt * (S.tech.includes('embers') ? .4 : .8) * (S.buff.storm > 0 ? 3 : 1));
+  if (S.age === 0 && live && S.fire < 50 && S.res.wood >= 3 && (S.eff.know > 0 || online(S).some(p => p.work === 'know'))) { S.res.wood -= 3; S.fire += 22; }      // wer am Lagerfeuer erzählt, legt auch nach
   for (const k of ['fest', 'festJoin', 'festCd']) S[k] = Math.max(0, S[k] - dt);
   for (const o of [S.cd, S.buff]) for (const p in o) { o[p] -= dt; if (o[p] <= 0) delete o[p]; }
   if (S.foray > 0) { S.foray -= dt; if (S.foray <= 0) { S.foray = 0; const v = loot(S, 110); log(S, 'raidBack', '', '', v); } }
@@ -289,7 +292,7 @@ function step(S, dt, live, rnd) {
 }
 // Ende eines Überfalls: gewonnen, wenn alle Angreifer weg sind
 function endRaid(S, rnd) {
-  const r = S.raid, won = !r.u.length; S.raid = null; S.raidT = 105 + rnd() * 45; S.evT = Math.max(S.evT, 15); for (const p of Object.values(S.players)) if (p.work === 'event') { p.work = node(S, p.back); p.back = null; }
+  const r = S.raid, won = !r.u.length; S.raid = null; S.raidT = (won ? 105 : 170) + rnd() * 45; if (!won) S.raidN = Math.max(0, S.raidN - 2); S.evT = Math.max(S.evT, 15); for (const p of Object.values(S.players)) if (p.work === 'event') { p.work = node(S, p.back); p.back = null; }
   if (won) { const v = loot(S, RAID[r.k].fly ? 110 : 55); S.res.know += [10, 70, 320][S.age] * (RAID[r.k].fly ? 3 : 1); log(S, 'raidWin', '', r.k, v); } else { let v = r.steal; for (const x of ['food', 'wood', 'stone']) { const q = S.res[x] * .12; S.res[x] -= q; v += q; } log(S, 'raidLose', '', r.k, v); }
 }
 export function tick(S, dt, live = true, rnd = Math.random) {

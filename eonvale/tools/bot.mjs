@@ -3,7 +3,7 @@
 import * as X from '../js/sim.js'; import * as G from '../js/grid.js';
 export const lcg = seed => { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
 // Entscheidungen einer Sekunde: A(i, aktion) führt als Spieler i aus. Auch im Browser benutzbar (play.mjs).
-export function think(S, A, n, { rnd = Math.random, army = 1, path = 'trade' } = {}) {
+export function think(S, A, n, { rnd = Math.random, army = 1, path = 'trade', pick = false } = {}) {
   if (S.vote) { const o = S.vote.k === 'ev' ? X.voteOpts(S) : S.vote.k === 'path' ? [path] : ['flint']; for (let i = 0; i < n; i++) { if (!A(i, { t: 'vote', x: o[0] }).ok) A(i, { t: 'vote', x: o.at(-1) }); } }
   if (!army) { S.auto = false; for (const f of S.folk) if (!f.j || ['guard', 'archer', 'scout'].includes(f.j)) { const j = X.JOBS.filter(j => !['guard', 'archer', 'scout', 'build'].includes(j) && S.jobs[j] < X.slots(S, j)).sort((a, b) => S.jobs[a] / X.slots(S, a) - S.jobs[b] / X.slots(S, b))[0]; if (j) A(0, { t: 'assign', id: f.i, j }); } }
   const want = {}; const add = c => { for (const r in c || {}) want[r] = (want[r] || 0) + c[r]; };
@@ -21,17 +21,18 @@ export function think(S, A, n, { rnd = Math.random, army = 1, path = 'trade' } =
   if (S.age && S.festCd <= 0 && X.canPay(S, X.festCost(S))) A(0, { t: 'fest' }); if (S.fest > 0) for (let i = 1; i < n; i++) A(i, { t: 'fest' });
   for (const p of new Set(S.paths)) if (!S.cd[p]) A(0, { t: 'power', p });
   if (X.leapReady(S)) A(0, { t: 'leap' });
-  for (let i = 0; i < n; i++) { let node = 'food'; if (X.canWork(S, 'event')) node = 'event'; else if (S.time % 4 >= 1) continue; else if (X.canWork(S, 'monument')) node = 'monument'; else { let best = -1; for (const r in want) { const k = Object.keys(X.NODE_RES).find(k => X.NODE_RES[k] === r), lack = (want[r] - S.res[r]) / want[r]; if (lack > best && X.canWork(S, k)) { best = lack; node = k; } } } A(i, { t: 'work', node }); }
+  for (let i = 0; i < n; i++) { let node = 'food'; if (X.canWork(S, 'event')) node = 'event'; else if (!pick && S.time % 4 >= 1) continue; else if (X.canWork(S, 'monument')) node = 'monument'; else { let best = -1; for (const r in want) { const k = Object.keys(X.NODE_RES).find(k => X.NODE_RES[k] === r), lack = (want[r] - S.res[r]) / want[r]; if (lack > best && X.canWork(S, k)) { best = lack; node = k; } } } A(i, { t: 'work', node }); }
 }
-export function play(n = 1, { seed = 7, maxT = 3 * 3600, army = 1, hook } = {}) {
+// gap/acts: gemütliches Spiel, nur alle gap Sekunden höchstens acts Aktionen (Arbeitsplatz wählen und abstimmen zählt nicht)
+export function play(n = 1, { seed = 7, maxT = 3 * 3600, army = 1, gap = 1, acts = Infinity, hook } = {}) {
   const rnd = lcg(seed), S = X.create('BBBBB', 0, [], 1, rnd), ids = Array.from({ length: n }, (_, i) => 'player' + i), paths = ['trade', 'lore', 'war'], marks = [], st = { raids: 0, won: 0, ruin: 0, ev: 0, evWin: 0 };
-  ids.forEach((id, i) => X.join(S, id, { name: 'P' + i, role: X.ROLES[i % 3] })); const A = (i, a) => X.act(S, ids[i % n], a, rnd); A(0, { t: 'auto', on: true });
+  ids.forEach((id, i) => X.join(S, id, { name: 'P' + i, role: X.ROLES[i % 3] })); let left = acts; const A = (i, a) => { const free = a.t === 'work' || a.t === 'vote'; if (!free && left < 1) return { ok: false }; const r = X.act(S, ids[i % n], a, rnd); if (r.ok && !free) left--; return r; }; A(0, { t: 'auto', on: true });
   let age = 0, stuck = 0, seen = 0;
   while (!S.over && S.time < maxT) {
     for (let q = 0; q < 4; q++) X.tick(S, .25, true, rnd); S.last += 1000; hook?.(S);
     for (const l of S.log) if (l.n > seen) { if (l.k === 'raid') st.raids++; if (l.k === 'raidWin') st.won++; if (l.k === 'ruin') st.ruin++; if (l.k === 'ev') st.ev++; if (l.k === 'evWin') st.evWin++; } seen = S.logN;
     if (S.age !== age) { marks.push(S.time); age = S.age; }
-    think(S, A, n, { rnd, army, path: paths[(S.age + seed) % 3] });
+    if (Math.floor(S.time) % gap === 0) { left = acts; think(S, A, n, { rnd, army, path: paths[(S.age + seed) % 3], pick: gap > 1 }); }
     if (S.time - (marks.at(-1) || 0) > 3600) { stuck = 1; break; }
   }
   marks.push(S.time); return { S, marks, stuck, st };

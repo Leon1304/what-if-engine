@@ -4,7 +4,7 @@ Idle-Aufbauspiel in der Draufsicht: ein Tal, drei Zeitalter (Steinzeit → Antik
 Statische Seite ohne Build und ohne eigenen Server (Three.js 0.170 per Importmap), Deutsch/Englisch, Maus, Tastatur und Touch.
 
 ## Spielablauf
-- **Sammeln:** Ein Klick auf einen Ort, und die eigene Figur arbeitet dort, bis man noch einmal klickt (Tasten 1–6, F = Feuer/Fest). Mehrere am selben Ort: Bonus je Mitspieler.
+- **Sammeln:** Ein Klick auf einen Ort, und die eigene Figur arbeitet dort, bis man noch einmal klickt (Tasten 1–6, F = Feuer/Fest). Mehrere am selben Ort: Bonus je Mitspieler. Wer in der Steinzeit am Feuer erzählt, hält es am Brennen.
 - **Bauen:** Gebäude selbst platzieren. Das Raster zeigt Grün (passt), Gold (das, was daneben sein muss, z. B. Bäume) und Rot (geht nicht, mit Begründung); das weiße Feld ist die Tür, R oder Rechtsklick dreht. Regeln: Holzplatz am Wald, Steingrube neben Felsen, Feld auf braunem Boden, Mine neben Erz, Schmiede am Wasser, Mühle beim Feld, Bäckerei bei Häusern, Häuser beim Dorf, Wissen nur in Ruhe.
 - **Ausbauen:** Jedes Gebäude hat je Zeitalter drei Stufen und drei Varianten (zufällig). Ausbau ersetzt das Aussehen, es werden nicht mehr. Zwischen benachbarten Gebäuden entstehen von selbst Hecken, Lauben, Wäscheleinen, gedeckte Gänge und Stege über den Bach.
 - **Leute:** Jede Person hat Namen und Talent (+50 %). Aufgaben einzeln oder je Beruf verteilen, oder automatisch. Verteidigung: Krieger, Bogenschützen, Späher (mehr Vorwarnzeit); Bauleute reparieren.
@@ -14,6 +14,8 @@ Statische Seite ohne Build und ohne eigenen Server (Three.js 0.170 per Importmap
 - Niemand da: Das Lager füllt sich weiter, höchstens so viel wie in 10 Minuten Spielzeit.
 
 ## Koop
+Je Mitspieler kostet alles 20 % mehr (`COOP` in `js/sim.js`), sonst wäre eine Partie zu viert nach 8 Minuten vorbei; zusammen ist man trotzdem schneller als allein. Verlorene Überfälle machen den nächsten schwächer.
+
 Reiter „Freunde“ → „Tal für Freunde öffnen“ → Link oder 5-stelligen Code schicken. Kein Konto.
 - Die Browser sprechen direkt miteinander (PeerJS/WebRTC, Vermittlung über den öffentlichen PeerJS-Dienst). Ein Spieler ist Host und rechnet; alle Aktionen laufen durch `act()` in `js/sim.js` und werden dort geprüft.
 - Jeder behält eine Kopie des Tals. Geht der Host, übernimmt automatisch ein Gast unter demselben Code; kommt jemand mit einem weiter gespielten Stand zurück (`rev`), gilt der weitere. Der andere liegt als `.bak` daneben.
@@ -47,6 +49,7 @@ Vorderseite +z, eine Rasterzelle = 1,5, ein Mensch = 0,62 hoch.
 ```
 node eonvale/tools/rules.mjs                  → RULES OK   Regeln, Raster, Überfälle, Ereignisse, Texte, Spielstände, Bot-Partien (Balancing: tools/bot.mjs)
 node eonvale/tools/play.mjs <ordner>          → PLAY OK    ganze Partie in der Oberfläche, Neuladen, Englisch, Handy
+node eonvale/tools/phones.mjs <ordner>        → PHONES OK  Safari-Technik: iPhone hoch/quer, iPad, Mac (einmalig: npx playwright install webkit)
 node eonvale/tools/coop.mjs <ordner> [--peer] → COOP OK    drei Spieler; --peer nimmt den echten Weg übers Internet
 ```
 Lokal ansehen: `node tools/site/build.mjs --serve` → http://localhost:8080/eonvale/. Koop allein ausprobieren: zwei Fenster mit `?net=local&me=a` und `?net=local&me=b`.

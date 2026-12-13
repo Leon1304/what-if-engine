@@ -5,7 +5,7 @@ import * as X from './sim.js';
 import { PeerNet, LocalNet, Wire, newCode } from './net.js';
 // Tests mit mehreren Tabs (?net=local&me=x) bekommen je Tab einen eigenen Speicher
 const q = new URLSearchParams(globalThis.location?.search || ''), PRE = 'eonvale.' + (q.get('net') === 'local' && q.get('me') ? `~${q.get('me')}.` : '');
-const PROTO = 2, KEY = PRE + 'v.', SNAP = .5, DEAD = 12000;
+const PROTO = 3, KEY = PRE + 'v.', SNAP = .5, DEAD = 12000;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 export const store = {
   get(k, d = null) { try { const s = localStorage.getItem(PRE + k); return s == null ? d : JSON.parse(s); } catch { return d; } },
