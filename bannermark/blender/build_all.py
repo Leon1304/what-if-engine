@@ -2,12 +2,12 @@
 #   Blender -b --factory-startup --python bannermark/blender/build_all.py [-- nur=common,b0]
 import sys, os, re, bpy, zlib, importlib, math; HERE = os.path.dirname(os.path.abspath(__file__)); EON = os.path.join(HERE, '..', '..', 'eonvale', 'blender'); sys.path.insert(0, EON); sys.path.insert(0, HERE)
 from kit import Kit, export
-M = {}; SEA = set(); LATE = set()
-for m in ('halls', 'war', 'works', 'walls', 'neutral', 'units', 'tribes', 'tribes2', 'nations', 'empires', 'east', 'south', 'civic', 'sea', 'props', 'late', 'annex'):
+M = {}; SEA, TRACHT = set(), set(); LATE = set()
+for m in ('halls', 'war', 'works', 'walls', 'neutral', 'units', 'tribes', 'tribes2', 'nations', 'empires', 'east', 'south', 'civic', 'sea', 'props', 'late', 'annex', 'volk_a', 'volk_b', 'volk_c', 'spaet', 'ruestung'):
     if not os.path.exists(os.path.join(HERE, m + '.py')): continue
     try: q = importlib.import_module(m).ALL
     except Exception as e: print('FEHLER in', m + '.py:', repr(e), flush=True); continue
-    M |= q; SEA |= set(q) if m in ('sea', 'props') else set(); LATE |= set(q) if m == 'late' else set()
+    M |= q; SEA |= set(q) if m in ('sea', 'props') else set(); LATE |= set(q) if m == 'late' else set(); TRACHT |= set(q) if m.startswith('volk') else set()
 if os.path.exists(os.path.join(HERE, 'reuse.py')): M |= importlib.import_module('reuse').ALL
 def names(): return list(M)
 def match(p): return [n for n in names() if n == p or (p.endswith('*') and n.startswith(p[:-1]))]
@@ -24,9 +24,12 @@ def group(n):
     if n in LATE: return 'late'                                  # Kaiser- und Dampfzeit: Truppen und Große Werke
     v = re.match(r'l[45]_(?:hall_2_|fhome_|n)(\d+)', n)
     if v: return 'l' + v[1]                                      # Anbauten an die Bauten eines Volkes
-    q = n.split('_'); v = re.match(r'u_(?:[a-z]+_)?f(\d+)$', n)
-    if v and int(v[1]) >= 8: return 'n' + v[1]          # Figuren ab Volk 8 liegen beim Volk
+    v = re.match(r'u_(?:guard|rep|cuir)_f(\d+)$', n)
+    if v: return 'l' + v[1]                                      # Truppen der späten Zeit in der Tracht des Volkes
+    q = n.split('_'); v = re.match(r'u_(?:[a-z]+_)?f(\d+)(?:_1)?$', n)
+    if v and (int(v[1]) >= 8 or n in TRACHT): return 'n' + v[1]          # Figuren liegen beim Volk; nur die älteren der Völker 0–7 in common und extra
     if n in SEA or n in ('well', 'kettle', 'a_cow', 'log_roll', 'pit_open') or n.split('_')[0] in ('spikes', 'caltrop', 'pit', 'bolt', 'logs', 'blast'): return 'extra'
+    if q[0] == 'k': return 'gear'                           # Ausrüstung verbesserter Truppen
     if n in ('wonder', 'castle_2', 'siege_2', 'gtower'): return 'b2'
     if q[0] == 'work': return 'b' + str(int(q[1]) - 1)
     if re.match(r'[ns]\d+$', q[0]) and len(q) > 1: return q[0]          # Bauten eines Volkes: n<volk>_<art>_<stufe>

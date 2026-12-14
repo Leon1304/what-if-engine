@@ -1,0 +1,24 @@
+// Sichtbare Verbesserungen: legt Ausrüstung aus assets/gear.glb über die Figuren. Schmiede → Panzer (plate), Halsschutz und Schurz (mail), Klingen (melee, Farbe im Schattierer); Truppenstufe → Umhang und Fahnen (rang), Decke für Reittiere (ross).
+import * as THREE from 'three';
+import { LIB } from './assets.js'; import { UNITS } from './data.js'; import { BIT, BLADE } from './figs.js';
+// Stil je Volk: a Stahl, b Bronze, l Lamellen und Lack, h Fell, Baumwolle und Perlen
+const STIL = ['a', 'b', 'a', 'a', 'h', 'h', 'h', 'a', 'b', 'b', 'l', 'b', 'a', 'h'], LEGS = BIT.leg0 | BIT.leg1 | 64, TOP = 5, NONE = [], M = new THREE.Matrix4(), T = new THREE.Matrix4();
+export const step = (p, k) => { for (let i = TOP; i; i--) if (p.tech?.[k + i]) return i; return 0; };
+const pick = (a, n) => { for (; n > 0; n--) if (LIB[a + n]) return a + n; return null; };
+// Ausrüstung einer Truppe: Modellnamen, dazu L.blade = Stufe der Waffe. Siedler, Kundschafter, Wild und Geschütze tragen keine
+export function gear(p, t) {
+  const u = UNITS[t], g = u.tags; if (!p || p.f == null || t === 'worker' || t === 'scout' || !LIB.k_ross_1) return NONE; const r = Math.min(TOP, p.up?.[t] || 0), L = [];
+  if (g[0] === 'ship') { const n = t === 'war' && pick('k_war_', r); if (n) L.push(n); return L; } if (g.includes('ele')) { const n = pick('k_ele_', Math.max(r, step(p, 'plate'))); if (n) L.push(n); return L; } if (!g.includes('inf') && !g.includes('cav')) return NONE;
+  const s = STIL[p.f] || 'a', add = n => n && L.push(n); add(pick(`k_mail_${s}_`, step(p, 'mail'))); add(pick(`k_plate_${s}_`, step(p, 'plate'))); add(pick(`k_rang_${s === 'h' ? 'h' : 'a'}_`, r)); if (g.includes('cav')) add(pick('k_ross_', r)); const w = u.atk && !u.heal ? step(p, u.rng ? 'shot' : 'melee') : 0; L.blade = w && u.rng ? w + 8 : w; return L;
+}
+export const blade = L => BLADE * (L && L.blade || 0);
+// Reiter sitzen höher: Abstand der Schultern zum Fußvolk
+const SIT = new Map(); export function seat(n) { let o = SIT.get(n); if (!o) { const a = LIB[n]?.parts.find(q => q.name === 'armR')?.p || [0, .385, 0], cav = !!LIB[n]?.parts.some(q => q.name === 'leg3'); SIT.set(n, o = cav ? [a[1] - .385, a[2]] : [0, 0]); } return o; }
+// Welche Truppen eine Forschung sichtbar verändert (zum Aufleuchten)
+export function touches(tech, k, t) { if (tech?.unit) return tech.unit === t; const u = UNITS[t], g = u.tags; if (!g.includes('inf') && !g.includes('cav') || t === 'worker' || t === 'scout') return false; return /^(plate|mail)\d/.test(k) || (u.rng ? /^shot\d/ : /^melee\d/).test(k); }
+// Ein Stück anlegen: put(Modell, Lage, ausgeblendete Teile). hide wie bei der Figur; der Schnitt am Hals lässt Umhang und Fahnen stehen
+export function dress(L, n, B, hide, put) {
+  if (!L || !L.length) return; hide %= BLADE; const [dy, dz] = seat(n); for (const m of L) {
+    if (/^k_(ele|war)/.test(m)) { put(m, B, 0); continue; } const ross = m[2] === 'r' && m[3] === 'o'; M.copy(B); if (dy) M.multiply(T.makeTranslation(0, dy, dz)); let h = hide; if (ross) h = 0; else { if (h > 255) { const wide = Math.floor(h / 1024) % 2; h = m[2] === 'r' && !wide ? h & 255 : h - 2048 * Math.round(dy * 100); } if (dy) h |= LEGS; } put(m, M, h);
+  }
+}
