@@ -70,11 +70,6 @@ def tricorn(k, y=.553, c=OBSI, trim=GOLD, r=.155):
     for i in range(3):
         a, b = A[i], A[(i + 1) % 3]; M = Vector(((a[0] + b[0]) / 2 * .62, 0, (a[2] + b[2]) / 2 * .62)); q = [a, (M.x, y + .01, M.z), b, (b[0] * .93, y + .035, b[2] * .93), (M.x * 1.35, y + .098, M.z * 1.35), (a[0] * .93, y + .035, a[2] * .93)]; two(k, q, [(0, 1, 4, 5), (1, 2, 3, 4)], c); ropeline(k, [q[5], q[4], q[3]], .009, trim)
     k.add([(0, y + .003, r * 1.13), (r, y + .003, -r * .55), (-r, y + .003, -r * .55)], [(0, 1, 2), (2, 1, 0)], c)
-def archer_(k):
-    """Bogen samt Pfeil für Besatzungsfiguren (Linke vorgestreckt)"""
-    with k.at((-.1, .34, .22)): P = [(0, -.25, -.1), (0, -.15, -.015), (0, 0, .025), (0, .15, -.015), (0, .25, -.1)]; k.tube(WOOD2, P, [.012, .02, .022, .02, .012], 4); k.rod(0xf2ede0, P[0], P[4], .005, 3)
-    k.rod(WOOD, (.02, .345, .06), (-.1, .35, .36), .008, 3); k.cone(STL, (-.1, .35, .36), .017, .05, 4, (PI / 2, 0, 0))
-AR = dict(R=(.03, .34, .09), L=(-.1, .34, .23), hold=archer_)
 # ---------- Rumpf ----------
 class Hull:
     """Rumpfform entlang z: w halbe Breite, top Bordkante, keel Kiel als Funktionen von u = −1 (Heck) … 1 (Bug)"""
@@ -130,6 +125,7 @@ def oars(k, s, p, Z, a=(-.18, .08), b=(.6, -.36), r=.016, c=PINE, bl=.17, bw=.05
         for z in Z:
             A, Bb = Vector((s * a[0], a[1], z)), Vector((s * b[0], b[1], z)); d = (Bb - A).normalized(); k.rod(c, A, Bb, r, 3 if len(Z) > 4 else 4); e = Vector((-d.y, d.x, 0)) * .2 + Vector((0, 0, .98)); q0, q1 = Bb - d * .02, Bb + d * bl; two(k, [q0 - e * bw * .5, q0 + e * bw * .5, q1 + e * bw, q1 - e * bw], [(0, 1, 2, 3)], tint(c, 1.18)); tip and two(k, [q1 - e * bw, q1 + e * bw, q1 + d * .045 + e * bw, q1 + d * .045 - e * bw], [(0, 1, 2, 3)], tip, 't')
 # ---------- Schiffe ----------
+# Steuerleute, Matrosen und Schützen stehen nicht im Modell: js/pose.js (CREW) zeichnet dort die Figuren des Volkes
 def ship_boat(k):                                                       # Fischerboot mit Netz und Fang
     h = Hull(1.96, lambda u: .39 * (1 - .95 * max(0, u) ** 2.6) * (1 - .36 * max(0, -u) ** 2), lambda u: .27 + .2 * max(0, u) ** 2.4 + .08 * max(0, -u) ** 2, lambda u: -.31 + .24 * max(0, u) ** 3 + .1 * max(0, -u) ** 2, .55, (.42, .25))
     shell(k, h, lambda j, i: (T, 't') if j == 0 else (mix(0x9a6a3c, 0x7c5230, (j * .4 + i * .13) % 1), 'v'), 11, 4, .085, ends=(0x8a5a34, None)); stem(k, h, 1, up=.1)
@@ -138,7 +134,6 @@ def ship_boat(k):                                                       # Fische
         k.rod(WOOD, (0, 0, 0), (0, 1.34, 0), .032, 6, .6); sheet_(k, .5, .92, 1.16, .42, .03, .17, 4, 3, edge=CREAM, arch=.06); k.rod(WOOD2, (-.32, 1.17, .035), (.32, 1.17, .035), .017, 5); pennon(k, (0, 1.28, 0), .34, .12); [ropeline(k, [(0, 1.16, 0), (q * .28, .2, -.22)], .007) for q in (1, -1)]
     oars(k, 1, (.41, .31, .12), (0,), (-.3, .1), (.5, -.25), .017, bw=.065); oars(k, -1, (.41, .31, .12), (0,), (-.3, .1), (.5, -.25), .017, bw=.065)
     mate(k, (0, .165, .03), 0, (.09, .34, .12), (-.09, .34, .12), True, hat='straw')
-    mate(k, (-.05, .085, -.56), 1.15, (.06, .3, .2), (-.08, .25, .2), beard=0x8a8278, hair=0x8a8278, hat='scarf', hc=RED, hm='v', skin=SK, sl=(CREAM, 'v'))
     N = [[h.q(u, .29 - j * .12, .03 + .02 * j)[:3] for u in (-.82, -.67, -.52, -.37)] for j in range(4)]; N[0] = [(x - .02, .31, z) for x, y, z in N[0]]; [k.rod(ROPE, N[j][i], N[j][i + 1], .008, 3) for j in range(1, 4) for i in range(3)]; [k.rod(ROPE, N[j][i], N[j + 1][i + (1 if j % 2 == 0 and i < 3 else 0) - (1 if j % 2 and i > 0 else 0)], .008, 3) for j in range(3) for i in range(4)]; [k.ball(RED, p, .03, 0) for p in N[1][::2]]
     k.blob(ROPE, (.14, .12, -.45), (.13, .06, .16), 1, .16); k.blob(tint(ROPE, .85), (.12, .16, -.5), (.08, .05, .09), 0, .16); [k.ball(RED, (.14 + x, .17, -.42 + z), .026, 0) for x, z in ((-.07, .05), (.05, -.08))]
     k.cyl(STRAW2, (0, .085, .74), .075, .16, 8, 1.35); k.cyl(DARK, (0, .24, .74), .105, .02, 8); [fishy(k, (x, .255, .74 + z), a, .95, c) for x, z, a, c in ((-.03, .0, .5, 0xa9c0cb), (.04, .03, 1.6, 0x8fa9b5), (0, -.04, 2.6, 0xc3d2d8))]
@@ -170,7 +165,6 @@ def ship_cog(k):                                                        # Lastka
         k.rod(WOOD, (0, 0, 0), (0, 2.55, 0), .062, 7, .6); k.cyl(DARK, (0, 0, 0), .1, .05, 7); sheet_(k, 1.62, 1.82, 2.16, .74, .06, .42, 6, 5, edge=CREAM, arch=.12); yard_(k, 1.66, 2.18, .06, r=.034); k.cyl(WOOD2, (0, 2.26, 0), .075, .13, 7, 1.5); pennon(k, (0, 2.5, 0), .62, .2)
         [ropeline(k, [(0, 2.2, 0), (q * .72, .34, z)], .012) for q in (1, -1) for z in (-.2, -.5)]; [ropeline(k, [(q * .9, .76, .1), (q * .7, .36, -.62)], .01) for q in (1, -1)]; ropeline(k, [(0, 2.3, 0), (0, .45, -1.5)], .012)
     for s in (1, -1): oars(k, s, (.8, .66, -.25), (-.55, 0, .55, 1.1), (-.22, .1), (.66, -.6), .022, bl=.22, bw=.085)
-    mate(k, (.04, .57, -1.6), 0, (.0, .28, -.14), (-.12, .24, .1), hat='cap', beard=0x6b4226); mate(k, (-.5, .32, -.62), .5, (.09, .4, .16), (-.06, .36, .18), hat='scarf', skin=SK, sl=(CREAM, 'v')); mate(k, (.44, .32, .98), -.35, (.08, .3, .16), (-.1, .42, .12), hat='scarf', hc=CREAM, hm='v', hair=0x9a5a2a)
     cask(k, (.5, .32, -1.05), .85); cask(k, (.27, .32, -1.12), .75); crate(k, (-.36, .32, -1.1), .26, .2); [k.ball(0xe6a52e, (-.36 + x, .535, -1.1 + z), .06, 0) for x, z in ((-.05, .03), (.05, -.04))]; k.blob(0xd2b98a, (-.58, .41, -.98), (.09, .11, .1), 0)
 def ship_war(k):                                                        # Jagdgaleere mit Rammsporn und Schildreihe
     h = Hull(4.0, lambda u: .5 * (1 - .95 * abs(u) ** 3.4), lambda u: .44 + .2 * max(0, u) ** 4 + .3 * max(0, -u) ** 4, lambda u: -.33 + .22 * abs(u) ** 4, .5, (.12, .3))
@@ -189,7 +183,7 @@ def ship_war(k):                                                        # Jagdga
     with k.part('mast', (0, .31, .05)):
         k.rod(WOOD, (0, 0, 0), (0, 2.2, 0), .048, 7, .6); f = sheet_(k, 1.36, 1.26, 1.9, .66, .05, .36, 5, 4, arch=.14); yard_(k, 1.4, 1.92, .05, r=.026); pennon(k, (0, 2.14, 0), .6, .17); [ropeline(k, [(0, 1.95, 0), (q * .46, .1, -.3)], .009) for q in (1, -1)]; ropeline(k, [(0, 2.0, 0), (0, .12, -1.4)], .009); [ropeline(k, [(q * .62, .68, .08), (q * .42, .1, -.75)], .008) for q in (1, -1)]
         crest(k, f, 2.5, 2., .78, .76)
-    mate(k, (-.06, .415, 1.5), .25, hat='kettle', **AR); mate(k, (-.2, .25, -.6), -.6, hat='kettle', skin=SK, **AR); mate(k, (.04, .435, -1.42), 0, (.16, .3, .02), (-.12, .22, .1), hat='cap', beard=0x3a2418); k.tube(PINE, [(.22, .74, -1.4), (.42, .5, -1.7), (.5, -.25, -1.95)], [.018, .02, .02], 4); k.box(PINE, (.5, -.36, -1.98), (.03, .32, .13), b=0)
+    k.tube(PINE, [(.22, .74, -1.4), (.42, .5, -1.7), (.5, -.25, -1.95)], [.018, .02, .02], 4); k.box(PINE, (.5, -.36, -1.98), (.03, .32, .13), b=0)
 def ship_gun(k):                                                        # Kanonenschiff
     h = Hull(4.3, lambda u: .78 * (1 - .95 * max(0, u) ** 3) * (1 - .34 * max(0, -u) ** 2.5), lambda u: .74 + .12 * u * u, lambda u: -.36 + .24 * max(0, u) ** 3 + .12 * max(0, -u) ** 3, .42, (.35, .12)); DK = .5
     shell(k, h, lambda j, i: (T, 't') if j == 0 else (mix(0x7c4c2a, 0x5f3920, (j * .45 + i * .06) % 1), 'v'), us=[-1, -.87, -.74, -.61, -.48, -.31, -.13, .05, .22, .39, .56, .7, .84, 1], m=4, deck=DK, th=.06, lap=.022, strips=5, rail=GOLD, rh=.03, ends=(0x7c4c2a, None), bare=lambda u: u > .56 or u < -.48); stem(k, h, 1, up=.0, r=.05)
@@ -217,7 +211,6 @@ def ship_gun(k):                                                        # Kanone
             a = H * .6; k.rod(WOOD, (0, 0, z), (0, H, z), r, 7, .5); lo = .62 if z == 0 else .86; f = sheet_(k, w1, w2, a, lo, z + .05, .3, 4, 3, edge=None, arch=.1); crest(k, f, 2, 1.5, .6, .5); sheet_(k, w1 * .62, w1 * .9, H * .92, a + .07, z + .05, .22, 4, 2, arch=.08); yard_(k, w1, a + .02, z + .05, r=.028); yard_(k, w1 * .62, H * .92, z + .05, r=.02); k.cyl(WOOD2, (0, a + .08, z), .07, .1, 7, 1.7); flag(k, (0, H - .06, z), .5, .16, 'pennant', -PI / 2 + .35)
             [ropeline(k, [(0, a + .1, z), (q * (.66 if z else .5), .3, z - .2 + d)], .01) for q in (1, -1) for d in (0,)]
         ropeline(k, [(0, 2.5, -1.42), (0, 1.5, 0)], .011)
-    mate(k, (.0, 1.04, -1.5), 0, (.13, .32, .14), (-.11, .22, .06), hat='tri', beard=0x3a2418, skin=SK); mate(k, (-.36, DK, .02), -PI / 2, (.07, .26, .2), (-.07, .3, .18), hat='scarf', hc=RED, hm='v', sl=(CREAM, 'v')); mate(k, (.1, .88, 1.52), .3, (.04, .52, .16), (-.1, .3, .08), hat='cap', skin=SK)
 def ball_pile(k, p, r, c=0x4a4f57): [k.ball(c, (p[0] + x * r, p[1] + y * r, p[2] + z * r), r, 0) for x, y, z in ((-1, .8, -.7), (1, .8, -.7), (0, .8, 1), (0, 2.3, -.1))]
 def hoop(k, r0, r, z, w, c, n=10): rev(k, [(r0, z), (r, z), (r, z + w), (r0, z + w)], c, n)
 def ship_fire(k):                                                       # Brander: alt, geflickt, voller Reisig und Teer
