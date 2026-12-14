@@ -256,6 +256,7 @@ export const MAPS = [
   { k: 'glade', n: ['Große Lichtung', 'Great Glade'], d: ['Dichter Wald ringsum, in der Mitte offenes, reiches Land', 'Dense forest all around, open and rich land in the middle'], look: 1 },
   { k: 'twin', n: ['Zwillingsflüsse', 'Twin Rivers'], d: ['Zwei Flüsse und dazwischen ein umkämpfter Streifen Land', 'Two rivers with a contested strip of land between them'], look: 0 },
   { k: 'atoll', n: ['Atoll', 'Atoll'], d: ['Eine Ringinsel um eine stille Lagune. Der Weg außen herum ist weit, der übers Wasser kurz', 'A ring island around a quiet lagoon. The way around is long, across the water it is short'], look: 4, sea: 1 },
+  { k: 'table', n: ['Hochebene', 'Tableland'], d: ['Eine hohe Felsplatte in der Mitte, von Schluchten zerschnitten. Oben stehen die Schützen, unten läuft das Heer', 'A high rock table in the middle, cut by gorges. Archers stand on top, the army marches below'], look: 3 },
 ];
 export const SIZES = [{ n: ['Klein', 'Small'], c: 96 }, { n: ['Mittel', 'Medium'], c: 128 }, { n: ['Groß', 'Large'], c: 168 }, { n: ['Riesig', 'Huge'], c: 216 }];
 export const LOOKS = [{ n: ['Sommer', 'Summer'] }, { n: ['Herbst', 'Autumn'] }, { n: ['Winter', 'Winter'] }, { n: ['Steppe', 'Steppe'] }, { n: ['Regenwald', 'Rainforest'] }];
