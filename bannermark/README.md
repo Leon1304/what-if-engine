@@ -29,6 +29,7 @@ Statische Seite ohne Build und ohne eigenen Server (Three.js 0.170 per Importmap
 | `js/events.js`, `js/home.js` | Ereignisse der Welt · Heimatstadt und Lieferungen |
 | `js/view.js`, `assets.js`, `terrain.js`, `flora.js`, `roads.js`, `light.js` | 3D-Ansicht, Laden und Materialien, Gelände, Pflanzen, Wege, Tageslicht |
 | `js/figs.js`, `pose.js`, `walls.js`, `field.js`, `fx.js`, `gore.js`, `bars.js` | Figuren und Haltungen, Mauern, Felder, Effekte, Blut und Trümmer, Lebensanzeigen |
+| `js/ruin.js` | Gebäude zerfallen: Würfel mit fester Bruchgrenze, Löcher im Shader (`STAIN[3]` in `figs.js`, dieselbe Rechnung), fallende Stücke `_chunk`/`_bits` in `view.js`. Fackeln und Feuer in der Logik: `TORCH`, `_torch`, `_kindle` (`b.he` = Größe des Feuers) in `sim.js` |
 | `js/input.js`, `plan.js`, `ui.js`, `menu.js`, `city.js`, `minimap.js`, `spots.js`, `icons.js`, `lang.js` | Bedienung, Bauvorschau, Leiste, Menü, Heimat-Fenster, Minikarte, Hinweise, Symbole, Texte `[de, en]` |
 | `js/audio.js`, `hear.js`, `sounds.js`, `voices.js` + `assets/*.mp3` | Klang: Geräusche und englische Rufe, einmalig mit ElevenLabs erzeugt (`tools/sounds.mjs`, `tools/voices.mjs`, Schlüssel nur aus der Umgebung). Im Spiel wird nichts nachgeladen |
 | `blender/*.py` → `tools/pack.mjs` → `assets/*.glb` | Modelle: `Blender -b --factory-startup --python bannermark/blender/build_all.py`, dann `node bannermark/tools/pack.mjs` |
