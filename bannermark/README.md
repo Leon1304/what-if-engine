@@ -37,6 +37,7 @@ Statische Seite ohne Build und ohne eigenen Server (Three.js 0.170 per Importmap
 - `node tools/physics.mjs` → `PHYSICS OK` (Hindernisse, Furten, Tore, Zerstörungszeiten, Gedränge, gleicher Ablauf, Laden, Cheat-Sperre)
 - `node tools/features.mjs` → `FEATURES OK` (Karten, Völker, Formationen, Ereignisse, Schätze, Heimat, Schiffe)
 - `node tools/play.mjs <ordner>` → `PLAY OK` (Bedienung im Browser, Cheats an/aus, Speichern, Handy, Netzspiel zu zweit; lautlos)
+- `node tools/mass.mjs` → `MASS OK` (Rechenzeit großer Schlachten), `node tools/mass.mjs spiel 600 8` (wie groß Heere und Schlachten in echten Partien je Armeegröße werden; `HOSTS` in `js/data.js`)
 - `node tools/ladder.mjs 8` → `LADDER OK` (jede KI-Stufe schlägt die darunter), `node tools/nations.mjs 12` (Siegquoten der Völker), `node tools/duel.mjs karten` (jede Karte wird entschieden)
 - `node tools/shots.mjs <ordner> '[["name","min=14&f=0,1&hour=.45","__v.zoom=30",2500]]'` (Bilder einer KI-Partie ohne Bedienung, meldet Konsolenfehler)
 - Nach Änderungen an Logik oder Daten `node tools/demo.mjs` (Partie hinter dem Menü) und bei neuem Speicherformat `VERSION` in `sim.js` erhöhen. `tools/stage.html?min=12&seed=1` zeigt eine KI-Partie ohne Bedienung.

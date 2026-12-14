@@ -1,6 +1,6 @@
 // Bannermark: alle Spielwerte an einem Ort, ohne DOM und Grafik. Texte immer [Deutsch, Englisch].
 // Längen in Welteinheiten (eine Zelle = C), Zeiten in Sekunden, Kosten als [Nahrung, Holz, Gold, Stein].
-export const C = 1.5, RES = ['food', 'wood', 'gold', 'stone'], MAX_POP = 200, MAX_PLAYERS = 8, BRIDGE_MAX = 22;
+export const C = 1.5, RES = ['food', 'wood', 'gold', 'stone'], MAX_PLAYERS = 8, BRIDGE_MAX = 22;
 export const AGES = [['Lagerzeit', 'Camp Age'], ['Säulenzeit', 'Pillar Age'], ['Burgenzeit', 'Castle Age'], ['Bannerzeit', 'Banner Age']];
 export const COLORS = ['#2f7de0', '#e0452e', '#2fa84f', '#f2b705', '#9a4fd0', '#1fbccb', '#f07a1e', '#f06aa8', '#f1ede0', '#343a48', '#8c5a32', '#a9d634'], WILD_COLOR = '#7d7560';      // 12 Spielerfarben, dazu die der Wilden (W.P.w.color === COLORS.length)
 // Aufstellungen (f in move/amove/patrol)
@@ -268,6 +268,13 @@ export const RICH = [
 export const FARM_AMT = 450, SOW = [0, 35, 0, 0];
 // Sammeln ohne Tragewege (cfg.haul 0): Ertrag je Art im Verhältnis zum reinen Abbautempo, so gemessen, dass am Ende gleich viel hereinkommt wie mit Wegen. NEAR = Zuschlag nahe beim passenden Lager, NEAR_R = Umkreis
 export const DIRECT = { 1: .73, 2: .78, 3: .78, 4: .75, 5: .77, 6: .6, farm: .88 }, NEAR = 1.15, NEAR_R = 8, NEAR_SEA = 14;
+// Armeegröße (cfg.pop = Plätze je Volk). k = Häuser bieten so viel mal mehr Platz · b = Leute je Trupp im 1. bis 4. Zeitalter: ein Auftrag bildet so viele auf einmal aus, Lieferungen und KI-Heere wachsen genauso mit
+// gain = Siedler sammeln schneller, die Vorkommen sind entsprechend größer · wall = Gebäude halten mehr aus und Türme schießen öfter, damit sie gegen große Heere etwas wert bleiben · r = so viel weiter verteilt sich ein Heer (KI schaut entsprechend weiter) · wait = so viel länger rüstet die KI vor der ersten Welle
+export const HOSTS = [
+  { pop: 200, k: 1, b: [1, 1, 1, 1], gain: 1, wall: 1, r: 1, wait: 1, n: ['Klein', 'Small'] }, { pop: 400, k: 2, b: [1, 1, 2, 3], gain: 1.25, wall: 1.5, r: 1.25, wait: 1.5, n: ['Groß', 'Large'] },
+  { pop: 600, k: 3, b: [1, 2, 3, 4], gain: 1.45, wall: 2, r: 1.45, wait: 1.8, n: ['Riesig', 'Huge'] }, { pop: 1000, k: 5, b: [1, 2, 4, 6], gain: 1.75, wall: 2.6, r: 1.8, wait: 2, n: ['Gewaltig', 'Colossal'] },
+];
+export const SQUAD = [0, 1, 1.35, 1.6, 1.8, 1.95, 2.1];      // Preis eines Trupps nach Kopfzahl im Verhältnis zu einem Mann
 // KI-Stufen. think = Sekunden zwischen Entscheidungen, eff = Sammeltempo, work = Siedler je Zeitalter, wave = erste Angriffswelle (s), size = Truppen je Welle
 export const LEVELS = [
   { n: ['Leicht', 'Easy'], d: ['Baut langsam, greift selten an', 'Builds slowly, rarely attacks'], think: 5, eff: .7, work: [12, 20, 28, 34], wave: 900, size: 7, grow: 1.15, micro: 0, queue: 1 },

@@ -31,7 +31,7 @@ export class View {
   // Grundmodelle, dazu Völker und Baustile der Partie (ohne Partie: die ersten vier)
   async load(W) { const F = [...new Set(W ? W.P.map(p => p.f) : [0, 1, 2, 3])]; await Promise.all([...['common', 'b0', 'b1', 'b2', 'extra'].map(loadFile), loadDetail(), ...F.map(loadNation), ...[...new Set(F.map(f => D.STYLE?.[f] ?? 0))].map(s => loadFile('s' + s).catch(() => null))]); }
   set(o) { if (o.blood != null) { this.blood = o.blood; if (!o.blood && this.gore) { this.gore.clear(-9, -9, 1e5, 1e5); } } if (o.bars != null) this.bars2 = o.bars; }
-  size() { const c = this.r.domElement, w = c.clientWidth || innerWidth, h = c.clientHeight || innerHeight; this.w = w; this.hh = h; this.r.setPixelRatio(Math.min(devicePixelRatio || 1, this.o.low ? 1 : 1.75)); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
+  size() { const c = this.r.domElement, w = c.clientWidth || innerWidth, h = c.clientHeight || innerHeight; this.w = w; this.hh = h; this.r.setPixelRatio(Math.max(Math.min(1, devicePixelRatio || 1), Math.min(devicePixelRatio || 1, this.o.low ? 1 : 1.75) - (this.drop || 0))); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
   // Neue Partie zeigen
   start(W, me) {
     this.stop(); this.load(W); this.W = W; this.me = me; const N = W.N, lk = W.cfg.look | 0, low = this.o.low; SNOW.value = lk === 2 ? .74 : 0; this.fogA = new Float32Array(N * N); this.fogT = new Uint8Array(N * N); const t = this.fogX = new THREE.DataTexture(this.fogT, N, N, THREE.RedFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; FOG.value = t; FOGS.value = 1 / (N * C);
@@ -133,7 +133,12 @@ export class View {
     const { o, d } = this.ray(px, py); for (let y = 6; y >= 0; y -= .25) { const t = (y - o.y) / d.y, x = o.x + d.x * t, z = o.z + d.z * t; if (x < 0 || z < 0 || x >= W.N * C || z >= W.N * C) continue; const g = this.ter.h(x, z), i = W.occ[W.pf.cell(x, z)], s = i && this.bs.get(i); if (s && !s.gone) { const e = LIB[look(s.b, W.P[s.b.p])]; if (y - s.y <= (s.b.done ? (e?.top || 1) * .86 : .5) && y >= s.y - .2) return s.b; } if (y <= g) break; } const [x, z] = this.ground(px, py), s = this.bs.get(W.occ[W.pf.cell(x, z)]); return s && !s.gone ? s.b : null;
   }
   // ---------- ein Bild ----------
-  frame(dt, mix) {
+  // Wird es in großen Schlachten zäh, rechnet das Bild gröber statt langsamer. Erst nach ruhigen Sekunden geht es wieder eine Stufe hoch, nach einem Rückfall mit längerer Pause
+  _pace() {
+    const n = performance.now(), d = n - (this.pt || n); this.pt = n; if (d > 250 || d <= 0) return; this.pa = (this.pa || 16) * .96 + d * .04; if (n < (this.pn || 0)) return; this.pn = n + 1200; const top = Math.min(devicePixelRatio || 1, this.o.low ? 1 : 1.75) - 1, c = this.drop || 0;
+    if (this.pa > 21 && c < top) { this.drop = Math.min(top, c + .25); this.pw = n + (this.pb = Math.min(120000, (this.pb || 10000) * 2)); this.size(); this.pn = n + 2500; } else if (c && this.pa < 18 && n > this.pw) { this.drop = Math.max(0, c - .25); this.size(); this.pn = n + 2500; this.pw = n + 8000; }
+  }
+  frame(dt, mix) { this._pace();
     const W = this.W; if (!W) return; this.mix = mix; this.dt = dt; const fx = this.fx, L = this.light, B = this.bars; TIME.value += dt; if (this.quake) this.quake *= Math.max(0, 1 - dt * 5); this._cam(); this.ter.far?.(this.zoom); this.ter.update(fx.t); L.begin(); fx.begin(); B.begin(dt, this.w, this.hh, this.r.getPixelRatio(), this.zoom); this.fields.begin(); for (const f of this.figs.values()) f.begin(); for (const q of this.trees.values()) for (const i of q) i.begin();
     const reach = this.span * 1.1 + 5, up = this.zoom * 1.25 + 6, on = (x, z) => Math.abs(x - this.tx) < reach && z - this.tz < up * .62 && this.tz - z < up, wide = (x, z) => Math.abs(x - this.tx) < reach + 4 && z - this.tz < up * .62 + 4 && this.tz - z < up + 4, a = this.at, moved = Math.abs(a[0] - this.tx) + Math.abs(a[1] - this.tz) > 2 || Math.abs(a[2] / this.zoom - 1) > .06; if (moved) { a[0] = this.tx; a[1] = this.tz; a[2] = this.zoom; }
     this._units(dt, on); this._buildings(dt, on); this.gore.frame(dt, wide, moved); this.walls.update(wide, moved); this.walls.light(L, L.night); this._things(dt, on); this._wild(dt, on); this._convoy(on); this._shots(mix); this._weather(dt, on); this.overlay?.();

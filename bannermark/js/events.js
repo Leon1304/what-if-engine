@@ -23,7 +23,7 @@ const KIND = {
   flood: [2.5, W => mins(W) > 5 && W.ter.some(t => t === 2), W => { const L = []; for (let c = 0; c < W.N * W.N; c++) if (W.ter[c] === 2) L.push(c); const c = L[Math.floor(rnd(W) * L.length)]; return { x: (c % W.N + .5) * C, y: (((c / W.N) | 0) + .5) * C, t0: W.t + sec(25), t1: W.t + sec(105) }; }],
   fire: [1.6, W => mins(W) > 5 && [0, 1, 3].includes(W.cfg.look | 0), W => { const N = W.N, q = fair(W, (c, x, y) => { if (W.res[c] !== 1) return false; let n = 0; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) n += W.res[c + j * N + i] === 1; return n > 18; }, 400); if (!q) return null; const [x, y] = at(q); W.E.burn.push([q[2], W.t + sec(14)]); return { x, y, t1: W.t + sec(70) }; }],
   wolves: [1.5, W => mins(W) > 5 && calm(W), W => pack(W, Math.min(9, 3 + Math.floor(mins(W) / 5)), 24, 20, () => 'wolf', 110)],
-  raid: [1.1, W => mins(W) > 10 && calm(W), W => { const m = mins(W); return pack(W, Math.min(16, 5 + Math.floor(m / 3)), 34, 45, i => (!i && m > 14 ? 'chief' : m > 22 ? ['bandit', 'bandbow', 'rider', 'bandit', 'gunner'][i % 5] : m > 14 ? ['bandit', 'bandbow', 'rider', 'bandit'][i % 4] : ['bandit', 'bandbow', 'bandit'][i % 3]), 170); }],
+  raid: [1.1, W => mins(W) > 10 && calm(W), W => { const m = mins(W); return pack(W, Math.round(Math.min(16, 5 + Math.floor(m / 3)) * (1 + (W.host.b[W.P[0].age] - 1) * .5)), 34, 45, i => (!i && m > 14 ? 'chief' : m > 22 ? ['bandit', 'bandbow', 'rider', 'bandit', 'gunner'][i % 5] : m > 14 ? ['bandit', 'bandbow', 'rider', 'bandit'][i % 4] : ['bandit', 'bandbow', 'bandit'][i % 3]), 170); }],
 };
 const calm = W => W.t > (W.cfg.grace || 0) * 600 + 600;
 // Rudel oder Bande sammelt sich außer Sichtweite eines Volkes auf derselben Landfläche
@@ -42,7 +42,7 @@ export function events(W) {
   const E = W.E, lv = EVENTS[W.cfg.events | 0]; if (E.burn.length && W.t % 5 === 0) burning(W, E); if (W.t % HZ) return; if (lv) { if (E.next < 0) E.next = W.t + sec(lv[0]); if (W.t >= E.next) { E.next = W.t + sec(lv[1] + rnd(W) * lv[2]); if (E.cur.filter(e => e.k !== 'treasure' && e.k !== 'merc').length < 2) start(W); } }
   if (!E.cur.length) return; const keep = []; for (const e of E.cur) {
     if (e.c != null) { const c = W.chests[e.c]; if (c.got) continue; if (W.t >= e.t1) { c.got = 1; say(W, e, 2); continue; } keep.push(e); continue; }
-    if (!e.st && W.t >= e.t0) { e.st = 1; say(W, e, 1, Math.round((e.t1 - W.t) / HZ)); if (e.k === 'storm') W.rain = 1; if (e.k === 'flood') water(W, 1); if (e.L) e.u = e.L.map((t, i) => W._spawn(t, 'w', e.x + (i % 4 - 1.5) * .9, e.y + ((i / 4) | 0) * .9).id); }
+    if (!e.st && W.t >= e.t0) { e.st = 1; say(W, e, 1, Math.round((e.t1 - W.t) / HZ)); if (e.k === 'storm') W.rain = 1; if (e.k === 'flood') water(W, 1); if (e.L) e.u = e.L.map((t, i) => W._spawn(t, 'w', e.x + (i % 5 - 2) * .8, e.y + ((i / 5) | 0) * .8).id); }
     if (e.st && e.k === 'storm' && W.t < e.t1 && rnd(W) < .34) strike(W);
     if (e.u) { if (!hunt(W, e)) { say(W, e, 2); continue; } keep.push(e); continue; }
     if (W.t >= e.t1) { if (e.k === 'storm') W.rain = 0; if (e.k === 'flood') water(W, 0); if (e.k === 'feast') W.feast = 0; if (e.k !== 'herd' && e.k !== 'shoal') say(W, e, 2); continue; } keep.push(e);
