@@ -16,7 +16,7 @@
   "coverShot": {
     "wait": 3000,
     "click": [],
-    "eval": "(async()=>{const A=__app;await A.begin({seed:4,map:0,size:1,look:0,start:2,grace:0,reveal:true,cheats:false,win:{marks:false,wonder:false},players:[0,1].map(i=>({name:'KI',f:i,team:i,color:i,ai:3}))},-1);const W=A.s.W;document.getElementById('hud').hidden=true;document.getElementById('menu').hidden=true;let n=0;while(n++<26000&&!W.over){W.tick();A.view.tick();const h=W.t>9600&&W.ev.find(e=>e[0]==='raze'&&!e[7]&&['barracks','castle','work','hall','siege','stable'].includes(e[2]));if(h){A.look(h[4],h[5]+1);break}if(n%400===0)await new Promise(r=>setTimeout(r,0))}A.view.zoom=25;A.view.fx.bar=()=>{};A.inp.frame=()=>{};})()",
+    "eval": "(async()=>{const A=__app;await A.begin({seed:4,map:0,size:1,look:0,start:2,grace:0,reveal:true,cheats:false,win:{marks:false,wonder:false},players:[0,1].map(i=>({name:'KI',f:[8,12][i],team:i,color:i,ai:3}))},-1);A.view.blood=0;const W=A.s.W;document.getElementById('hud').hidden=true;document.getElementById('menu').hidden=true;let n=0;while(n++<26000&&!W.over){W.tick();A.view.tick();const h=W.t>6000&&W.ev.find(e=>e[0]==='raze'&&!e[7]&&['barracks','castle','work','hall','siege','stable'].includes(e[2]));if(h){A.look(h[4],h[5]+1);break}if(n%400===0)await new Promise(r=>setTimeout(r,0))}A.view.light.fix(.44);A.view.zoom=23;A.view.fx.bar=()=>{};A.inp.frame=()=>{};})()",
     "after": 620
   }
 }
