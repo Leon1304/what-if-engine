@@ -20,3 +20,8 @@ krimi/cases/*/world.events.json
 eonvale/assets/raw/
 eonvale/blender/*.blend
 eonvale/blender/*.blend1
+
+# Bannermark: Zwischenstände des Modellbaus (neu erzeugbar, siehe bannermark/README.md)
+bannermark/assets/raw/
+bannermark/blender/*.blend
+bannermark/blender/*.blend1
