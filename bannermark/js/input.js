@@ -2,7 +2,7 @@
 import { C, UNITS, BUILDINGS } from './data.js'; import { wallLine } from './sim.js'; import { Plan, circles } from './plan.js'; import { cursor } from './icons.js'; import { play } from './audio.js'; import { t } from './lang.js';
 export const GRID = ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB'];
 const isArmy = u => !['worker', 'trader', 'boat'].includes(u.t), coarse = () => matchMedia('(pointer:coarse)').matches, RED = 0xff5a3c, GREEN = 0x9be05f, YEL = 0xffd97a, BLUE = 0x7fc8f0;
-const WALL = t => BUILDINGS[t]?.drag || (BUILDINGS[t]?.wall && !BUILDINGS[t].gate), ROW = new Set(['house', 'farm', 'tower', 'gtower', 'outpost', 'pasture', 'pit', 'mine', 'well']), FREE = 3;
+const WALL = t => BUILDINGS[t]?.drag || (BUILDINGS[t]?.wall && !BUILDINGS[t].gate), ROW = new Set(['house', 'farm', 'tower', 'gtower', 'outpost', 'pasture', 'pit', 'blast', 'well']), FREE = 3;
 // Zeigerweg → lückenloser Zellenzug ohne doppelte Zellen. Der Ring darf sich schließen
 const trace = P => { const o = [], at = new Set(); P.forEach((p, i) => { for (const c of i ? wallLine(...P[i - 1], ...p).slice(1) : [p]) { const k = c[0] * 4096 + c[1]; if (!at.has(k)) { at.add(k); o.push(c); } } }); return o.slice(0, 160); };
 // Zittern der Hand glätten (Douglas-Peucker), damit gerade Stücke gerade bleiben und Bögen rund
