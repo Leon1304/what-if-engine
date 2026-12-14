@@ -11,7 +11,7 @@ export class Paths {
   near(x, y, team, max = 40) { if (this.free(x, y, team)) return y * this.N + x; for (let r = 1; r <= max; r++) { let b = -1, bd = 1e9; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r || !this.free(x + i, y + j, team)) continue; const d = i * i + j * j; if (d < bd) { bd = d; b = (y + j) * this.N + x + i; } } if (b >= 0) return b; } return -1; }
   // Freie Sicht für den Boden: darf eine Figur geradeaus laufen? (Welteinheiten)
   clear(ax, ay, bx, by, team, w = .34) { const dx = bx - ax, dy = by - ay, L = Math.sqrt(dx * dx + dy * dy); if (L < .01) return true; const n = Math.ceil(L / .5), px = -dy / L * w, py = dx / L * w; for (let i = 0; i <= n; i++) { const x = ax + dx * i / n, y = ay + dy * i / n; if (!this.pass(this.cell(x + px, y + py), team) || !this.pass(this.cell(x - px, y - py), team)) return false; } return true; }
-  // A*: von Zelle s zum Rechteck R = [x0, y0, x1, y1]; adj = 1: daneben stehen genügt. Findet nichts: Weg zum nächstgelegenen Punkt, part = true
+  // A*: von Zelle s zum Rechteck R = [x0, y0, x1, y1]; adj = 1: daneben stehen genügt. Findet nichts: Weg zum nächstgelegenen Punkt, part = true (cut = nur abgebrochen, weil es weit ist)
   find(s, R, team, adj = 0, cap = 9000) {
     const { N, g, from, mark, heap, key } = this, run = ++this.run, [x0, y0, x1, y1] = [R[0] - adj, R[1] - adj, R[2] + adj, R[3] + adj]; let n = 0, best = s, bh = 1e9, used = 0;
     const hx = i => { const x = i % N, y = (i / N) | 0, dx = x < x0 ? x0 - x : x > x1 ? x - x1 : 0, dy = y < y0 ? y0 - y : y > y1 ? y - y1 : 0; return dx > dy ? dx + dy * .414 : dy + dx * .414; };
@@ -25,7 +25,7 @@ export class Paths {
       if (l) go(i - 1, 1); if (r) go(i + 1, 1); if (u) go(i - N, 1); if (d) go(i + N, 1);
       if (l && u && this.pass(i - N - 1, team)) go(i - N - 1, 1.414); if (r && u && this.pass(i - N + 1, team)) go(i - N + 1, 1.414); if (l && d && this.pass(i + N - 1, team)) go(i + N - 1, 1.414); if (r && d && this.pass(i + N + 1, team)) go(i + N + 1, 1.414);
     }
-    const o = []; for (let i = best; i >= 0 && i !== s; i = from[i]) o.push(i); o.reverse(); o.part = bh >= .01; o.end = best; return o;
+    const o = []; for (let i = best; i >= 0 && i !== s; i = from[i]) o.push(i); o.reverse(); o.part = bh >= .01; o.cut = used > cap; o.used = used; o.end = best; return o;
   }
   // Wegpunkte (Welteinheiten) aus Zellen, Umwege geglättet
   pull(list, ax, ay, team, w) { const N = this.N, P = list.map(i => [(i % N + .5) * C, (((i / N) | 0) + .5) * C]), o = []; let x = ax, y = ay, i = 0; while (i < P.length) { let k = i; for (let j = Math.min(P.length - 1, i + 14); j > i; j--) if (this.clear(x, y, P[j][0], P[j][1], team, w)) { k = j; break; } o.push(P[k][0], P[k][1]); [x, y] = P[k]; i = k + 1; } return o; }

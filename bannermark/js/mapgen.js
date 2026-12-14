@@ -18,7 +18,7 @@ export function span(N, x, y, wet, land, max = BRIDGE_MAX) {
   return best;
 }
 export function generate({ seed, cells: N, map, spots, loot = 1, rich = 1 }) {     // spots = Startplätze in Reihenfolge der Plätze (Mitspieler eines Teams nebeneinander), loot = Menge der Schätze, rich = Größe der Vorkommen
-  for (let k = 0; k < 30; k++) { const M = attempt((seed + k * 7919) | 0, N, map, spots, loot, RICH[rich | 0] || RICH[1]); if (M) return M; } throw new Error('map');
+  for (let k = 0; k < 30; k++) { const M = attempt((seed + k * 7919) | 0, N, map, spots, loot, RICH[rich | 0] || RICH[1], k); if (M) return M; } throw new Error('map');
 }
 // Wasser und Fels der einzelnen Karten. g = alles, was attempt() dafür bereitstellt
 const FORM = {
@@ -32,7 +32,8 @@ const FORM = {
   // Meer überall, darin eine Insel je Volk, eine in der Mitte und kleine dazwischen
   islands(g) {
     const { N, n, mid, bases, at1, R } = g, IR = g.IR = Math.min(N * .205, g.near * .43, 31), home = bases.map(b => [b.x - cos(b.a) * IR * .12, b.y - sin(b.a) * IR * .12, IR]), isle = [[mid, mid, Math.min(N * .085, 12)]]; g.isles = [];
-    const add = (x, y, r) => { if (home.some(q => dist(x, y, q[0], q[1]) < IR + r + 2.5) || isle.some(q => dist(x, y, q[0], q[1]) < r + q[2] + 2)) return false; isle.push([x, y, r]); return true; }; for (let i = 0; i < g.marksN - 1; i++) for (let k = 0; k < 15; k++) { const a = at1 + i / (g.marksN - 1) * TAU + (k % 3 - 1) * .3, x = mid + cos(a) * N * (.26 - (k / 3 | 0) * .022), y = mid + sin(a) * N * (.26 - (k / 3 | 0) * .022); if (add(x, y, 6.4)) { g.isles.push([x, y]); break; } }
+    const add = (x, y, r) => { if (home.some(q => dist(x, y, q[0], q[1]) < IR + r + 2.5) || isle.some(q => dist(x, y, q[0], q[1]) < r + q[2] + 2)) return false; isle.push([x, y, r]); return true; }; for (let i = 0; i < g.marksN - 1; i++) for (let k = 0; k < 15; k++) { const a = at1 + i / (g.marksN - 1) * TAU + (k % 3 - 1) * .3, x = mid + cos(a) * N * (.26 - (k / 3 | 0) * .022), y = mid + sin(a) * N * (.26 - (k / 3 | 0) * .022); if (add(x, y, 6.4)) { g.isles.push([x, y]); break; } } for (let k = 0; k < 400 && g.isles.length < 2; k++) { const x = R(13, N - 13), y = R(13, N - 13); if (add(x, y, k < 150 ? 6 : 5)) g.isles.push([x, y]); }      // eng: wenigstens zwei Inseln mit Markstein, wo gerade Platz ist
+   
     for (let k = 0; k < 40 && isle.length < n + 4 + g.isles.length; k++) { const a = R(0, TAU), r = R(.14, .47) * N; add(mid + cos(a) * r, mid + sin(a) * r, R(5, 7.2)); }
     g.ocean((x, y) => { let v = -9, d1 = 1e9, d2 = 1e9; for (const q of home) { const d = dist(x, y, q[0], q[1]); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; } v = d2 - d1 < 5 ? -2 : (IR - d1) / (IR > 14 ? 7 : 4); for (const [a, b, r] of isle) v = Math.max(v, (r - dist(x, y, a, b)) / 4); return v; });      // zwischen zwei Heimatinseln bleibt immer ein Sund
   },
@@ -72,7 +73,7 @@ const FORM = {
     const [, sg, off] = best; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const X = x + .5 - mid, Y = y + .5 - mid, u = (X * ay + Y * ax) * sg, v = X * ax + Y * ay - off; if (u > (rad - hw) * .6 && Math.abs(v) < 3.2 + g.wob(x, y) && g.dBase(x, y) > 9) g.ter[g.at(x, y)] = 1; } g.cross.push([[0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5].map(o => [mid + ax * off + ay * sg * (rad + o * 1.5), mid + ay * off + ax * sg * (rad + o * 1.5)]), null, 12, 1]);
   },
 };
-function attempt(seed, N, map, n, loot, rich) {
+function attempt(seed, N, map, n, loot, rich, tries) {
   const S = { rs: seed }, R = (a = 0, b = 1) => a + (b - a) * rnd(S), at = (x, y) => y * N + x, inn = (x, y) => x >= PAD && y >= PAD && x < N - PAD && y < N - PAD, X = { amp: 3, lakes: 0, len: 10, ...(TRAIT[map] || TRAIT.plain) };
   const ter = new Uint8Array(N * N), res = new Uint8Array(N * N), amt = new Uint16Array(N * N), hgt = new Float32Array((N + 1) * (N + 1)), keep = new Uint8Array(N * N);
   // ---------- Startplätze auf einem Kreis, etwas verwackelt. arc lässt die Seite zum Meer frei ----------
@@ -129,7 +130,7 @@ function attempt(seed, N, map, n, loot, rich) {
   // ---------- Marksteine, Handelsposten ----------
   const marks = [], posts = [], chests = [], camps = [], flat = (x, y, w, h, e = 2) => { for (let j = -e; j < h + e; j++) for (let i = -e; i < w + e; i++) if (!inn(x + i, y + j) || ter[at(x + i, y + j)] || (j >= -1 && i >= -1 && j <= h && i <= w && res[at(x + i, y + j)])) return false; return true; };
   const spot = (x, y, w, h, far) => { for (let r = 0; r < far; r++) for (let k = 0; k < 10; k++) { const a = k / 10 * TAU + r, X = Math.round(x + cos(a) * r), Y = Math.round(y + sin(a) * r); if (flat(X, Y, w, h)) return [X, Y]; } return null; };
-  const m = g.isles ? g.isles.length + 1 : marksN, at0 = turn + TAU / n * .5, clear = q => marks.every(p => dist(p[0], p[1], q[0], q[1]) > 8); { const c = spot(mid - 1, mid - 1, 2, 2, 16); if (!c) return null; marks.push(c); for (let i = 0; i < m - 1; i++) { let c = null; for (let k = 0; k < 7 && !c; k++) { const a = at0 + i / (m - 1) * TAU + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .16, r = Math.max(N * (X.apart ? .25 : .24), g.hole ? g.hole + 4.5 : 0); c = g.isles ? spot(g.isles[i][0] - 1, g.isles[i][1] - 1, 2, 2, 4) : spot(mid + cos(a) * r, mid + sin(a) * r, 2, 2, 18); if (c && !clear(c)) c = null; } if (!c) return null; marks.push(c); } }
+  const m = g.isles ? g.isles.length + 1 : marksN, at0 = turn + TAU / n * .5, clear = q => marks.every(p => dist(p[0], p[1], q[0], q[1]) > 8); { const c = spot(mid - 1, mid - 1, 2, 2, 16); if (!c) return null; marks.push(c); for (let i = 0; i < m - 1; i++) { let c = null; for (let k = 0; k < 7 && !c; k++) { const a = at0 + i / (m - 1) * TAU + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .16, r = Math.max(N * (X.apart ? .25 : .24), g.hole ? g.hole + 4.5 : 0); c = g.isles ? spot(g.isles[i][0] - 1, g.isles[i][1] - 1, 2, 2, 4) : spot(mid + cos(a) * r, mid + sin(a) * r, 2, 2, 18); if (c && !clear(c)) c = null; } if (!c) { if (X.apart && tries > 12) continue; return null; } marks.push(c); } }
   for (const [x, y] of marks) area(x + 1, y + 1, X.apart ? 3.4 : 5); if (!X.apart) for (let i = 0; i < 2; i++) for (let k = 0; k < 9; k++) { const a = at0 + i * TAU / 2 + (n === 2 ? 0 : .35) + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * .2, r = N * (k < 5 ? .41 : .3), p = spot(mid + cos(a) * r, mid + sin(a) * r, 3, 3, 20); if (p && dBase(...p) > 11 && clear(p) && posts.every(q => { const X = q[0] - p[0], Y = q[1] - p[1]; return X * X + Y * Y > N * N * .09; })) { posts.push(p); area(p[0] + 1, p[1] + 1, 4); break; } }
   // ---------- Räuberlager: weit weg von allen Startplätzen, möglichst gleich weit für die nächsten beiden Völker. Eigener Zufall, damit loot das Land nicht verändert ----------
   const Z = { rs: seed ^ 0x3c6ef372 }, Q = (a, b) => a + (b - a) * rnd(Z), area2 = N * N / 4096, lt = LOOT[loot | 0]; if (lt) {

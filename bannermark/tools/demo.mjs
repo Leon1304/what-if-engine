@@ -1,4 +1,4 @@
 // Baut den Hintergrund des Menüs: eine Computerpartie, die ab der hier gewählten Minute weiterläuft. Nach jeder Änderung an der Simulation (VERSION) neu laufen lassen.
-import fs from 'node:fs'; import zlib from 'node:zlib'; import { World } from '../js/sim.js'; const min = +(process.argv[2] || 13), seed = +(process.argv[3] || 7);
+import fs from 'node:fs'; import zlib from 'node:zlib'; import { World } from '../js/sim.js'; const min = +(process.argv[2] || 13), seed = +(process.argv[3] || 30);
 const W = new World({ seed, map: 2, size: 0, look: 0, start: 1, players: [0, 1, 2].map(i => ({ name: 'KI', f: [0, 3, 1][i], team: i, color: [0, 3, 1][i], ai: 3 })) }); while (W.t < min * 600 && !W.over) W.tick(); if (W.over) throw new Error('Partie schon vorbei');
 const z = zlib.gzipSync(JSON.stringify(W.save()), { level: 9 }).toString('base64'); fs.writeFileSync(new URL('../assets/demo.bin', import.meta.url), z); console.log('demo.bin', (z.length / 1024).toFixed(0), 'KB, Figuren', W.U.length, 'Gebäude', W.B.length);
