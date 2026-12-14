@@ -34,6 +34,7 @@ Statische Seite ohne Build und ohne eigenen Server (Three.js 0.170 per Importmap
 | `js/ruin.js` | Gebäude zerfallen: Würfel mit fester Bruchgrenze, Löcher im Shader (`STAIN[3]` in `figs.js`, dieselbe Rechnung), fallende Stücke `_chunk`/`_bits` in `view.js`. Fackeln und Feuer in der Logik: `TORCH`, `_torch`, `_kindle` (`b.he` = Größe des Feuers) in `sim.js` |
 | `js/input.js`, `plan.js`, `ui.js`, `menu.js`, `city.js`, `minimap.js`, `spots.js`, `icons.js`, `lang.js` | Bedienung, Bauvorschau, Leiste, Menü, Heimat-Fenster, Minikarte, Hinweise, Symbole, Texte `[de, en]` |
 | `js/audio.js`, `hear.js`, `sounds.js`, `voices.js` + `assets/*.mp3` | Klang: Geräusche und englische Rufe, einmalig mit ElevenLabs erzeugt (`tools/sounds.mjs`, `tools/voices.mjs`, Schlüssel nur aus der Umgebung). Im Spiel wird nichts nachgeladen |
+| Figuren je Volk | `blender/tracht.py` = Baukasten (Vorlage je Einheit, Trachtenteile), `volk_a.py`, `volk_b.py`, `volk_c.py` = eine Tracht je Volk. Namen `u_<einheit>_f<volk>`, zweite Stufe mit `_1`, liegen in `assets/n<volk>.glb`. Auswahl in `unitModel` (`view.js`), Schiffsbesatzung `CREW` (`pose.js`). Gelenke wie bei den alten Figuren lassen; `features.mjs` prüft, dass keine Figur fehlt oder doppelt ist |
 | `blender/*.py` → `tools/pack.mjs` → `assets/*.glb` | Modelle: `Blender -b --factory-startup --python bannermark/blender/build_all.py`, dann `node bannermark/tools/pack.mjs` |
 
 ## Prüfen

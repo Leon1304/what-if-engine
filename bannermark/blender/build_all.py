@@ -2,12 +2,12 @@
 #   Blender -b --factory-startup --python bannermark/blender/build_all.py [-- nur=common,b0]
 import sys, os, re, bpy, zlib, importlib, math; HERE = os.path.dirname(os.path.abspath(__file__)); EON = os.path.join(HERE, '..', '..', 'eonvale', 'blender'); sys.path.insert(0, EON); sys.path.insert(0, HERE)
 from kit import Kit, export
-M = {}; SEA = set()
-for m in ('halls', 'war', 'works', 'walls', 'neutral', 'units', 'tribes', 'tribes2', 'nations', 'empires', 'east', 'south', 'civic', 'sea', 'props'):
+M = {}; SEA, TRACHT = set(), set()
+for m in ('halls', 'war', 'works', 'walls', 'neutral', 'units', 'tribes', 'tribes2', 'nations', 'empires', 'east', 'south', 'civic', 'sea', 'props', 'volk_a', 'volk_b', 'volk_c'):
     if not os.path.exists(os.path.join(HERE, m + '.py')): continue
     try: q = importlib.import_module(m).ALL
     except Exception as e: print('FEHLER in', m + '.py:', repr(e), flush=True); continue
-    M |= q; SEA |= set(q) if m in ('sea', 'props') else set()
+    M |= q; SEA |= set(q) if m in ('sea', 'props') else set(); TRACHT |= set(q) if m.startswith('volk') else set()
 if os.path.exists(os.path.join(HERE, 'reuse.py')): M |= importlib.import_module('reuse').ALL
 def names(): return list(M)
 def match(p): return [n for n in names() if n == p or (p.endswith('*') and n.startswith(p[:-1]))]
@@ -21,8 +21,8 @@ def solo(k):
 def make(n, coll):
     k = Kit(zlib.crc32(n.encode()) % 9973); M[n](k); solo(k); return k, k.build(n, coll)
 def group(n):
-    q = n.split('_'); v = re.match(r'u_(?:[a-z]+_)?f(\d+)$', n)
-    if v and int(v[1]) >= 8: return 'n' + v[1]          # Figuren ab Volk 8 liegen beim Volk
+    q = n.split('_'); v = re.match(r'u_(?:[a-z]+_)?f(\d+)(?:_1)?$', n)
+    if v and (int(v[1]) >= 8 or n in TRACHT): return 'n' + v[1]          # Figuren liegen beim Volk; nur die älteren der Völker 0–7 in common und extra
     if n in SEA or n in ('well', 'kettle', 'a_cow', 'log_roll', 'pit_open') or n.split('_')[0] in ('spikes', 'caltrop', 'pit', 'bolt', 'logs', 'blast'): return 'extra'
     if n in ('wonder', 'castle_2', 'siege_2', 'gtower'): return 'b2'
     if q[0] == 'work': return 'b' + str(int(q[1]) - 1)
