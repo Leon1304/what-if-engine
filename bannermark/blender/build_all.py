@@ -1,9 +1,9 @@
 # Baut alle Modelle von Bannermark und schreibt GLBs nach bannermark/assets/raw.      danach: node bannermark/tools/pack.mjs
 #   Blender -b --factory-startup --python bannermark/blender/build_all.py [-- nur=common,b0]
-import sys, os, bpy, zlib, importlib, math; HERE = os.path.dirname(os.path.abspath(__file__)); EON = os.path.join(HERE, '..', '..', 'eonvale', 'blender'); sys.path.insert(0, EON); sys.path.insert(0, HERE)
+import sys, os, re, bpy, zlib, importlib, math; HERE = os.path.dirname(os.path.abspath(__file__)); EON = os.path.join(HERE, '..', '..', 'eonvale', 'blender'); sys.path.insert(0, EON); sys.path.insert(0, HERE)
 from kit import Kit, export
 M = {}; SEA = set()
-for m in ('halls', 'war', 'works', 'walls', 'neutral', 'units', 'tribes', 'tribes2', 'nations', 'empires', 'sea', 'props'):
+for m in ('halls', 'war', 'works', 'walls', 'neutral', 'units', 'tribes', 'tribes2', 'nations', 'empires', 'east', 'south', 'civic', 'sea', 'props'):
     if not os.path.exists(os.path.join(HERE, m + '.py')): continue
     try: q = importlib.import_module(m).ALL
     except Exception as e: print('FEHLER in', m + '.py:', repr(e), flush=True); continue
@@ -11,14 +11,22 @@ for m in ('halls', 'war', 'works', 'walls', 'neutral', 'units', 'tribes', 'tribe
 if os.path.exists(os.path.join(HERE, 'reuse.py')): M |= importlib.import_module('reuse').ALL
 def names(): return list(M)
 def match(p): return [n for n in names() if n == p or (p.endswith('*') and n.startswith(p[:-1]))]
+def solo(k):
+    # Doppelseitige Flächen (Fahnen, Segel, Umhänge): je Seite eigene Ecken, sonst wirft der GLB-Export die Rückseite als doppelt weg
+    for V, F, *_ in k.L.values():
+        S = set()
+        for i, q in enumerate(F):
+            if frozenset(q) in S: n = len(V); V.extend([V[a] for a in q]); F[i] = list(range(n, n + len(q)))
+            else: S.add(frozenset(q))
 def make(n, coll):
-    k = Kit(zlib.crc32(n.encode()) % 9973); M[n](k); return k, k.build(n, coll)
+    k = Kit(zlib.crc32(n.encode()) % 9973); M[n](k); solo(k); return k, k.build(n, coll)
 def group(n):
-    q = n.split('_')
-    if n in SEA: return 'extra'
+    q = n.split('_'); v = re.match(r'u_(?:[a-z]+_)?f(\d+)$', n)
+    if v and int(v[1]) >= 8: return 'n' + v[1]          # Figuren ab Volk 8 liegen beim Volk
+    if n in SEA or n in ('well', 'spikes', 'caltrop', 'pit', 'pit_open', 'kettle', 'a_cow'): return 'extra'
     if n in ('wonder', 'castle_2', 'siege_2', 'gtower'): return 'b2'
     if q[0] == 'work': return 'b' + str(int(q[1]) - 1)
-    if len(q[0]) == 2 and q[0][0] == 'n' and q[0][1].isdigit() and len(q) > 1: return q[0]          # Bauten eines Volkes: n<volk>_<art>_<stufe>
+    if re.match(r'[ns]\d+$', q[0]) and len(q) > 1: return q[0]          # Bauten eines Volkes: n<volk>_<art>_<stufe>
     if q[0] == 'hall': return 'n' + q[2]
     if q[0] in ('uniq', 'fhome'): return 'n' + q[1]
     if q[0] in ('hall', 'barracks', 'range', 'stable', 'market', 'temple', 'farm', 'home', 'tower', 'know', 'arms', 'store', 'wood', 'stone', 'harbor'): return 'b' + q[1]

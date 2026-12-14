@@ -1,8 +1,10 @@
-// Wegfindung auf dem Zellraster: A* für einzelne, Flussfelder für Gruppen und weite Wege. Tore lassen nur das eigene Team durch.
+// Wegfindung auf dem Zellraster: A* für einzelne, Flussfelder für Gruppen und weite Wege.
+// block: 0 frei · 1 Wasser oder Fels · 2 Rohstoff · 3 Gebäude · 4 Spieße (sperren nur fremde Reiter). gate: Team + 1 = dieses Team darf durch, 255 = alle
+// team = Teamnummer, für Reiter + 32 (siehe World.pt)
 import { C } from './data.js';
 export class Paths {
   constructor(N) { this.N = N; this.block = new Uint8Array(N * N); this.gate = new Uint8Array(N * N); this.g = new Float64Array(N * N); this.from = new Int32Array(N * N); this.mark = new Int32Array(N * N); this.run = 0; this.heap = new Int32Array(N * N * 8 + 16); this.key = new Float64Array(N * N * 8 + 16); this.flows = new Map(); this.ver = 0; this.bk = []; }
-  pass(i, team) { return !this.block[i] || this.gate[i] === team + 1; }
+  pass(i, team) { const b = this.block[i]; return !b || (b === 4 ? team < 32 || this.gate[i] === team - 31 : this.gate[i] === (team & 31) + 1 || this.gate[i] === 255); }
   free(x, y, team) { const N = this.N; return x >= 0 && y >= 0 && x < N && y < N && this.pass(y * N + x, team); }
   cell(x, y) { const N = this.N; return Math.min(N - 1, Math.max(0, Math.floor(y / C))) * N + Math.min(N - 1, Math.max(0, Math.floor(x / C))); }
   // Nächste freie Zelle um (x, y), ringförmig gesucht
@@ -29,7 +31,7 @@ export class Paths {
   pull(list, ax, ay, team, w) { const N = this.N, P = list.map(i => [(i % N + .5) * C, (((i / N) | 0) + .5) * C]), o = []; let x = ax, y = ay, i = 0; while (i < P.length) { let k = i; for (let j = Math.min(P.length - 1, i + 14); j > i; j--) if (this.clear(x, y, P[j][0], P[j][1], team, w)) { k = j; break; } o.push(P[k][0], P[k][1]); [x, y] = P[k]; i = k + 1; } return o; }
   // Entfernung jeder Zelle zum Ziel (10 gerade, 14 schräg). Wird zwischengespeichert, solange nichts Neues im Weg steht
   flow(goal, team, t) {
-    const k = goal * 16 + team, c = this.flows.get(k); if (c && (c.ver === this.ver || t - c.t < 12)) { c.use = t; return c.D; }
+    const k = goal * 64 + team, c = this.flows.get(k); if (c && (c.ver === this.ver || t - c.t < 12)) { c.use = t; return c.D; }
     const { N } = this, D = c?.D || new Int32Array(N * N); D.fill(1e9); D[goal] = 0; const B = this.bk; for (let i = 0; i < 16; i++) (B[i] ||= []).length = 0; B[0].push(goal); let left = 1;
     for (let v = 0; left; v++) { const q = B[v & 15]; for (let h = 0; h < q.length; h++) { const i = q[h]; left--; if (D[i] !== v) continue; const x = i % N, y = (i / N) | 0, l = x > 0 && this.pass(i - 1, team), r = x < N - 1 && this.pass(i + 1, team), u = y > 0 && this.pass(i - N, team), d = y < N - 1 && this.pass(i + N, team);
       const go = (j, c) => { if (D[j] > v + c) { D[j] = v + c; B[(v + c) & 15].push(j); left++; } }; if (l) go(i - 1, 10); if (r) go(i + 1, 10); if (u) go(i - N, 10); if (d) go(i + N, 10); if (l && u && this.pass(i - N - 1, team)) go(i - N - 1, 14); if (r && u && this.pass(i - N + 1, team)) go(i - N + 1, 14); if (l && d && this.pass(i + N - 1, team)) go(i + N - 1, 14); if (r && d && this.pass(i + N + 1, team)) go(i + N + 1, 14); } q.length = 0; }

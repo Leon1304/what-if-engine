@@ -185,7 +185,7 @@ def shield_(k, f, p, r=.17, ry=0, rx=0):
         if f == 5: P = [(0, 1.45), (.62, .85), (.72, 0), (.62, -.85), (0, -1.45), (-.62, -.85), (-.72, 0), (-.62, .85)]
         elif f == 6: P = [(-.5, 1.1), (.5, 1.1), (.5, .75), (.85, .75), (.85, -.75), (.5, -.75), (.5, -1.1), (-.5, -1.1), (-.5, -.75), (-.85, -.75), (-.85, .75), (-.5, .75)]
         else: P = [(math.sin(i / 10 * TAU), math.cos(i / 10 * TAU)) for i in range(10)]
-        n = len(P); k.add([(x, y, 0) for x, y in P] + [(x, y, .1) for x, y in P], [tuple(range(2 * n - 1, n - 1, -1))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], by(f, HIDE, BAM, GOLD, 0x8a5a36), jit=.02); k.add([(x * .84, y * .84, .12) for x, y in P], [tuple(range(n - 1, -1, -1))], T, 't', jit=0)
+        n = len(P); k.add([(x, y, 0) for x, y in P] + [(x, y, .1) for x, y in P], [tuple(range(2 * n - 1, n - 1, -1)), tuple(range(n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], by(f, HIDE, BAM, GOLD, 0x8a5a36), jit=.02); k.add([(x * .84, y * .84, .12) for x, y in P], [tuple(range(n - 1, -1, -1))], T, 't', jit=0)
         if r < .15: return
         if f == 4: [k.add([(-.5, y, .14), (0, y - .3, .14), (.5, y, .14), (.5, y + .2, .14), (0, y - .1, .14), (-.5, y + .2, .14)], [(0, 1, 4, 5), (1, 2, 3, 4)], c, jit=0) for y, c in ((.25, CRM), (-.2, RUST))]
         elif f == 5: k.add([(0, .8, .14), (-.35, 0, .14), (0, -.8, .14), (.35, 0, .14)], [(0, 1, 2, 3)], 0xf6e7a8, jit=0); k.add([(0, .4, .15), (-.18, 0, .15), (0, -.4, .15), (.18, 0, .15)], [(0, 1, 2, 3)], 0x3f9a5a, jit=0)
@@ -473,10 +473,10 @@ def castle(k, f, l=0):
                     for j in range(n): x = a + w * (j + .5) / n; q = 1.22 * k.R(.93, 1.08); k.rod(mix(BARK, WOOD, k.R()), (x, .3, Z + .12), (x, q, Z + .1), .085, 5, .9); k.cone(CUT, (x, q - .01, Z + .1), .078, .16, 5)
                     [k.box(T, (x, .62, Z + .215), (.5, .42, .03), b=0, m='t') for x in ([c] if w < 2 else [-1.1, 0, 1.1])]; [k.box(CRM, (x, .7, Z + .235), (.5, .06, .02), b=0) for x in ([c] if w < 2 else [-1.1, 0, 1.1])]; [tuft(k, (k.R(a, b), .3, Z + .3), 1.3) for _ in range(2)]
         for a in (1, -1):
-            for b in (1, -1): k.cyl(SOD, (a * Z, 0, b * Z), .62, .5, 8, .86); lookout(k, 4, (a * Z, .42, b * Z), 1.35, .9, 0, lad=False, rich=False)
+            for b in (1, -1): k.cyl(SOD, (a * Z, 0, b * Z), .62, .5, 8, .86); lookout(k, 4, (a * Z, .42, b * Z), 1.55, .88, 0, lad=False, rich=False)
         for g in (1, -1): k.rod(BARK, (g * .62, 0, Z), (g * .55, 2.1, Z), .1, 6, .85); hangp(k, (g * 1.06, 1.75, Z + .3), .5, .95, 0, 4, OCK); k.rod(WOOD, (g * .5, 1.8, Z + .3), (g * 1.4, 1.8, Z + .3), .035, 5)
         k.rod(BARK, (-1.0, 1.82, Z), (1.0, 1.82, Z), .09, 6); k.rod(BARK, (-.8, 1.58, Z), (.8, 1.58, Z), .06, 5); [shield_(k, 4, (x, 1.7, Z + .1), .2) for x in (-.3, .3)]
-        lodge(k, (0, 0, -.25), 1.55, 1.1, 0, 14, .5, False, 8, ((.55, 1.0), (-1.0, -.55)), dens=1); tipi(k, (0, 1.02, -.25), .82, 3.1, 0, 10, 1, 7, 4, False, False, pen=3, pins=False); hearth(k, (1.35, 0, 1.45), .9); pony(k, (-1.5, 0, 1.4), .9, 0xa86a3c, .95); rack_(k, 4, (1.7, 0, .5), -PI / 2, 3)
+        lodge(k, (0, 0, -.25), 1.6, 1.5, 0, 14, .45, False, 8, ((.55, 1.0), (-1.0, -.55)), dens=1); tipi(k, (0, 1.4, -.25), .95, 3.75, 0, 10, 1, 7, 4, False, False, pen=3, pins=False); hearth(k, (1.35, 0, 1.45), .9); pony(k, (-1.5, 0, 1.4), .9, 0xa86a3c, .95); rack_(k, 4, (1.7, 0, .5), -PI / 2, 3)
     elif f == 5:                                                        # Strombaumfeste: Palisade, Ecktürme auf Stelzen, zweistufiges Haupthaus
         Z = 2.3
         for i in range(4):

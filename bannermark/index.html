@@ -2,25 +2,30 @@
 <html lang="de"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#1b2433">
-<meta name="description" content="Bannermark: Echtzeitstrategie in 3D. Dorf aufbauen, durch vier Zeitalter aufsteigen, Heere führen, Burgen einreißen. Gegen den Computer oder mit Freunden.">
+<meta name="theme-color" content="#1a120c">
+<meta name="description" content="Bannermark: Echtzeitstrategie in 3D. Dorf aufbauen, durch vier Zeitalter aufsteigen, Heere und Flotten führen, Burgen einreißen. 14 Völker, gegen den Computer oder mit Freunden.">
 <title>Bannermark</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M5 1h3v30H5z' fill='%23a98c5c'/%3E%3Cpath d='M8 3h20l-6 7 6 7H8z' fill='%23c9452f'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@800&family=Alegreya+Sans:wght@500;700;800&display=swap">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
 </head><body>
 <canvas id="c"></canvas><div id="box" hidden></div>
 <div id="hud" hidden>
-  <header id="top"><div id="res"></div><div id="age"></div><div id="tools"></div></header>
-  <div id="goals"></div><div id="cheats" hidden></div><div id="steps" hidden></div><div id="paused" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h5v18H5zM14 3h5v18h-5z" fill="currentColor"/></svg></div>
-  <div id="feed" role="log" aria-live="polite"></div>
-  <div id="left"><div id="quick"></div><canvas id="map" width="336" height="336"></canvas></div>
-  <div id="info" hidden></div><div id="cards" hidden></div><div id="touch"></div><div id="tplace" hidden></div>
-  <div id="banner" hidden></div><input id="say" maxlength="160" autocomplete="off" hidden><div id="end" hidden></div><div id="tip" role="tooltip" hidden></div>
+  <div id="fly" aria-hidden="true"></div>
+  <div id="topz">
+    <div id="tl"><div id="res" class="pan"></div><div id="prod"></div></div>
+    <div id="tc"><div id="age"></div><div id="goals"></div><div id="evs"></div><div id="hint" hidden></div></div>
+    <div id="tr"><div id="tools" class="pan"></div><div id="cheats" class="pan" hidden></div><div id="steps" class="pan" hidden></div></div>
+  </div>
+  <div id="paused" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h5v18H5zM14 3h5v18h-5z" fill="currentColor"/></svg></div>
+  <div id="dock">
+    <div id="left"><div id="feed" role="log" aria-live="polite"></div><div id="quick"></div><div id="mapr"><div id="mapf" class="pan"><canvas id="map" width="420" height="420"></canvas></div><div id="touch"></div></div></div>
+    <div id="bot"><div id="tplace" hidden></div><div id="groups"></div><div id="info" class="pan" hidden></div></div>
+    <div id="cards" class="pan" hidden></div>
+  </div>
+  <div id="banner" hidden></div><input id="say" maxlength="160" autocomplete="off" hidden><div id="home" hidden></div><div id="end" hidden></div><div id="tip" class="pan" role="tooltip" hidden></div><div id="ptag" hidden></div>
 </div>
-<div id="hint" hidden></div><div id="toast" role="status" aria-live="polite" hidden></div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
 <div id="menu" hidden></div>
 <div id="load"><h1>Bannermark</h1><i></i><p></p></div>
 <script type="module" src="js/main.js"></script>

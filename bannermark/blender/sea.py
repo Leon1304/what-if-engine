@@ -610,19 +610,22 @@ def goblet(k, p, s=1., rz=0., c=GOLD, gem=0xff5a6a):
     with k.at(p, 0, s, 0, rz): rev(k, [(.055, 0), (.045, .014), (.014, .025), (.014, .08), (.05, .11), (.06, .18), (.048, .18), (.03, .12), (0, .115)], c, 8); k.ball(gem, (0, .14, .055), .016, 0, m='g')
 def gemm(k, p, r, c, m='v', rx=.3, rz=.2):
     with k.at(p, .5, 1, rx, rz): rev(k, [(0, 0), (r, r * .9), (r * .62, r * 1.35), (0, r * 1.35)], c, 6, m=m)
+def lid(k, W, D, H, n=6, bands=(-.42, -.2, .2, .42), bw=.035):
+    """Aufgeklappter Truhendeckel, Wölbung nach hinten, innen rot gefüttert"""
+    with k.at((0, H, -D / 2 + .02), 0, 1, -1.15):
+        P = [(math.cos(i / n * PI), math.sin(i / n * PI)) for i in range(n + 1)]; R_ = D / 2; V = lambda r, x: [(x, b * r * .78, R_ + a * r) for a, b in P]
+        for i in range(n):
+            o0, o1 = V(R_, -W / 2), V(R_, W / 2); a, b = P[i], P[i + 1]; out = (0, a[1] + b[1], a[0] + b[0]); fq(k, [o0[i], o0[i + 1], o1[i + 1], o1[i]], out, mix(0x8a5a32, 0x74482a, (i * .6) % 1)); i0, i1 = V(R_ - .04, -W / 2 + .04), V(R_ - .04, W / 2 - .04); fq(k, [i0[i], i0[i + 1], i1[i + 1], i1[i]], tuple(-x for x in out), 0xa8382e)
+            for x in bands: g0, g1 = V(R_ + .014, x - bw), V(R_ + .014, x + bw); fq(k, [g0[i], g0[i + 1], g1[i + 1], g1[i]], out, GOLD)
+        for q in (1, -1): x = q * W / 2; o, j = V(R_, x), V(R_ - .04, x - q * .04); fq(k, o, (q, 0, 0), 0x74482a); fq(k, j, (-q, 0, 0), 0x8f2f28)
+        for z0 in (0, 2 * R_): e = .04 if z0 == 0 else -.04; fq(k, [(-W / 2, 0, z0), (W / 2, 0, z0), (W / 2, 0, z0 + e), (-W / 2, 0, z0 + e)], (0, -1, 0), GOLD)
+        [fq(k, [(q * W / 2, 0, 0), (q * W / 2, 0, 2 * R_), (q * (W / 2 - .04), 0, 2 * R_), (q * (W / 2 - .04), 0, 0)], (0, -1, 0), GOLD) for q in (1, -1)]
 def treasure(k):                                                        # Große offene Schatztruhe
     k.ao = .4; W, D, H = 1.06, .56, .4; CW, CW2 = 0x8a5a32, 0x74482a
     for i in range(3): y = .04 + i * .12; c = mix(CW, CW2, (i * .6) % 1); [k.box(c, (0, y, q * (D / 2 - .03)), (W, .116, .06), b=.012) for q in (1, -1)]; [k.box(c, (q * (W / 2 - .03), y, 0), (.06, .116, D - .1), b=0) for q in (1, -1)]
     k.box(CW2, (0, .02, 0), (W - .06, .04, D - .06), b=0); [k.box(GOLD, (q * (W / 2 - .04), 0, z * (D / 2 - .045)), (.11, H + .015, .12), b=.012) for q in (1, -1) for z in (1, -1)]; [k.box(GOLD, (x, .0, D / 2 + .002), (.07, H + .01, .02), b=0) for x in (-.24, .24)]; k.box(GOLD, (0, .22, D / 2 + .01), (.17, .19, .035), b=.012); k.box(0x2a1d16, (0, .27, D / 2 + .029), (.026, .06, .004), b=0); [k.tube(GOLD, [(q * (W / 2 + .005), .24, -.08), (q * (W / 2 + .05), .18, -.05), (q * (W / 2 + .05), .18, .05), (q * (W / 2 + .005), .24, .08)], .014, 4) for q in (1, -1)]
     k.box(GOLD, (0, H - .01, D / 2 - .03), (W - .16, .022, .07), b=0); k.box(GOLD, (0, H - .01, -D / 2 + .03), (W - .16, .022, .07), b=0)
-    with k.at((0, H, -D / 2 + .02), 0, 1, -1.15):                        # aufgeklappter Deckel, Wölbung nach hinten
-        n = 6; P = [(math.cos(i / n * PI), math.sin(i / n * PI)) for i in range(n + 1)]; R_ = D / 2; V = lambda r, x: [(x, b * r * .78, R_ + a * r) for a, b in P]
-        for i in range(n):
-            o0, o1 = V(R_, -W / 2), V(R_, W / 2); a, b = P[i], P[i + 1]; out = (0, a[1] + b[1], a[0] + b[0]); fq(k, [o0[i], o0[i + 1], o1[i + 1], o1[i]], out, mix(CW, CW2, (i * .6) % 1)); i0, i1 = V(R_ - .04, -W / 2 + .04), V(R_ - .04, W / 2 - .04); fq(k, [i0[i], i0[i + 1], i1[i + 1], i1[i]], tuple(-x for x in out), 0xa8382e)
-            for x in (-.42, -.2, .2, .42): g0, g1 = V(R_ + .014, x - .035), V(R_ + .014, x + .035); fq(k, [g0[i], g0[i + 1], g1[i + 1], g1[i]], out, GOLD)
-        for q in (1, -1): x = q * W / 2; o, j = V(R_, x), V(R_ - .04, x - q * .04); fq(k, o, (q, 0, 0), CW2); fq(k, j, (-q, 0, 0), 0x8f2f28)
-        for z0 in (0, 2 * R_): e = .04 if z0 == 0 else -.04; fq(k, [(-W / 2, 0, z0), (W / 2, 0, z0), (W / 2, 0, z0 + e), (-W / 2, 0, z0 + e)], (0, -1, 0), GOLD)
-        [fq(k, [(q * W / 2, 0, 0), (q * W / 2, 0, 2 * R_), (q * (W / 2 - .04), 0, 2 * R_), (q * (W / 2 - .04), 0, 0)], (0, -1, 0), GOLD) for q in (1, -1)]
+    lid(k, W, D, H)
     V = []; nx, nz = 6, 4                                               # Münzberg als Hügel, darauf einzelne Münzen
     hh = lambda x, z: H - .05 + .2 * math.cos(x * 2.9) * math.cos(z * 4.4)
     G = [[((i / nx - .5) * (W - .1), H - .07 if i in (0, nx) or j in (0, nz) else hh((i / nx - .5) * (W - .12), (j / nz - .5) * (D - .12)) + k.R(-.018, .018), (j / nz - .5) * (D - .1)) for j in range(nz + 1)] for i in range(nx + 1)]
@@ -684,11 +687,125 @@ def bones(k):                                                           # Geripp
             with k.at((o, 0, 0), a): O = [(q * .012, .12), (q * .07, .098), (q * .115, .035), (q * .112, -.04), (q * .065, -.1), (q * .02, -.115), (-q * .012, -.04), (q * .022, .02)]; k.poly(0x7d735e, O, .016); k.poly(0x8c8f94, [(x * .8 + q * .012, z * .8) for x, z in O], .006, (0, .014, 0))
         k.ball(IRON, (.03, .02, 0), (.03, .02, .03), 0, 0, (0, 0, 0))
     k.rod(WOOD, (.2, .012, -.1), (.235, .014, .13), .0085, 4); k.cone(0x8d7a66, (.235, .014, .13), .018, .06, 4, (PI / 2, .15, 0)); [k.blob(0x7f9a52, p, (.035, .03, .03), 0, .2) for p in ((-.2, .01, .2), (.16, .0, -.2))]
+# ---------- Räuber ----------
+SKB, GRIME, HOSE_, RUST = 0xc08a5c, 0x8f8265, 0x564a3c, 0xb9b2a6
+def rags(k, l=.3, w=.12, y=.415, z=-.055, flare=1.45, hem=(.02, -.1, .07, -.06, .1, -.04), patch=(), n=5):
+    """Zerlumpter Umhang in Spielerfarbe; hem = Überlänge je Ecke am Saum, patch = Flicken [(Spalte, Reihe, Farbe)]"""
+    def f(i, j): u = 2 * i / n - 1; q = j / 2; q += hem[i] / l * (j == 2) * .6; return (u * w * (.85 + (flare - .85) * q), y - l * q, z + .012 - .097 * q - .025 * (1 - u * u))
+    for i in range(n):
+        for j in range(2): two(k, [f(i, j), f(i + 1, j), f(i + 1, j + 1), f(i, j + 1)], [(0, 1, 2, 3)], tint(T, [1, .9][(i + j) % 2]), 't')
+    for i, j, c in patch:
+        C = [Vector(f(*q)) for q in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))]; M = sum(C, Vector()) / 4; fq(k, [M + (q - M) * .68 + Vector((0, .002, -.007)) for q in C], (0, .2, -1), c)
+def bandana(k, y=.548, c=T, m='t', hair=0x33261c): k.ball(hair, (0, .508, -.036), (.08, .062, .052), 0, 0, (0, 0, 0)); rev(k, [(.093, y), (.094, y + .03), (.064, y + .064), (0, y + .078)], c, 7, m=m, ph=.22); k.cone(c, (0, y + .02, -.085), .03, .05, 4, (-1.9, 0, 0), m=m); two(k, [(.0, y + .03, -.1), (.045, y - .07, -.15), (.005, y - .085, -.145)], [(0, 1, 2)], c, m); two(k, [(.0, y + .03, -.1), (-.02, y - .05, -.155), (-.06, y - .055, -.14)], [(0, 1, 2)], tint(c, .9), m)
+def mantle(k, y0=.445, y1=.33, r0=.085, r1=.15, n=10, c=T, m='t', jag=.028, sq=.86):
+    """Schulterkragen mit ausgefranstem Saum"""
+    P = lambda i: (math.sin(i / n * TAU), math.cos(i / n * TAU) * sq)
+    for i in range(n): (a, b), (c_, d) = P(i), P(i + 1); e, g = [y1 + (jag if q % 2 else -jag) for q in (i, i + 1)]; fq(k, [(a * r0, y0, b * r0), (c_ * r0, y0, d * r0), (c_ * r1, g, d * r1), (a * r1, e, b * r1)], (a + c_, .6, b + d), tint(c, [1, .92][i % 2]), m)
+def targe(k, H, r=.125):
+    """Kleiner Rundschild aus alten Brettern, halb in Spielerfarbe, mit Kerben und Flickblech"""
+    with k.at((-.03, H[1] + .015, H[2] + .035), -.45, 1, 0, .25):
+        k.cyl(IRN, (0, 0, -.014), r * 1.09, .02, 9, 1, (PI / 2, 0, 0)); k.cyl(WOOD2, (0, 0, .0), r * .97, .012, 9, 1, (PI / 2, 0, 0)); O = [(math.sin(a), math.cos(a)) for a in [i / 6 * PI for i in range(7)]]
+        fq(k, [(x * r * .9, y * r * .9, .0135) for x, y in O], (0, 0, 1), T, 't'); [fq(k, [(x - .004, -h, .0145), (x + .004, -h, .0145), (x + .004, h, .0145), (x - .004, h, .0145)], (0, 0, 1), DARK) for x, h in ((-.04, r * .84), (.045, r * .8))]; fq(k, [(-.09, .02, .0155), (-.05, .03, .0155), (-.045, .07, .0155), (-.082, .062, .0155)], (0, 0, 1), RUST); k.cone(IRN, (0, 0, .012), .036, .032, 6, (PI / 2, 0, 0))
+def vest(k, w=1., c=LEA, skirt=GRIME, belt=LEA2):
+    """Lederwams mit Nähten über zerschlissenem Hemd"""
+    torso(k, c, 'v', skirt, 'v', belt, w); fringe(k, .124, .126 * w, 9, .04, tint(skirt, .85)); fq(k, [(-.005, .25, .0775 * w), (.005, .25, .0775 * w), (.005, .41, .077 * w), (-.005, .41, .077 * w)], (0, 0, 1), DARK); [fq(k, [(-.022, y, .0785 * w), (.022, y + .008, .0785 * w), (.022, y + .018, .0785 * w), (-.022, y + .01, .0785 * w)], (0, 0, 1), CREAM) for y in (.275, .32, .365)]
+def u_bandit(k):                                                        # Räuber mit Säbel und kleinem Rundschild
+    vest(k, 1.03); head(k, SKB, beard=0x33261c, hairs=False); bandana(k); rags(k, .3, .13, patch=((1, 0, GRIME), (3, 1, 0x7a5232))); k.cyl(T, (0, .196, 0), .112, .03, 8, .94, m='t', sq=.8); two(k, [(.06, .21, .092), (.1, .2, .08), (.115, .09, .1), (.075, .11, .112)], [(0, 1, 2, 3)], T, 't'); strap(k, 1, LEA2, .024, o=.004, f=1.03, back=False); legs(k, HOSE_, 0x3d2c20)
+    def R(k): H = arm(k, 1, GRIME, 'v', SKB, w=1.05); swordw(k, H, .35, .045, RUST, 0x8c8577, curve=True)
+    arms(k, R, lambda k: targe(k, arm(k, -1, GRIME, 'v', SKB, w=1.05)), w=1.02)
+def u_bandbow(k):                                                       # Räuber mit Kurzbogen
+    vest(k, .98, 0x6a4a30, 0x77704f); head(k, SKB, hairs=False); rev(k, [(.06, .452), (.088, .472), (.0895, .508)], 0x7c3a2c, 7, ph=.22); helmp(k, 'hood'); mantle(k); P = lambda a, q: (math.sin(a) * (.087 + .065 * q), .443 - .105 * q, math.cos(a) * .86 * (.087 + .065 * q) - .0); [fq(k, [P(a - .16, u), P(a + .16, u), P(a + .16, v), P(a - .16, v)], (math.sin(a), .6, math.cos(a)), c) for a, u, v, c in ((PI - .31, .25, .72, GRIME), (.94, .3, .75, 0x7a5232), (-1.57, .2, .6, GRIME))]
+    quiver(k, 4); two(k, [(-.09, .2, -.085), (.07, .2, -.09), (.05, .07, -.12), (.01, .12, -.118), (-.04, .05, -.12), (-.07, .1, -.11)], [(0, 1, 2, 3, 4, 5)], T, 't'); k.box(LEA2, (-.11, .15, .02), (.045, .07, .08), b=0); legs(k, HOSE_, 0x3d2c20); arms(k, lambda k: bowR(k, 0x77704f, 'v', SKB), lambda k: bowL(k, 0x77704f, 'v', SKB, .22, 0x6a4426, True, BONE), w=.98)
+def fur(k, y=.42, r=.142, n=12, sq=.84, c=0x6b5340):
+    """Zottiger Fellkragen"""
+    P = lambda i, q: (math.sin(i / n * TAU) * q, math.cos(i / n * TAU) * q * sq); z = lambda i, a, b: a if i % 2 else b
+    for i in range(n):
+        R = [[(*P(g, .07), y + .03), (*P(g, z(g, r, r * .86)), y + z(g, .012, .03)), (*P(g, z(g, r * 1.06, r * .84)), y - z(g, .05, .022))] for g in (i, i + 1)]; R = [[(a, h, b) for a, b, h in q] for q in R]; o = (math.sin((i + .5) / n * TAU), .4, math.cos((i + .5) / n * TAU)); [fq(k, [R[0][g], R[1][g], R[1][g + 1], R[0][g + 1]], (o[0] * g, 1 - g * .9, o[2] * g), tint(c, [1, 1.22, .85][(i + g) % 3])) for g in (0, 1)]
+def u_chief(k):                                                         # Räuberhauptmann, 1,15-fach
+    S, w = 1.15, 1.1; SKC = 0xb87f54
+    with k.at((0, 0, 0), 0, S):
+        torso(k, 0x5d3b27, 'v', T, 't', 0x3a2a20, w); fringe(k, .124, .126 * w, 9, .035, 0x6b5340); k.box(GOLD, (0, .216, .088), (.05, .042, .014), b=0); head(k, SKC, hairs=False); bandana(k, .555, hair=0x2a1d16); fur(k); rags(k, .34, .145, .42, -.062, 1.4, patch=((1, 1, 0x7a5232), (3, 0, GRIME)))
+        k.ball(0x2a1d16, (0, .46, .046), (.07, .064, .056), 0, 0, (0, 0, 0))
+        rev(k, [(.0895, .536), (.0905, .548)], 0x1d1714, 8, ph=.2); fq(k, [(-.054, .508, .088), (-.008, .508, .091), (-.006, .548, .0915), (-.054, .548, .0885)], (0, 0, 1), 0x1d1714); fq(k, [(.04, .475, .0835), (.047, .475, .0825), (.056, .512, .0785), (.049, .512, .0795)], (0, 0, 1), 0xd9a58a) ; k.cyl(GOLD, (.083, .478, .008), .018, .01, 5, 1, (0, 0, -PI / 2))   # Augenklappe, Narbe, Ohrring
+        C = [(-.082, .385, .07), (-.06, .335, .098), (0, .3, .105), (.06, .335, .098), (.082, .385, .07)]; k.tube(GOLD, C, .0115, 3); k.cyl(GOLD, (0, .278, .1), .03, .014, 6, 1, (PI / 2, 0, 0)); fq(k, [(0, .293, .1155), (.013, .278, .1155), (0, .263, .1155), (-.013, .278, .1155)], (0, 0, 1), RED)
+        k.rod(LEA2, (-.105, .25, .04), (-.135, .12, .02), .016, 4); k.rod(BONE, (-.1, .25, .04), (-.085, .3, .05), .011, 4)      # Dolch
+    for i, s in enumerate((1, -1)):
+        with k.part(f'leg{i}', (s * .054 * S, HIP * S, 0)), k.at((0, 0, 0), 0, S): k.rod(HOSE_, (0, .01, 0), (0, -.13, 0), .045, 5, .9); k.box(0x3d2c20, (0, -.19, .016), (.075, .085, .12), b=0); k.cyl(0x6b5340, (0, -.118, .004), .05, .03, 6, 1.15)
+    with k.part('armR', (SX * w * S, SHO * S, 0)), k.at((0, 0, 0), 0, S):
+        H = arm(k, 1, SKC, 'v', SKC, w=1.25); k.cyl(GOLD, (.012, -.078, .0), .043, .022, 6)
+        with k.at(H, 0, 1, .5, -.06):                                   # großer Zweihandsäbel: lange Hilt, breite Klinge, Schneide vorn
+            k.rod(LEA2, (0, -.15, 0), (0, .05, 0), .016, 5); k.cone(GOLD, (0, -.145, 0), .026, -.04, 5); k.box(GOLD, (0, .045, .006), (.034, .024, .12), b=0); B = [(-.026, .065), (.032, .065), (.04, .22), (.058, .36), (.05, .46), (-.02, .58), (-.012, .47), (-.022, .3)]; plate(k, B, .016, 0xc9ced4); [fq(k, [(q * .0092, y, z) for z, y in ((.02, .08), (.032, .08), (.04, .22), (.058, .36), (.05, .46), (.036, .45), (.042, .36), (.026, .22))], (q, 0, 0), 0xf0f3f6, jit=0) for q in (1, -1)]; k.cyl(T, (0, -.03, 0), .021, .045, 5, m='t')
+    with k.part('armL', (-SX * w * S, SHO * S, 0)), k.at((0, 0, 0), 0, S): H = arm(k, -1, SKC, 'v', SKC, w=1.25, E=(-.05, -.09, .0), H=(.0, -.15, .085)); k.cyl(T, (-.02, -.065, 0), .05, .04, 6, m='t'); k.cyl(GOLD, (-.042, -.1, .025), .04, .02, 6, 1, (1.0, 0, 0))
+def clothp(k, p, w=.62, h=.36, n=5, tip=.1, notch=.16, amp=.035, c=T):
+    """Wimpel als Teil cloth: Drehpunkt auf der Stangenachse in Tuchmitte, Tuch weht nach +x. Gibt die Tuchfläche f(x, y) zurück"""
+    zz = lambda t: amp * math.sin(t * 5.2) * t; hh = lambda t: h / 2 * (1 - t) + tip * t
+    def f(x, y, d=0.): t = min(1, max(0, x / w)) * n; i = min(n - 1, int(t)); return (x, y - .03 * x / w, zz(i / n) + (zz((i + 1) / n) - zz(i / n)) * (t - i) + d)
+    part = k.part('cloth', p); part.__enter__()
+    for i in range(n):
+        a, b = i / n, (i + 1) / n; q = [f(a * w, hh(a)), f(b * w, hh(b)), f(b * w, -hh(b)), f(a * w, -hh(a))]; col = tint(c, [1, .92, .86, .95, 1][i % 5])
+        if i < n - 1: two(k, q, [(0, 1, 2, 3)], col, 't')
+        else: m = f(b * w - notch, 0); two(k, [q[0], q[1], m, q[2], q[3]], [(0, 1, 2), (0, 2, 4), (2, 3, 4)], col, 't')
+    return f, part
+def d_flag(k):                                                          # Schlanke Fahnenstange, 2,1 hoch
+    k.ao = .12; rev(k, [(.062, 0), (.05, .05), (.03, .07)], IRON, 6); k.rod(WOOD, (0, 0, 0), (0, 2.0, 0), .026, 6, .68); rev(k, [(.0, 1.985), (.034, 2.02), (.012, 2.045), (0, 2.1)], GOLD, 6); [k.cyl(GOLD, (0, y, 0), .03, .022, 6) for y in (1.5, 1.9)]
+    f, part = clothp(k, (0, 1.71, 0), .66, .36, 5, .1, .17); [fq(k, [f(x, y, d * .012) for x, y in ((.05, -.15), (.085, -.145), (.085, .145), (.05, .15))], (0, 0, d), CREAM) for d in (1, -1)]; part.__exit__(None, None, None)
+def pike(k, x, z, h, lx, lz, r=.05, c=WOOD):
+    """Angespitzter Pfahl: 15 Dreiecke"""
+    n = 5; R = [[(x + lx * t + math.cos(i / n * TAU) * q, y, z + lz * t + math.sin(i / n * TAU) * q) for i in range(n)] for t, y, q in ((0, -.02, r), (.82, h * .82, r * .9))]; e = (x + lx, h, z + lz)
+    for i in range(n): j = (i + 1) % n; o = (math.cos((i + .5) / n * TAU), .1, math.sin((i + .5) / n * TAU)); fq(k, [R[0][i], R[0][j], R[1][j], R[1][i]], o, c, jit=.05); fq(k, [R[1][i], R[1][j], e], o, CUT, jit=.05)
+def rtent(k, p, w, l, h, ry, c, c2, rx, rz, P):
+    """Schiefes Firstzelt mit Flicken P = [(Seite, Feld 0…3, Anfang/Ende im Feld, Höhe 0…1 obere / 1…2 untere Bahn, Farbe)]"""
+    with k.at(p, ry, 1, rx, rz):
+        atent(k, (0, 0, 0), w, l, h, 0, c, c2); f = lambda z: h * (1 - .05 * math.sin((z / l + .5) * PI))
+        for s, i, u0, u1, v0, v1, col in P:
+            a, b = -l / 2 + l * (i + u0) / 4, -l / 2 + l * (i + u1) / 4; za, zb = -l / 2 + l * i / 4, -l / 2 + l * (i + 1) / 4; g = lambda z, v: (s * (w * .27 * v + .011), (f(za) + (f(zb) - f(za)) * (z - za) / (zb - za)) * (1 - v) + h * .42 * v + .008, z) if v <= 1 else (s * (w * (.27 + .23 * (v - 1)) + .011), h * .42 * (2 - v) + .006, z); fq(k, [g(a, v0), g(b, v0 + .04), g(b, v1), g(a, v1 - .05)], (s, .6, 0), col)
+def bag(k, p, s=1., c=0xc2ad86, gold=False, rz=0., ry=0.):
+    """Beutesack, zugebunden oder offen mit Gold"""
+    with k.at(p, ry, s, 0, rz): rev(k, [(.1, 0), (.142, .07), (.125, .17), (.045, .245)] + ([(.075, .3), (0, .27)] if not gold else [(.1, .2)]), c, 6, tint(c, .9)) if not gold else (rev(k, [(.1, 0), (.142, .07), (.13, .16), (.105, .2), (.12, .215)], c, 6, tint(c, .9)), rev(k, [(.112, .19), (.06, .235), (0, .25)], 0xf0c548, 6))
+def den(k):                                                             # Räuberlager, Mitte frei für die Truhe
+    k.ao = .7; yard(k, 3.95, 3.95, 0x7f6d4c, 12); A1, A2, PX = 0xa89a7c, 0x8c7d62, [0x7a4a38, 0x6f7355, 0xcdbd95, 0x5c5348]
+    rtent(k, (-1.02, .01, -1.05), .97, 1.08, .86, .76, A1, A2, .06, .13, [(-1, 1, .1, .85, .2, .8, PX[0]), (-1, 2, .2, .9, 1.15, 1.75, PX[2]), (-1, 3, .15, .7, .5, .95, PX[1]), (-1, 0, .3, .9, 1.1, 1.6, PX[3]), (1, 1, .15, .8, .25, .75, PX[0]), (1, 3, .2, .85, 1.1, 1.6, PX[1]), (1, 2, .2, .8, .3, .8, PX[2])])
+    rtent(k, (1.08, .01, -1.03), .9, 1.0, .74, -.84, 0x94876c, 0x786a52, -.05, -.15, [(1, 2, .1, .9, .25, .8, PX[0]), (1, 1, .15, .8, 1.2, 1.75, PX[2]), (1, 0, .2, .8, .3, .9, PX[1]), (1, 3, .2, .75, 1.1, 1.6, PX[3]), (-1, 2, .15, .85, .3, .8, PX[3]), (-1, 0, .2, .9, 1.15, 1.6, PX[0]), (-1, 3, .15, .7, .1, .5, PX[1])])
+    fx, fz = -1.02, .98; fire(k, (fx, .03, fz), 1.05, ring=False); [rev(k, [(.062, 0), (.045, .05), (0, .065)], tint(STONE, k.R(.85, 1.1)), 5, ph=k.R(0, 1), p=(fx + math.cos(a) * .23, .03, fz + math.sin(a) * .23)) for a in [i / 7 * TAU for i in range(7)]]
+    [k.rod(BARK, (fx + q * .34, .02, fz + q * .08), (fx + q * .3, .44, fz + q * .07), .02, 4) for q in (1, -1)]; k.rod(WOOD2, (fx - .37, .42, fz - .086), (fx + .37, .42, fz + .086), .013, 4); k.ball(0x8a4a2a, (fx, .42, fz), (.13, .065, .07), 0, 0, (0, -.22, 0)); log(k, (-.5, .03, 1.45), .62, .075, -.5, mix(BARK, WOOD, .3))
+    W_ = lambda a: (lambda c, d: (c * max(abs(c), abs(d)) ** -.75, d * max(abs(c), abs(d)) ** -.75))(math.cos(a), math.sin(a))       # gerundetes Quadrat; Winkel: PI/2 = vorn (+z)
+    for a0, a1, n in ((2.12, 3.02, 7), (3.42, 4.5, 9), (4.86, 5.98, 9), (6.28, 7.25, 7)):                                              # Pfahlreihen, Lücken: Eingang vorn, dazu drei Breschen
+        for i in range(n): a = a0 + (a1 - a0) * i / (n - 1) + k.R(-.02, .02); x, z = W_(a); g = k.R(.08, .17); pike(k, x * 1.84, z * 1.84, k.R(.5, .74), math.cos(a) * g + k.R(-.04, .04), math.sin(a) * g + k.R(-.04, .04), k.R(.042, .054), mix(WOOD, BARK, k.R()))
+        Q = [(x * 1.94, .3 + .03 * (i % 2), z * 1.94) for i, (x, z) in enumerate(W_(a0 + (a1 - a0) * t) for t in (-.02, .34, .67, 1.02))]; k.tube(WOOD2, Q, .02, 3)
+    bag(k, (1.42, .03, .34), 1.15, 0xc2ad86, ry=.4); bag(k, (1.2, .03, .1), .95, 0xa8926a, rz=-.12, ry=1.); bag(k, (1.16, .03, .52), 1., 0xb39c74, True, .16); cask(k, (1.46, .03, -.12), 1.1, n=7); crate(k, (1.4, .03, .84), .3, .35)
+    with k.at((1.02, .16, 1.22), .5, 1, PI / 2): cask(k, (0, -.17, 0), 1., n=7); fq(k, [(math.sin(i / 7 * TAU) * .115, -.17, math.cos(i / 7 * TAU) * .115) for i in range(7)], (0, -1, 0), WOOD2)
+    [fq(k, [(x + math.cos(a) * .032, y, z + math.sin(a) * .032) for a in [i / 5 * TAU for i in range(5)]], (0, 1, 0), 0xf6cf52) for x, y, z in ((1.0, .05, .56), (.95, .05, .44), (1.03, .05, .7), (.9, .05, .6))]; k.rod(BARK, (.0, 0, -1.42), (.03, 2.12, -1.46), .036, 5, .65); k.cone(CUT, (.03, 2.11, -1.46), .025, .09, 5); k.rod(ROPE, (.0, .55, -1.425), (.0, .65, -1.425), .042, 5)
+    f, part = clothp(k, (.028, 1.82, -1.455), .74, .46, 5, .13, .2, .03); S_ = lambda P, d, o, c: fq(k, [f(x, y, d * o) for x, y in P], (0, 0, d), c, jit=0)
+    for d in (1, -1):                                                   # Totenkopf mit gekreuzten Knochen, beidseitig
+        [S_([(.13, -s * .115), (.15, -s * .14), (.41, s * .1), (.39, s * .125)], d, .012, CREAM) for s in (1, -1)]; S_([(.2, .02), (.21, .09), (.27, .125), (.33, .09), (.34, .02), (.31, -.02), (.23, -.02)], d, .017, CREAM); S_([(.235, -.015), (.305, -.015), (.3, -.06), (.24, -.06)], d, .018, tint(CREAM, .92)); [S_([(x - .015, .015), (x + .015, .015), (x + .017, .055), (x - .017, .055)], d, .021, 0x1d1714) for x in (.239, .301)]
+    part.__exit__(None, None, None); [tuft(k, q) for q in ((1.75, .0, 1.3), (-1.75, 0, .3))]
+def coinf(k, p, r=.045, rx=0., rz=0., c=0xf6cf52, h=.014):
+    with k.at(p, 0, 1, rx, rz): rev(k, [(r, 0), (r, h), (0, h)], c, 6)
+def pearl(k, p, r=.023, c=0xf6f1e6): rev(k, [(0, -r), (r * .9, -r * .45), (r * .9, r * .45), (0, r)], c, 4, p=p, jit=0)
+def hoard(k):                                                           # Schatztruhe für die Karte: sparsam, gleicher Stil wie treasure
+    k.ao = .35; W, D, H = .8, .44, .32; CW, CW2 = 0x8a5a32, 0x74482a; z0 = -.05
+    with k.at((0, 0, z0)):
+        [fq(k, [(q * W / 2, y, z) for y, z in ((0, -D / 2), (0, D / 2), (H, D / 2), (H, -D / 2))], (q, 0, 0), CW2) for q in (1, -1)]; fq(k, [(-W / 2, 0, -D / 2), (W / 2, 0, -D / 2), (W / 2, H, -D / 2), (-W / 2, H, -D / 2)], (0, 0, -1), CW2); [fq(k, [(-W / 2, i * H / 3, D / 2), (W / 2, i * H / 3, D / 2), (W / 2, (i + 1) * H / 3, D / 2), (-W / 2, (i + 1) * H / 3, D / 2)], (0, 0, 1), mix(CW, CW2, (i * .6) % 1)) for i in range(3)]
+        [k.box(GOLD, (q * (W / 2 - .03), 0, z * (D / 2 - .03)), (.085, H + .012, .085), b=0) for q in (1, -1) for z in (1, -1)]; [k.box(GOLD, (x, 0, D / 2 + .002), (.05, H, .018), b=0) for x in (-.17, .17)]; k.box(GOLD, (0, .16, D / 2 + .008), (.13, .14, .03), b=0); fq(k, [(-.011, .19, D / 2 + .0245), (.011, .19, D / 2 + .0245), (.011, .25, D / 2 + .0245), (-.011, .25, D / 2 + .0245)], (0, 0, 1), 0x2a1d16)
+        [k.box(GOLD, (0, H - .012, q * (D / 2 - .02)), (W - .13, .02, .05), b=0) for q in (1, -1)]; [k.box(CW, (q * (W / 2 - .02), H - .03, 0), (.042, .03, D - .13), b=0) for q in (1, -1)]; lid(k, W, D, H, 5, (-.3, .3), .03)
+        nx, nz = 5, 3; hh = lambda x, z: H - .04 + .17 * math.cos(x * 3.7) * math.cos(z * 5.4); G = [[((i / nx - .5) * (W - .01), H - .035 if i in (0, nx) or j in (0, nz) else hh((i / nx - .5) * W, (j / nz - .5) * D) + k.R(-.012, .012), (j / nz - .5) * (D - .01)) for j in range(nz + 1)] for i in range(nx + 1)]
+        for i in range(nx):
+            for j in range(nz): q = [G[i][j], G[i + 1][j], G[i + 1][j + 1], G[i][j + 1]]; [fq(k, t, (0, 1, 0), mix(0xe0ae34, 0xf6d468, k.R()), jit=.08) for t in (q[:3], [q[0], q[2], q[3]])]
+        for x, z, a, b in ((-.25, .08, .4, .4), (.02, .12, .55, .1), (.16, .11, .5, -.35), (-.15, -.04, 0., .3), (.08, -.05, .2, -.2), (.29, .04, .2, -.5)): coinf(k, (x, hh(x, z) - .004, z), .042, a, b, k.pick([0xf6cf52, 0xffdf7a, 0xe8b93a]))
+        cup(k, (.2, H + .1, -.02), 1.1, -.3); cup(k, (-.25, H + .07, .0), 1., .45, 0x6ad8ff); [rev(k, [(0, 0), (r, r * .9), (r * .6, r * 1.4), (0, r * 1.4)], c, 5, m='g', p=p) for p, r, c in (((-.06, H + .085, .075), .04, 0xff4a5c), ((.07, H + .1, .03), .034, 0x4ac8ff), ((.3, H - .005, .1), .032, 0x5fe07a))]
+        [pearl(k, p) for p in ((-.105, H + .07, .12), (-.14, H + .045, .16), (-.17, H + .03, .2), (-.19, H - .01, .243), (-.2, H - .058, .244), (-.185, H - .104, .244), (-.145, H - .128, .244), (-.107, H - .1, .244), (-.094, H - .053, .244), (-.09, H - .005, .243))]
+    for x, z, r, h in ((.43, .25, .12, .1), (-.4, .27, .1, .075)): rev(k, [(r, 0), (r * .62, h * .62), (0, h)], 0xeec04a, 7, 0xd9a530, p=(x, 0, z)); coinf(k, (x + .02, h * .6, z + .045), .04, .55, -.15)
+    [coinf(k, (x, 0, z), .042) for x, z in ((.2, .33), (-.2, .34), (-.04, .3), (.5, .06), (-.49, .1))]; [pearlg(k, p) for p in ((.12, .5, .02), (-.2, .47, .08), (.43, .13, .28))]
+def pearlg(k, p, r=.016): rev(k, [(0, -r), (r, 0), (0, r)], 0xfff6c8, 4, m='g', p=p, jit=0)   # Glanzpunkt
+def cup(k, p, s=1., rz=0., gem=0xff5a6a):
+    """Kelch mit 6 Seiten"""
+    with k.at(p, 0, s, 0, rz): rev(k, [(.045, 0), (.013, .03), (.014, .07), (.05, .1), (.056, .165), (.03, .12), (0, .115)], GOLD, 6); fq(k, [(0, .118, .0525), (.013, .134, .0535), (0, .15, .0545), (-.013, .134, .0535)], (0, 0, 1), gem, 'g')
 WATER = {f.__name__: lift(f, .5, .6) for f in (bridge_s0, bridge_p0, bridge_s1, bridge_p1)} | {'a_croc': lift(a_croc, .16, .5), 'fish': lift(fish, 0, 0)}
 BEASTS = {f.__name__: U(f) for f in (u_wolf, u_puma, a_bison)}
 BITS = {f.__name__: nocull(f) for f in (p_ball, p_dart, p_bomb)} | {'treasure': treasure, 'camp': camp, 'wreck': wreck, 'bones': bones}
 GEAR = {f.__name__: U(f) for f in (s_can, s_bomb)}
 MEN = {f.__name__: U(f) for f in (u_worker_f4, u_spear_f4, u_archer_f4, u_sword_f4, u_worker_f5, u_spear_f5, u_archer_f5, u_sword_f5, u_worker_f6, u_spear_f6, u_archer_f6, u_sword_f6, u_f4, u_f5, u_f6, u_gunner, u_keg, u_musk, u_skirm, u_gren, u_drag, u_f7)}
+GANG = {f.__name__: U(f) for f in (u_bandit, u_bandbow, u_chief)} | {'den': den, 'hoard': hoard, 'd_flag': d_flag}
 def solo(f):
     """Doppelseitige Flächen (Segel, Fahnen, Federn) bekommen je Seite eigene Ecken: Vorder- und Rückseite auf denselben Ecken hält der GLB-Export für doppelt und wirft die Rückseite weg"""
     def g(k):
@@ -699,4 +816,4 @@ def solo(f):
                 if frozenset(q) in S: n = len(V); V.extend([V[a] for a in q]); F[i] = list(range(n, n + len(q)))
                 else: S.add(frozenset(q))
     return g
-ALL = {n: solo(f) for n, f in (SHIPS | WATER | GEAR | MEN | BEASTS | BITS).items()}
+ALL = {n: solo(f) for n, f in (SHIPS | WATER | GEAR | MEN | BEASTS | BITS | GANG).items()}

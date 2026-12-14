@@ -1,0 +1,11 @@
+// Vorkommen: benachbarte Zellen gleicher Art zählen als eines. Weiß, wie viel anfangs da war (steht im Spielstand, sonst geschätzt) und was übrig ist. Für Auswahlfeld, Minikarte und Warnungen.
+import { C } from './data.js';
+export class Spots {
+  constructor(W, sums) { this.L = []; this.of = new Map(); this.swap(W); const res = W.res0, amt = W.amt, N = W.N, seen = new Uint8Array(N * N); for (let c = 0; c < res.length; c++) { const r = res[c]; if (!r || r > 4 || r === 1 || seen[c]) continue; const S = { r, cells: [], sum: 0 }, Q = [c]; seen[c] = 1; while (Q.length) { const q = Q.pop(), x = q % N, y = (q / N) | 0; S.cells.push(q); S.sum += amt[q]; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const X = x + i, Y = y + j, n = Y * N + X; if (X < 0 || Y < 0 || X >= N || Y >= N || seen[n] || res[n] !== r) continue; seen[n] = 1; Q.push(n); } } S.x = (S.cells.reduce((s, q) => s + q % N, 0) / S.cells.length + .5) * C; S.y = (S.cells.reduce((s, q) => s + ((q / N) | 0), 0) / S.cells.length + .5) * C; this.L.push(S); for (const q of S.cells) this.of.set(q, S); } if (sums?.length === this.L.length) this.L.forEach((S, i) => { S.sum = sums[i]; }); else if (W.t > 20) { const top = [0, 0, 0, 0, 0]; res.forEach((r, c) => { if (r < 5 && W.res[c] === r) top[r] = Math.max(top[r], amt[c]); }); for (const S of this.L) S.sum = Math.max(S.sum, S.cells.length * top[S.r] * .8); } }
+  swap(W) { this.W = W; }
+  left(S) { const { res, amt } = this.W; let n = 0; for (const c of S.cells) if (res[c] === S.r) n += amt[c]; return n; }
+  // Was liegt hier? Rest und Anfang, auch für Wald, Wild und Fisch (dann nur die zusammenhängenden Zellen im Umkreis)
+  at(c) { const S = this.of.get(c), W = this.W, N = W.N, r = W.res[c]; if (S && r === S.r) return [this.left(S), S.sum]; let n = 0, k = 0; const x = c % N, y = (c / N) | 0; for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) { const q = (y + j) * N + x + i; if (x + i >= 0 && x + i < N && W.res[q] === r) { n += W.amt[q]; k++; } } return [n, 0, k]; }
+  // Vorkommen, an denen die eigenen Siedler arbeiten und die zur Neige gehen
+  low(me) { const o = []; for (const u of this.W.U) { if (u.p !== me || u.dead || u.o?.k !== 'gather') continue; const S = this.of.get(u.o.c); if (!S || S.told) continue; const n = this.left(S); if (n > 0 && n < S.sum * .15) { S.told = 1; o.push(S); } } return o; }
+}
