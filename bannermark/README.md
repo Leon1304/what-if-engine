@@ -13,7 +13,8 @@ Statische Seite ohne Build und ohne eigenen Server (Three.js 0.170 per Importmap
 - **Welt:** Tag und Nacht mit Fackeln, Unwetter, Hochwasser, Waldbrand, Wölfe, Plünderer, versteckte Schätze und Banditen (alles in den Regeln einstellbar).
 - **Truppen:** Speer > Reiter > Schützen > leichtes Fußvolk; Schildkämpfer, Armbrust, Heiler, Bannerträger; Ramme, Katapult, Speerschleuder, Blide; später Musketiere, Plänkler und Kanonen. Formationen, Gruppen auf 1–9 und 0, Haltung, Streife, Besatzung, Glocke, Händler, Markt, Forschung, Veteranenstufen.
 - **Sieg:** alle Haupthallen, Burgen und Großen Werke der Gegner zerstören · alle Marksteine 7 Minuten halten · Himmelsbanner 8 Minuten verteidigen (beides abschaltbar).
-- **Neue Partie:** Karte (16), Größe, Landschaft (Sommer, Herbst, Winter, Steppe, Regenwald), Kartennummer, Volk/Team/Farbe/Stufe je Platz, Startvorrat, Schonfrist, Karte erkundet, Siegbedingungen, **Cheats erlauben** (Standard aus; nur dann gibt es im Spiel die Cheat-Leiste, der Computer cheatet nie).
+- **Anhöhen und Schluchten:** Auf elf der 17 Karten liegen ebene Hochflächen mit Felswänden und Rampen, dazwischen Schluchten. Oben kann man bauen und kämpfen, hinauf geht es nur über die Rampen (dort stehen höchstens Mauern, Tore und Fallen). Wer oben steht, sieht zwei Felder weiter, schießt weiter und trifft 20 % härter; Schüsse von unten richten 15 % weniger an; Nahkampf geht nicht über die Kante. Schalter `relief` in den Regeln (Standard an). Ohne `cfg.relief` muss `generate()` Byte für Byte die alte Karte liefern (alte Spielstände, `assets/demo.bin`); das prüft `features.mjs` mit Prüfsummen.
+- **Neue Partie:** Karte (17), Größe, Landschaft (Sommer, Herbst, Winter, Steppe, Regenwald), Kartennummer, Volk/Team/Farbe/Stufe je Platz, Startvorrat, Schonfrist, Karte erkundet, Anhöhen und Schluchten, Siegbedingungen, **Cheats erlauben** (Standard aus; nur dann gibt es im Spiel die Cheat-Leiste, der Computer cheatet nie).
 - **Physik:** Jede Figur hat einen Körper. Niemand läuft durch Wasser, Fels, Wald, Häuser oder fremde Tore; über Flüsse geht es nur an Furten, über Brücken oder mit Schiffen. Gebäude nehmen sichtbar Schaden, brennen und stürzen ein; durch die Bresche kann man durch.
 
 ## Mehrspieler
@@ -24,10 +25,10 @@ Statische Seite ohne Build und ohne eigenen Server (Three.js 0.170 per Importmap
 |---|---|
 | `js/data.js` | alle Zahlen und Namen: Einheiten, Gebäude, Völker, Große Werke, Forschung, Karten, KI-Stufen |
 | `js/sim.js` | Spiellogik, 10 Takte/s, ohne DOM und ohne Zufall/`Math.sin` (muss überall gleich rechnen). Änderungen nur über `act(spieler, befehl)` |
-| `js/path.js`, `js/mapgen.js`, `js/ai.js` | Wege · Karten aus der Kartennummer · Computergegner |
+| `js/path.js`, `js/mapgen.js`, `js/relief.js`, `js/ai.js` | Wege · Karten aus der Kartennummer · Anhöhen, Rampen und Schluchten · Computergegner |
 | `js/session.js`, `js/net.js`, `js/store.js` | Takt, Lockstep, Lobby · PeerJS und lokaler Testkanal (`?net=local`) · Spielstände (`bannermark.`, gepackt) |
 | `js/events.js`, `js/home.js` | Ereignisse der Welt · Heimatstadt und Lieferungen |
-| `js/view.js`, `assets.js`, `terrain.js`, `flora.js`, `roads.js`, `light.js` | 3D-Ansicht, Laden und Materialien, Gelände, Pflanzen, Wege, Tageslicht |
+| `js/view.js`, `assets.js`, `terrain.js`, `cliffs.js`, `flora.js`, `roads.js`, `light.js` | 3D-Ansicht, Laden und Materialien, Gelände, Felswände, Pflanzen, Wege, Tageslicht |
 | `js/figs.js`, `pose.js`, `walls.js`, `field.js`, `fx.js`, `gore.js`, `bars.js` | Figuren und Haltungen, Mauern, Felder, Effekte, Blut und Trümmer, Lebensanzeigen |
 | Fallen | Daten `face`, `lane`, `trap` in `data.js` (Ausbau in `UPS`), Logik `_snare`/`_sprung` in `sim.js`: `b.dir` = Blickrichtung in Achteln (`D8`), `b.sp` = Takt des Auslösens. Bild `_sprung`/`lane` in `view.js`, Zielen und Drehen in `input.js` (`dirs`, `hold`, `turn`), Modelle in `blender/civic.py` |
 | `js/ruin.js` | Gebäude zerfallen: Würfel mit fester Bruchgrenze, Löcher im Shader (`STAIN[3]` in `figs.js`, dieselbe Rechnung), fallende Stücke `_chunk`/`_bits` in `view.js`. Fackeln und Feuer in der Logik: `TORCH`, `_torch`, `_kindle` (`b.he` = Größe des Feuers) in `sim.js` |
@@ -37,7 +38,7 @@ Statische Seite ohne Build und ohne eigenen Server (Three.js 0.170 per Importmap
 
 ## Prüfen
 - `node tools/physics.mjs` → `PHYSICS OK` (Hindernisse, Furten, Tore, Zerstörungszeiten, Gedränge, gleicher Ablauf, Laden, Cheat-Sperre)
-- `node tools/features.mjs` → `FEATURES OK` (Karten, Völker, Formationen, Ereignisse, Schätze, Heimat, Schiffe)
+- `node tools/features.mjs` → `FEATURES OK` (Karten, Anhöhen und Schluchten, Völker, Formationen, Ereignisse, Schätze, Heimat, Schiffe)
 - `node tools/play.mjs <ordner>` → `PLAY OK` (Bedienung im Browser, Cheats an/aus, Speichern, Handy, Netzspiel zu zweit; lautlos)
 - `node tools/mass.mjs` → `MASS OK` (Rechenzeit großer Schlachten), `node tools/mass.mjs spiel 600 8` (wie groß Heere und Schlachten in echten Partien je Armeegröße werden; `HOSTS` in `js/data.js`)
 - `node tools/ladder.mjs 8` → `LADDER OK` (jede KI-Stufe schlägt die darunter), `node tools/nations.mjs 12` (Siegquoten der Völker), `node tools/duel.mjs karten` (jede Karte wird entschieden)
