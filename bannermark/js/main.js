@@ -20,9 +20,9 @@ class App {
   async demo() { try { const r = await fetch('assets/demo.bin'); const W = World.load(await S.unpack(await r.text())); if (W) return this.back(W); } catch { /* dann frisch */ } try { this.back(new World({ seed: 7, map: 0, size: 0, look: 0, age: 2, start: 2, reveal: true, day: 1, players: [0, 2].map((f, i) => ({ name: '', f, team: i, color: i, ai: 2 })) })); } catch (e) { console.warn(e); this.dw = null; } }
   back(W) { this.view.start(W, -1); this.dw = W; this.dacc = 0; this.dt = 0; }
   // ---------- Bilder von Truppen und Gebäuden ----------
-  // Für die Partie: alles in der eigenen Farbe, Haupthallen und eigene Gebäude aller beteiligten Völker
+  // Für die Partie: alles in der eigenen Farbe, Haupthallen und eigene Gebäude fremder Völker in deren Farbe
   async icons(W, me) {
-    const p = W.P[Math.max(0, me)], col = COLORS[p.color], F = [...new Set(W.P.map(q => q.f))], key = [p.color, p.f, ...F].join('.'); await Promise.all(F.map(f => loadNation(f))); if (this.ik === key) return; this.ik = key; const L = [], B = (k, b, age = 1, f = p.f) => L.push([k, look({ id: 1, step: 1, path: 0, p: 0, ...b }, { age, f }), col, 'b']);
+    const p = W.P[Math.max(0, me)], col = COLORS[p.color], F = [...new Set(W.P.map(q => q.f))], own = f => COLORS[(f === p.f ? p : W.P.find(q => q.f === f)).color], key = [p.color, p.f, ...W.P.map(q => q.f + ':' + q.color)].join('.'); await Promise.all(F.map(f => loadNation(f))); if (this.ik === key) return; this.ik = key; const L = [], B = (k, b, age = 1, f = p.f) => L.push([k, look({ id: 1, step: 1, path: 0, p: 0, ...b }, { age, f }), own(f), 'b']);
     for (const k in UNITS) L.push(['u_' + k, unitModel(k, 0, 0, p.f), col, big(k) ? 'b' : 'u']); for (const k in BUILDINGS) if (k !== 'work' && k !== 'uniq') B('b_' + k, { t: k, ...(UPS[k] ? { lv: 0 } : {}) }, Math.max(1, BUILDINGS[k].age || 0)); for (const k of ['house', 'tower']) UPS[k].forEach((_, i) => B(`b_${k}_${i + 1}`, { t: k, lv: i + 1 }, 2)); for (const f of F) { B('uniq_' + f, { t: 'uniq' }, 1, f); B('hall_' + f, { t: 'hall' }, 1, f); } for (let s = 0; s < 3; s++) for (let i = 0; i < 3; i++) B(`work_${s + 1}_${i}`, { t: 'work', step: s, path: i }); this.hud.icon = portraits(L, 96);
   }
   // Für das Menü: Haupthalle, eigene Truppe und eigenes Gebäude eines Volkes (n) oder die Bilder seiner Heimatkarten (c)
