@@ -613,6 +613,64 @@ def pit_open(k):                                                        # Eingeb
     k.add(ring_(.5, .02), [tuple(range(n))], 0x060403, jit=0)
     for x, z, h in ((-.2, -.14, .17), (.06, -.22, .15), (.25, -.06, .18), (-.06, .04, .2), (.14, .17, .16), (-.25, .16, .15)): lat(k, [(.045, .02), (.036, h * .55), (0, h)], [0x2a1c10, 0xd0ac74], 5, (x, 0, z), k.R(), cap=False, jit=.04)
     [k.rod(mix(BARK, WOOD, k.R()), (math.sin(a) * .64, .07, math.cos(a) * .64), (math.sin(a + b) * .3, .05, math.cos(a + b) * .3), .018, 3) for a, b in ((.3, .2), (1.2, -.25), (2.3, .3), (3.3, -.2), (4.2, .25), (5.4, -.3))]; [blatt(k, math.sin(a) * r, .065, math.cos(a) * r, k.R(.07, .1), k.pick(LAUB)) for a, r in [(i * .58 + k.R(0, .2), k.R(.5, .68)) for i in range(11)]]
+# ---------- Fallen: alle zeigen nach +z
+EIS, EIS2, PECH = 0x8d969e, 0xc4ccd2, 0x1b1512
+def laub(k, n, r, y=.03, x0=0., z0=0., s=.1):
+    """Blätter zur Tarnung, locker um einen Punkt gestreut"""
+    for i in range(n): a, q = i * 2.4, r * math.sqrt((i + .5) / n); blatt(k, x0 + math.sin(a) * q, y + .012 * (i % 3), z0 + math.cos(a) * q, k.R(s * .75, s * 1.15), k.pick(LAUB))
+def spikes_1(k):                                                        # Eisenspieße: spanischer Reiter, gekreuzte Pfähle mit Eisenspitzen und Bändern auf einem Balken, nahtlos aneinander
+    k.ao = .5; k.aos = .4; k.rod(OAKB, (-.75, .42, 0), (.75, .42, 0), .075, 6); [k.rod(EIS, (x - .03, .42, 0), (x + .03, .42, 0), .086, 6) for x in (-.6, 0, .6)]
+    for i in range(5):
+        x, L = -.6 + i * .3, k.R(1.0, 1.1); lat(k, [(.056, 0), (.05, L)], mix(0xa87a4c, 0xbd8f5e, k.R()), 5, (x, -.02, -.5), k.R(), rx=.86, cap=False); lat(k, [(.06, L - .06), (.062, L), (0, L + .3)], [EIS, EIS2], 5, (x, -.02, -.5), k.R(), rx=.86, cap=False)
+    for i in range(4): x, L = -.45 + i * .3, k.R(.8, .88); lat(k, [(.05, 0), (.045, L)], mix(WOOD, 0xa87a4c, k.R()), 5, (x, -.02, .4), k.R(), rx=-.82, cap=False); lat(k, [(.054, L - .04), (0, L + .2)], EIS, 4, (x, -.02, .4), k.R(), rx=-.82, cap=False)
+    [lat(k, [(.09, 0), (.086, .09)], T, 6, (x, .37, 0), cap=False) for x in (-.3, .3)]
+def caltrop_1(k):                                                       # Stachelbretter: halb vergrabene Bretter mit langen Eisendornen, dazwischen Vierzacke
+    k.ao = .3; k.aos = .4
+    for j, (x, z, r) in enumerate(((-.38, -.42, .12), (.36, -.46, -.1), (0, -.08, .06), (-.4, .3, -.14), (.38, .28, .1), (.02, .6, -.05))):
+        bx(k, mix(0x8d6b45, 0xa98355, k.R()), (x, .035, z), (.68, .05, .15), (k.R(-.05, .05), r, 0))
+        for i in range(5): e = (i - 2) * .13; X, Z = x + math.cos(r) * e, z - math.sin(r) * e; lat(k, [(.026, .05), (.02, .1), (0, k.R(.22, .28))], [EIS, EIS2], 4, (X, 0, Z + k.R(-.025, .025)), k.R(), rx=.22, cap=False)
+    laub(k, 14, .7, .02, s=.08); [fleck(k, x, z, .16, 0x7a6a4a, .8, .012, 6) for x, z in ((-.2, -.25), (.2, .1), (-.15, .5))]
+def pit_1(k):                                                           # Speergrube: breiteres Geflecht, angespitzte Pfähle schauen am Rand heraus
+    pit(k); [lat(k, [(.034, -.02), (.03, .16), (0, .28)], [WOOD, 0xf0d29a], 5, (math.sin(a) * .66, 0, math.cos(a) * .66), k.R(), rx=.5 * math.cos(a), cap=False) for a in [i * TAU / 7 + .3 for i in range(7)]]; [k.rod(EIS, (math.sin(a) * .62, .06, math.cos(a) * .62), (math.sin(a + .5) * .62, .06, math.cos(a + .5) * .62), .014, 3) for a in [i * TAU / 4 for i in range(4)]]
+def pit_2(k):                                                           # Pechgrube: Geflecht mit schwarzen Pechlachen, kleines Pechfass und Lunte am Rand
+    pit(k); [fleck(k, x, z, r, PECH, .85, .115, 8) for x, z, r in ((-.2, .12, .2), (.24, -.16, .17), (.1, .34, .12), (-.26, -.3, .11))]
+    with k.at((.56, .0, .5)): lat(k, [(.1, 0), (.13, .11), (.13, .17), (.1, .28)], [WOOD, OAKB, WOOD], 8, cap=PECH); lat(k, [(.128, .05), (.134, .085)], EIS, 8, cap=False); lat(k, [(.134, .19), (.128, .22)], EIS, 8, cap=False)
+    k.tube(PECH, [(.56, .28, .5), (.4, .13, .42), (.2, .12, .3)], [.03, .024, .02], 4)
+def bolzen(k, x, y, z, L=.34):
+    k.rod(0xc8a672, (x, y, z), (x, y + .03, z + L), .013, 3); lat(k, [(.026, 0), (0, .1)], EIS2, 4, (x, y + .03, z + L), rx=PI / 2 - .09, cap=False)
+def bolt_(k, rows):                                                     # Bolzenfalle: Kasten mit Bolzen nach +z, Bogen darüber, Stolperschnur davor, Laub zur Tarnung
+    k.ao = .45; k.aos = .4; h = .13 * rows; y0 = .12; [k.beam(OAKB, (e * .4, 0, -.42), (e * .4, y0 + h + .04, -.42), .07, .07, 0) for e in (1, -1)]; [k.beam(OAKB, (e * .4, 0, .05), (e * .4, y0 + h + .04, .05), .07, .07, 0) for e in (1, -1)]
+    bx(k, WOOD, (0, y0 + h / 2, -.2), (.74, h + .05, .5)); bx(k, tint(WOOD, 1.15), (0, y0 + h + .045, -.2), (.84, .04, .58)); [bx(k, EIS, (x, y0 + h / 2, -.2), (.03, h + .07, .52)) for x in (-.3, .3)]; bx(k, 0x2a1c12, (0, y0 + h / 2, .052), (.64, h - .02, .012))
+    for j in range(rows):
+        for i in range(5): bolzen(k, -.24 + i * .12, y0 + .065 + j * .13, -.02)
+    k.tube(OAKB, [(-.5, y0 + h + .08, -.16), (-.3, y0 + h + .09, .04), (0, y0 + h + .1, .1), (.3, y0 + h + .09, .04), (.5, y0 + h + .08, -.16)], [.02, .03, .036, .03, .02], 4); k.tube(0xe8dcc0, [(-.5, y0 + h + .08, -.16), (0, y0 + h + .09, -.34), (.5, y0 + h + .08, -.16)], [.008, .008, .008], 3)
+    [lat(k, [(.024, 0), (.02, .2), (0, .26)], WOOD2, 4, (e * .62, 0, .62), cap=False) for e in (1, -1)]; k.rod(0xe8dcc0, (-.62, .15, .62), (.62, .15, .62), .007, 3); k.rod(0xe8dcc0, (.62, .15, .62), (.4, .16, .05), .007, 3); lat(k, [(.05, 0), (.05, .07)], T, 5, (0, y0 + h + .065, -.36), cap=True)
+    laub(k, 30, .5, y0 + h + .075, 0, -.2, .1); laub(k, 22, .74, .02); [tuft(k, (x, .0, z), 1.2) for x, z in ((-.58, -.3), (.6, -.36), (-.5, .3), (.52, .26), (0, -.6))]
+def bolt(k): bolt_(k, 1)
+def bolt_1(k): bolt_(k, 2)
+def stamm(k, p, L, r, c=BARK, ry=0.):
+    """Liegender Stamm entlang x: Rinde, helle Schnittflächen mit Jahresring"""
+    with k.at(p, ry):
+        k.rod(c, (-L / 2, 0, 0), (L / 2, 0, 0), r, 7)
+        for e in (1, -1):
+            for q, d, f in ((r * .99, .003, 0xd9b27c), (r * .55, .006, 0xc0925c)): O = [(e * (L / 2 + d), math.cos(i / 7 * TAU) * q, math.sin(i / 7 * TAU) * q) for i in range(7)]; k.add(O, [tuple(range(7)) if e < 0 else tuple(range(6, -1, -1))], f, jit=.02)
+def log_roll(k): k.ao = .2; stamm(k, (0, 0, 0), 1.36, .17); [k.add([(x, .165, -.02), (x + .12, .165, -.02), (x + .12, .172, .03), (x, .172, .03)], [(0, 3, 2, 1)], 0x6f8a3c, jit=.1) for x in (-.4, .2)]; [k.rod(BARK, (x, 0, 0), (x + .04, y, z), .03, 4) for x, y, z in ((-.3, .2, .1), (.36, -.16, .16))]
+def logs_(k, tar):                                                      # Rollstämme: fünf Stämme auf schräger Rampe, vorn zwei Haltepflöcke mit Seil
+    k.ao = .5; k.aos = .4; [(k.beam(OAKB, (e * .42, .0, .42), (e * .42, .36, -.6), .08, .07, 0), k.beam(OAKB, (e * .42, .0, -.58), (e * .42, .4, -.58), .07, .07, 0), k.beam(WOOD2, (e * .42, 0, .48), (e * .42, .46, .5), .06, .06, 0)) for e in (1, -1)]
+    for y, z in ((.22, .3), (.34, -.02), (.46, -.34), (.5, .13), (.62, -.19)): stamm(k, (k.R(-.03, .03), y, z), 1.36, .165, PECH if tar else mix(BARK, 0x7a5a3c, k.R()), k.R(-.02, .02)); tar and [k.rod(T if i == 1 else 0xb9a27a, (x - .06, y, z), (x + .06, y, z), .178, 7) for i, x in enumerate((-.42, 0, .42))]
+    k.rod(ROPE, (-.42, .42, .5), (.42, .42, .5), .018, 4); k.rod(ROPE, (.42, .42, .5), (.66, .02, .1), .014, 4); bx(k, WOOD, (.66, .05, .1), (.07, .1, .07)); [lat(k, [(.05, 0), (.046, .08)], T, 5, (e * .42, .36, .5), cap=False) for e in (1, -1)]
+    laub(k, 22, .8, .02); laub(k, 12, .5, .72, 0, -.1, .1); [tuft(k, (x, .0, z), 1.3) for x, z in ((-.66, .35), (.68, -.4), (-.64, -.5))]
+def logs(k): logs_(k, 0)
+def logs_1(k): logs_(k, 1)
+def fass(k, p, s=1., nagel=False, rz=0.):
+    with k.at(p):
+        lat(k, [(.17 * s, 0), (.22 * s, .13 * s), (.225 * s, .23 * s), (.17 * s, .4 * s)], [WOOD, 0x9a6b40, WOOD], 9, cap=0x7a5230); [lat(k, [(r * s, y * s), (r * s + .004, (y + .045) * s)], EIS, 9, cap=False) for y, r in ((.05, .2), (.17, .232), (.29, .205))]
+        if nagel: [lat(k, [(.012, 0), (0, .1)], EIS2, 3, (math.sin(a) * .2 * s, y * s, math.cos(a) * .2 * s), a, rx=PI / 2, cap=False) for y in (.12, .25) for a in [i * TAU / 9 + y for i in range(9)]]
+def mine(k):                                                            # Sprengfass: halb vergrabenes Pulverfass unter Laub, Trittbrett mit Feuerstein davor
+    k.ao = .45; k.aos = .4; fleck(k, 0, 0, .66, 0x7a6242, 1, .012, 10); fass(k, (0, -.08, -.14)); bx(k, WOOD, (0, .06, .3), (.5, .035, .26), (-.12, 0, 0)); bx(k, EIS, (0, .1, .14), (.08, .05, .1)); k.tube(0xd8cba6, [(0, .1, .14), (.05, .22, .04), (0, .34, -.14)], [.012] * 3, 3); bx(k, T, (0, .33, -.14), (.1, .02, .1)); laub(k, 34, .62, .02); laub(k, 10, .2, .33, 0, -.14, .08); [tuft(k, (x, .0, z), 1.1) for x, z in ((-.5, .2), (.5, -.3), (-.3, -.5))]
+def mine_1(k):                                                          # Nagelfass: drei Fässer, das mittlere mit Nägeln gespickt
+    k.ao = .45; k.aos = .4; fleck(k, 0, 0, .74, 0x7a6242, 1, .012, 10); fass(k, (0, -.06, -.1), 1.1, True); fass(k, (-.4, -.1, -.24), .85); fass(k, (.4, -.1, -.22), .85); bx(k, WOOD, (0, .06, .4), (.56, .035, .26), (-.12, 0, 0)); bx(k, EIS, (0, .1, .24), (.08, .05, .1)); k.tube(0xd8cba6, [(0, .1, .24), (.05, .24, .12), (0, .39, -.1)], [.012] * 3, 3); [k.tube(0xd8cba6, [(0, .39, -.1), (e * .2, .34, -.16), (e * .4, .25, -.23)], [.011] * 3, 3) for e in (1, -1)]; bx(k, T, (0, .39, -.1), (.1, .02, .1)); laub(k, 36, .72, .02); [tuft(k, (x, .0, z), 1.1) for x, z in ((-.62, .3), (.64, .24), (0, -.62))]
+FALLEN = (spikes_1, caltrop_1, pit_1, pit_2, bolt, bolt_1, logs, logs_1, log_roll, mine, mine_1)
 def kettle(k):                                                          # Pechkessel: Eisenkessel kippbar im Holzgestell über der Glutpfanne; Fuß 0,8 × 0,56
     k.ao = .5; k.aos = .5; k.cull = False; [(k.beam(OAKB, (e * .35, 0, .25), (e * .31, .62, 0), .06, .06, 0), k.beam(OAKB, (e * .35, 0, -.25), (e * .31, .62, 0), .06, .06, 0), bx(k, OAKB, (e * .35, 0, 0), (.07, .05, .56)), bx(k, IRON, (e * .31, .56, 0), (.085, .1, .1))) for e in (1, -1)]; bx(k, OAKB, (0, .01, -.2), (.7, .05, .05)); bx(k, IRON, (0, .03, 0), (.42, .06, .34)); [bx(k, c, (x, .07, z), (.15, .05, .12), (0, r, 0), m='g') for x, z, r, c in ((-.1, .05, .3, EMBER), (.08, -.05, -.4, 0xffa83a), (.1, .08, .9, EMBER), (-.08, -.08, 1.2, 0xff7a2a))]
     lat(k, [(.07, .2), (.2, .28), (.245, .42), (.22, .56), (.25, .62), (.2, .64), (.19, .58)], [0x3a3d42, 0x44484e, 0x4a4e55, IRON, IRON, 0x2a2422], 10, cap=0x1a100a); [lat(k, [(r, 0), (0, .035)], c, 6, (x, .582, z), m=m, cap=False) for x, z, r, c, m in ((.05, .05, .07, 0xff8a2a, 'g'), (-.08, .02, .05, 0x3a2416, 'v'), (.02, -.09, .05, 0xff6a1a, 'g'))]; k.rod(IRON, (-.4, .6, 0), (.4, .6, 0), .02, 4); k.rod(WOOD2, (.38, .6, 0), (.38, .72, -.26), .022, 4); k.mark('fire', (0, .13, 0)); k.mark('smoke', (0, .66, 0))
@@ -626,4 +684,4 @@ def a_cow(k):                                                           # Rind: 
         k.rod(W, (0, -.09, -.06), (0, .03, .05), .075, 5, .8); body_(k, [(.045, .0, .05, .05), (.045, .05, .07, .068), (.0, .15, .05, .05), (-.02, .2, .046, .042)], lambda j, i: N if j == 2 else (W if i in (2,) else B), 6)
         for q in (1, -1): k.add([(q * .05, .085, .02), (q * .15, .07, -.0), (q * .13, .03, .0), (q * .055, .045, .03)], [(0, 1, 2, 3), (3, 2, 1, 0)], B, jit=.03); k.tube(BONE, [(q * .035, .1, .03), (q * .1, .125, .03), (q * .115, .19, .05)], [.02, .015, .005], 4); k.add([(q * .0665, .05, .085), (q * .057, .05, .118), (q * .06, .072, .1)], [(0, 1, 2) if q < 0 else (2, 1, 0)], 0x15100e, jit=0)
 K = ('outpost', 'tavern', 'pasture', 'windmill', 'lighthouse', 'powdermill')
-ALL = {f's{s}_{a}': globals()[f's{s}_{a}'] for s in range(6) for a in K} | {f.__name__: f for f in (well, spikes, caltrop, pit, pit_open, kettle, a_cow)}
+ALL = {f's{s}_{a}': globals()[f's{s}_{a}'] for s in range(6) for a in K} | {f.__name__: f for f in (well, spikes, caltrop, pit, pit_open, kettle, a_cow, *FALLEN)}

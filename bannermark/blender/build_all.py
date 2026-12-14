@@ -23,7 +23,7 @@ def make(n, coll):
 def group(n):
     q = n.split('_'); v = re.match(r'u_(?:[a-z]+_)?f(\d+)$', n)
     if v and int(v[1]) >= 8: return 'n' + v[1]          # Figuren ab Volk 8 liegen beim Volk
-    if n in SEA or n in ('well', 'spikes', 'caltrop', 'pit', 'pit_open', 'kettle', 'a_cow'): return 'extra'
+    if n in SEA or n in ('well', 'kettle', 'a_cow', 'log_roll', 'pit_open') or n.split('_')[0] in ('spikes', 'caltrop', 'pit', 'bolt', 'logs', 'mine'): return 'extra'
     if n in ('wonder', 'castle_2', 'siege_2', 'gtower'): return 'b2'
     if q[0] == 'work': return 'b' + str(int(q[1]) - 1)
     if re.match(r'[ns]\d+$', q[0]) and len(q) > 1: return q[0]          # Bauten eines Volkes: n<volk>_<art>_<stufe>

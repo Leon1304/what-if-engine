@@ -206,7 +206,7 @@ def ship_gun(k):                                                        # Kanone
     for x, f in ((-.4, .8), (0, 1.35), (.4, .8)): k.box(IRON, (x, 1.36, zs), (.025, .1 * f, .025), b=0); k.box(GLOW, (x, 1.36 + .1 * f, zs), (.085 * f, .11 * f, .085 * f), b=0, m='g'); k.cone(GOLD, (x, 1.36 + .21 * f, zs), .078 * f, .08 * f, 4, ph=PI / 4)
     k.box(DARK, (0, -.34, zs - .03), (.05, .9, .2), b=0)
     for s in (1, -1):
-        for z in (-.6, .0, .6):
+        for z in (-.84, -.42, .0, .42, .84):                              # fünf Rohre je Seite: Breitseite
             x = h.x(z / h.L, .4); k.box(0x17120f, (s * (x - .012), .3, z), (.07, .2, .22), b=0)
             with k.at((s * (h.x(z / h.L, .53) + .03), .52, z), s * PI / 2, 1, -.75): k.box(T, (0, 0, .085), (.23, .02, .17), b=0, m='t')
             lathe(k, [(.075, -.05), (.06, .26), (.086, .3), (.08, .34), (.0, .34)], 0x4c5158, 6, (s * x, .4, z), 0, s * PI / 2); fq(k, [(s * (x + .345), .4 + math.cos(a) * .052, z + math.sin(a) * .052) for a in [i / 6 * TAU for i in range(6)]], (s, 0, 0), 0x120e0c, jit=0)

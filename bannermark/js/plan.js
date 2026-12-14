@@ -1,6 +1,6 @@
 // Planung am Boden: Raster mit freien und gesperrten Zellen, durchscheinende Gebäude, Mauerzug, Brücke, Wirkungskreise, geplante Aufstellung. Nur Bild, entscheidet nichts.
 import * as THREE from 'three';
-import { C, BUILDINGS, NEAR_R, NEAR_SEA } from './data.js'; import { ghost, model, MAT } from './assets.js'; import { look } from './view.js';
+import { C, BUILDINGS, NEAR_R, NEAR_SEA, UPS } from './data.js'; import { ghost, model, MAT } from './assets.js'; import { look, yaw } from './view.js';
 let Walls = null; import('./walls.js').then(m => { Walls = m; }).catch(() => {});
 const COL = { ok: 0xd9ffc4, bad: 0xff8f7c }, GR = 10, S = GR * 2 + 1, flat = o => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, fog: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, side: THREE.DoubleSide, ...o });
 // Umkreise beim Bauen, in Welteinheiten: [Radius, Farbe]
@@ -16,11 +16,11 @@ export class Plan {
   }
   get W() { return this.v.W; }
   // Geisterbilder für ein Gebäude vorbereiten
-  begin(t, p, path) { this.end(); this.t = t; this.mat = { ok: ghost(COL.ok), bad: ghost(COL.bad) }; this.n = look({ id: 0, t, p: p.i, path, step: p.age, lv: t === 'house' || t === 'tower' ? 0 : undefined }, p); this.v.scene.add(this.grid); this.key = this.wkey = ''; }
+  begin(t, p, path) { this.end(); this.t = t; this.mat = { ok: ghost(COL.ok), bad: ghost(COL.bad) }; this.n = look({ id: 0, t, p: p.i, path, step: p.age, lv: UPS[t] ? 0 : undefined }, p); this.v.scene.add(this.grid); this.key = this.wkey = ''; }
   end() { if (!this.mat) return; for (const k of ['ok', 'bad']) { for (const g of this.pool[k]) g.removeFromParent(); this.pool[k].length = 0; for (const m of Object.values(this.mat[k])) m.dispose(); } this._wall(null); this.grid.removeFromParent(); this.grid.visible = false; this.mat = null; }
   hide() { for (const k of ['ok', 'bad']) for (const g of this.pool[k]) g.visible = false; if (this.wg) this.wg.visible = false; this.grid.visible = false; }
   // Gebäude an ihre Plätze stellen: [{ x, y, w, h, r, ok }]
-  pieces(L) { const n = { ok: 0, bad: 0 }; for (const q of L) { const k = q.ok ? 'ok' : 'bad', P = this.pool[k]; let g = P[n[k]++]; if (!g) { g = model(this.n, this.mat[k], false); if (!g) return; P.push(g); this.v.scene.add(g); } const x = (q.x + q.w / 2) * C, z = (q.y + q.h / 2) * C; g.visible = true; g.position.set(x, Math.max(BUILDINGS[this.t].shore ? -.3 : 0, this.v.ter.h(x, z)), z); g.rotation.y = (q.r || 0) * Math.PI / 2; } for (const k in n) for (let i = n[k]; i < this.pool[k].length; i++) this.pool[k][i].visible = false; }
+  pieces(L) { const n = { ok: 0, bad: 0 }; for (const q of L) { const k = q.ok ? 'ok' : 'bad', P = this.pool[k]; let g = P[n[k]++]; if (!g) { g = model(this.n, this.mat[k], false); if (!g) return; P.push(g); this.v.scene.add(g); } const x = (q.x + q.w / 2) * C, z = (q.y + q.h / 2) * C; g.visible = true; g.position.set(x, Math.max(BUILDINGS[this.t].shore ? -.3 : 0, this.v.ter.h(x, z)), z); g.rotation.y = yaw(q); if (q.dir != null && q.ok && (L.length < 2 || n.ok % 3 === 1)) this.v.lane(this.t, x, z, q.dir); } for (const k in n) for (let i = n[k]; i < this.pool[k].length; i++) this.pool[k][i].visible = false; }
   // Raster rund um (x, y): own = Zellen des Vorhabens (Zelle → 1 gut, 0 schlecht)
   cells(x, y, own, free) {
     const W = this.W, N = W.N, ter = this.v.ter, P = this.grid.geometry.attributes.position, K = this.grid.geometry.attributes.color, p = P.array, c = K.array, X = Math.round(x) - GR, Y = Math.round(y) - GR; let i = 0; for (let j = 0; j < S; j++) for (let k = 0; k < S; k++, i++) {
@@ -29,7 +29,7 @@ export class Plan {
     } P.needsUpdate = K.needsUpdate = true; this.grid.visible = true;
   }
   // Mauerzug als ein Stück: gute und gesperrte Zellen getrennt
-  wall(L, p) { if (!Walls) return this.pieces(L.map(q => ({ ...q, w: 1, h: 1 }))); const key = L.map(q => q.x + ',' + q.y + (q.ok ? '' : '!')).join(); if (key === this.wkey) { if (this.wg) this.wg.visible = true; return; } this.wkey = key; this._wall(null); const G = new THREE.Group(); for (const k of ['ok', 'bad']) { const A = L.filter(q => !!q.ok === (k === 'ok')).map(q => [q.x, q.y]); if (!A.length) continue; const g = Walls.wallMesh(this.W, A, this.t, p); if (!g) continue; g.traverse(o => { if (o.isMesh) { o.material = this.mat[k][o.material === MAT.t ? 't' : o.material === MAT.g ? 'g' : 'v']; o.castShadow = o.receiveShadow = false; } }); G.add(g); } this._wall(G); }
+  wall(L, p) { if (!Walls || BUILDINGS[this.t].face) return this.pieces(L.map(q => ({ ...q, w: 1, h: 1 }))); const key = L.map(q => q.x + ',' + q.y + (q.ok ? '' : '!')).join(); if (key === this.wkey) { if (this.wg) this.wg.visible = true; return; } this.wkey = key; this._wall(null); const G = new THREE.Group(); for (const k of ['ok', 'bad']) { const A = L.filter(q => !!q.ok === (k === 'ok')).map(q => [q.x, q.y]); if (!A.length) continue; const g = Walls.wallMesh(this.W, A, this.t, p); if (!g) continue; g.traverse(o => { if (o.isMesh) { o.material = this.mat[k][o.material === MAT.t ? 't' : o.material === MAT.g ? 'g' : 'v']; o.castShadow = o.receiveShadow = false; } }); G.add(g); } this._wall(G); }
   _wall(G) { if (this.wg) { this.wg.removeFromParent(); this.wg.traverse(o => { if (o.isMesh && !o.userData.keep) o.geometry.dispose(); }); } this.wg = G; if (G) this.v.scene.add(G); }
   ring(x, z, L) { const fx = this.v.fx; for (const [r, c] of L) fx.range(x, z, r, c); }
   // Aufstellung: Punkte an den Plätzen, Pfeil in Blickrichtung
