@@ -3,7 +3,7 @@
 import sys, os, re, bpy, zlib, importlib, math; HERE = os.path.dirname(os.path.abspath(__file__)); EON = os.path.join(HERE, '..', '..', 'eonvale', 'blender'); sys.path.insert(0, EON); sys.path.insert(0, HERE)
 from kit import Kit, export
 M = {}; SEA, TRACHT = set(), set()
-for m in ('halls', 'war', 'works', 'walls', 'neutral', 'units', 'tribes', 'tribes2', 'nations', 'empires', 'east', 'south', 'civic', 'sea', 'props', 'volk_a', 'volk_b', 'volk_c'):
+for m in ('halls', 'war', 'works', 'walls', 'neutral', 'units', 'tribes', 'tribes2', 'nations', 'empires', 'east', 'south', 'civic', 'sea', 'props', 'volk_a', 'volk_b', 'volk_c', 'ruestung'):
     if not os.path.exists(os.path.join(HERE, m + '.py')): continue
     try: q = importlib.import_module(m).ALL
     except Exception as e: print('FEHLER in', m + '.py:', repr(e), flush=True); continue
@@ -24,6 +24,7 @@ def group(n):
     q = n.split('_'); v = re.match(r'u_(?:[a-z]+_)?f(\d+)(?:_1)?$', n)
     if v and (int(v[1]) >= 8 or n in TRACHT): return 'n' + v[1]          # Figuren liegen beim Volk; nur die älteren der Völker 0–7 in common und extra
     if n in SEA or n in ('well', 'kettle', 'a_cow', 'log_roll', 'pit_open') or n.split('_')[0] in ('spikes', 'caltrop', 'pit', 'bolt', 'logs', 'blast'): return 'extra'
+    if q[0] == 'k': return 'gear'                           # Ausrüstung verbesserter Truppen
     if n in ('wonder', 'castle_2', 'siege_2', 'gtower'): return 'b2'
     if q[0] == 'work': return 'b' + str(int(q[1]) - 1)
     if re.match(r'[ns]\d+$', q[0]) and len(q) > 1: return q[0]          # Bauten eines Volkes: n<volk>_<art>_<stufe>
