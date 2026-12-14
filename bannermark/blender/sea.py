@@ -288,8 +288,7 @@ def s_can(k):                                                           # Feldka
     k.box(WOOD2, (0, .03, -.6), (.2, .06, .1), b=0); k.cyl(IRON, (0, .05, -.68), .045, .03, 6); k.box(WOOD2, (0, .21, -.12), (.15, .05, .12), b=0); k.box(CUT, (0, .3, -.16), (.13, .05, .16), (.12, 0, 0), b=0); k.rod(IRON, (-.27, .21, .12), (.27, .21, .12), .024, 6); [k.box(IRON, (s * .087, .43, .13), (.06, .03, .12), b=0) for s in (1, -1)]
     with k.part('ram', (0, .46, .13)): cannon(k, .1, 1.0, BRONZE, GOLD, 8, .52, rx=-.06, back=.38, bands=(.0, .33, .58)); k.cyl(BRONZE, (-.12, .0, 0), .032, .24, 6, 1, (0, 0, -PI / 2)); [k.tube(GOLD, [(q * .035, .09, -.06), (q * .035, .13, 0), (q * .035, .09, .07)], .012, 3) for q in (1, -1)]
     for s in (1, -1): two(k, [(s * .118, .44, .2), (s * .118, .42, -.1), (s * .135, .22, -.14), (s * .14, .14, .02), (s * .135, .22, .22)], [(0, 1, 2, 3, 4)], T, 't')
-    mast(k, (-.02, .08, -.56), .62, .34, .24); [spoked(k, i, (s * .215, .21, .12), .21) for i, s in enumerate((1, -1))]; ball_pile(k, (.36, 0, .46), .055)
-    mate(k, (.36, 0, -.2), -.25, (.04, .34, .16), (-.1, .3, .12), hat='kettle', s=1., hold=lambda q: (q.rod(WOOD, (.06, .3, .1), (-.06, .42, .42), .011, 4), q.ball(EMBER, (-.062, .43, .44), .028, 0, m='g'))); mate(k, (-.38, 0, -.14), .1, (.1, .3, .14), (-.06, .34, .16), hat='scarf', skin=SK, beard=0x6b4226, s=1., sl=(CREAM, 'v'), hold=lambda q: (q.rod(WOOD2, (.12, .24, .12), (-.14, .56, .2), .014, 4), q.cyl(CREAM, (-.12, .53, .193), .045, .1, 6, 1, (.2, 0, .75))))
+    mast(k, (-.02, .08, -.56), .62, .34, .24); [spoked(k, i, (s * .215, .21, .12), .21) for i, s in enumerate((1, -1))]
 def s_bomb(k):                                                          # Bombarde
     k.ao = .35; [k.box(mix(WOOD, WOOD2, i % 2), (-.21 + i * .14, .2, -.02), (.135, .09, 1.2), b=0) for i in range(4)]; [k.box(DARK, (0, .13, z), (.66, .08, .12), b=0) for z in (.4, -.4)]; [k.box(WOOD, (0, .28, z), (.5, d, .13), b=0) for z, d in ((.24, .1), (-.26, .13))]; [k.beam(WOOD, (s * .27, .26, -.5), (s * .25, .42, .1), .07, .07, 0) for s in (1, -1)]; k.box(WOOD2, (0, .28, -.56), (.5, .26, .1), b=0); k.box(IRON, (0, .5, -.56), (.52, .03, .12), b=0); [k.box(IRON, (s * .27, .22, z), (.03, .1, .1), b=0) for s in (1, -1) for z in (.48, -.1)]
     with k.part('ram', (0, .56, .0)):                                   # sehr weites, kurzes Rohr aus Eisenstäben mit Reifen und enger Pulverkammer
@@ -297,8 +296,13 @@ def s_bomb(k):                                                          # Bombar
         with k.at((0, 0, 0), 0, 1, rx): [k.cyl(c, (0, 0, z), R, w, 10, 1, (PI / 2, 0, 0), m=m, ph=PI / 2) for z, R, w, c, m in ((-.36, .145, .05, IRON, 'v'), (-.09, .235, .05, IRON, 'v'), (.28, .235, .045, IRON, 'v'), (.06, .225, .15, T, 't'))]; w_ = k.at((0, 0, 0), 0, 1, PI / 2); w_.__enter__(); rev(k, [(.21, .43), (.245, .43), (.245, .49)], GOLD, 10); rev(k, [(.245, .49), (.24, .512), (.148, .512)], GOLD, 10); w_.__exit__(None, None, None); k.box(0x120e0c, (0, .12, -.36), (.03, .015, .03), b=0); [k.tube(IRON, [(s * .2, .06, .02), (s * .27, .1, .06), (s * .2, .06, .1)], .015, 4) for s in (1, -1)]
     for s in (1, -1): two(k, [(s * .292, .31, -.36), (s * .292, .31, .4), (s * .3, .1, .3), (s * .3, .04, .02), (s * .3, .1, -.26)], [(0, 1, 2, 3, 4)], T, 't')
     mast(k, (-.2, .28, -.54), .75, .42, .28); [wheel(k, i, (s * .36, .16, z), .16, .07) for i, (s, z) in enumerate(((1, .4), (-1, .4), (1, -.4), (-1, -.4)))]
-    [k.ball(c, p, .12, 1, .04) for p, c in (((.6, .1, .34), STONE2), ((.66, .1, .1), STONE3), ((.64, .28, .22), STONE2))]
-    mate(k, (.56, 0, -.36), -.5, (.04, .36, .18), (-.1, .3, .12), hat='scarf', s=1., beard=0x3a2418, hold=lambda q: (q.rod(WOOD, (.1, .26, .08), (-.08, .56, .4), .012, 4), q.ball(0xffb04a, (-.085, .57, .41), .035, 0, m='g'))); mate(k, (-.58, 0, -.2), .15, (.1, .28, .16), (-.08, .28, .16), hat='kettle', skin=SK, s=1., hold=lambda q: q.cyl(0x4a3a2e, (0, .2, .2), .075, .13, 8))
+# Was neben dem Geschütz liegt, solange es steht (js/pose.js zeichnet es mit der Mannschaft des Volkes)
+def c_shot(k): ball_pile(k, (0, 0, 0), .055); k.cyl(WOOD2, (.02, 0, -.3), .1, .2, 8); k.cyl(IRON, (.02, .05, -.3), .106, .025, 8); k.cyl(IRON, (.02, .13, -.3), .106, .025, 8); k.cyl(0x17120f, (.02, .2, -.3), .085, .008, 8)      # Kugeln und Pulverfass
+def c_stones(k): [k.ball(c, p, r, 1, .05) for p, r, c in (((0, .1, .14), .12, STONE2), ((.06, .1, -.1), .12, STONE3), ((.04, .28, .02), .12, STONE2), ((-.16, .08, -.02), .09, STONE))]      # Steinkugeln
+def c_bolts(k):                                                         # Köcherkasten mit Bolzen
+    k.box(WOOD2, (0, 0, 0), (.22, .22, .3), b=.015); k.box(WOOD, (0, .2, 0), (.24, .03, .32), b=0); k.box(0x17120f, (0, .225, 0), (.18, .008, .26), b=0)
+    for x, z, t in ((-.05, -.07, .1), (.04, -.04, -.08), (-.02, .05, .05), (.05, .08, -.05)): k.rod(WOOD, (x, .12, z), (x + t * .6, .48, z + t), .013, 4); k.box(0xc8402e, (x + t * .6, .44, z + t), (.05, .08, .008), b=0); k.box(0xc8402e, (x + t * .6, .44, z + t), (.008, .08, .05), b=0)
+def t_wisch(k): k.ao = 0; k.rod(WOOD2, (0, -.16, 0), (0, .5, 0), .012, 5); k.cyl(CREAM, (0, .47, 0), .042, .12, 7, 1, jit=.05); k.cyl(IRON, (0, .455, 0), .03, .02, 6)      # Wischer und Ladestock
 # ---------- Figuren: Werkzeuge ----------
 def plate(k, P, w, c, m='v', x=0., jit=None):
     """Umriss aus (z, y), quer auf Dicke w gezogen"""
@@ -796,7 +800,7 @@ def cup(k, p, s=1., rz=0., gem=0xff5a6a):
 WATER = {f.__name__: lift(f, .5, .6) for f in (bridge_s0, bridge_p0, bridge_s1, bridge_p1)} | {'a_croc': lift(a_croc, .16, .5), 'fish': lift(fish, 0, 0)}
 BEASTS = {f.__name__: U(f) for f in (u_wolf, u_puma, a_bison)}
 BITS = {f.__name__: nocull(f) for f in (p_ball, p_dart, p_bomb)} | {'treasure': treasure, 'camp': camp, 'wreck': wreck, 'bones': bones}
-GEAR = {f.__name__: U(f) for f in (s_can, s_bomb)}
+GEAR = {f.__name__: U(f) for f in (s_can, s_bomb, c_shot, c_stones, c_bolts, t_wisch)}
 MEN = {f.__name__: U(f) for f in (u_worker_f4, u_spear_f4, u_archer_f4, u_sword_f4, u_worker_f5, u_spear_f5, u_archer_f5, u_sword_f5, u_worker_f6, u_spear_f6, u_archer_f6, u_sword_f6, u_f4, u_f5, u_f6, u_gunner, u_keg, u_musk, u_skirm, u_gren, u_drag, u_f7)}
 GANG = {f.__name__: U(f) for f in (u_bandit, u_bandbow, u_chief)} | {'den': den, 'hoard': hoard, 'd_flag': d_flag}
 def solo(f):

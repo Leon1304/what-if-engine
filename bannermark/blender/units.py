@@ -192,7 +192,7 @@ def s_treb(k):
         d = Vector((0, -.66, -.75)); k.rod(CUT, tuple(d * -.36), tuple(d * 1.32), .06, 5, .6); w = d * -.42; k.box(WOOD2, (0, w.y - .36, w.z), (.36, .34, .34), b=0); k.box(T, (0, w.y - .22, w.z), (.38, .12, .36), b=0, m='t'); k.box(IRON, (0, w.y - .03, w.z), (.28, .05, .28), b=0); [k.rod(IRON, (s * .12, w.y - .05, w.z), (0, w.y + .05, w.z), .018, 3) for s in (1, -1)]; e = d * 1.32; k.rod(ROPE, tuple(e), (0, e.y - .02, e.z + .34), .011, 3); k.ball(STONE2, (0, e.y - .02, e.z + .4), .1, 1, .08)
     [wheel(k, i, (s * .4, .15, z), .15) for i, (s, z) in enumerate(((1, .55), (-1, .55), (1, -.55), (-1, -.55)))]
 from mathutils import Vector
-def u_trader(k):
+def u_trader(k):                                                        # Esel und Planwagen; der Händler läuft daneben (js/pose.js), in der Tracht seines Volkes
     k.ao = .25; c = 0x8d8378
     for i, (x, z) in enumerate(((.06, .62), (-.06, .62), (.06, .34), (-.06, .34))):
         with k.part(f'leg{i}', (x, .25, z)): k.rod(c, (0, .02, 0), (0, -.21, 0), .032, 5, .75); k.cyl(0x2a1d16, (0, -.25, 0), .03, .045, 5, .85)
@@ -201,7 +201,6 @@ def u_trader(k):
     for r, c_, m_, o in ((1, T, 't', 1), (.93, 0xe8dcc0, 'v', -1)):     # Planwagen-Tuch: außen Spielerfarbe, innen hell
         V = [(math.cos(i / 5 * PI) * .225 * r, .4 + math.sin(i / 5 * PI) * .25 * r, z) for z in (-.67, -.47, -.27) for i in range(6)]; F = [(j * 6 + i, j * 6 + i + 1, (j + 1) * 6 + i + 1, (j + 1) * 6 + i) for j in range(2) for i in range(5)]; k.add(V, [f if o > 0 else tuple(reversed(f)) for f in F], c_, m_, jit=.03)
     k.add([(math.cos(i / 5 * PI) * .225, .4 + math.sin(i / 5 * PI) * .25, -.67) for i in range(6)], [tuple(reversed(range(6)))], 0xe8dcc0); k.cyl(0xb5432f, (-.12, .4, -.26), .05, .24, 6, 1, (0, 0, -PI / 2)); k.ball(0xe6a52e, (.08, .35, -.22), .06, 0); k.ball(0xd0342c, (-.04, .35, -.2), .06, 0); k.box(GOLD, (.1, .3, -.12), (.1, .08, .08), b=0)
-    with k.at((0, .14, -.1), 0, .95): k.cyl(0xb5432f, (0, HIP + .0, 0), .12, .1, 7, .8); k.cyl(T, (0, HIP + .08, 0), .1, .15, 7, .85, m='t', sq=.8); [k.rod(T, (s * .1, .385, 0), (s * .07, .29, .14), .034, 4, .8, m='t') for s in (1, -1)]; k.ball(SK2, (0, .52, .005), (.08, .085, .078), 1, 0, (0, 0, 0)); k.ball(0x3a2418, (0, .47, .05), (.055, .05, .035), 0, 0, (0, 0, 0)); k.cyl(0xf4ead2, (0, .55, 0), .1, .05, 8, 1.12); k.cyl(T, (0, .595, 0), .1, .035, 8, .5, m='t')
     [wheel(k, i, (s * .255, .17, -.42), .17, .045, 10) for i, s in enumerate((1, -1))]
 # ---------- Geschosse: Mitte am Ursprung, Flugrichtung +z ----------
 def p_arrow(k): k.ao = 0; k.rod(WOOD, (0, 0, -.17), (0, 0, .14), .008, 4); k.cone(STL, (0, 0, .13), .02, .06, 4, (PI / 2, 0, 0)); [two(k, [(0, 0, -.17), (math.cos(a) * .035, math.sin(a) * .035, -.19), (math.cos(a) * .03, math.sin(a) * .03, -.11), (0, 0, -.08)], [(0, 1, 2, 3)], 0xf7f2e6) for a in (.5, 2.6, 4.7)]
