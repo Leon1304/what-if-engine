@@ -29,7 +29,7 @@ Statische Seite ohne Build und ohne eigenen Server (Three.js 0.170 per Importmap
 | `js/session.js`, `js/net.js`, `js/store.js` | Takt, Lockstep, Lobby · PeerJS und lokaler Testkanal (`?net=local`) · Spielstände (`bannermark.`, gepackt) |
 | `js/events.js`, `js/home.js` | Ereignisse der Welt · Heimatstadt und Lieferungen |
 | `js/view.js`, `assets.js`, `terrain.js`, `cliffs.js`, `flora.js`, `roads.js`, `light.js` | 3D-Ansicht, Laden und Materialien, Gelände, Felswände, Pflanzen, Wege, Tageslicht |
-| `js/figs.js`, `pose.js`, `walls.js`, `field.js`, `fx.js`, `gore.js`, `bars.js` | Figuren und Haltungen, Mauern, Felder, Effekte, Blut und Trümmer, Lebensanzeigen |
+| `js/figs.js`, `pose.js`, `walls.js`, `field.js`, `fx.js`, `gore.js`, `bars.js` | Figuren und Haltungen, Mauern, Felder, Effekte, Blut, abgetrennte Glieder (`_sever`, Schnitt durch den Rumpf über `CUT` in figs.js, nur bei Blut „Voll“) und Trümmer, Lebensanzeigen |
 | Fallen | Daten `face`, `lane`, `trap` in `data.js` (Ausbau in `UPS`), Logik `_snare`/`_sprung` in `sim.js`: `b.dir` = Blickrichtung in Achteln (`D8`), `b.sp` = Takt des Auslösens. Bild `_sprung`/`lane` in `view.js`, Zielen und Drehen in `input.js` (`dirs`, `hold`, `turn`), Modelle in `blender/civic.py` |
 | `js/ruin.js` | Gebäude zerfallen: Würfel mit fester Bruchgrenze, Löcher im Shader (`STAIN[3]` in `figs.js`, dieselbe Rechnung), fallende Stücke `_chunk`/`_bits` in `view.js`. Fackeln und Feuer in der Logik: `TORCH`, `_torch`, `_kindle` (`b.he` = Größe des Feuers) in `sim.js` |
 | `js/input.js`, `plan.js`, `ui.js`, `menu.js`, `city.js`, `minimap.js`, `spots.js`, `icons.js`, `lang.js` | Bedienung, Bauvorschau, Leiste, Menü, Heimat-Fenster, Minikarte, Hinweise, Symbole, Texte `[de, en]` |
