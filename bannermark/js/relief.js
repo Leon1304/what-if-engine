@@ -75,5 +75,6 @@ export function relief(g) {
   // ---------- Kanten ----------
   const near8 = [1, -1, N, -N, N + 1, N - 1, -N + 1, -N - 1]; for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const c = at(x, y); if (!lvl[c]) continue; for (const d of near8) if (lvl[c + d] < lvl[c] && lift[c] - lift[c + d] > STEP) { edge[c] = 1; break; } }
   for (let c = 0; c < NN; c++) if (edge[c]) { ter[c] = 3; ramp[c] = 0; }
+  for (const q of parts(c => ter[c] === 1 || ter[c] === 2)) if (q.length < 20) for (const c of q) ter[c] = 0;      // abgeschnittene Reste von Seen
   if (!hills.length && !ditches.length) return null; return { lvl, lift, edge, ramp, gorge, ramps, hills, ditches, nat: null };
 }
