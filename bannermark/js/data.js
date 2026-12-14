@@ -316,6 +316,6 @@ export const LEVELS = [
   { n: ['Leicht', 'Easy'], d: ['Baut langsam, greift selten an', 'Builds slowly, rarely attacks'], think: 5, eff: .7, work: [12, 20, 28, 34, 38, 40], wave: 900, size: 7, grow: 1.15, micro: 0, queue: 1 },
   { n: ['Mittel', 'Normal'], d: ['Solide Wirtschaft, gemischte Truppen', 'Solid economy, mixed troops'], think: 3, eff: .85, work: [15, 30, 44, 54, 58, 60], wave: 660, size: 12, grow: 1.2, micro: 0, queue: 2 },
   { n: ['Schwer', 'Hard'], d: ['Kontert deine Truppen und belagert Mauern', 'Counters your troops and besieges walls'], think: 2.4, eff: .9, work: [18, 39, 58, 70, 74, 76], wave: 530, size: 14, grow: 1.25, micro: 1, queue: 3 },
-  { n: ['Sehr schwer', 'Very Hard'], d: ['Schnell, stört deine Siedler, weicht Verlusten aus', 'Fast, harasses your settlers, avoids losses'], think: 1, eff: 1, work: [23, 58, 92, 108, 112, 114], wave: 400, size: 18, grow: 1.25, micro: 2, queue: 4 },
+  { n: ['Sehr schwer', 'Very Hard'], d: ['Schnell, stört deine Siedler, kämpft in Aufstellungen', 'Fast, harasses your settlers, fights in formation'], think: 1, eff: 1, work: [23, 58, 92, 108, 112, 114], wave: 400, size: 18, grow: 1.25, micro: 2, queue: 4 },
   { n: ['Gnadenlos', 'Merciless'], d: ['Wie „Sehr schwer“, sammelt aber 25 % schneller als du', 'Like “Very Hard”, but gathers 25% faster than you'], think: .8, eff: 1.25, work: [24, 64, 102, 118, 122, 124], wave: 350, size: 20, grow: 1.3, micro: 2, queue: 5 },
 ];
