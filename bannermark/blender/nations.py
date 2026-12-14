@@ -35,8 +35,16 @@ def slope(k, A, B, C, D, S, rows=4, cols=6, band=None, deck=True, wide=0.):
         f0, f1 = i / rows, min(1, (i + 1.06) / rows); l0, r0, l1, r1 = a.lerp(d, f0), b.lerp(e, f0), a.lerp(d, f1), b.lerp(e, f1); n = max(1, round(cols * ((l0 - r0).length + (l1 - r1).length) / 2 / W)); o = .5 if i % 2 and n > 1 else 0
         E = [-wide] + [(j + 1 - o) / n for j in range(n - (0 if o else 1))] + [1. + wide]
         for u0, u1 in zip(E, E[1:]):
-            g = k.R(-rag, rag * .3) if rag else 0; P = [l0.lerp(r0, u0), l0.lerp(r0, u1), l1.lerp(r1, u1), l1.lerp(r1, u0)]; P[0] = P[0].lerp(P[3], g); P[1] = P[1].lerp(P[2], g); q = N * t * k.R(.8, 1.25); Q = [P[0], P[1], P[1] + q, P[0] + q, P[2] + N * .012, P[3] + N * .012]; own = band and band((u0 + u1) / 2, i)
-            k.add(Q, [(0, 1, 2, 3), (3, 2, 4) if (P[2] - P[3]).length < 1e-3 else (3, 2, 4, 5)], T if own else mix(c, c2, k.R()) if k.r.random() > q3 else c3, 't' if own else 'v', jit=.05 if own else .09)
+            g = k.R(-rag, rag * .3) if rag else 0; P = [l0.lerp(r0, u0), l0.lerp(r0, u1), l1.lerp(r1, u1), l1.lerp(r1, u0)]; P[0] = P[0].lerp(P[3], g); P[1] = P[1].lerp(P[2], g); q = N * t * k.R(.8, 1.25); Q = [P[0], P[1], P[1] + q, P[0] + q, P[2] + N * .012, P[3] + N * .012]
+            k.add(Q, [(0, 1, 2, 3), (3, 2, 4) if (P[2] - P[3]).length < 1e-3 else (3, 2, 4, 5)], mix(c, c2, k.R()) if k.r.random() > q3 * .35 else c3, 'v', jit=.06)
+        if band:                                             # Spielerfarbe als ruhige, durchgehende Bahn statt einzelner Schindeln
+            on = [bool(band((j + .5) / 48, i)) for j in range(48)]; j = 0
+            while j < 48:
+                if not on[j]: j += 1; continue
+                e_ = j
+                while e_ < 48 and on[e_]: e_ += 1
+                u0, u1, o0, o1 = (j / 48 if j else -wide), (e_ / 48 if e_ < 48 else 1 + wide), N * t * 1.75, N * t * 1.2; f2 = min(1, (i + 1) / rows); l2, r2 = a.lerp(d, f2), b.lerp(e, f2); V_ = [l0.lerp(r0, u0) + o0, l0.lerp(r0, u1) + o0, l2.lerp(r2, u1) + o1, l2.lerp(r2, u0) + o1]
+                k.add(V_ + [V_[0] - o0, V_[1] - o0], [(0, 1, 2) if (V_[2] - V_[3]).length < 1e-3 else (0, 1, 2, 3), (4, 5, 1, 0)], T, 't', jit=.015); j = e_
 def rf(k, S, p, w, d, h, over=.2, ry=0, rows=4, tw=.3, band=None, barge=DARK, eo=None, ridge=None, sides=(1, -1)):
     """Satteldach, First entlang x; p = Mitte auf Traufhöhe"""
     eo = over if eo is None else eo; W, D = w + 2 * eo, d / 2 + over; y0 = -h * over / (d / 2); n = max(2, round(W / tw))

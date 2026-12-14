@@ -22,7 +22,7 @@ def grat(k, c, P, w=.1, h=.07):
         e = V3((b[0] - a[0], 0, b[2] - a[2])).normalized(); s = V3((-e.z, 0, e.x)) * w / 2; a, b, u = V3(a), V3(b), V3((0, h, 0)); [ori(k, [tuple(q) for q in (a + g * s, a + u, b + u, b + g * s)], c, tuple(V3((0, .5, 0)) + g * s * 20)) for g in (1, -1)]
     a, b = V3(P[0]), V3(P[1]); e = V3((b[0] - a[0], 0, b[2] - a[2])).normalized(); s = V3((-e.z, 0, e.x)) * w / 2; ori(k, [tuple(a + s), tuple(a - s), tuple(a + V3((0, h, 0)))], c, tuple(-e))
 # ====================================================================== Dächer
-KAWA = dict(c=0x56616d, c2=0x6b7783, s=0xb4b9bb, g=0x434c57, u=0x553a27, b=0x8a6240)          # dunkle Dachziegel mit hellen Traufkappen
+KAWA = dict(mid=.36, c=0x56616d, c2=0x6b7783, s=0xb4b9bb, g=0x434c57, u=0x553a27, b=0x8a6240)          # dunkle Dachziegel mit hellen Traufkappen
 REET = dict(c=0x9a8350, c2=0xb79d66, s=0x7c6438, g=0x66503a, u=0x4a3424, b=0x7a5a38)          # Reet
 ROTZ = dict(c=0xbf6a43, c2=0xd2845c, s=0xa85634, g=0xa55434, u=0x6b4428, b=0x7a5030)          # rote Ziegel
 LEAD = dict(c=0x7d95a5, c2=0x93a9b7, s=0x6d8293, g=0x74899a, u=0x5f6f7c, b=0x74899a)          # Bleideckung
@@ -40,12 +40,13 @@ def _dach(k, a, b, Y, n, jg, jm, s, S, lift, tb, rip, dick, wall, ga=0., q=(0, 1
                 if j < jg: E, hi = [x for x in X if abs(x) <= H[j] + e], H[j + 1]
                 else: E, hi = [-ag - ga] + I + [ag + ga], 99
                 for x0, x1 in zip(E, E[1:]):
+                    own = (j in tb or j - jm in tb) and (not S.get('mid') or abs(x0 + x1) / 2 <= S['mid'] * A(0))      # auf Ziegeln nur ein Feld in der Mitte
                     g = k.R(0, rag) / n; tz = max(0, t0 - g); P = [pt(x0, tz, l), pt(x1, tz, l)] + ([pt(x1, t1)] if abs(x0) > hi + e else [pt(x0, t1)] if abs(x1) > hi + e else [pt(x1, t1), pt(x0, t1)]); c = T if own else mix(S['c'], S['c2'], k.R()); k.add(P, [tuple(range(len(P)))], c, mt(c), jit=.03 if own else .06)
                     if l: k.add([pt(x0, tz), pt(x1, tz), P[1], P[0]], [(0, 1, 2, 3)], tint(T, .8) if own else tint(S['c'], .8), 't' if own else 'v')
             if rip:
                 for x in X[1:-1]:
                     z = next((r for r in range(jg + 1) if abs(abs(x) - H[r]) < e), None); z = up if z is None or z == jg else min(z, up)
-                    for j in range(z): c = T if j in tb or j - jm in tb else tint(S['c2'], 1.12); (xa, ya, za), (xb, yb, zb) = pt(x, ts[j]), pt(x, ts[j + 1]); w = .038; V = [(xa - w, ya, za), (xa, ya + .05, za), (xa + w, ya, za), (xb - w, yb, zb), (xb, yb + .05, zb), (xb + w, yb, zb)]; k.add(V, [(0, 1, 4, 3), (1, 2, 5, 4)] + ([(0, 2, 1)] if not j else []), c, mt(c), jit=.03)
+                    for j in range(z): c = T if (j in tb or j - jm in tb) and (not S.get('mid') or abs(x) < S['mid'] * A(0)) else tint(S['c2'], 1.12); (xa, ya, za), (xb, yb, zb) = pt(x, ts[j]), pt(x, ts[j + 1]); w = .038; V = [(xa - w, ya, za), (xa, ya + .05, za), (xa + w, ya, za), (xb - w, yb, zb), (xb, yb + .05, zb), (xb + w, yb, zb)]; k.add(V, [(0, 1, 4, 3), (1, 2, 5, 4)] + ([(0, 2, 1)] if not j else []), c, mt(c), jit=.03)
             E = [x for x in X if abs(x) <= H[0] + e] if jg else [-ag - ga] + I + [ag + ga]; cl = lambda x: max(-wa, min(wa, x))
             for x0, x1 in zip(E, E[1:]): p0, p1 = pt(x0, 0), pt(x1, 0); d0, d1 = (p0[0], p0[1] - dick, p0[2] - .02), (p1[0], p1[1] - dick, p1[2] - .02); k.add([d0, d1, p1, p0, (cl(x0), -.03, wb), (cl(x1), -.03, wb)], [(0, 1, 2, 3)], S['s'], jit=.04); k.add([d0, (cl(x0), -.03, wb), (cl(x1), -.03, wb), d1], [(0, 1, 2, 3)], S['u'], jit=.04)
     if hips and jg: [grat(k, S['g'], [(x * a(t), Y(t) + lift * (1 - t) ** 2, z * b(t)) for t in ts[:min(jg, jm) + 1]]) for x in (1, -1) for z in (1, -1)]
