@@ -25,7 +25,7 @@ void main() { vec2 p = vWq.xz, gr = p * uWorld; bool in_ = gr.x > 0. && gr.y > 0
  float a = clamp( smoothstep( 0., .07, d ) * mix( .3, .985, pow( k, .62 ) ) * mix( 1., .62, ford * ( 1. - uMud ) ) + uMud * .35 + foam * .5 + sp, 0., 1. );
  { vec2 gq = ( p - uGlowM.xy ) * uGlowM.z + .5; if ( uGlowM.w > 0. && all( greaterThan( gq, vec2( 0. ) ) ) && all( lessThan( gq, vec2( 1. ) ) ) ) c += ( col * .5 + .07 ) * texture2D( uGlow, gq + g * .12 ).rgb * uGlowM.w; }
  gl_FragColor = vec4( c, a );
- { float fv = texture2D( uFog, p * uFogS ).r * edge( p * uFogS ); vec3 e = gl_FragColor.rgb; float l = dot( e, vec3( .3, .59, .11 ) ); e = mix( mix( e, vec3( l ) * vec3( .86, .95, 1.12 ), .5 ) * .5, e, smoothstep( .5, 1., fv ) ); e = haze( e, length( cameraPosition - vWq ) ); float u = smoothstep( .04, .46, fv ); if ( u < 1. ) e = mix( bank( p ), e, u ); gl_FragColor = vec4( e, mix( 1., a, u ) ); }
+ { float fv = texture2D( uFog, p * uFogS ).r, ke = smoothstep( .04, .7, edge( p * uFogS ) ); vec3 e = gl_FragColor.rgb; float l = dot( e, vec3( .3, .59, .11 ) ); e = mix( mix( e, vec3( l ) * vec3( .86, .95, 1.12 ), .5 ) * .5, e, smoothstep( .5, 1., fv ) ); e = haze( e, length( cameraPosition - vWq ) ); float u = smoothstep( .04, .46, fv ) * ke; if ( u < 1. ) e = mix( bank( p ), e, u ); gl_FragColor = vec4( e, mix( 1., a, u ) ); }
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
 }`;
