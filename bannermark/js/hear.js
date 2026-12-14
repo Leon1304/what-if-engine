@@ -1,6 +1,6 @@
 // Was man hört: Ereignisse der Simulation werden zu Geräuschen und Rufen. Leiser mit der Entfernung zur Kamera, links und rechts wie im Bild. Rufe halten Abstand, damit sie nie nerven.
-import { C, UNITS, BUILDINGS } from './data.js'; import { play, say, ambient, battle } from './audio.js';
-const GAP = { sel: 2600, work: 2600, go: 2200, job: 2400, war: 2600, hunt: 5000, sail: 3000, horde: 9000, yell: 2400, hit: 900, die: 420, wdie: 900, eff: 650, fire: 5000, arrows: 6000, build: 9000, done: 14000, help: 16000, gold: 6000, bandit: 12000, sink: 6000, down: 15000, cheer: 9000 };
+import { C, UNITS, BUILDINGS } from './data.js'; import { play, say, ambient, battle } from './audio.js'; import { CLIPS } from './voices.js';
+const GAP = { sel: 2600, work: 2600, go: 2200, job: 2400, war: 2600, form: 3000, hunt: 5000, sail: 3000, horde: 9000, yell: 2400, hit: 900, die: 420, wdie: 900, eff: 650, fire: 5000, arrows: 6000, build: 9000, done: 14000, help: 16000, gold: 6000, bandit: 12000, sink: 6000, down: 15000, cheer: 9000 };
 const SHOT = { xbow: 'xbow', f5: 'blow', bal: 'bal', cat: 'fling', treb: 'treb', f3: 'fire', gren: 'fling' }, HITS = { can: 'bwall', bomb: 'bwall', gun: 'bwall', gtower: 'bwall', cat: 'bdirt', treb: 'bwall', gren: 'gren', f3: 'fire' };
 export class Ears {
   constructor(app) { this.a = app; this.start(); }
@@ -13,7 +13,7 @@ export class Ears {
   // Ruf irgendwo auf der Karte, p = Wahrscheinlichkeit
   cry(g, x, y, o = {}) { if (o.p && Math.random() > o.p) return; const [v, pan] = this.spot(x, y); if (v > .16 && this.free(g)) say(g, { v: v * (o.v || .8), pan, f: o.f }); }
   // Antwort der eigenen Auswahl
-  voice(g) { const a = this.a, S = a.units(), u = S[0]; if (!u) return; if (S.every(s => s.t === 'worker' || s.t === 'trader')) g = g === 'sel' ? 'work' : ['go', 'war', 'horde'].includes(g) ? 'job' : g; else if (g === 'sel' && S.every(s => a.s.W.ship(s))) g = 'sail'; else if (u.t === 'ram' || a.s.W.P[a.me].st[u.t].atk === 0 && g === 'war') g = 'go'; if (this.free('own', 1) && this.free(g)) say(g, { v: g === 'horde' ? .9 : .75, pan: 0, f: u.t === 'worker' && u.id % 2 === 1 }); }
+  voice(g) { const a = this.a, S = a.units(), u = S[0]; if (!u) return; if (g === 'form' && !CLIPS.form) g = 'war'; if (S.every(s => s.t === 'worker' || s.t === 'trader')) g = g === 'sel' ? 'work' : ['go', 'war', 'horde'].includes(g) ? 'job' : g; else if (g === 'sel' && S.every(s => a.s.W.ship(s))) g = 'sail'; else if (u.t === 'ram' || a.s.W.P[a.me].st[u.t].atk === 0 && g === 'war') g = 'go'; if (this.free('own', 1) && this.free(g)) say(g, { v: g === 'horde' ? .9 : .75, pan: 0, f: u.t === 'worker' && u.id % 2 === 1 }); }
   tick(W) {
     const a = this.a, me = a.me, id = i => W.id.get(i), cell = c => [(c % W.N + .5) * C, (((c / W.N) | 0) + .5) * C]; let fight = 0; for (const e of W.ev) switch (e[0]) {
       case 'work': { const u = id(e[1]); if (!u) break; const v = this.at(u.t === 'boat' ? 'net' : e[2] === 7 && u.id % 4 === 0 ? 'saw' : e[2], u.x, u.y, .5); if (v > .5 && e[2] === 1 && Math.random() < .02) say('eff', { v: .25, f: u.id % 2 === 1 }); break; }
@@ -21,6 +21,7 @@ export class Ears {
       case 'bang': { const n = e[2], big = ['can', 'gun', 'gtower', 'bomb'].includes(n); this.at(n === 'bomb' ? 'bomb' : big ? 'can' : 'musk', e[3], e[4], big ? 1 : .75); fight += this.spot(e[3], e[4])[0] * (big ? 3 : 1); if (!big && id(e[1])?.p === me) { this.salvo = (this.salvo || 0) + 1; if (this.salvo > 5) { this.salvo = 0; this.cry('fire', e[3], e[4]); } } break; }
       case 'boom': this.at(e[3] === 'mill' ? 'mill' : 'boom', e[1], e[2], 1.1); break;
       case 'land': { const [, n, x, y, , , wet, hit] = e, q = hit && id(hit), big = HITS[n]; if (wet) { this.at(big ? 'bwater' : 'splash', x, y, big ? .9 : .2); break; } if (big) this.at(big === 'bwall' && q?.k !== 'b' ? 'bdirt' : big, x, y, .95); else this.at(q ? (q.k === 'b' ? 'awood' : 'abody') : 'adirt', x, y, .35); break; }
+      case 'block': this.at(e[1] % 3 ? 'shield' : 'awood', e[2], e[3], .4); break;
       case 'tow': { const b = id(e[1]); if (b) this.at('bow', b.cx, b.cy, .6); break; }
       case 'die': { const [, i, n, , x, y, how] = e, w = n === 'worker' && i % 2 === 1; fight += 1; if (how === 2) this.at('splash', x, y); if (UNITS[n].tags[0] === 'ship') { this.at('wreck', x, y); this.cry('sink', x, y); break; } if (n === 'wolf') { this.at('growl', x, y, .6); break; } if (UNITS[n].tags.includes('siege')) { this.at('creak', x, y); break; } if (n === 'f11') this.at('eleph', x, y); else if (UNITS[n].tags.includes('cav') && i % 2) this.at('neigh', x, y, .7); this.cry(w ? 'wdie' : 'die', x, y, { f: w }); break; }
       case 'charge': { const u = id(e[1]); if (u) { if (this.free('gallop', 1)) this.at('gallop', u.x, u.y, .7); this.cry('yell', u.x, u.y, { p: .5 }); } break; }
