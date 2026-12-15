@@ -13,7 +13,8 @@ export const CREW = {
   how: [['fire', [-.56, -.34, .3], [.18, -1.06]], ['lay', [.5, -.62, -.4], [-.18, -1.06], [.2, .86, PI + .2], 'p_ball'], ['post', [-.95, -.95, 0], [-.7, -.2], 0, 0, 'gunner']],
   gat: [['turn', [.42, -.32, -.35], [.17, -1.06]], ['feed', [-.42, -.42, .35], [-.17, -1.06]]],
   trader: [['lead', [.42, .6, -.9], [.36, .74]]],
-  wagon: [['pack', [.44, .8, -.9], [.38, .94], [.42, 1.4, 0]], ['pack', [-.42, -1.4, .3], [-.3, -1.4], [-.44, 1.34, .1]]]      // Bauwagen: einer führt den Esel, einer geht hinterher; beim Aufschlagen hämmern beide vorn
+  wagon: [['pack', [.44, .8, -.9], [.38, .94], [.42, 1.4, 0]], ['pack', [-.42, -1.4, .3], [-.3, -1.4], [-.44, 1.34, .1]]],      // Bauwagen: einer führt den Esel, einer geht hinterher; beim Aufschlagen hämmern beide vorn
+  yurt: [['pack', [.42, .7, -.9], [.36, .84], [.42, 1.3, 0]]]      // Jurtenkarren: einer führt das Zugtier und baut die Jurte wieder auf
 };
 const SHOT = { can: ['c_shot', .42, .5], bomb: ['c_stones', .72, .3], how: ['c_shells', .68, -.16], gat: ['c_ammo', -.76, .1], cat: ['c_stones', .86, .3], treb: ['c_stones', .98, .25], bal: ['c_bolts', .62, .32] };
 export const men = (t, hp) => { const n = CREW[t]?.length || 0; return n && Math.max(1, Math.ceil(n * Math.min(1, hp * 1.25))); };
@@ -26,7 +27,7 @@ function tool(w, n, name, tilt, col) { const R = LIB[n]?.parts.find(q => q.name 
 // w = Ansicht, v = Anzeigezustand des Geschützes (go = Marsch 0–1, wk = am Rohr 0–1, men = wie viele noch stehen)
 export function crew(w, t, p, id, x, z, v, mv, sp, act, u, col, hp) {
   const L = CREW[t]; if (!L) return; const n = men(t, hp), T = w.fx.t, hit = T - v.h, f = act === 2, cd = f && u ? u.cd - w.mix * DT : 9, show = w.zoom < (w.o.low ? 38 : 66); if (v.men > n && show) for (let i = n; i < v.men; i++) down(w, t, p, id, x, z, v, i, 0); v.men = n; if (!show) return;
-  const g0 = v.go || 0, k0 = v.wk || 0; v.go = clamp(g0 + (mv ? 1 : -1) * w.dt * 2.2, 0, 1); v.wk = clamp(k0 + (!mv && (t === 'wagon' ? act === 1 : f && hit > .45 && cd > 1.15) ? 1 : -1) * w.dt * 1.5, 0, 1); const go = ease(v.go), wk = ease(v.wk), a = v.a; v.cp = (v.cp || 0) + w.dt * (mv ? Math.max(sp, .5) * 4.4 : 5.2); const pace = mv ? 1 : 0, gy = w.fx.gy;
+  const g0 = v.go || 0, k0 = v.wk || 0; v.go = clamp(g0 + (mv ? 1 : -1) * w.dt * 2.2, 0, 1); v.wk = clamp(k0 + (!mv && (t === 'wagon' || t === 'yurt' ? act === 1 : f && hit > .45 && cd > 1.15) ? 1 : -1) * w.dt * 1.5, 0, 1); const go = ease(v.go), wk = ease(v.wk), a = v.a; v.cp = (v.cp || 0) + w.dt * (mv ? Math.max(sp, .5) * 4.4 : 5.2); const pace = mv ? 1 : 0, gy = w.fx.gy;
   // Munition liegt daneben, sobald das Geschütz steht
   const H = SHOT[t]; if (H && go < .4 && LIB[H[0]]) { const [X, Z] = spot(x, z, a, H[1], H[2]), s = ease(clamp(1 - go * 2.5, 0, 1)); J.fill(0); w.put(H[0], M2.compose(V.set(X, gy(X, Z), Z), Q.setFromEuler(E.set(0, a, 0)), S.setScalar(s * 1.05)), col); }
   for (let i = 0; i < n; i++) {
