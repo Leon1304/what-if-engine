@@ -42,6 +42,6 @@ function join(L) {
 // Modellname für das Zeitalter des Besitzers. Ab der Bannerzeit werden die Anbauten schon geholt, damit sie beim Aufstieg bereitliegen
 export function late(n, p) {
   const A = p ? p.age : 0; if (A < 3 || !/^(hall_|fhome_|uniq_|[ns]\d+_)/.test(n) || /_(walls|wallw|gates)/.test(n)) return n; const f = 'l' + p.f; if (!load.has(f)) { load.add(f); loadFile(f).catch(() => null); } if (A < 4) return n;
-  const key = n + '@' + A; if (LIB[key]) return key; const b = LIB[n]; if (!b || !LIB[`l4_hall_2_${p.f}`]) return n; const S = [...(A > 4 ? SKIN[5][p.f] : []), ...SKIN[4][p.f]], L = [b, LIB['l4_' + n], A > 4 && LIB['l5_' + n]].filter(Boolean); if (L.length < 2 && !S.length) return n;
+  const key = n + '@' + A; if (LIB[key]) return key; const b = LIB[n]; if (!b || !LIB[`l4_hall_2_${p.f}`]) return n; const S = [...(A > 4 ? SKIN[5][p.f] || [] : []), ...(SKIN[4][p.f] || [])], L = [b, LIB['l4_' + n], A > 4 && LIB['l5_' + n]].filter(Boolean); if (L.length < 2 && !S.length) return n;
   const e = { name: key, parts: b.parts, smoke: [...L].reverse().flatMap(q => q.smoke), fire: L.flatMap(q => q.fire), v: join([dye(b.v, S), ...L.slice(1).map(q => q.v)]), t: join(L.map(q => q.t)), g: join(L.map(q => q.g)) }; e.top = Math.max(...[e.v, e.t, e.g].filter(Boolean).map(g => g.boundingBox.max.y)); LIB[key] = e; return key;
 }
