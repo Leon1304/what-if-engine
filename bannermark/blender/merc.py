@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from mathutils import Matrix
 from sea import *
 from nations import lat, mt
+from schlank import pferd_s, rlegs_s
 SKM, SKD, LIN, HAAR, OLIV, IND = 0xd29a6c, 0xa8724a, 0xe9dcc0, 0x2a1d16, 0x3b5636, 0x2e3550
 C2 = [(T, 't'), (CREAM, 'v')]
 # ---------- Werkzeuge (sparsam: kleine Knöpfe als Oktaeder, Ringe ohne Deckel, Schläuche ohne Zwischendeckel) ----------
@@ -280,6 +281,24 @@ def u_pathf(k):                                                         # Kundsc
         with k.part(f'leg{i}', (s * .052, HIP, 0)): k.rod(BR, (0, .01, 0), (0, -.06, 0), .043, 4, .95); k.rod(BOOT, (0, -.168, 0), (0, -.05, 0), .037, 5, 1.12); band(k, tint(BOOT, 1.3), (0, -.072, 0), .046, .03, 6, top=1.08); k.box(BOOT, (0, -.19, .02), (.07, .05, .124), b=0)
     def cuff(k, E, H): a = Vector(E) + (Vector(H) - Vector(E)) * .4; b = Vector(E) + (Vector(H) - Vector(E)) * .62; k.rod(tint(T, .82), a, b, .042, 4, 1.08, m='t')
     arms(k, lambda k: (gunR(k, lambda k, p: musket(k, p, .72, .016, 0x6a3e22, IRN, GOLD, bay=True), T, 't', fist=LEA2), cuff(k, (.05, -.07, .025), (-.03, .015, .105))), lambda k: (gunL(k, T, 't', fist=LEA2, z=.27), cuff(k, (.01, -.05, .115), (.165, .015, .27))), w=1.02)
+def u_pathf_1(k):                                                       # berittener Kundschafter (ab der Burgenzeit): Mantel, Hut, Halstuch, Patronengurt und Büchse mit Bajonett wie u_pathf, auf einem Braunen mit Blesse und Satteldecke in Spielerfarbe; Deckenrolle, Satteltaschen und Feldflasche am Sattel statt des Rucksacks. Teile leg0–leg3, armR, armL
+    BR, BOOT, HAT = 0x5b4a36, 0x2c221c, 0x4b3a2a
+    pferd_s(k, 0x6e4228, 0x231812, sock=0x4a2e1c, blesse=0xe8e0d0); wrap_(k, [(-.17, .1), (.12, .12)], .33)                                       # Brauner mit Blesse, Satteldecke
+    k.cyl(0x8a7a5a, (-.15, .6, -.25), .042, .3, 7, 1, (0, 0, -PI / 2)); [bandA(k, LEA2, (x, .6, -.25), (x + 1, .6, -.25), .044, .014, 7) for x in (-.09, .075)]   # Deckenrolle quer hinter dem Sattel
+    [k.box(LEA if s > 0 else tint(LEA, .86), (s * .137, .505, -.24), (.042, .11, .11), (0, 0, s * .1), b=0) for s in (1, -1)]                    # Satteltaschen
+    k.cyl(0x6a5a40, (.12, .5, .1), .042, .03, 7, 1, (0, 0, PI / 2)); dot(k, 0x3a2a1e, (.137, .548, .1), (.008, .014, .008))                           # Feldflasche vorn am Sattel
+    with k.at((0, SY, SZ_)):
+        srev(k, [(.152, .1), (.132, .158), (.108, .215)], [(BR, 'v')] + [(T, 't')] * 9, 10, ph=-PI / 10, sq=.84); band(k, tint(T, .8), (0, .1, 0), .153, .016, 10, .84, 't', top=.99)   # Mantelschöße über dem Pferderücken, vorn offen
+        k.cyl(T, (0, HIP + .06, 0), .098, .165, 8, .95, m='t', sq=.76); band(k, LEA2, (0, .2, 0), .104, .032, 8, .8); k.box(GOLD, (0, .206, .082), (.032, .022, .01), b=0); k.box(LEA, (0, .24, .071), (.044, .15, .012), b=0)
+        srev(k, [(.136, .325), (.128, .372), (.09, .41), (.06, .425)], [(tint(T, .74), 't')], 8, sq=.84, jit=.02); band(k, GOLD, (0, .319, 0), .1375, .012, 8, .84, top=.99)  # Schulterkragen mit Goldborte
+        band(k, RED, (0, .405, 0), .068, .034, 7, .95); two(k, [(-.03, .41, .06), (.03, .41, .06), (.0, .33, .086)], [(0, 1, 2)], RED); dot(k, RED, (0, .408, .068), (.018, .016, .012))      # Halstuch mit Knoten
+        strap(k, 1, LEA2, .032, o=.006); cartridges(k, 1, 5, 0xc8a050, o=.008)                                                 # Patronengurt quer über der Brust
+        k.rod(GOLD, (-.11, .17, .07), (-.116, .19, -.07), .014, 5); bandA(k, LEA, (-.112, .18, .0), (-.113, .182, -.03), .0155, .03, 5)                    # Fernrohr am Gürtel
+        head(k, SK, 0x6b4a2e, 0x6b4a2e); k.box(0x6b4a2e, (0, .486, .082), (.07, .014, .016), b=0); widehat(k, .568, HAT, .192, T, 't'); two(k, [(-.12, .58, .08), (-.17, .66, .02), (-.17, .67, -.06), (-.12, .59, -.1)], [(0, 1, 2, 3)], tint(HAT, .85))   # Krempe links hochgeschlagen
+        feather(k, (-.13, .62, -.03), .2, CREAM, T, .03, (-.55, 0, .35), 'v'); feather(k, (-.125, .615, -.01), .15, 0xb8402a, 0x2a2420, .022, (-.3, 0, .6)); dot(k, GOLD, (-.148, .625, .0), (.006, .018, .018))
+        rlegs_s(k, BR, BOOT)                                                                                                  # Reiterbeine in hohen Stiefeln
+    def cuff(k, E, H): a = Vector(E) + (Vector(H) - Vector(E)) * .4; b = Vector(E) + (Vector(H) - Vector(E)) * .62; k.rod(tint(T, .82), a, b, .042, 4, 1.08, m='t')
+    arms(k, lambda k: (gunR(k, lambda k, p: musket(k, p, .72, .016, 0x6a3e22, IRN, GOLD, bay=True), T, 't', fist=LEA2), cuff(k, (.05, -.07, .025), (-.03, .015, .105))), lambda k: (gunL(k, T, 't', fist=LEA2, z=.27), cuff(k, (.01, -.05, .115), (.165, .015, .27))), SY, SZ_, w=1.02)
 # ---------- 9 Handgeräte (wie t_torch/t_hammer): Ursprung = Griffpunkt in der Faust, Achse +y, wie der Stiel dort um .2 nach vorn (+z) geneigt; Schneide nach +z ----------
 def tool_(f):
     def g(k): k.ao = .12; k.cull = False; f(k)
@@ -295,4 +314,4 @@ def t_knife(k):                                                         # Dolch:
     with k.at((0, 0, 0), 0, 1, .2):
         dot(k, IRN, (0, -.048, 0), .013); k.rod(LEA2, (0, -.042, 0), (0, .036, 0), .01, 4); k.box(IRN, (0, .036, 0), (.016, .012, .06), b=0)
         plate(k, [(-.012, .048), (.012, .048), (.009, .15), (0, .21), (-.009, .15)], .006, BLADE); [fq(k, [(q * .0031, .055, .0), (q * .0031, .17, .0), (q * .0031, .15, .006), (q * .0031, .055, .007)], (q, 0, 0), SHINE, jit=0) for q in (1, -1)]
-ALL = {f.__name__: U(f) for f in (u_sling, u_camel, u_lands, u_pavis, u_corsair, u_sniper, u_wagon, u_pathf)} | {f.__name__: tool_(f) for f in (t_sword, t_knife)}
+ALL = {f.__name__: U(f) for f in (u_sling, u_camel, u_lands, u_pavis, u_corsair, u_sniper, u_wagon, u_pathf, u_pathf_1)} | {f.__name__: tool_(f) for f in (t_sword, t_knife)}
