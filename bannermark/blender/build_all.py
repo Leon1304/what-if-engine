@@ -3,11 +3,11 @@
 import sys, os, re, bpy, zlib, importlib, math; HERE = os.path.dirname(os.path.abspath(__file__)); EON = os.path.join(HERE, '..', '..', 'eonvale', 'blender'); sys.path.insert(0, EON); sys.path.insert(0, HERE)
 from kit import Kit, export
 M = {}; SEA, TRACHT = set(), set(); LATE = set()
-for m in ('halls', 'war', 'works', 'walls', 'neutral', 'units', 'tribes', 'tribes2', 'nations', 'empires', 'east', 'south', 'civic', 'sea', 'props', 'late', 'annex', 'volk_a', 'volk_b', 'volk_c', 'spaet', 'ruestung'):
+for m in ('halls', 'war', 'works', 'walls', 'neutral', 'units', 'tribes', 'tribes2', 'nations', 'empires', 'east', 'south', 'civic', 'sea', 'props', 'late', 'annex', 'volk_a', 'volk_b', 'volk_c', 'spaet', 'ruestung', 'merc'):
     if not os.path.exists(os.path.join(HERE, m + '.py')): continue
     try: q = importlib.import_module(m).ALL
     except Exception as e: print('FEHLER in', m + '.py:', repr(e), flush=True); continue
-    M |= q; SEA |= set(q) if m in ('sea', 'props') else set(); LATE |= set(q) if m == 'late' else set(); TRACHT |= set(q) if m.startswith('volk') else set()
+    M |= q; SEA |= set(q) if m in ('sea', 'props', 'merc') else set(); LATE |= set(q) if m == 'late' else set(); TRACHT |= set(q) if m.startswith('volk') else set()
 if os.path.exists(os.path.join(HERE, 'reuse.py')): M |= importlib.import_module('reuse').ALL
 def names(): return list(M)
 def match(p): return [n for n in names() if n == p or (p.endswith('*') and n.startswith(p[:-1]))]
