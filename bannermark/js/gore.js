@@ -13,7 +13,7 @@ const LITTER = { w_sword: [[0, .02, .17, .035, .012, .34, STEEL, 14], [0, .02, -
   g_bit: [[0, .018, 0, .07, .036, .05, 0x8a130d, 13, .4], [.03, .016, .02, .04, .03, .045, 0x5a0806, 13, 1.1]], g_bone: [[0, .014, 0, .022, .022, .13, 0xe6d8ba, 13, .3], [.018, .016, .055, .034, .03, .03, 0x8a130d, 13, .6]] };
 // Halsansatz und Taille der Figuren (Reiter sitzen um SEAT höher)
 const SPURT = { grav: -8.5, drag: .2 }, NECK = .445, WAIST = .235, SEAT = .345, LIMBS = ['armR', 'armL', 'leg0', 'leg1'], MAN = /^u_/;
-const ARM = { spear: 'w_spear', f1: 'w_spear', f9: 'w_spear', f13: 'w_spear', rider: 'w_spear', knight: 'w_spear', archer: 'w_bow', bandbow: 'w_bow', f4: 'w_bow', xbow: 'w_bow', f2: 'w_axe', musk: 'w_gun', gunner: 'w_gun', skirm: 'w_gun', drag: 'w_gun', f7: 'w_gun', f12: 'w_gun', sword: 'w_sword', f6: 'w_sword', f8: 'w_sword', f10: 'w_sword', bandit: 'w_sword', chief: 'w_axe' }, SHIELD = /^(sword|f0|f8|f9|f13|spear)$/;
+const ARM = { spear: 'w_spear', f1: 'w_spear', f9: 'w_spear', f13: 'w_spear', f19: 'w_spear', rider: 'w_spear', knight: 'w_spear', archer: 'w_bow', bandbow: 'w_bow', f4: 'w_bow', xbow: 'w_bow', f2: 'w_axe', musk: 'w_gun', gunner: 'w_gun', skirm: 'w_gun', drag: 'w_gun', f7: 'w_gun', f12: 'w_gun', sword: 'w_sword', f6: 'w_sword', f8: 'w_sword', f10: 'w_sword', f16: 'w_axe', f17: 'w_sword', bandit: 'w_sword', chief: 'w_axe' }, SHIELD = /^(sword|f0|f8|f9|f13|f16|f17|f19|spear)$/;
 // ---------- Flecken am Boden ----------
 export const SPOT = { splat: 0, spray: 3, pool: 6, scorch: 10, crater: 11, smear: 12, drops: 13 };
 let sheet = null; function atlas() {
