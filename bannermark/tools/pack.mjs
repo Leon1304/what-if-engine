@@ -38,6 +38,8 @@ const NEU = [14, 15, 18], FH = f => R([`fhome_${f}_`], ['0', '1', '2'], ['', '_b
 for (const f of NEU) { put('n' + f, R(['hall_'], ['0', '1', '2'], ['_' + f]), FH(f), 'uniq_' + f, R([`n${f}_`], ['barracks', 'range', 'stable', 'market', 'temple', 'tower'], ['_0', '_1']), R([`n${f}_`], ['arms_0', 'know_0', 'siege_0', 'castle_0', 'store_0', 'wood_0', 'stone_0', 'harbor_0', 'walls_c', 'walls_a', 'gates']), figs(f), 'u_f' + f);
   put('l' + f, R(['l4_', 'l5_'], [`hall_2_${f}`, ...FH(f), ...'barracks_1 market_1 range_1 stable_1 temple_1 know_0 castle_0 siege_0 arms_0 tower_0 tower_1'.split(' ').map(k => `n${f}_${k}`)]), ['guard', 'rep', 'cuir'].map(u => `u_${u}_f${f}`)); }
 put('n15', 'u_yurtcart');
+// Dorfleben: Kinder, Ball, Reifen, Feuerstelle (blender/dorf.py, js/life.js)
+put('life', [0, 1, 2, 3, 4, 5].map(i => 'u_kid_' + i), 't_kball t_hoop t_hstick d_campfire'.split(' '));
 for (let f = 0; f < NF; f++) put('l' + f, R(['l4_', 'l5_'], [`fhome_${f}_`], ['0', '1', '2'], ['_b', '_c']));      // Anbauten auch an den Wohnhaus-Varianten
 // Völker 16 Inka, 17 Mexica, 19 Mali (blender/inka.py, mexica.py, mali.py, volk_imm.py, annex_imm.py): Wohnhäuser je Stufe in drei Fassungen (ohne Zusatz, _b, _c), auch in der späten Zeit
 const IMM = [16, 17, 19], HV = f => ['0', '1', '2'].flatMap(l => ['', '_b', '_c'].map(v => `fhome_${f}_${l}${v}`));
