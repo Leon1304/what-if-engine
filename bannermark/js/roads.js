@@ -47,7 +47,8 @@ export class Roads {
       if (d.wall && b.w * b.h === 1) { this._box(A, b, .05, .45, 2, 85); continue; } if (d.flat || b.t === 'pit') { this._box(A, b, 0, .4, 0, 80, .5); if (b.wet) this._box(A, b, .02, .16, 2, 255); continue; } if (SKIP.has(b.t) || d.neutral && b.t !== 'post') continue; this._box(A, b, -.1, .75, 0, b.done ? 112 : 92, .8); this._box(A, b, -.1, .5, 2, 130); }
     for (const c of this.burnt) { this._blob(A, c % N + .5, ((c / N) | 0) + .5, 1.2, 2, 180, .7); } yield;
     // Wächst das Pflaster gerade, liegen die Bildpunkte eines Volks nach Abstand zur Halle bereit
-    for (const [p, g] of this.grow) { const L = new Map(); for (const k of this.rec[p]) if (!L.has(k)) L.set(k, Math.hypot((k / 4 % n) / PX - g.x, ((k / 4 / n) | 0) / PX - g.y) + noise((k / 4 % n) / 5, ((k / 4 / n) | 0) / 5, 9) * 2.4); g.L = [...L].map(([k, d]) => [k, d, A[k + 1]]).sort((a, b) => a[1] - b[1]); g.i = 0; yield; for (const [k, d] of g.L) if (d > g.r) A[k + 1] = 0; else g.i++; }
+    // Kam ein Volk erst während dieses Laufs dazu, malt es der nächste Lauf (dirty)
+    for (const [p, g] of this.grow) { if (!this.rec[p]) continue; const L = new Map(); for (const k of this.rec[p]) if (!L.has(k)) L.set(k, Math.hypot((k / 4 % n) / PX - g.x, ((k / 4 / n) | 0) / PX - g.y) + noise((k / 4 % n) / 5, ((k / 4 / n) | 0) / 5, 9) * 2.4); g.L = [...L].map(([k, d]) => [k, d, A[k + 1]]).sort((a, b) => a[1] - b[1]); g.i = 0; yield; for (const [k, d] of g.L) if (d > g.r) A[k + 1] = 0; else g.i++; }
     this.px.set(A); this.tx.needsUpdate = true; yield; this._mow();
   }
   // Halme auf Wegen verschwinden, der übrige Bewuchs weicht nur dem Weg selbst
