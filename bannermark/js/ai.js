@@ -1,7 +1,7 @@
 // KI-Gegner. Sie benutzt dieselben Befehle wie ein Mensch (W.act) und kennt nur, was ihr Team gesehen hat. Läuft im Takt der Simulation, also überall gleich.
 // Ab „Schwer“ stellt sie Brückenwachen auf, legt Fallen auf den Anmarschweg und wartet mit den Schützen auf der nächsten Anhöhe. Ab „Sehr schwer“ greift sie nur an, wenn ihr Heer reicht, und sammelt sich in Unterzahl an der Haupthalle.
 // Stufen stehen in data.js (LEVELS): wie oft sie nachdenkt, wie viele Siedler sie will, wann und wie groß sie angreift, ob sie kontert, ausweicht und stört.
-import { C, UNITS, BUILDINGS, FACTIONS, LEVELS, TECH, STEP_COST, SPOT, CARDS, HOME, UPS, RUMOR, LAST, hero } from './data.js';
+import { C, UNITS, BUILDINGS, FACTIONS, LEVELS, TECH, STEP_COST, SPOT, CARDS, UPS, RUMOR, LAST, hero } from './data.js';
 import { rnd, dist, clamp } from './num.js'; import { arm, pike } from './arms.js';
 const D8 = [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]];      // Blickrichtung der Fallen, wie in sim.js
 const HZ = 10, isArmy = u => { const d = UNITS[u.t]; return d.atk > 0 && u.t !== 'worker' && u.t !== 'scout' && !hero(u.t) || u.t === 'healer'; };
@@ -109,8 +109,9 @@ function spend(X) {
   if (p.age > 2 && p.ai > 2 && !all('wonder') && p.res.every((v, i) => v > BUILDINGS.wonder.cost[i] * 1.3)) raise(X, 'wonder', behind(0, 16)('wonder'), 12);
 }
 // Lieferung aus der Heimat wählen: Truppen in Not und vor dem Angriff, Vorräte für das, was fehlt, sonst Verbesserungen
+// Maßvoll: nie in die Warteschlange, bis „Schwer“ höchstens 2 zugleich unterwegs (wie früher), ab „Sehr schwer“ 3, auch wenn ihre Heimatstufe mehr erlaubt
 function shipments(X) {
-  const { W, p, A, me } = X; if (p.hf < 1 || p.way.length >= HOME.ways || W.t < (A.shp || 0)) return; A.shp = W.t + 40; const need = A.need || [0, 0, 0, 0]; let b = null, bs = -1; for (const k of p.deck) { const c = CARDS[k]; if (c.age > p.age || (p.cards[k] || 0) >= c.max) continue; let s = c.age * 4; if (c.res) for (let i = 0; i < 4; i++) s += c.res[i] / 14 + Math.min(c.res[i], Math.max(0, need[i] - p.res[i])) / 9; if (c.units) for (const t in c.units) s += c.units[t] * (t === 'worker' ? (X.work.length < 40 ? 13 : 4) : worth(t) * (X.threat ? 11 : A.st === 'attack' ? 7 : 5)); if (c.eff) s += c.res ? 12 : 46 - W.t / 1200; if (s > bs) { bs = s; b = k; } } if (b) W.act(me, { c: 'ship', k: b });
+  const { W, p, A, me } = X; if (p.hf < 1 || p.way.length >= Math.min(p.ai >= 3 ? 3 : 2, W.slots(p)) || p.wq?.length || W.t < (A.shp || 0)) return; A.shp = W.t + 40; const need = A.need || [0, 0, 0, 0]; let b = null, bs = -1; for (const k of p.deck) { const c = CARDS[k]; if (W.shipWhy(p, k)) continue; const U = c.pack ? W.levy(p) : c.units; let s = c.age * 4; if (c.res) for (let i = 0; i < 4; i++) s += c.res[i] / 14 + Math.min(c.res[i], Math.max(0, need[i] - p.res[i])) / 9; if (c.herd) s += c.herd / 10; if (U) for (const t in U) s += U[t] * (t === 'worker' ? (X.work.length < 40 ? 13 : 4) : worth(t) * (X.threat ? 11 : A.st === 'attack' ? 7 : 5)); if (c.eff) s += c.res ? 12 : 46 - W.t / 1200; if (s > bs) { bs = s; b = k; } } if (b) W.act(me, { c: 'ship', k: b });
 }
 function pickPath(X) { const { A, p } = X; return p.age === 0 || p.age > 3 ? A.path[0] : p.age === 1 ? A.path[(1 + (p.ai & 1)) % 3] : p.ai > 1 ? 2 : A.path[p.age > 2 ? 1 : 0]; }
 // Truppenmischung: Grundgewicht plus Konter gegen das, was der Feind zeigt
