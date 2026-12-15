@@ -22,7 +22,7 @@ const LOOK = [
   { kind: 'steg', seg: .8, hs: .97, fit: .45, w: .3, post: 's5_stuetze', two: .24, span: 2.1, top: 0, bed: .08 },
 ];
 const HY = [1.35, 1.25, 1.15, 1.05, .95, .85], LY = [1.15, 1.05, .95, .85];      // mögliche Höhen für Stege und Leinen, von oben
-const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3();
+const MW = new THREE.Matrix4(), RW = new THREE.Matrix4(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3();
 const yaw = b => (b.r || 0) * Math.PI / 2;
 // ---------- Hausform aus dem Modell ----------
 // Waagrechte Schnitte bei 0,25 … 2,55: je Schnitt Strecken [x0, z0, x1, z1, steil] aus allen festen Dreiecken (ohne bewegliche Teile)
@@ -94,7 +94,9 @@ export class Links {
   // je Bild: bei neuem Takt prüfen, ob sich etwas geändert hat; dann alle sichtbaren Teile setzen
   update(on) {
     const v = this.v, W = v.W; if (!W) return; if (W.t !== this.t) { this.t = W.t; const s = this._sig(); if (s !== this.sig) { this.sig = s; this._plan(); } }
-    for (const q of this.L) if (on(q.x, q.z)) for (const [n, m] of q.I) v.put(n, m, q.col, 0, 0, q.seed);
+    // Wäsche, Wimpel und Laternen an Leinen schwingen leicht im Wind (nur Bild; bei ruhiger Darstellung kaum)
+    const t = v.fx.t, amp = v.o.calm ? .04 : .15;
+    for (const q of this.L) if (on(q.x, q.z)) { let i = 0; for (const [n, m] of q.I) { if (q.kind === 'leine' && n.endsWith('_leine')) { const ph = q.seed * 1.37 + i++ * .83; v.put(n, MW.copy(m).multiply(RW.makeRotationX(amp * (.35 + Math.sin(t * 1.9 + ph) * .55 + Math.sin(t * 3.4 + ph * 1.7) * .3))), q.col, 0, 0, q.seed); } else v.put(n, m, q.col, 0, 0, q.seed); } }
   }
   // Zählt ein Haus mit? Fremde Häuser im Nebel behalten den Stand, in dem man sie zuletzt gesehen hat (s.lk), sonst verriete ein Steg, was dort geschieht
   _ok(b, s) { const W = this.v.W; if (!s || s.gone || b.p < 0) return 0; if (this.v.seesB(b)) s.lk = b.done && !b.dead && b.hp >= W.maxHp(b) * .3 && LIB[s.n] ? 1 : 0; return s.lk | 0; }

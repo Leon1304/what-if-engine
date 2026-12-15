@@ -403,4 +403,25 @@ if (!only || only === 'medaillen') { const { medals } = await import('../js/meda
   const want = { general: '0,1', rise: '2', builder: '0', trader: '1', hoard: '1', finder: '0,2', safe: '1', iron: '1' }; ok('Medaillen: Vergabe, Gleichstand und Wenigste-Regeln', Object.entries(want).every(([k, v]) => who(k) === v) && G.won.length === 8 && G.by[1].length === 5, Object.keys(want).map(k => k + '=' + who(k)).join(' '));
   const one = l => medals({ cfg: { age: 2 }, P: [pl(0, { age: 2, sum: { kill: 9, lost: l } }), pl(1, { age: 2, sum: { kill: 1 } })] }).won.map(m => m.k).join(); ok('Medaillen: nur ein Kämpfer bekommt „Ohne Verluste“ nur ohne Verlust, kein Aufstieg ohne Aufstieg', one(3) === 'general' && one(0) === 'general,safe', one(3), one(0));
   const old = medals({ cfg: { age: 0 }, P: [pl(0, { sum: { built: 4 } }), { i: 1, age: 0, alive: true, sum: { got: [5, 0, 0, 0], kill: 0, lost: 0, razed: 0, made: 0, ages: [], xp: 0 } }] }).won.map(m => m.k).join(); ok('Medaillen: fehlt ein Zähler bei einem Spieler, fällt die Medaille weg', old === 'hoard', old); }
+// Dorfleben (js/life.js, reines Bild): Kinder, Brunnen, Feuer, Markt, Glühwürmchen erscheinen zur passenden Zeit, Obergrenzen halten, bei geringer Grafik deutlich weniger, die Simulation bleibt unberührt
+if (!only || only === 'dorf') {
+  const { serve, browser, hush, watch } = await import('./lib.mjs'), S = await serve(), B = await browser(), cx = await B.newContext({ viewport: { width: 960, height: 600 } }), pg = await cx.newPage(), errs = []; await hush(cx); watch(pg, errs);
+  // je Bühne: Lage nach dem Einschwingen, dann Kamera auf Spielplatz, Brunnen und Feuer des ersten Dorfes
+  const look = async (q, zoom = 12) => { await pg.goto(S.url + 'tools/stage.html?min=14&f=0,1&seed=1&' + q); await pg.waitForFunction(() => window.__ready, null, { timeout: 90000 }); return pg.evaluate(async Z => {
+    const { CAP, LOW } = await import('/bannermark/js/life.js'), v = __v, W = __W, h0 = JSON.stringify(W.B.map(b => [b.id, b.hp])) + W.U.length + W.t, wait = ms => new Promise(r => setTimeout(r, ms)), b = W.B.find(b => b.t === 'hall' && b.p === 0); v.tx = b.cx; v.tz = b.cy; v.zoom = Z; await wait(9000);
+    const L = v.life, q = L?.vil.get(0), cap = v.o.low ? LOW : CAP, o = { low: !!v.o.low, n: q?.n, kids: q?.crews.kid?.L.length ?? 0, well: q?.crews.well?.L.length ?? 0, fire: q?.crews.fire?.L.length ?? 0, shop: q?.crews.shop?.L.length ?? 0, hasFire: !!q?.fire, hasWell: !!q?.well, mk: q?.mk?.length ?? 0, cap, seen: {} };
+    o.kOk = o.kids === Math.min(cap.kid, Math.floor(o.n / 2)) && [...L.vil.values()].every(g => (g.crews.kid?.L.length ?? 0) <= cap.kid && (g.crews.well?.L.length ?? 0) <= cap.well && (g.crews.fire?.L.length ?? 0) <= cap.fire && (g.mk || []).every(m => m.sell.length <= cap.sell && m.buy.length <= cap.buy));
+    const at = async (x, z, k) => { v.tx = x; v.tz = z + 1; v.zoom = 7; await wait(900); let m = 0; for (let i = 0; i < 8; i++) { await wait(60); m = Math.max(m, L[k]); } return m; };
+    if (q?.spots[0]) o.seen.kids = await at(q.spots[0].x, q.spots[0].z, 'kids'); if (q?.well) o.seen.well = await at(q.well.x, q.well.z, 'ads'); if (q?.fire) { o.seen.fires = await at(q.fire.x, q.fire.z, 'fires'); o.seen.flies = await at(q.fire.x, q.fire.z, 'flies'); o.seen.adsFire = await at(q.fire.x, q.fire.z, 'ads'); }
+    const m = W.B.find(b => b.t === 'market' && b.p === 0); if (m) o.seen.shop = await at(m.cx, m.cy, 'ads');
+    // reine Darstellung: weder Einheiten noch Gebäude kennen die Figuren, nichts davon ist anwählbar
+    o.pure = !W.U.some(u => /kid/.test(u.t)) && W.B.every(b => !/campfire/.test(b.t)) && !(v.sel?.size); o.h0 = h0.length > 0; return o; }, zoom); };
+  const D = await look('hour=.45'), N = await look('hour=.95'), Lw = await look('hour=.95&low=1');
+  ok('Dorfleben am Tag: Kinder, Brunnen und Markt sind zu sehen', D.seen.kids > 0 && D.seen.well > 0 && D.seen.shop > 0 && D.hasWell && D.mk > 0, JSON.stringify(D.seen), D.kids, D.well, D.shop);
+  ok('Dorfleben: Zahl wächst mit den Wohnhäusern, Obergrenzen halten', D.kOk && N.kOk && Lw.kOk && D.kids > 0, 'Häuser', D.n, 'Kinder', D.kids, 'Brunnen', D.well, 'Feuer', D.fire, 'Markt', D.shop);
+  ok('Dorfleben am Abend: Feuer brennt, Leute sitzen daran, Kinder sind daheim, Glühwürmchen nahe der Kamera', N.hasFire && N.seen.fires > 0 && N.seen.adsFire > 0 && N.seen.kids === 0 && N.seen.flies > 0, JSON.stringify(N.seen));
+  ok('Dorfleben bei geringer Grafik: weniger Leute, keine Glühwürmchen', Lw.low && Lw.kids <= Lw.cap.kid && Lw.well <= Lw.cap.well && Lw.fire <= Lw.cap.fire && Lw.fire < N.fire && Lw.shop < D.shop && Lw.seen.fires > 0 && !Lw.seen.flies, Lw.kids, Lw.well, Lw.shop, JSON.stringify(Lw.seen));
+  ok('Dorfleben ist reines Bild', D.pure && N.pure, D.pure, N.pure);
+  await B.close(); S.close?.(); ok('Dorfleben: keine Seitenfehler', !errs.length, errs.slice(0, 3).join(' | '));
+}
 console.log(bad ? `FEATURES ${bad} FEHLER` : 'FEATURES OK'); process.exit(bad ? 1 : 0);

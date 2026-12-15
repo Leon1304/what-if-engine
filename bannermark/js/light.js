@@ -55,7 +55,8 @@ export class Light {
   _lamps(x, z, R) {
     const { ter, W, night: n } = this; if (n > .05 && ter) {
       for (const q of ter.roads?.lights || []) { if (Math.abs(q.x - x) > R || Math.abs(q.z - z) > R) continue; const on = sm(0, .25, n - .06 - hash(q.c, 11) * .4); if (on < .02) continue; const y = ter.h(q.x, q.z) + q.h; this.put(q.x, y, q.z, q.r, .7 * on, q.lamp ? 0xffbe7c : FIRE); this.flame(q.x, y - q.f * .3, q.z, q.f, on); }
-      const v = ter.view; if (v?.bs) for (const s of v.bs.values()) { const b = s.b, d = BUILDINGS[b.t]; if (!b.done || b.dead || s.gone || d.flat || d.wall || d.over || b.p < 0 || b.p === 'w' || Math.abs(b.cx - x) > R || Math.abs(b.cy - z) > R) continue; const on = sm(0, .3, n - .1 - hash(b.id, 12) * .35); this.put(b.cx, s.y + .9, b.cy + b.h * C * .22, b.h * C * .62 + 1.7, .24 * on, 0xffc07e, .25, 0); }
+      // Licht vor den Häusern geht zusammen mit ihren Fenstern an (gleiche Reihenfolge wie WIN in figs.js)
+      const v = ter.view; if (v?.bs) for (const s of v.bs.values()) { const b = s.b, d = BUILDINGS[b.t]; if (!b.done || b.dead || s.gone || d.flat || d.wall || d.over || b.p < 0 || b.p === 'w' || Math.abs(b.cx - x) > R || Math.abs(b.cy - z) > R) continue; const on = sm(0, .3, n - .1 - (b.id * .6180339 + .31) % 1 * .35); this.put(b.cx, s.y + .9, b.cy + b.h * C * .22, b.h * C * .62 + 1.7, .24 * on, 0xffc07e, .25, 0); }
     }
     for (const [c] of W.E?.burn || []) { const q = (c % W.N + .5) * C, r = (((c / W.N) | 0) + .5) * C; if (Math.abs(q - x) < R && Math.abs(r - z) < R) this.put(q, (ter?.h(q, r) || 0) + 1.2, r, 6.5, .8); }
   }
