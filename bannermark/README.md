@@ -57,7 +57,7 @@ Statische Seite ohne Build und ohne eigenen Server (Three.js 0.170 per Importmap
 
 ## Prüfen
 - `node tools/physics.mjs` → `PHYSICS OK` (Hindernisse, Furten, Tore, Zerstörungszeiten, Gedränge, gleicher Ablauf, Laden, Cheat-Sperre)
-- `node tools/features.mjs` → `FEATURES OK` (Karten, Anhöhen und Schluchten, Völker, Formationen, Ereignisse, Schätze, Heimat, Schiffe, Aufstieg bis in die Dampfzeit, Konter der späten Truppen, ältere Spielstände, Verlauf `p.hist`, Wohnhaus-Varianten und ; Teil `stege` rechnet im Browser für rund 2000 Hauspaare nach, dass jede Stütze auf dem Boden steht und an die Deckunterseite reicht und beide Stegenden in der Wand stecken)
+- `node tools/features.mjs` → `FEATURES OK` (Karten, Anhöhen und Schluchten, Völker, Formationen, Ereignisse, Schätze, Heimat, Schiffe, Aufstieg bis in die Dampfzeit, Konter der späten Truppen, ältere Spielstände, Verlauf `p.hist`, Wohnhaus-Varianten und Paarsuche der Verbindungen; Teil `stege` rechnet im Browser für rund 2000 Hauspaare nach, dass jede Stütze auf dem Boden steht und an die Deckunterseite reicht und beide Stegenden in der Wand stecken)
 - `node tools/play.mjs <ordner>` → `PLAY OK` (Bedienung im Browser, Stimmen je Truppe und Sprache, Angriffsringe und Leertaste, Kurven im Siegesbildschirm, Cheats an/aus, Speichern, Handy, Netzspiel zu zweit; lautlos)
 - `node tools/mass.mjs` → `MASS OK` (Rechenzeit großer Schlachten), `node tools/mass.mjs spiel 600 8` (wie groß Heere und Schlachten in echten Partien je Armeegröße werden; `HOSTS` in `js/data.js`)
 - `node tools/ladder.mjs 8` → `LADDER OK` (jede KI-Stufe schlägt die darunter), `node tools/nations.mjs 12` (Siegquoten der Völker), `node tools/duel.mjs karten` (jede Karte wird entschieden)
