@@ -240,3 +240,32 @@ class Spaet2(SP.Spaet):
         if feld == 'kopf' and u == 'cuir': SP.schweif(k)
         return q
 ALL |= {f'u_{u}_f{v.nr}': U(figur(Spaet2(v, u), SP.BASIS[u][0])) for v in (V16, V17, V19) for u in SP.BASIS}
+# ====================================================================== schlanke Figuren (Bauteile in schlank.py)
+# Figuren über der Grenze: Bannerträger und Ritter der Inka, Ritter der Mexica (Obsidiankanten als Achtflache), Kundschafter, Heiler und Ritter von Mali
+from schlank import rohr, stange, schlauch, kiste, perle, head_s, schlank
+def kopf16_s(k, band=WOL16, ohr=False, haar=True):
+    """Wie kopf16, die Ohrpflöcke ohne Deckel am Kopf"""
+    head_s(k, H16, HA16, hairs=haar); lat(k, [(.093, .55), (.093, .572)], band, 8, (0, 0, -.004), cap=False); ohr and [rohr(k, GOLD, (q * .086, .5, .0), .03, .012, 8, 1, (0, 0, PI / 2), unten=q > 0, oben=q < 0) for q in (1, -1)]
+def mascapaycha_s(k):
+    """Wie mascapaycha, die Fransen ohne Rück- und Unterseite"""
+    kopf16(k, ROT16, True); lat(k, [(.098, .565), (.1, .59)], [ROT16], 8, (0, 0, -.004), cap=False); [kiste(k, ROT16, (x, .53, .098), (.015, .045, .008), ohne=(0, 3)) for x in (-.03, -.01, .01, .03)]
+    [two(k, [(q * .02, .6, -.02), (q * .05, .72, -.04), (q * .02, .73, -.05)], [(0, 1, 2)], c) for q, c in ((1, WEI16), (-1, SCH16))]
+def tocapu16_s(k, y=.28, w=1.):
+    for i, c in enumerate((GEL16, WEI16, ROT16)): kiste(k, c, (-.04 + i * .04, y, .074 * w + .002), (.03, .03, .006), m=mt(c), ohne=(0, 3))
+def sonne_s(k, p, r):
+    """Sonnenscheibe wie common.sundisc, aber für beide Seiten eines Banners zugleich: eine durchgehende Scheibe, die Strahlen einmal und so tief wie beide Lagen"""
+    x, y, z = p; rohr(k, GOLD, (x, y, z - .06), r * .62, .12, 12, 1, (PI / 2, 0, 0), unten=True, oben=True)
+    for e in (1, -1): rohr(k, 0xf6dd8a, (x, y, z + e * .05), r * .4, .03, 8, .9, (e * PI / 2, 0, 0), oben=True); perle(k, 0xfff0b8, (x, y, z + e * .075), r * .16, 'g')
+    for i in range(10): a = i / 10 * TAU; rohr(k, GOLD, (x + math.sin(a) * r * .6, y + math.cos(a) * r * .6, z), r * .12, r * (.46 if i % 2 == 0 else .3), 4, 1e-5, (0, 0, -a), sq=2.55)
+def fahne16_s(k, H):
+    """Wie fahne16: Mast ohne Deckel, Sonne vorn und hinten als eine Scheibe"""
+    x, y, z = H[0], H[1] - .25 + 1.31, H[2]; stange(k, 0x6a4a2c, (x, H[1] - .25, z), (x, y, z), .018, 5); rohr(k, GOLD, (x, y, z), .035, .1, 4, 1e-5)
+    tuch(k, x, y - .06, z, .44, .42, 'gerade', T, None, GEL16); sonne_s(k, (x, y - .27, z + .055), .16)
+def speer17_s(k, H, L=.95, s=1.):
+    """Wie speer17, die Obsidiankanten als kleine Achtflache"""
+    b, a = schaft(k, H, L, -.22, HOL17, .0125); klinge_(k, b, a, [(-.02, -.02), (.02, -.02), (.035 * s, .08 * s), (0, .22 * s), (-.035 * s, .08 * s)], HOL17, .014)
+    [perle(k, OBS17, (b[0] + q * .03 * s, b[1] + y * s, b[2] + y * s * .1), .013) for q in (1, -1) for y in (.04, .09, .14)]; k.cyl(T, (b[0], b[1] - .06, b[2] - .006), .02, .05, 5, m='t')
+EIGEN = {'kopf16': kopf16_s, 'mascapaycha': mascapaycha_s, 'tocapu16': tocapu16_s, 'speer17': speer17_s}
+def duenn(v, r, **feld): return schlank(v, r, globals(), EIGEN, **feld)
+DUENN = {'u_banner_f16': duenn(V16, 'banner', fahne=fahne16_s), 'u_knight_f16': duenn(V16, 'knight'), 'u_knight_f17': duenn(V17, 'knight'), 'u_scout_f19': duenn(V19, 'scout'), 'u_healer_f19': duenn(V19, 'healer'), 'u_knight_f19': duenn(V19, 'knight')}
+ALL |= {n: U(f) for n, f in DUENN.items()}

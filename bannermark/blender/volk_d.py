@@ -20,7 +20,8 @@ def kittel14(k, c=T, rock=WO, w=1., guertel=LEA2, robe=False, fell=None):
 def kette14(k, w=1.04, rock=T, gold=False): torso(k, chest=IRN, belt=LEA2, w=w, skirt=rock, sm=mt(rock), trim=GOLD if gold else None); k.cyl(IRN, (0, .1, 0), .132 * w, .05, 8, 1., sq=.82); schal(k, FELL if not gold else T, .118)
 def wickel14(k): hose(k, WO2, LEA2, 1., 0xd8ccb0)
 def rund14(k, p, ry, r=.13, a=(T, LEIN), buckel=IRN): rund(k, p, ry, r, a, LEA2, buckel, 8, .022)
-def rabe(k): zeichen(k, [(-.13, -.02), (-.04, .0), (.02, .06), (.07, .09), (.12, .07), (.08, .04), (.06, -.02), (.1, -.12), (.02, -.05), (-.05, -.12), (-.04, -.05)], 0x2a2420)
+RABE = [(-.13, -.02), (-.04, .0), (.02, .06), (.07, .09), (.12, .07), (.08, .04), (.06, -.02), (.1, -.12), (.02, -.05), (-.05, -.12), (-.04, -.05)]
+def rabe(k): zeichen(k, RABE, 0x2a2420)
 def rabenfahne(k, H): x, y, z = mast_(k, H, 1.15, c=HO14, knauf=GOLD); k.rod(HO14, (x, y - .08, z), (x + .3, y - .1, z), .014, 4); tuch(k, x + .15, y - .09, z, .3, .42, 'zungen', T, rabe, LEIN)
 def seherstab(k, H): x, y, z = stab_(k, H, .7, c=HO14); [k.rod(IRN, (x, y - .1, z), (x + math.sin(a) * .045, y + .01, z + math.cos(a) * .045), .007, 3) for a in (0, 1.6, 3.2, 4.8)]; licht(k, (x, y + .03, z))
 def axt14(k, H, L=.42, d=False): axt(k, (H[0], H[1] - .02, H[2] + .02), L, 0xd3d8de, HO14, .45, 1., d, T)
@@ -178,4 +179,68 @@ class Spaet3(SP.Spaet):
         g = SP.__dict__; alt = g['GARDE'], g['BLANK'], g['RIEMEN']; g['GARDE'], g['BLANK'], g['RIEMEN'] = GARDE3, BLANK3, RIEMEN3
         try: return SP.Spaet.__call__(s, feld, r, k, *a)
         finally: g['GARDE'], g['BLANK'], g['RIEMEN'] = alt
-ALL = alle(V14, V15, V18) | {'u_f15': U(u_f15), 'u_f18': U(u_f18)} | {f'u_{u}_f{v.nr}': U(figur(Spaet3(v, u), SP.BASIS[u][0])) for v in (V14, V15, V18) for u in SP.BASIS}
+# ====================================================================== schlanke Figuren (Bauteile in schlank.py)
+from schlank import rohr, stange, schlauch, kiste, perle, torso_s, schal_s, ringe_s, head_s, zopf_s, schlank
+def lamellen15_s(k, c=0x6a4a3a, w=1.05, rock=T): torso_s(k, chest=c, belt=GOLD, w=w, skirt=rock, sm=mt(rock), robe=True, pads=c, kern=False); ringe_s(k, c, tint(c, 1.2), 3, w, .416); lappen(k, c, 6, w, .12, .01, .2); schal_s(k, FELL, .12)
+def kopf15_s(k, bart_=False):
+    """Wie kopf15, der Vollbart als nach unten weisende Spitze"""
+    head_s(k, H15, HA15, hairs=False); [zopf_s(k, HA15, (q * .075, .5, -.05), .14, .018) for q in (1, -1)]
+    if bart_: rohr(k, HA15, (0, .5, .035), .06, .09, 5, 1e-5, (PI - .35, 0, 0), sq=.7); kiste(k, HA15, (0, .49, .086), (.08, .012, .012), ohne=(3,))
+def helm15_s(k, c=IRN, busch_=T, nacken_=LEA2, bart_=True):
+    """Wie helm15: Glocke in einem Zug zur Spitze, Stift und Busch als ein Rohr ohne Deckel"""
+    kopf15(k, bart_); glocke(k, [(.104, .54), (.1, .6), (.065, .66), (0, .74)], [GOLD, c, c], 8); P, R = [(0, .72, -.004), (0, .8, -.004), (0, .84, -.04), (0, .74, -.12), (0, .58, -.14)], [.012, .012, .03, .028, .01]
+    schlauch(k, [GOLD] + [busch_] * 3, P, R) if busch_ else stange(k, GOLD, P[0], P[1], .012, 4, ende=True)
+    nackentuch(k, nacken_, .56, .13, .1, .13, .03, 6, .95); kiste(k, GOLD, (0, .555, .1), (.08, .02, .015), ohne=(0, 3))
+def horn_s(k, H):
+    schlauch(k, BONE, [(H[0], H[1], H[2] - .02), (H[0] + .01, H[1] + .03, H[2] + .07), (H[0] + .03, H[1] + .11, H[2] + .14)], [.013, .03, .058], 6, ende=True); k.cyl(GOLD, (H[0] + .032, H[1] + .1, H[2] + .135), .06, .016, 6)
+def tgurt_s(k, c, w=1.):
+    if c == T: rohr(k, T, (0, HIP + .035, 0), .102 * w, .034, 8, m='t', sq=.8, oben=True)
+def crown_s(k, y, cols, n, h, r, band, bm='v', lean=.22):
+    """Wie sea.crown, das Band ohne Boden"""
+    rohr(k, band, (0, y, -.004), r * 1.05, .028, 8, m=bm, oben=True)
+    for i in range(n): a = (i + .5) / n * TAU; H = h * (.95 - .3 * math.cos(a)); c = cols[i % len(cols)]; d = (math.sin(a), math.cos(a)); t = (d[1], -d[0]); g = lambda R, yy, o: (d[0] * R + t[0] * o, y + yy, d[1] * R + t[1] * o); two(k, [g(r, .015, 0), g(r + H * lean * .6, H * .65, .026), g(r + H * lean, H, 0), g(r + H * lean * .6, H * .65, -.026)], [(0, 1, 2, 3)], *(c if isinstance(c, tuple) else (c,)))
+def schamane_s(k, H):
+    """Wie schamane: Stab ohne Deckel, die Bänder als Rohre ohne Fugen"""
+    x, y, z = H[0], H[1] - .24 + .7, H[2]; stange(k, 0x6a4628, (x, H[1] - .24, z), (x, y, z), .015, 5); licht(k, (x, y + .04, z))
+    [schlauch(k, c, [(x, y - .05 - i * .03, z), (x + .04 + i * .02, y - .12 - i * .03, z + .02), (x + .03 + i * .02, y - .22 - i * .02, z + .03)], [.008] * 3, 3, 'v', ende=True) for i, c in enumerate((T, FILZ, 0x2f9fae, SEIDE))]
+def trommel_s(k, H):
+    """Wie trommel, das Fell ohne Rückseite (steckt im Rahmen)"""
+    rohr(k, 0xe8d8b0, (H[0], H[1] - .02, H[2] + .04), .09, .035, 8, 1, (PI / 2, 0, 0), oben=True); k.cyl(0x6a4628, (H[0], H[1] - .02, H[2] + .03), .095, .012, 8, 1, (PI / 2, 0, 0))
+def heiler15_s(k):
+    """Rumpf des Heilers wie in V15, Bänder ohne Fugen, Spange als Achtflach"""
+    deel(k, FILZ, 1., T, True, T); perle(k, GOLD, (0, .33, .1), .028)
+    [schlauch(k, c, [(q * .07, .38, .07), (q * .09, .2, .1), (q * .1, .05, .13)], [.008] * 3, 3, 'v', anfang=True, ende=True) for q, c in ((1, 0x2f9fae), (-1, SEIDE))]
+def krone18_s(k, c=0x2a4aa0):
+    """Wie krone18, die Goldscheiben als kleine Achtflache"""
+    head_s(k, H18, hairs=False); glocke(k, [(.104, .52), (.11, .6), (.11, .66), (.08, .73), (0, .75)], [GOLD, c, c, c], 8); [perle(k, GOLD, (math.sin(a) * .108, .63, math.cos(a) * .108 - .004), .012) for a in [i / 8 * TAU for i in range(8)]]
+    k.cyl(GOLD, (0, .56, .105), .012, .06, 4); k.ball(GOLD, (0, .63, .11), .018, 0)
+def nemes_s(k, c=T, c2=GOLD, kobra=True):
+    """Wie nemes, die Streifen auf den Laschen ohne Rück- und Unterseite"""
+    head_s(k, H18, hairs=False); glocke(k, [(.104, .505), (.106, .56), (.098, .6), (.06, .645), (0, .655)], [c, c2, c, c], 8)
+    for q in (1, -1): two(k, [(q * .09, .55, .03), (q * .13, .48, .04), (q * .12, .35, .06), (q * .07, .35, .07), (q * .075, .48, .06)], [(0, 1, 2, 3, 4)], c, mt(c)); [kiste(k, c2, (q * .1, y, .062), (.05, .012, .01), ohne=(0, 3)) for y in (.37, .41, .45)]
+    k.rod(c, (0, .52, -.09), (0, .38, -.12), .03, 5, .6); kobra and (k.cyl(GOLD, (0, .57, .1), .012, .05, 4), k.ball(GOLD, (0, .62, .1), .016, 0))
+def schuppe18_s(k, c=BRONZE, w=1.04, rock=LEIN):
+    """Wie schuppe18: die Schuppenringe reichen bis zur Schulter und ersetzen die Brust"""
+    torso_s(k, T, 't', rock, mt(rock), belt=T, w=w, chest=c, pads=None, kern=False); ringe_s(k, c, tint(c, 1.15), 3, w, .416); kragen18(k, w, (GOLD, LAP))
+# ---------- Feldzeichen ----------
+def rabenfahne_s(k, H):
+    """Wie rabenfahne, der Rabe je Seite nur nach außen"""
+    x, y, z = H[0], H[1] - .25 + 1.31, H[2]; stange(k, HO14, (x, H[1] - .25, z), (x, y, z), .018, 5); rohr(k, GOLD, (x, y, z), .035, .1, 4, 1e-5); k.rod(HO14, (x, y - .08, z), (x + .3, y - .1, z), .014, 4)
+    tuch(k, x + .15, y - .09, z, .3, .42, 'zungen', T, lambda k: fq(k, [(a, b, .006) for a, b in RABE], (0, 0, 1), 0x2a2420, jit=.02), LEIN)
+def tug15_s(k, H):
+    """Wie tug15, die Rossschweife als schlanke Strähnen"""
+    x, y, z = H[0], H[1] - .25 + 1.36, H[2]; stange(k, 0x6a4628, (x, H[1] - .25, z), (x, y, z), .018, 5); stange(k, GOLD, (x, y, z), (x, y + .14, z), .012, 4, ende=True)
+    [schlauch(k, GOLD, [(x, y + .05, z), (x + q * .06, y + .07, z), (x + q * .06, y + .14, z)], [.008] * 3, 3, ende=True) for q in (1, -1)]
+    rohr(k, GOLD, (x, y - .02, z), .05, .04, 7, oben=True)
+    for i in range(7): a = i / 7 * TAU; stange(k, T if i % 2 else 0x2a2420, (x + math.sin(a) * .025, y - .02, z + math.cos(a) * .025), (x + math.sin(a) * .075, y - .3, z + math.cos(a) * .075), .024, 3, 1e-5)
+    wehend(k, (x, y - .34, z), .34, .2, T, .3, streif=SEIDE)
+# ---------- Einbau ----------
+EIGEN = {'lamellen15': lamellen15_s, 'helm15': helm15_s, 'tgurt': tgurt_s, 'crown': crown_s, 'krone18': krone18_s, 'nemes': nemes_s, 'schuppe18': schuppe18_s}
+def duenn(v, r, tausch={}, **feld): return schlank(v, r, globals(), {**EIGEN, **tausch}, **feld)
+# Figuren über der Grenze: Speerreiter, Bannerträger, Ritter der Nordleute; Kundschafter, Bannerträger (Rossschweife als Strähnen, Bart als Spitze), Armbrustschütze,
+# Lanzenreiter, Ritter, Heiler (Bänder ohne Fugen) und Kürassier der Steppenreiter; Kundschafter, Bannerträger und Ritter (Goldscheiben als Achtflache) der Ägypter
+DUENN = {'u_scout_f14': duenn(V14, 'scout', signal=horn_s), 'u_banner_f14': duenn(V14, 'banner', fahne=rabenfahne_s), 'u_knight_f14': duenn(V14, 'knight'),
+    'u_scout_f15': duenn(V15, 'scout', signal=horn_s), 'u_banner_f15': duenn(V15, 'banner', dict(kopf15=kopf15_s), fahne=tug15_s), 'u_xbow_f15': duenn(V15, 'xbow'), 'u_rider_f15_1': duenn(V15, 'rider_1'), 'u_knight_f15': duenn(V15, 'knight'),
+    'u_healer_f15': duenn(V15, 'healer', rumpf=heiler15_s, stab=schamane_s, linke=trommel_s), 'u_cuir_f15': schlank(Spaet3(V15, 'cuir'), 'knight', [globals(), SP.__dict__], EIGEN),
+    'u_scout_f18': duenn(V18, 'scout'), 'u_banner_f18': duenn(V18, 'banner'), 'u_knight_f18': duenn(V18, 'knight')}
+ALL = alle(V14, V15, V18) | {'u_f15': U(u_f15), 'u_f18': U(u_f18)} | {f'u_{u}_f{v.nr}': U(figur(Spaet3(v, u), SP.BASIS[u][0])) for v in (V14, V15, V18) for u in SP.BASIS} | {n: U(f) for n, f in DUENN.items()}
