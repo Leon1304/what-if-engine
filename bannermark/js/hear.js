@@ -1,6 +1,13 @@
 // Was man hört: Ereignisse der Simulation werden zu Geräuschen und Rufen. Leiser mit der Entfernung zur Kamera, links und rechts wie im Bild. Rufe halten Abstand, damit sie nie nerven.
-import { C, UNITS, BUILDINGS } from './data.js'; import { play, say, ambient, battle } from './audio.js'; import { CLIPS } from './voices.js';
+import { C, UNITS, BUILDINGS } from './data.js'; import { play, say, ambient, battle } from './audio.js'; import { arm } from './arms.js';
 const GAP = { sel: 2600, work: 2600, go: 2200, job: 2400, war: 2600, form: 3000, hunt: 5000, sail: 3000, horde: 9000, yell: 2400, hit: 900, die: 420, wdie: 900, eff: 650, fire: 5000, arrows: 6000, build: 9000, done: 14000, help: 16000, gold: 6000, bandit: 12000, sink: 6000, down: 15000, cheer: 9000 };
+// Antworten je Truppenart: Reiter, Schützen (Bogen und Pulver), Geschützmannschaften, Schiffe, der Kundschafter, Söldner. Fußvolk und alles andere antwortet allgemein (sel go war)
+export const TROOP = { horse: 'cav', bow: 'rng', gun: 'rng', siege: 'crew', ship: 'sea' }, troop = t => (t === 'pathf' ? 'hero' : UNITS[t]?.merc ? 'merc' : TROOP[arm(t)] || '');
+// Wer spricht: die größte Gruppe der Auswahl (bei Gleichstand die zuerst gewählte); g = sel go war horde form sail … → Gruppe in voices.js
+export function speaker(S, g) {
+  const n = {}; let k = '', m = 0; for (const u of S) { const q = troop(u.t); n[q] = (n[q] || 0) + 1; if (n[q] > m) { m = n[q]; k = q; } } const act = g === 'sel' ? 'sel' : g === 'war' || g === 'horde' ? 'war' : g === 'go' || g === 'sail' || g === 'form' ? 'go' : '';
+  if (!k || !act) return [g === 'form' ? 'war' : g, g]; if (k === 'sea') return [act === 'sel' ? 'sail' : 'sea_' + act, act]; if (g === 'horde' && m >= 14) return ['horde', 'horde']; return [k + '_' + act, act];
+}
 const SHOT = { xbow: 'xbow', f5: 'blow', bal: 'bal', cat: 'fling', treb: 'treb', f3: 'fire', gren: 'fling' }, HITS = { can: 'bwall', bomb: 'bwall', gun: 'bwall', gtower: 'bwall', cat: 'bdirt', treb: 'bwall', gren: 'gren', f3: 'fire' };
 export class Ears {
   constructor(app) { this.a = app; this.start(); }
@@ -13,7 +20,8 @@ export class Ears {
   // Ruf irgendwo auf der Karte, p = Wahrscheinlichkeit
   cry(g, x, y, o = {}) { if (o.p && Math.random() > o.p) return; const [v, pan] = this.spot(x, y); if (v > .16 && this.free(g)) say(g, { v: v * (o.v || .8), pan, f: o.f }); }
   // Antwort der eigenen Auswahl
-  voice(g) { const a = this.a, S = a.units(), u = S[0]; if (!u) return; if (g === 'form' && !CLIPS.form) g = 'war'; if (S.every(s => s.t === 'worker' || s.t === 'trader')) g = g === 'sel' ? 'work' : ['go', 'war', 'horde'].includes(g) ? 'job' : g; else if (g === 'sel' && S.every(s => a.s.W.ship(s))) g = 'sail'; else if (u.t === 'ram' || a.s.W.P[a.me].st[u.t].atk === 0 && g === 'war') g = 'go'; if (this.free('own', 1) && this.free(g)) say(g, { v: g === 'horde' ? .9 : .75, pan: 0, f: u.t === 'worker' && u.id % 2 === 1 }); }
+  // Antwort der eigenen Auswahl. Abstand je Handlung (sel go war …), gleich welche Truppenart spricht: so wird es nicht mehr als vorher
+  voice(g) { const a = this.a, S = a.units(), u = S[0]; if (!u) return; let k = g; if (S.every(s => s.t === 'worker' || s.t === 'trader')) g = k = g === 'sel' ? 'work' : ['go', 'war', 'horde', 'form'].includes(g) ? 'job' : g; else { [g, k] = speaker(S, g); if (g === 'war' && a.s.W.P[a.me].st[u.t].atk === 0) g = k = 'go'; } if (this.free('own', 1) && this.free(k)) say(g, { v: g === 'horde' ? .9 : .75, pan: 0, f: u.t === 'worker' && u.id % 2 === 1 }); }
   tick(W) {
     const a = this.a, me = a.me, id = i => W.id.get(i), cell = c => [(c % W.N + .5) * C, (((c / W.N) | 0) + .5) * C]; let fight = 0; for (const e of W.ev) switch (e[0]) {
       case 'work': { const u = id(e[1]); if (!u) break; const v = this.at(u.t === 'boat' ? 'net' : e[2] === 7 && u.id % 4 === 0 ? 'saw' : e[2], u.x, u.y, .5); if (v > .5 && e[2] === 1 && Math.random() < .02) say('eff', { v: .25, f: u.id % 2 === 1 }); break; }
@@ -45,6 +53,8 @@ export class Ears {
   air(W) {
     const n = performance.now(); if (n < this.next) return; this.next = n + 500; const v = this.a.view, N = W.N, x = v.tx / C, y = v.tz / C, R = Math.max(5, v.zoom * .42); let wet = 0, wood = 0, k = 0, fire = 0; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { const X = Math.floor(x + i / 3 * R), Y = Math.floor(y + j / 3 * R); if (X < 0 || Y < 0 || X >= N || Y >= N) continue; const c = Y * N + X; k++; if (W.ter[c] === 1) wet++; if (W.res[c] === 1) wood++; }
     for (const [c] of W.E.burn) if (Math.hypot(c % N - x, ((c / N) | 0) - y) < R * 1.4) fire++; for (const b of W.B) if (b.fi > W.t && v.sees(b.cx, b.cy) && Math.hypot(b.cx / C - x, b.cy / C - y) < R * 1.4) fire += 1 + (b.he || 0) * 3; let foot = 0, horse = 0, inn = 0, sail = 0; for (const u of W.U) { if (u.dead || u.in || !u.mv || Math.abs(u.x / C - x) > R * 1.3 || Math.abs(u.y / C - y) > R * 1.3 || !v.sees(u.x, u.y)) continue; const T = UNITS[u.t].tags; if (T.includes('cav')) horse++; else if (T.includes('inf')) foot++; } const near = b => Math.max(0, 1 - Math.hypot(b.cx / C - x, b.cy / C - y) / (R * 1.2)) * Math.max(0, 1.25 - v.zoom / 60); for (const b of W.B) { if (b.dead || !b.done || !(b.t === 'tavern' || b.t === 'windmill') || !v.sees(b.cx, b.cy)) continue; if (b.t === 'tavern') inn = Math.max(inn, near(b)); else sail = Math.max(sail, near(b)); }
-    const open = W.M.salt || W.M.navy ? 1 : 0; ambient({ night: v.light?.night || 0, rain: W.rain ? 1 : 0, water: k ? Math.min(1, wet / k * 1.6) : 0, forest: k ? Math.min(1, wood / k * 1.5) : 0, battle: this.heat, zoom: v.zoom, look: W.cfg.look | 0, sea: open, fire: Math.min(1, fire / 6), march: foot > 7 ? Math.min(1, foot / 36) : 0, ride: horse > 3 ? Math.min(1, horse / 16) : 0, tavern: inn, windmill: sail });
+    // Küste: wie nah die Bildmitte am Meeresufer liegt (nur Salzwasser), 1 = direkt am Strand; mehr Ufer im Bild = etwas lauter
+    let coast = 0; if (W.M.salt) { const T = W.ter, Rc = Math.max(6, v.zoom * .5), st = Math.max(1, Rc / 8), sea = c => T[c] === 1 || T[c] === 2; let dmin = 1e9, sh = 0, m = 0; for (let j = -Rc; j <= Rc; j += st) for (let i = -Rc; i <= Rc; i += st) { const X = Math.floor(x + i), Y = Math.floor(y + j); if (X < 1 || Y < 1 || X >= N - 1 || Y >= N - 1) continue; m++; const c = Y * N + X; if (sea(c) || T[c] === 4) continue; if (sea(c - 1) || sea(c + 1) || sea(c - N) || sea(c + N)) { sh++; dmin = Math.min(dmin, Math.hypot(i, j)); } } if (sh) coast = Math.max(0, 1 - dmin / Rc) * Math.min(1, .55 + sh / m * 6); } this.coast = coast;
+    const open = W.M.salt || W.M.navy ? 1 : 0; ambient({ coast, night: v.light?.night || 0, rain: W.rain ? 1 : 0, water: k ? Math.min(1, wet / k * 1.6) : 0, forest: k ? Math.min(1, wood / k * 1.5) : 0, battle: this.heat, zoom: v.zoom, look: W.cfg.look | 0, sea: open, fire: Math.min(1, fire / 6), march: foot > 7 ? Math.min(1, foot / 36) : 0, ride: horse > 3 ? Math.min(1, horse / 16) : 0, tavern: inn, windmill: sail });
   }
 }
