@@ -9,18 +9,20 @@ export function circles(W, p, t) {
 }
 export class Plan {
   constructor(view) {
-    this.v = view; this.pool = { ok: [], bad: [] }; this.dots = [];
+    this.v = view; this.pool = {}; this.dots = [];
     // Raster: je Zelle ein Viereck, folgt dem Gelände
     const g = new THREE.BufferGeometry(), n = S * S, ix = new Uint16Array(n * 6); for (let i = 0; i < n; i++) ix.set([i * 4, i * 4 + 2, i * 4 + 1, i * 4 + 1, i * 4 + 2, i * 4 + 3], i * 6); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 12), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 16), 4)); g.setIndex(new THREE.BufferAttribute(ix, 1)); this.grid = new THREE.Mesh(g, flat({ vertexColors: true })); this.grid.frustumCulled = false; this.grid.renderOrder = 2; this.grid.visible = false;
     const a = new THREE.Shape([[0, 1.5], [.95, 0], [.34, .2], [.34, -.9], [-.34, -.9], [-.34, .2], [-.95, 0]].map(q => new THREE.Vector2(...q))); this.arrow = new THREE.Mesh(new THREE.ShapeGeometry(a).rotateX(Math.PI / 2), flat({ color: 0xffd97a, opacity: .92 })); this.arrow.renderOrder = 3; this.arrow.visible = false;
   }
   get W() { return this.v.W; }
   // Geisterbilder für ein Gebäude vorbereiten
-  begin(t, p, path) { this.end(); this.t = t; this.mat = { ok: ghost(COL.ok), bad: ghost(COL.bad) }; this.n = look({ id: 0, t, p: p.i, path, step: p.age, lv: UPS[t] ? 0 : undefined }, p); this.v.scene.add(this.grid); this.key = this.wkey = ''; }
-  end() { if (!this.mat) return; for (const k of ['ok', 'bad']) { for (const g of this.pool[k]) g.removeFromParent(); this.pool[k].length = 0; for (const m of Object.values(this.mat[k])) m.dispose(); } this._wall(null); this.grid.removeFromParent(); this.grid.visible = false; this.mat = null; }
-  hide() { for (const k of ['ok', 'bad']) for (const g of this.pool[k]) g.visible = false; if (this.wg) this.wg.visible = false; this.grid.visible = false; }
+  begin(t, p, path) { this.end(); this.t = t; this.mat = { ok: ghost(COL.ok), bad: ghost(COL.bad) }; this.base = { id: 0, t, p: p.i, path, step: p.age, lv: UPS[t] ? 0 : undefined }; this.pl = p; this.n = look(this.base, p); this.nv = []; this.v.scene.add(this.grid); this.key = this.wkey = ''; }
+  // Modell eines Vorhabens: Wohnhäuser zeigen die ausgewürfelte Variante v (0–2)
+  name(v) { return v == null ? this.n : (this.nv[v] ??= look({ ...this.base, v }, this.pl)); }
+  end() { if (!this.mat) return; for (const k in this.pool) { for (const g of this.pool[k]) g.removeFromParent(); this.pool[k].length = 0; } for (const k of ['ok', 'bad']) for (const m of Object.values(this.mat[k])) m.dispose(); this._wall(null); this.grid.removeFromParent(); this.grid.visible = false; this.mat = null; }
+  hide() { for (const k in this.pool) for (const g of this.pool[k]) g.visible = false; if (this.wg) this.wg.visible = false; this.grid.visible = false; }
   // Gebäude an ihre Plätze stellen: [{ x, y, w, h, r, ok }]
-  pieces(L) { const n = { ok: 0, bad: 0 }; for (const q of L) { const k = q.ok ? 'ok' : 'bad', P = this.pool[k]; let g = P[n[k]++]; if (!g) { g = model(this.n, this.mat[k], false); if (!g) return; P.push(g); this.v.scene.add(g); } const x = (q.x + q.w / 2) * C, z = (q.y + q.h / 2) * C; g.visible = true; g.position.set(x, this.v.ter.top(x, z, BUILDINGS[this.t].shore ? -.3 : 0), z); g.rotation.y = yaw(q); if (q.dir != null && q.ok && (L.length < 2 || n.ok % 3 === 1)) this.v.lane(this.t, x, z, q.dir); } for (const k in n) for (let i = n[k]; i < this.pool[k].length; i++) this.pool[k][i].visible = false; }
+  pieces(L) { const n = {}; let good = 0; for (const q of L) { const s = q.ok ? 'ok' : 'bad', nm = this.name(q.v), k = s + ':' + nm, P = this.pool[k] ||= []; n[k] ||= 0; if (q.ok) good++; let g = P[n[k]++]; if (!g) { g = model(nm, this.mat[s], false); if (!g) return; P.push(g); this.v.scene.add(g); } const x = (q.x + q.w / 2) * C, z = (q.y + q.h / 2) * C; g.visible = true; g.position.set(x, this.v.ter.top(x, z, BUILDINGS[this.t].shore ? -.3 : 0), z); g.rotation.y = yaw(q); if (q.dir != null && q.ok && (L.length < 2 || good % 3 === 1)) this.v.lane(this.t, x, z, q.dir); } for (const k in this.pool) for (let i = n[k] || 0; i < this.pool[k].length; i++) this.pool[k][i].visible = false; }
   // Raster rund um (x, y): own = Zellen des Vorhabens (Zelle → 1 gut, 0 schlecht)
   cells(x, y, own, free) {
     const W = this.W, N = W.N, ter = this.v.ter, P = this.grid.geometry.attributes.position, K = this.grid.geometry.attributes.color, p = P.array, c = K.array, X = Math.round(x) - GR, Y = Math.round(y) - GR; let i = 0; for (let j = 0; j < S; j++) for (let k = 0; k < S; k++, i++) {

@@ -11,6 +11,8 @@ MODS = {}
 for m in ('halls', 'war', 'works', 'walls', 'neutral', 'tribes', 'tribes2', 'nations', 'empires', 'east', 'south', 'reuse'):
     try: MODS |= importlib.import_module(m).ALL
     except ModuleNotFoundError: pass
+import os, re
+for m in sorted(f[:-3] for f in os.listdir(os.path.dirname(os.path.abspath(__file__))) if re.match(r'wohn_\w+\.py$', f)): MODS |= importlib.import_module(m).ALL   # Wohnhaus-Varianten _b/_c
 class Bau:
     """Grundmodell zum Abtasten: y = Dachhöhe über (x, z), z = vorderste Wand auf Höhe y, x = Seitenwand"""
     def __init__(s, n):
@@ -270,5 +272,5 @@ def mach(fn, n, *a):
 ALL = {}
 for f in range(14):
     for st, fn in ((4, globals().get(f'h4_{f}')), (5, globals().get(f'h5_{f}'))): ALL[f'l{st}_hall_2_{f}'] = mach(fn, f'hall_2_{f}')
-    for n, art in [(f'fhome_{f}_{l}', 'haus') for l in (0, 1, 2)] + [(f'n{f}_{q}', art) for q, art in SMALL]:
+    for n, art in [(f'fhome_{f}_{l}{v}', 'haus') for l in (0, 1, 2) for v in ('', '_b', '_c')] + [(f'n{f}_{q}', art) for q, art in SMALL]:
         if n in MODS: ALL[f'l4_{n}'] = mach(k4, n, f, art); ALL[f'l5_{n}'] = mach(k5, n, f, art)
