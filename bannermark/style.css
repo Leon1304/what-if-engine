@@ -163,3 +163,8 @@ input:not([type]), input[type=number], select { width: 100%; height: 40px; paddi
 .hx2 .chip .ci { width: 22px; height: 22px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: #0c0704 } .hx2 .chip .ci img { width: 100%; height: 100%; object-fit: cover } .hx2 .chip .ci .ic { width: 16px; height: 16px }
 @media (max-width: 640px) { .hx2 .chip .nm { display: none } .hx2 .chip { gap: 5px; padding: 2px 8px } .hx2 .rule { flex-basis: 100% } }
 @media (max-height: 480px) { #home .body > p.dim { display: none } .hx2 .chip .nm { display: none } .hx2 .chip { gap: 5px; padding: 2px 8px } }
+/* Computergegner: Name und Charakter im Menü (persona.js) über Stufe und Volk, Sprüche in den Meldungen (taunt.js) */
+.pl.ai { grid-template-areas: "c h h . ." "c w n t r"; row-gap: 3px } .pl.ai > .col { grid-area: c } .pl.ai > .aih { grid-area: h } .pl.ai > .who { grid-area: w } .pl.ai > .nb { grid-area: n } .pl.ai > .tm { grid-area: t } .pl.ai > .rm { grid-area: r } .pl.ai > .sw { grid-column: 1 / -1 }
+.aih { display: flex; align-items: center; gap: 8px; min-width: 0; padding-left: 2px; font-size: 13.5px; line-height: 1.2 } .aih b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap } select.trs { width: auto; max-width: 70%; height: 24px; padding: 0 4px 0 7px; border-color: #8d673855; font-size: 12.5px; font-weight: 600; color: var(--dim) }
+@media (max-width: 640px) and (orientation: portrait) { .pl.ai { grid-template-areas: "c h h ." "c w n r" "c t t ." } }
+.al.say span { font-style: italic }
