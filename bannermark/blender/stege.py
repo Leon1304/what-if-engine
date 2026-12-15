@@ -3,7 +3,9 @@
 #              aneinander und streckt sie auf die Lücke (s1: ein Bogen, als Ganzes gestreckt; s2 hat keinen Steg)
 #   s<i>_leine Stück einer Leine mit Wäsche, Wimpeln, Teppichen, Blüten oder Laternen, Länge 1 entlang +x, Leine bei y = 0
 #   s<i>_mast  Pfosten oder Säule, 1 hoch (das Spiel streckt ihn auf die Höhe der Leine oder der Laube)
-#   s<i>_stuetze Stütze unter einem erhöhten Steg, 1 hoch, vom Boden bis unter den Steg gestreckt (s0, s1, s3, s5)
+#   s<i>_stuetze Stütze unter einem erhöhten Steg, 1 hoch, vom Boden bis unter den Steg gestreckt (s0, s1, s3, s5). Unterkanten (js/linkview.js LOOK.bed):
+#              s0 Balken bei -0,17, s1 Platte bei -0,2 (die Bögen setzen mit -0,5 an den Pfeilerflanken an), s4 Balken bei -0,1, s5 Bohlen bei -0,08; s3-Pfosten stehen neben den Bohlen
+#   Alle diese Modelle werden ohne Bodenschnitt gebaut (k.cull = False), sonst fehlte alles unter y = 0
 import re
 from common import *
 def two_(k, V, c, m=None):
@@ -38,16 +40,16 @@ def s1_steg(k):                                                         # Sabat:
     W, P = .3, 0xead9b2; k.box(P, (.5, -.2, 0), (1.0, .2, W * 2), b=0); [k.box(tint(P, .96), (.5, 0, g * (W - .05)), (1.0, .42, .1), b=0) for g in (1, -1)]
     k.box(tint(P, .9), (.5, .42, 0), (1.0, .04, W * 2 - .04), b=0); [k.box(tint(P, 1.05), (.5, .42, g * (W - .02)), (1.02, .09, .08), b=0) for g in (1, -1)]
     two_(k, [(.22, .465, -.17), (.78, .465, -.17), (.78, .465, .17), (.22, .465, .17)][::-1], T); [two_(k, [(.24, .467, z - .02), (.76, .467, z - .02), (.76, .467, z + .02), (.24, .467, z + .02)][::-1], 0xf0d9a0) for z in (-.12, .12)]
-    # Bogenzwickel: an den Wänden tief, zur Mitte hin bis auf die Platte
-    n = 10; X = [i / n for i in range(n + 1)]; Y = [-.2 - .5 * (abs(2 * x - 1)) ** 2.2 for x in X]
+    # Bogenzwickel: an den Enden (Kämpfer auf dem Pfeiler) bis 0,5 unter den Boden, zur Mitte hin bis auf die Platte
+    n = 10; X = [i / n for i in range(n + 1)]; Y = [-.2 - .3 * (abs(2 * x - 1)) ** 2.2 for x in X]
     for g in (1, -1): k.add([(x, -.2, g * W) for x in X] + [(x, y, g * W) for x, y in zip(X, Y)], [(i, i + 1, n + 2 + i, n + 1 + i)[::(-1 if g > 0 else 1)] for i in range(n)], tint(P, .93), jit=.02)
     k.add([(x, y, g * W) for x, y in zip(X, Y) for g in (1, -1)], [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(n)], tint(P, .7), jit=.02)
     [k.box(c, (.5, y, g * (W + .004)), (1.0, .05, .008), b=0) for g in (1, -1) for y, c in ((-.13, 0x2c62a8), (-.08, 0xf5f3ea), (.36, T))]
     for g in (1, -1):                                                   # zwei Fenster je Seite mit blauen Läden
         for x in (.3, .7): k.box(0x3a2a20, (x, .1, g * (W + .006)), (.12, .17, .01), b=0); [k.box(0x2c62a8, (x + u * .085, .1, g * (W + .01)), (.045, .17, .01), b=0) for u in (1, -1)]
-def s1_stuetze(k):                                                      # Gemauerter Pfeiler unter dem Bogen: Sockel, Schaft mit Kachelband, Kämpfer (1 hoch)
-    P = 0xead9b2; k.box(tint(P, .88), (0, 0, 0), (.32, .1, .64), b=0); k.box(tint(P, .97), (0, .1, 0), (.26, .84, .58), b=0); k.box(tint(P, 1.05), (0, .94, 0), (.32, .06, .64), b=0)
-    k.box(0x2c62a8, (0, .52, 0), (.265, .05, .585), b=0); k.box(0xf5f3ea, (0, .57, 0), (.265, .02, .585), b=0)
+def s1_stuetze(k):                                                      # Gemauerter Pfeiler zwischen den Bögen bis unter die Platte: Sockel, Schaft mit Kachelband, Deckplatte (1 hoch)
+    P = 0xead9b2; k.box(tint(P, .88), (0, 0, 0), (.32, .1, .64), b=0); k.box(tint(P, .97), (0, .1, 0), (.3, .84, .58), b=0); k.box(tint(P, 1.05), (0, .94, 0), (.34, .06, .62), b=0)
+    k.box(0x2c62a8, (0, .52, 0), (.305, .05, .585), b=0); k.box(0xf5f3ea, (0, .57, 0), (.305, .02, .585), b=0)
 def s1_leine(k):                                                        # Leine mit zwei gestreiften Teppichen
     k.rod(ROPE, (0, 0, 0), (1, 0, 0), .01, 3)
     for x, w, c, c2 in ((.08, .36, 0xb5432f, 0xe6a52e), (.54, .38, T, 0xf0d9a0)):
@@ -95,4 +97,8 @@ def s5_mast(k):                                                         # Pfoste
     k.box(0x9a948a, (0, 0, 0), (.15, .07, .15), b=0); k.box(0x5a3c27, (0, .05, 0), (.08, .95, .08), b=0); k.box(0x5a3c27, (0, .93, 0), (.22, .05, .07), b=0)
 def s5_stuetze(k):                                                      # Dunkler Pfosten auf Steinsockel mit Sattelholz unter dem Gang (1 hoch)
     k.box(0x9a948a, (0, 0, 0), (.17, .08, .17), b=0); k.box(0x5a3c27, (0, .06, 0), (.09, .89, .09), b=0); k.box(0x5a3c27, (0, .94, 0), (.3, .06, .11), b=0)
-ALL = {n: f for n, f in list(globals().items()) if callable(f) and re.match(r's\d_(steg|leine|mast|stuetze)$', n)}
+def _ganz(f):
+    """Alles behalten, auch was unter y = 0 liegt: Stege, Bögen und Leinen hängen in der Luft, ihre Unterseite muss man sehen"""
+    def g(k): k.cull = False; f(k)
+    return g
+ALL = {n: _ganz(f) for n, f in list(globals().items()) if callable(f) and re.match(r's\d_(steg|leine|mast|stuetze)$', n)}

@@ -1,4 +1,4 @@
-// Prüft Karten, Anhöhen und Schluchten, Vorkommen, Schätze, Wasser, Brücken, Schiffe, Geschütze, Aufstellungen, Völker, Figuren je Volk, Heimat, Tore, Ausbauten, Fallen, Ereignisse, Speichern, Wohnhaus-Varianten und Verbindungen. node bannermark/tools/features.mjs [Teil] → FEATURES OK
+// Prüft Karten, Anhöhen und Schluchten, Vorkommen, Schätze, Wasser, Brücken, Schiffe, Geschütze, Aufstellungen, Völker, Figuren je Volk, Heimat, Tore, Ausbauten, Fallen, Ereignisse, Speichern, Wohnhaus-Varianten und Verbindungen (Teil stege rechnet Stützen und Wandanschlüsse im Browser nach). node bannermark/tools/features.mjs [Teil] → FEATURES OK
 import { readFileSync } from 'node:fs'; import { pairs, GAP } from '../js/links.js'; import { World, HZ, GAME_HP, formation, HERD } from '../js/sim.js'; import { C, UNITS, RES, BUILDINGS, FACTIONS, MAPS, TECH, FORMS, SIZES, CARDS, HOME, HOSTS, SQUAD, UPS, MERCS, FARM_AMT, SPOT, COLORS, STYLE, autoDeck, AGES, LAST, WORKS } from '../js/data.js'; import { trigger, KINDS } from '../js/events.js'; import { generate } from '../js/mapgen.js'; import { hasRelief } from '../js/relief.js'; import { kind, AUTO, own as ownForm } from '../js/arms.js';
 const only = process.argv[2] || '';
 let bad = 0; const fail = (...a) => { bad++; console.log('FEHLER', ...a); }, ok = (n, v, ...a) => { if (!v) fail(n, ...a); else console.log('ok  ', n, ...a); };
@@ -241,6 +241,53 @@ if (!only || only === 'haeuser') {
   ok('Kein Paar: Zwischenraum belegt', !L([h(1, 10, 10), h(2, 14, 10)], same, (i, j) => i === 12 && j === 10).length && !!one([h(1, 10, 10), h(2, 14, 10)], same, (i, j) => i === 30));
   const R = L([h(1, 10, 10), h(2, 13, 9), h(3, 14, 11), h(4, 16, 9)]); ok('Je Hausseite höchstens eine Verbindung, die kürzeste', R.filter(q => q.a === 1).length === 1 && R.find(q => q.a === 1)?.b === 2 && R.some(q => q.a === 2 && q.b === 4), JSON.stringify(R));
   const row = L([0, 1, 2, 3, 4].map(i => h(i + 1, 10 + i * 3, 10))); ok('Häuserzeile: jede Lücke einmal', row.length === 4 && row.every(q => q.b === q.a + 1), row.length);
+}
+// Verbindungen zwischen Häusern nachrechnen (im Browser mit den echten Modellen): je Volk viele Hauspaare (Stufe, Variante, Drehung, Lücke, Richtung, Versatz),
+// für jede geplante Verbindung: Fuß jeder Stütze auf ebenem Boden (Gelände oder Hof, ±0,03, kein Beet und keine Kante darunter), Kopf an der Unterseite von Steg, Bogen oder Laube (±0,03),
+// Brückenpfosten neben den Bohlen bis über den Handlauf, Leinenpfahl bis zur Leine, beide Enden eines erhöhten Stegs stecken über die ganze Breite in der Wand (oder liegen auf einer Plattform)
+if (!only || only === 'stege') {
+  const { serve, browser, hush, watch } = await import('./lib.mjs'), S = await serve(), B = await browser(), cx = await B.newContext({ viewport: { width: 640, height: 400 } }), pg = await cx.newPage(), errs = []; await hush(cx); watch(pg, errs);
+  await pg.goto(S.url + 'tools/stage.html?min=0&f=0,1&age=2&lv=-1&size=1&me=-1&map=0&events=0'); await pg.waitForFunction(() => window.__ready, null, { timeout: 90000 });
+  const R = await pg.evaluate(async NF => {
+    const THREE = await import('three'), A = await import('/bannermark/js/assets.js'), { fuse } = await import('/bannermark/js/figs.js'), { pairs } = await import('/bannermark/js/links.js'), { STYLE } = await import('/bannermark/js/data.js');
+    for (let f = 0; f < NF; f++) await A.loadFile('n' + f).catch(() => null); for (let i = 0; i < 6; i++) await A.loadFile('s' + i).catch(() => null);
+    const v = __v, W = __W, L = v.links, RC = new THREE.Raycaster(), MAT = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), GEO = new Map(), V3 = (x, y, z) => new THREE.Vector3(x, y, z), UP = V3(0, 1, 0), DN = V3(0, -1, 0);
+    const geo = (n, body) => { const k = n + body; let g = GEO.get(k); if (g) return g; const f = fuse(n), I = []; for (let i = 0; i < f.ix.length; i += 3) if (!body || f.pv[f.ix[i] * 4 + 3] === 128) I.push(f.ix[i], f.ix[i + 1], f.ix[i + 2]); g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(f.pos, 3)); g.setIndex(I); g.computeBoundingSphere(); GEO.set(k, g); return g; };
+    const mesh = (n, m, body) => { const o = new THREE.Mesh(geo(n, body), MAT); o.matrixAutoUpdate = false; o.matrix.copy(m); o.updateMatrixWorld(true); return o; };
+    const hit = (O, o, d, far) => { RC.set(o, d); RC.far = far; const h = RC.intersectObjects(O, false); return h.length ? h[0] : null; };
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, N = W.N, X0 = (N / 2 | 0) - 6, Y0 = (N / 2 | 0) - 6, bad = [], cnt = {}, ST = { paare: 0, stuetzen: 0, masten: 0, enden: 0 };
+    for (let f = 0; f < NF; f++) { W.P[0].f = f; const st = STYLE[f];
+      for (let k = 0, np = st === 3 ? 480 : 140; k < np; k++) {      // Hängebrücken sind selten (es braucht zwei passende Wände), daher bei diesem Baustil mehr Paare
+        const ax = k & 1, gap = (rnd() * 4) | 0, sh = ((rnd() * 3) | 0) - 1; let x0 = X0, y0 = Y0;
+        // jedes zweite Paar irgendwo auf der Karte, auch am Hang (kein Wasser, kein Fels): die Häuser stehen wie im Spiel auf eingeebnetem Grund
+        if (k & 2) for (let t = 0; t < 30; t++) { const x = 6 + (rnd() * (N - 20)) | 0, y = 6 + (rnd() * (N - 20)) | 0; let ok = true; for (let j = -1; j < 9 && ok; j++) for (let i = -1; i < 9 && ok; i++) if (W.pf.block[(y + j) * N + x + i] === 1) ok = false; if (ok) { x0 = x; y0 = y; break; } }
+        const hs = [[x0, y0], ax ? [x0 + sh, y0 + 2 + gap] : [x0 + 2 + gap, y0 + sh]].map(([x, y], i) => { const lv = (rnd() * 3) | 0, vv = (rnd() * 3) | 0, n = `fhome_${f}_${lv}` + ['', '_b', '_c'][vv], b = { id: 1e6 + (f * 1000 + k) * 2 + i, t: 'house', p: 0, x, y, w: 2, h: 2, r: (rnd() * 4) | 0, cx: (x + 1) * 1.5, cy: (y + 1) * 1.5 }; return { id: b.id, x, y, w: 2, h: 2, p: 0, b, s: { n: A.LIB[n] ? n : `fhome_${f}_${lv}`, y: v.ter.flat(b) } }; });
+        const q = pairs(hs, () => true)[0]; if (!q) continue; const [Ah, Bh] = q.a === hs[0].id ? hs : [hs[1], hs[0]], o = L._link(Ah, Bh, q); ST.paare++; if (!o) continue; cnt[o.kind] = (cnt[o.kind] || 0) + 1;
+        const tag = `${o.kind} ${Ah.s.n} r${Ah.b.r} ↔ ${Bh.s.n} r${Bh.b.r} Lücke ${gap}`, H = [Ah, Bh].map(h => mesh(h.s.n, new THREE.Matrix4().compose(V3(h.b.cx, h.s.y, h.b.cy), new THREE.Quaternion().setFromAxisAngle(UP, h.b.r * Math.PI / 2), V3(1, 1, 1)), 1));
+        const D = o.I.filter(([n]) => /_(steg|leine)$/.test(n)), deck = D.map(([n, m]) => mesh(n, m, 0)), P = D.map(([, m]) => m.elements), e = P.at(-1), s0 = V3(P[0][12], P[0][13], P[0][14]), s1 = V3(e[12] + e[0], e[13] + e[1], e[14] + e[2]), dir = s1.clone().sub(s0).setY(0).normalize(), side = V3(-dir.z, 0, dir.x), mid = s0.clone().add(s1).multiplyScalar(.5);
+        for (const [n, m] of o.I.filter(([n]) => /_(stuetze|mast)$/.test(n))) {
+          const E = m.elements, x = E[12], z = E[14], base = E[13], top = E[13] + E[5], hb = hit(H, V3(x, base + .3, z), DN, .6), ground = Math.max(v.ter.h(x, z), hb ? hb.point.y : -9);
+          if (Math.abs(base - ground) > .03) bad.push(`${tag}: ${n} Fuß ${(base - ground).toFixed(3)} neben dem Boden`);
+          for (const [dx, dz] of [[-.09, -.09], [.09, -.09], [-.09, .09], [.09, .09]]) { const X = x + dx, Z = z + dz, hc = hit(H, V3(X, base + .3, Z), DN, .6), gc = Math.max(v.ter.h(X, Z), hc ? hc.point.y : -9); if (Math.abs(gc - ground) > .05) { bad.push(`${tag}: ${n} steht nicht eben (Beet, Stufe oder Kante, ${(gc - ground).toFixed(2)})`); break; } }
+          if (o.kind === 'leine') { ST.masten++; let ly = null; for (const Q of P) for (const [X, Y, Z] of [[Q[12], Q[13], Q[14]], [Q[12] + Q[0], Q[13] + Q[1], Q[14] + Q[2]]]) if (Math.hypot(X - x, Z - z) < .05) ly = Y; if (ly == null) bad.push(`${tag}: Leinenpfahl ohne Leine (${x.toFixed(2)}, ${z.toFixed(2)})`); else if (top - ly < -.01 || top - ly > .05) bad.push(`${tag}: Leinenpfahl endet ${(top - ly).toFixed(3)} neben der Leine`); continue; }
+          ST.stuetzen++;
+          if (o.kind === 'bruecke') { const t = side.clone().multiplyScalar(Math.sign(side.x * (mid.x - x) + side.z * (mid.z - z)) * .12); let h = null; for (const d of [0, -.1, .1, -.2, .2]) h ||= hit(deck, V3(x + t.x + dir.x * d, ground + .05, z + t.z + dir.z * d), UP, 3); if (!h) bad.push(`${tag}: Brückenpfosten ohne Bohlen daneben`); else if (top < h.point.y + .45 || top > h.point.y + .7) bad.push(`${tag}: Brückenpfosten reicht ${(top - h.point.y).toFixed(2)} über die Bohlen`); continue; }
+          let u = -9; for (const d of [-.04, 0, .04]) { const h = hit(deck, V3(x + dir.x * d, ground + .05, z + dir.z * d), UP, 4); if (h) u = Math.max(u, h.point.y); }
+          if (top - base < .3) bad.push(`${tag}: ${n} ist nur ein Stummel (${(top - base).toFixed(2)} hoch)`);
+          if (u < -8) bad.push(`${tag}: ${n} trägt nichts`); else if (Math.abs(top - u) > .03) bad.push(`${tag}: ${n} Kopf ${(top - u).toFixed(3)} neben der Unterseite`);
+        }
+        if (o.kind === 'leine' || o.kind === 'laube') continue;
+        const w = o.kind === 'bogen' ? .26 : .2;
+        for (const [pt, d, hm, ab] of [[s0, dir, H[0], 'A'], [s1, dir.clone().negate(), H[1], 'B']]) { ST.enden++; const miss = [];
+          for (const l of [-w, 0, w]) for (const dy of [.08, .25]) { const t = pt.clone().addScaledVector(side, l); t.y += dy; if (!hit([hm], t, d, .35) && !(o.kind !== 'bogen' && hit([hm], V3(t.x, pt.y + .05, t.z), DN, .14))) miss.push(`quer ${l} +${dy}`); }
+          if (miss.length) bad.push(`${tag}: Ende ${ab} steckt nicht in der Wand (${miss.join(', ')})`); }
+      } }
+    return { bad, cnt, ST };
+  }, FACTIONS.length);
+  await B.close(); S.close?.();
+  ok('Verbindungen: Stützen stehen auf dem Boden und tragen, Enden in der Wand', !R.bad.length, JSON.stringify(R.ST), JSON.stringify(R.cnt), R.bad.slice(0, 12).join(' | '));
+  ok('Verbindungen: jede Bauart kommt vor (Steg, Bogen, Brücke, Laube, Leine)', ['steg', 'bogen', 'bruecke', 'laube', 'leine'].every(k => R.cnt[k] > 0), JSON.stringify(R.cnt));
+  ok('Verbindungen: keine Seitenfehler', !errs.length, errs.slice(0, 3).join(' | '));
 }
 // Figuren: jedes Volk hat für jede ausbildbare Einheit ein eigenes Modell. Die Einheitenliste kommt aus dem Spiel (trains), die Modelle aus den GLB-Dateien; liest nur deren Verzeichnis, braucht also keine Pakete
 { const FIG = new Map(), AS = new URL('../assets/', import.meta.url), read = g => { const d = readFileSync(new URL(g + '.glb', AS)), j = JSON.parse(d.subarray(20, 20 + d.readUInt32LE(12)).toString()), N = j.nodes, A = j.accessors, r = a => a?.map(x => +x.toFixed(4)); for (const q of N) { const x = q.extras; if (!x?.m?.startsWith('u_')) continue; const me = [q, ...(q.children || []).map(i => N[i]).filter(c => !c.extras?.m)].find(c => c.mesh !== undefined); if (!me) continue; const o = FIG.get(x.m) || { g, tris: 0, parts: [], sig: [] }, P = j.meshes[me.mesh].primitives; o.tris += P.reduce((a, p) => a + A[p.indices].count / 3, 0); if (x.part) o.parts.push(x.part); o.sig.push(JSON.stringify([x.part || '', r(me.translation), r(me.scale), P.map(p => [A[p.indices].count, A[p.attributes.POSITION].count, A[p.attributes.POSITION].min, A[p.attributes.POSITION].max])])); FIG.set(x.m, o); } };
