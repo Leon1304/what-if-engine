@@ -3,7 +3,7 @@
 import sys, os, re, bpy, zlib, importlib, math; HERE = os.path.dirname(os.path.abspath(__file__)); EON = os.path.join(HERE, '..', '..', 'eonvale', 'blender'); sys.path.insert(0, EON); sys.path.insert(0, HERE)
 from kit import Kit, export
 M = {}; SEA, TRACHT = set(), set(); LATE = set()
-for m in ('halls', 'war', 'works', 'walls', 'neutral', 'units', 'tribes', 'tribes2', 'nations', 'empires', 'east', 'south', 'civic', 'sea', 'props', 'late', 'annex', 'volk_a', 'volk_b', 'volk_c', 'spaet', 'ruestung', 'merc'):
+for m in ('halls', 'war', 'works', 'walls', 'neutral', 'units', 'tribes', 'tribes2', 'nations', 'empires', 'east', 'south', 'civic', 'sea', 'props', 'late', 'annex', 'volk_a', 'volk_b', 'volk_c', 'spaet', 'ruestung', 'merc', 'nord', 'steppe', 'nil', 'volk_d', 'annex_d'):
     if not os.path.exists(os.path.join(HERE, m + '.py')): continue
     try: q = importlib.import_module(m).ALL
     except Exception as e: print('FEHLER in', m + '.py:', repr(e), flush=True); continue
@@ -22,6 +22,7 @@ def make(n, coll):
     k = Kit(zlib.crc32(n.encode()) % 9973); M[n](k); solo(k); return k, k.build(n, coll)
 def group(n):
     if n in LATE: return 'late'                                  # Kaiser- und Dampfzeit: Truppen und Große Werke
+    if n == 'u_yurtcart': return 'n15'                           # Jurtenkarren der Mongolen
     v = re.match(r'l[45]_(?:hall_2_|fhome_|n)(\d+)', n)
     if v: return 'l' + v[1]                                      # Anbauten an die Bauten eines Volkes
     v = re.match(r'u_(?:guard|rep|cuir)_f(\d+)$', n)
