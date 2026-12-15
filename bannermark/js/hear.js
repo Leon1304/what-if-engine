@@ -1,8 +1,8 @@
 // Was man hört: Ereignisse der Simulation werden zu Geräuschen und Rufen. Leiser mit der Entfernung zur Kamera, links und rechts wie im Bild. Rufe halten Abstand, damit sie nie nerven.
-import { C, UNITS, BUILDINGS } from './data.js'; import { play, say, ambient, battle, sting } from './audio.js'; import { arm } from './arms.js';
+import { C, UNITS, BUILDINGS, hero } from './data.js'; import { play, say, ambient, battle, sting } from './audio.js'; import { arm } from './arms.js';
 const GAP = { sel: 2600, work: 2600, go: 2200, job: 2400, war: 2600, form: 3000, hunt: 5000, sail: 3000, horde: 9000, yell: 2400, hit: 900, die: 420, wdie: 900, eff: 650, fire: 5000, arrows: 6000, build: 9000, done: 14000, help: 16000, gold: 6000, bandit: 12000, sink: 6000, down: 15000, cheer: 9000 };
 // Antworten je Truppenart: Reiter, Schützen (Bogen und Pulver), Geschützmannschaften, Schiffe, der Kundschafter, Söldner. Fußvolk und alles andere antwortet allgemein (sel go war)
-export const TROOP = { horse: 'cav', bow: 'rng', gun: 'rng', siege: 'crew', ship: 'sea' }, troop = t => (t === 'pathf' ? 'hero' : UNITS[t]?.merc ? 'merc' : TROOP[arm(t)] || '');
+export const TROOP = { horse: 'cav', bow: 'rng', gun: 'rng', siege: 'crew', ship: 'sea' }, troop = t => (hero(t) ? 'hero' : UNITS[t]?.merc ? 'merc' : TROOP[arm(t)] || '');
 // Wer spricht: die größte Gruppe der Auswahl (bei Gleichstand die zuerst gewählte); g = sel go war horde form sail … → Gruppe in voices.js
 export function speaker(S, g) {
   const n = {}; let k = '', m = 0; for (const u of S) { const q = troop(u.t); n[q] = (n[q] || 0) + 1; if (n[q] > m) { m = n[q]; k = q; } } const act = g === 'sel' ? 'sel' : g === 'war' || g === 'horde' ? 'war' : g === 'go' || g === 'sail' || g === 'form' ? 'go' : '';
@@ -33,6 +33,7 @@ export class Ears {
       case 'block': this.at(e[1] % 3 ? 'shield' : 'awood', e[2], e[3], .4); break;
       case 'tow': { const b = id(e[1]); if (b) this.at('bow', b.cx, b.cy, .6); break; }
       case 'die': { const [, i, n, , x, y, how] = e, w = n === 'worker' && i % 2 === 1; fight += 1; if (how === 2) this.at('splash', x, y); if (UNITS[n].tags[0] === 'ship') { this.at('wreck', x, y); this.cry('sink', x, y); break; } if (n === 'wolf') { this.at('growl', x, y, .6); break; } if (UNITS[n].tags.includes('siege')) { this.at('creak', x, y); break; } if (n === 'f11') this.at('eleph', x, y); else if (UNITS[n].tags.includes('cav') && i % 2) this.at('neigh', x, y, .7); this.cry(w ? 'wdie' : 'die', x, y, { f: w }); break; }
+      case 'ride': if (e[1] === me) this.at('neigh', e[3], e[4], .8); break;
       case 'charge': { const u = id(e[1]); if (u) { if (this.free('gallop', 1)) this.at('gallop', u.x, u.y, .7); this.cry('yell', u.x, u.y, { p: .5 }); } break; }
       case 'gone': if (W.res0[e[1]] === 1) this.at('tree', ...cell(e[1]), .7); break; case 'game': if (e[2]) this.at(5, ...cell(e[1]), .6); break; case 'flee': if (this.free('deer', 1)) this.at('deer', ...cell(e[1]), .4); break;
       case 'raze': if (!(e[7] && e[3] === me)) this.at(e[6] > 3 || BUILDINGS[e[2]].wall === 2 || e[2] === 'tower' ? 'ruins' : 'ruin', e[4], e[5], e[6] > 1 ? 1 : .6); break;

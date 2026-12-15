@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { LIB } from './assets.js'; import { J, BIT, fuse } from './figs.js'; import { UNITS, C, MELEE } from './data.js'; import { DT } from './sim.js'; import { hash } from './num.js'; import { dress, blade } from './gear.js'; import { WATER } from './terrain.js';
 const M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), M3 = new THREE.Matrix4(), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), E = new THREE.Euler(), FS = 1.18, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = t => t * t * (3 - 2 * t), lerp = (a, b, t) => a + (b - a) * t;
 const TOOL = { 1: 't_axe2', 2: 't_pick', 3: 't_pick', 4: 't_basket', 5: 't_axe2', 6: 't_hoe', 7: 't_hammer' }, LOAD = ['c_food', 'c_wood', 'c_gold', 'c_stone'];
-export const THRUST = /^(spear|f0|f1|f9|f13|f19|knight|rider|scout)$/, SHIELD = /^(sword|spear|f0|f1|f6|f8|f9|f13|f16|f17|f19|bandit|rider|knight|camel)$/, GUN = /^(gunner|musk|skirm|f7|f12|drag|guard|rep|corsair|sniper|pathf)$/, THROW = /^(gren|f3|sling)$/;
+export const THRUST = /^(spear|f0|f1|f9|f13|f19|knight|rider|scout)$/, SHIELD = /^(sword|spear|f0|f1|f6|f8|f9|f13|f16|f17|f19|bandit|rider|knight|camel)$/, GUN = /^(gunner|musk|skirm|f7|f12|drag|guard|rep|corsair|sniper|pathf|pathr)$/, THROW = /^(gren|f3|sling)$/;
 // Seitenwaffe in der rechten Hand: folgt dem Arm, die Klinge zeigt bei hängendem Arm nach vorn
 const BOWH = [-.035, -.05, .085], GRIPH = [-.03, .035, .115], HAND = { x: [0, -.165, .026], archer: BOWH, f5: BOWH, bandbow: BOWH, sniper: GRIPH, corsair: GRIPH };      // Lage der rechten Faust im Arm: hängend, am Bogen gebeugt, am Schaft
 const sidearm = (w, n, t, name, col) => { if (!LIB[name]) name = 't_sword'; if (!LIB[name]) return; const R = LIB[n]?.parts.find(q => q.name === 'armR')?.p || [.1, .39, 0], H = HAND[t] || HAND.x; M2.copy(M).multiply(M3.makeRotationFromEuler(E.set(J[0], J[6], 0, 'YXZ')).setPosition(R[0], R[1], R[2])).multiply(M3.makeRotationX(1.35).setPosition(H[0], H[1], H[2])); const j = J.slice(); J.fill(0); w.put(name, M2, col); J.set(j); };
@@ -37,7 +37,9 @@ export function figure(w, n, t, p, id, x, y, z, v, mv, sp, act, u, col, stain = 
   else if (act === 2 && u?.tor || (fight && T - (v.tor ?? -9) < .6)) { const c = act === 2 ? clamp(1 - cd / .55, 0, 1) : 0; if (act === 2) v.tor = T; J[0] = swing(-.55 + Math.sin(T * 2 + id) * .05, -2.75, .75, c, hit, !v.wu); J[6] = swing(0, .15, -.1, c, hit, !v.wu); J[1] = swing(-.2, -.9, .3, c, hit, !v.wu); lean = swing(.02, -.2, .24, c, hit, !v.wu); fwd(swing(0, -.06, .12, c, hit, !v.wu)); if (!cav) { J[2] = -.22; J[3] = .24; } if (hit > .9 || c > 0 && !v.n) fire = 1; }
   else if (fight && u && MELEE[t] && w.W.t - (u.ml ?? -99) < 20) {      // Schützen im Nahkampf: Bajonett stoßen, mit dem Kolben schlagen oder die Seitenwaffe ziehen
     const kind = MELEE[t][1], c = act === 2 ? clamp(1 - cd / .42, 0, 1) : 0, nw = !v.wu;
-    if (kind === 'bay') { J[0] = J[1] = swing(-.22, -.42, .12, c, hit, nw); const s = swing(0, -.14, .3, c, hit, nw); fwd(s); lean = .05 + s * .45; }
+    // vom Pferd (berittener Kundschafter): Bajonett schräg nach unten stoßen, das Pferd bleibt ruhig
+    if (kind === 'bay' && cav) { J[0] = J[1] = swing(-.28, -.62, .5, c, hit, nw); lean = swing(0, -.025, .035, c, hit, nw); }
+    else if (kind === 'bay') { J[0] = J[1] = swing(-.22, -.42, .12, c, hit, nw); const s = swing(0, -.14, .3, c, hit, nw); fwd(s); lean = .05 + s * .45; }
     else if (kind === 'butt') { J[0] = swing(-.75, -2.3, .25, c, hit, nw); J[1] = swing(-.95, -2.2, .05, c, hit, nw); lean = swing(.02, -.16, .24, c, hit, nw); fwd(swing(0, -.05, .14, c, hit, nw)); }
     else { side = kind; J[0] = swing(-.45, -2.75, .8, c, hit, nw); J[6] = swing(.05, .3, -.2, c, hit, nw); J[1] = -.3; lean = swing(.03, -.15, .24, c, hit, nw); fwd(swing(0, -.06, .15, c, hit, nw)); }
     if (!cav && !mv) { J[2] = -.26 - Math.max(0, lean) * .8; J[3] = .26 + Math.max(0, lean) * .6; }

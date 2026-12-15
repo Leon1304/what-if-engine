@@ -79,7 +79,7 @@ class App {
   look(x, y) { const v = this.view, b = document.getElementById('frame')?.offsetHeight || 0; v.tx = x; v.tz = y + (b && v.hh ? b * .5 * v.zoom * 1.35 * .54 / v.hh : 0); } center(e) { this.look(e.k === 'b' ? e.cx : e.x, e.k === 'b' ? e.cy : e.y); }
   goHall() { const L = this.s.W.B.filter(b => b.p === this.me && b.t === 'hall' && !b.dead); if (!L.length) return; this.hi = ((this.hi ?? -1) + 1) % L.length; this.select([L[this.hi].id]); this.center(L[this.hi]); }
   nextIdle() { const L = this.s.W.U.filter(u => u.p === this.me && u.t === 'worker' && !u.dead && !u.in && !u.o); if (!L.length) return; this.ii = ((this.ii ?? -1) + 1) % L.length; const u = L[this.ii]; this.select([u.id]); this.center(u); play('sel'); }
-  wholeArmy() { const L = this.s.W.U.filter(u => u.p === this.me && !u.dead && !u.in && !['worker', 'trader', 'scout', 'pathf', 'wagon'].includes(u.t) && UNITS[u.t].tags[0] !== 'ship'); if (L.length) { this.select(L.map(u => u.id)); play('sel'); } }
+  wholeArmy() { const L = this.s.W.U.filter(u => u.p === this.me && !u.dead && !u.in && !['worker', 'trader', 'scout', 'pathf', 'pathr', 'wagon'].includes(u.t) && UNITS[u.t].tags[0] !== 'ship'); if (L.length) { this.select(L.map(u => u.id)); play('sel'); } }
   // ---------- Pause, Tempo, Menü ----------
   togglePause() { const s = this.s; if (!s || s.role === 'guest' || s.W.over) return; s.paused = !s.paused; s.ctl(); this.hud.tools(); }
   faster(d) { const s = this.s; if (!s || s.role === 'guest') return; const i = SPEEDS.indexOf(s.speed); s.speed = d ? SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, i + d))] : SPEEDS[(i + 1) % SPEEDS.length]; s.ctl(); this.hud.tools(); }
