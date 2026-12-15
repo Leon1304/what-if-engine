@@ -289,6 +289,36 @@ if (!only || only === 'stege') {
   ok('Verbindungen: jede Bauart kommt vor (Steg, Bogen, Brücke, Laube, Leine)', ['steg', 'bogen', 'bruecke', 'laube', 'leine'].every(k => R.cnt[k] > 0), JSON.stringify(R.cnt));
   ok('Verbindungen: keine Seitenfehler', !errs.length, errs.slice(0, 3).join(' | '));
 }
+// Lebendige Welt (js/nature.js, nur Bild): Obergrenzen halten, low schaltet Spuren, Falter und Nebel ab, calm ohne Blitzlicht, W bleibt unberührt
+if (!only || only === 'natur') {
+  const { serve, browser, hush, watch } = await import('./lib.mjs'), S = await serve(), B = await browser(), errs = [];
+  const page = async q => { const cx = await B.newContext({ viewport: { width: 640, height: 400 } }), pg = await cx.newPage(); await hush(cx); watch(pg, errs); await pg.goto(S.url + 'tools/stage.html?min=4&f=0,1&map=forest&events=0&hour=.45' + q); await pg.waitForFunction(() => window.__ready, null, { timeout: 90000 }); return pg; };
+  const probe = () => (async () => {
+    const v = __v, W = __W, n = v.nature, { CAP } = await import('/bannermark/js/nature.js'), N = W.N, C = 1.5, lo = n.lo ? 1 : 0, sleep = ms => new Promise(r => setTimeout(r, ms)), fig = k => v.figs.get(k)?.n || 0;
+    const hashA = A => { let h = 0; for (let i = 0; i < A.length; i++) h = Math.imul(h ^ A[i], 16777619); return h; }, snap = () => JSON.stringify([W.sum(), W.t, W.rs, W.rain, JSON.stringify(W.ev), hashA(W.ter), hashA(W.res), hashA(W.occ), hashA(W.deck), W.U.length, W.B.length]);
+    // alles auf einmal auslösen, ohne dass dazwischen ein Takt läuft
+    const s0 = snap(), forest = []; for (let c = 0; c < N * N; c++) if (W.res[c] === 1) forest.push(c);
+    for (let i = 0; i < 40; i++) { const c = forest[(i * 7919) % forest.length]; n.test('birds', (c % N + .5) * C, (((c / N) | 0) + .5) * C); }
+    for (let i = 0; i < 60; i++) n.test('battle', v.tx + (i % 7) * 3, v.tz + ((i / 7) | 0) * 2);
+    n.test('bow'); n.test('trade'); for (let i = 0; i < 3000; i++) if (n.prints) n._print(v.tx + (i % 50) * .3, v.tz + ((i / 50) | 0) * .3, 0, i % 4, [.1, .1], 0, 50);
+    n.pud = 1; for (let i = 0; i < 30; i++) { n.tick(); n.frame(.05, () => true); } const same = snap() === s0;
+    await sleep(600); n.fishT = 0;
+    for (let i = 0; i < 20; i++) { n.fishT = 0; n._fish(() => true); }
+    v.zoom = 12; await sleep(400);
+    const R = { same, lo, flocks: n.flocks.length, debris: n.debris.length, sites: n.sites.length, prints: n.prints ? n.prints.n : -1, pools: n.pools.n, fish: n.jumps.length, crows: fig('a_crow') + fig('a_crowg'), flies: [0, 1, 2, 3].reduce((a, k) => a + fig('a_fly' + k), 0), boats: fig('a_skiff'), mist: !!n.mist, CAP };
+    // calm: weder der Blitz der Simulation noch das Wetterleuchten hellt auf
+    v.o.calm = true; v.light.fl = 0; v.$bolt(['bolt', v.tx, v.tz], null, v.fx); const r0 = W.rain; W.rain = 1; v.light.gloom = 1; n.test('bolt'); n._storm(() => true); W.rain = r0; R.calm = v.light.fl; v.o.calm = false;
+    return R;
+  })();
+  const A = await (await page('')).evaluate(probe), L = await (await page('&low=1')).evaluate(probe); await B.close(); S.close?.();
+  for (const [R, k] of [[A, 0], [L, 1]]) { const c = q => R.CAP[q][k], tag = k ? 'low' : 'normal';
+    ok(`Natur ${tag}: W bleibt unberührt (Summe, Takt, Zufall, Karte, Ereignisse)`, R.same);
+    ok(`Natur ${tag}: Obergrenzen halten`, R.flocks <= c('flocks') && R.debris <= c('debris') && R.sites <= 8 && R.prints <= c('prints') && R.pools <= c('pools') && R.fish <= c('fish') && R.crows <= c('crows') && R.flies <= c('flies') && R.boats <= c('boats'), JSON.stringify({ ...R, CAP: undefined }));
+    ok(`Natur ${tag}: calm ohne Blitzlicht`, R.calm === 0, R.calm); }
+  ok('Natur: Spuren, Falter und Talnebel nur ohne low', A.prints > 0 && A.mist && L.prints === -1 && !L.mist && L.flies === 0, `normal ${A.prints}/${A.mist} low ${L.prints}/${L.mist}/${L.flies}`);
+  ok('Natur: Schwärme, Reste und Krähen erscheinen', A.flocks > 0 && A.debris > 0 && A.crows > 0, A.flocks, A.debris, A.crows);
+  ok('Natur: keine Seitenfehler', !errs.length, errs.slice(0, 3).join(' | '));
+}
 // Völker 14–19: Jurten, Langschiff, Überfall, Bootshaus, Terrassen, Hängebrücken, Chinampas, Schwemmland, Gold, Pfeilreiter, eigene Formationen
 if (!only || only === 'voelker') {
   const pair = (map, a, b, o = {}) => rich(mk(map, { f: [a, b], ...o })), away = (W, x, y, d = 14) => W.P.every(p => Math.hypot(x - p.base[0], y - p.base[1]) > d);
