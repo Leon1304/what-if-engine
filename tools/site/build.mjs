@@ -63,7 +63,8 @@ function copyGame(g) {
   for (const f of list) {
     const s = path.join(src, f);
     if (!fs.existsSync(s)) continue;
-    fs.cpSync(s, path.join(dst, f), { recursive: true, filter: p => !p.split(path.sep).some(x => x === '.DS_Store' || x === 'node_modules') });
+    // assets/raw: Rohaufnahmen und Zwischenstände (nicht im Repo), gehen nie online
+    fs.cpSync(s, path.join(dst, f), { recursive: true, filter: p => !p.split(path.sep).some(x => x === '.DS_Store' || x === 'node_modules') && !p.includes(`${path.sep}assets${path.sep}raw`) });
   }
 }
 
