@@ -53,7 +53,7 @@ SAY.sail.push(['bill', '[gruff] Wind is in our favour.']);
 // Deutsch: eigene, gleich kurze Sätze (keine wörtliche Übersetzung). ['=', datei] übernimmt eine englische Aufnahme ohne Worte.
 // Gruppen ohne Worte (hit, die, wdie, eff, horde, cheer) fehlen hier: das Packen übernimmt sie aus dem Englischen, ebenso jede Gruppe ohne deutsche Aufnahme
 const SAY_DE = {
-  sel: [['harry', '[firm] Zur Stelle!'], ['callum', '[gruff] Befehle?'], ['charlie', '[loud] Zu Befehl!'], ['helmut', '[firm] Ja, Kommandant?'], ['adam', '[firm] Wir stehen bereit.'], ['harry', '[gruff] Ein Wort genügt!']],
+  sel: [['wolf', '[firm] Zur Stelle!'], ['callum', '[gruff] Befehle?'], ['charlie', '[loud] Zu Befehl!'], ['helmut', '[firm] Ja, Kommandant?'], ['adam', '[firm] Wir stehen bereit.'], ['harry', '[gruff] Ein Wort genügt!']],
   go: [['harry', '[shouting] Wir rücken aus!'], ['callum', '[gruff] Abmarsch!'], ['charlie', '[shouting] Vorwärts, marsch!'], ['helmut', '[firm] Wie befohlen!'], ['adam', '[loud] Sofort!']],
   war: [['harry', '[shouting] [angry] Angriff!'], ['callum', '[shouting] [angry] Drauf!'], ['charlie', '[shouting] In die Schlacht!'], ['helmut', '[shouting] Für unser Banner!'], ['adam', '[shouting] [angry] Streckt sie nieder!'], ['harry', '[shouting] [angry] Keine Gnade!'], ['charlie', '[shouting] Durchbrecht ihre Reihen!']],
   yell: [['=', 'yell_t0'], ['=', 'yell_t1'], ['=', 'yell_t2'], ['adam', '[screaming] Für den Ruhm!'], ['harry', '[screaming] [angry] Stirb, du Hund!'], ['helmut', '[shouting] Haltet die Linie!'], ['callum', '[shouting] Na los doch!'], ['charlie', '[shouting] Drängt sie zurück!']],
