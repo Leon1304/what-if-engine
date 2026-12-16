@@ -1,19 +1,19 @@
 // Sprüche der Computergegner im Spiel: Meldung links mit Name und Volksfarbe, dazu die Stimme aus assets/taunts.mp3 bzw. taunts_de.mp3 (Sprache wie die Rufe).
 // Gezeigt wird nur, was den Spieler betrifft oder groß ist: Angriff auf ihn (erster, großer), Halle eines Gegners fällt, Gegner zieht im Zeitalter an ihm vorbei, Aufgabe, Sieg.
 // Je Computer höchstens ein Spruch alle 90 s Spielzeit; Aufgabe und Sieg kommen nur einmal und immer. Reines Bild und Ton: die Ereignisse kommen aus ai.js ('taunt') und sim.js ('age', 'over')
-import { COLORS } from './data.js'; import { SAYS, TRAITS } from './persona.js'; import { tx, lang } from './lang.js'; import { voiceBus } from './audio.js'; import { TAUNTS, TAUNTS_DE } from './taunts.js';
-const GAP = 900, MARK = .1, last = new WeakMap(); let B = null, P = null, said = null;
+// Welcher Satz: sayPicks (persona.js) aus Kartennummer, Takt, Spieler und Anlass, für jeden Anlass jeder KI, auch wenn er hier nicht gezeigt wird. So sagt die KI im Netzspiel auf allen Rechnern dasselbe
+import { COLORS } from './data.js'; import { SAYS, TRAITS, sayPicks } from './persona.js'; import { tx, lang } from './lang.js'; import { voiceBus } from './audio.js'; import { TAUNTS, TAUNTS_DE } from './taunts.js';
+const GAP = 900, MARK = .1, last = new WeakMap(), mem = new WeakMap(); let B = null, P = null, said = null;
 export const tauntState = () => ({ file: B?.l || null, said });
 export function talk(hud) {
   const W = hud.W, me = hud.a.me; if (me < 0 || !W?.P[me]) return; if (!B && !P) { const V = voiceBus(); if (V && W.P.some(q => q.ai >= 0)) load(V); }
-  for (const e of W.ev) { const k = e[0], p = e[1];
-    if (k === 'taunt') { if (e[2] === 'quit' || (e[2] === 'hall' && W.foe(me, p)) || ((e[2] === 'first' || e[2] === 'big') && e[3] === me)) speak(hud, W, p, e[2]); }
-    else if (k === 'age') { if (p !== me && W.foe(me, p) && e[2] > W.P[me].age) speak(hud, W, p, 'age'); }
-    else if (k === 'over') { const q = W.P.find(q => q.ai >= 0 && q.i !== me && q.team === p && q.alive); if (q) speak(hud, W, q.i, 'win'); } }
+  let m = mem.get(W); if (!m) mem.set(W, (m = {}));
+  for (const [p, what, i, e] of sayPicks(W, m)) { const k = e[0];
+    if (k === 'taunt' ? what === 'quit' || (what === 'hall' && W.foe(me, p)) || ((what === 'first' || what === 'big') && e[3] === me) : k === 'age' ? p !== me && W.foe(me, p) && e[2] > W.P[me].age : p !== me) speak(hud, W, p, what, i); }
 }
-function speak(hud, W, p, what) {
-  const Q = W.P[p]; if (!Q || Q.ai < 0) return; const T = last.get(W) || {}; last.set(W, T); if (what !== 'quit' && what !== 'win' && W.t - (T[p] ?? -1e9) < GAP) return; T[p] = W.t;
-  const tr = TRAITS[Q.trait] ? Q.trait : 0, L = SAYS[tr][what], i = Math.floor(Math.random() * L.length), [a, b] = lang === 'de' ? ['„', '“'] : ['“', '”'];
+function speak(hud, W, p, what, i) {
+  const Q = W.P[p], T = last.get(W) || {}; last.set(W, T); if (what !== 'quit' && what !== 'win' && W.t - (T[p] ?? -1e9) < GAP) return; T[p] = W.t;
+  const tr = TRAITS[Q.trait] ? Q.trait : 0, L = SAYS[tr][what], [a, b] = lang === 'de' ? ['„', '“'] : ['“', '”'];
   hud.alert(`${Q.name}: ${a}${tx(L[i])}${b}`, { i: 'chat', col: COLORS[Q.color], c: 'say', ms: 11000 }); said = `${TRAITS[tr].k}_${what}_${i}`; voice(said);
 }
 // Stimme: eigene Datei je Sprache, einmal geladen. Ist sie beim ersten Spruch noch nicht da, spricht er nur, wenn sie binnen 2,5 s ankommt

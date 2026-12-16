@@ -71,3 +71,12 @@ export const SAYS = [
   },
 ];
 export const SAY_KEYS = ['first', 'big', 'age', 'hall', 'quit', 'win'];
+// Welcher Satz kommt: aus Kartennummer, Takt, Spieler und Anlass, also auf allen Rechnern derselbe (Netzspiel). Gewählt wird bei jedem Anlass einer KI, auch wenn dieser Rechner ihn
+// nicht zeigt (gilt einem anderen, oder die 90 s sind noch nicht um): so bleibt das Gedächtnis m (je Welt, Spieler und Anlass der zuletzt gewählte Satz) überall gleich, und derselbe Satz kommt nie zweimal hintereinander.
+// Anlässe aus W.ev: taunt (ai.js), age (sim.js), over → win für die erste lebende KI im Siegerteam. → [[spieler, anlass, nr, ereignis], …]
+export function sayPicks(W, m) {
+  const o = [], s = W.cfg.seed | 0; for (const e of W.ev) { const k = e[0], what = k === 'taunt' ? e[2] : k === 'age' ? 'age' : k === 'over' ? 'win' : ''; if (!what) continue;
+    const p = k === 'over' ? W.P.find(q => q.ai >= 0 && q.team === e[1] && q.alive)?.i ?? -1 : e[1], Q = W.P[p], L = Q && Q.ai >= 0 && SAYS[traitOk(Q.trait) ? Q.trait : 0][what]; if (!L?.length) continue;
+    const j = p * 8 + SAY_KEYS.indexOf(what), n = L.length; let i = Math.floor(hash(W.t, j, s) * n); if (n > 1 && i === m[j]) i = (i + 1 + Math.floor(hash(W.t, j, s + 7919) * (n - 1))) % n; m[j] = i; o.push([p, what, i, e]); }
+  return o;
+}
