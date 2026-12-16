@@ -1,7 +1,7 @@
 // Aufstellungen je Truppenart (FORMS 18–30): Fußvolk, Bogen, Pulver, Reiter, Geschütze, Schiffe und die Schlachtordnung für gemischte Heere. Dazu die eigenen Formationen der Völker 14–19 (FORMS 31–36).
 // Läuft im Gleichschritt auf allen Rechnern: kein Math.random, sin, cos, pow. Alles rechnet mit der Welt W, gespeichert wird nur u.fm (Form) und u.rk (Reihe bei Salven).
 import { UNITS, FORMS } from './data.js';
-const HZ = 10, DT = .1, FREE = /^(worker|trader|scout|keg|boat|cog|fire)$/, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const HZ = 10, DT = .1, FREE = /^(worker|trader|scout|keg|boat|cog|troop|fire)$/, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // Truppenart: foot Nahkampf zu Fuß, bow Bogen und Armbrust, gun Pulver, horse Reiter und Elefanten, siege Geschütze, ship Schiffe. '' = zählt nicht mit (Heiler, Siedler)
 const KIND = new Map(); export function arm(t) { let k = KIND.get(t); if (k == null) { const u = UNITS[t], g = u.tags; k = g[0] === 'ship' ? 'ship' : FREE.test(t) || g.includes('support') ? '' : g.includes('siege') ? 'siege' : g.includes('cav') ? 'horse' : !g.includes('inf') ? '' : !u.rng ? 'foot' : u.pow ? 'gun' : 'bow'; KIND.set(t, k); } return k; }
 export const pike = t => arm(t) === 'foot' && (UNITS[t].bonus?.cav || 0) > 10;

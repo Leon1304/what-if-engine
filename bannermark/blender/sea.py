@@ -166,6 +166,25 @@ def ship_cog(k):                                                        # Lastka
         [ropeline(k, [(0, 2.2, 0), (q * .72, .34, z)], .012) for q in (1, -1) for z in (-.2, -.5)]; [ropeline(k, [(q * .9, .76, .1), (q * .7, .36, -.62)], .01) for q in (1, -1)]; ropeline(k, [(0, 2.3, 0), (0, .45, -1.5)], .012)
     for s in (1, -1): oars(k, s, (.8, .66, -.25), (-.55, 0, .55, 1.1), (-.22, .1), (.66, -.6), .022, bl=.22, bw=.085)
     cask(k, (.5, .32, -1.05), .85); cask(k, (.27, .32, -1.12), .75); crate(k, (-.36, .32, -1.1), .26, .2); [k.ball(0xe6a52e, (-.36 + x, .535, -1.1 + z), .06, 0) for x, z in ((-.05, .03), (.05, -.04))]; k.blob(0xd2b98a, (-.58, .41, -.98), (.09, .11, .1), 0)
+def ship_troop(k):                                                      # Truppenschiff: breit, hochbordig, zwei Masten, weites Deck für 40 Mann, Bugklappe
+    h = Hull(5.54, lambda u: 1.02 * (1 - .36 * max(0, u) ** 3) * (1 - .26 * max(0, -u) ** 3), lambda u: .94 + .12 * max(0, u) ** 3 + .26 * max(0, -u) ** 2.5, lambda u: -.42 + .24 * abs(u) ** 4, .4, (.3, .16)); DK = .64
+    def col(j, i): return ((T, 't') if i % 2 == 0 else (CREAM, 'v')) if j == 0 else (0x4f301c, 'v') if j == 2 else (mix(0x94633a, 0x75492a, (j * .45 + i * .07) % 1), 'v')
+    shell(k, h, col, 12, 5, DK, .06, .024, strips=7, ends=(0x7c5230, 0x7c5230)); stem(k, h, -1, up=.18, r=.055)
+    for s in (1, -1): k.tube(0x4f301c, [h.q(u, .5, .03, s) for u in (-.92, -.5, 0, .5, .92)], .035, 4)          # Scheuerleiste längs der Bordwand
+    W1 = h.w(1); z1 = h.z(1, DK) + .03; A = lambda x, f, o=0: (x, .56 + .66 * f + o * .34, z1 + .3 * f + o)   # Bugklappe wie beim Lastkahn, nur breiter
+    for i in range(6): x0, x1 = -W1 + 2 * W1 * i / 6 + .006, -W1 + 2 * W1 * (i + 1) / 6 - .006; q = [A(x0, 0), A(x1, 0), A(x1, 1), A(x0, 1)]; r = [(x, y - .015, z + .05) for x, y, z in q]; c = mix(CUT, WOOD2, (i * .61) % 1); fq(k, q, (0, 0, -1), c); fq(k, r, (0, 0, 1), c); fq(k, [q[3], q[2], r[2], r[3]], (0, 1, 0), tint(c, 1.15))
+    [fq(k, [A(q * W1, 0), A(q * W1, 1), tuple(a + b for a, b in zip(A(q * W1, 1), (0, -.015, .05))), tuple(a + b for a, b in zip(A(q * W1, 0), (0, -.015, .05)))], (q, 0, 0), WOOD) for q in (1, -1)]; [k.beam(IRON, A(-W1 + .03, f, .055), A(W1 - .03, f, .055), .05, .03, 0) for f in (.2, .74)]; [ropeline(k, [(q * (W1 - .04), A(0, .9)[1], A(0, .9)[2]), (q * .8, h.top(.6) + .05, h.z(.6, .9))], .016, IRON) for q in (1, -1)]
+    dais(k, h, (-1, -.88, -.74), .94, DK, n=5); zs = h.z(-.74, .94); [k.rod(WOOD, (q * .66, .94, zs - .1), (q * .66, 1.3, zs - .1), .028, 5) for q in (1, -1)]; [k.rod(WOOD2, (q * .68, 1.3, zs - .1), (q * .25, 1.3, zs - .1), .024, 5) for q in (1, -1)]; [k.rod(WOOD2, (q * .66, 1.3, zs - .1), (q * .6, 1.34, -2.62), .024, 5) for q in (1, -1)]
+    k.box(DARK, (0, -.36, h.z(-1, .3) - .06), (.06, 1.0, .26), b=0); k.tube(PINE, [(0, 1.0, -2.98), (0, 1.22, -2.8), (.05, 1.18, -2.45)], .028, 5); [k.box(GLOW, (q * .34, .8, zs + .006), (.14, .13, .02), b=0, m='g') for q in (1, -1)]
+    for z in (-1.15, 1.35): k.box(WOOD2, (0, DK + .05, z), (2 * h.x(z / h.L, DK) - .14, .07, .1), b=0)   # zwei Querbalken, zwischen ihnen stehen die Truppen
+    with k.part('mast', (0, DK, 1.62)):                                 # Drehpunkt am Fockmast: umgelegt verschwindet der Großmast im Rumpf
+        for z, H, w1, w2, B in ((0, 2.45, 1.5, 1.72, .34), (-1.94, 3.05, 2.0, 2.3, .46)):
+            a = H * .86; k.rod(WOOD, (0, 0, z), (0, H, z), .055 if z else .07, 7, .55); k.cyl(DARK, (0, 0, z), .11, .05, 7); f = sheet_(k, w1, w2, a, .72 if z else .82, z + .06, B, 5, 4, edge=CREAM, arch=.13); yard_(k, w1 + .04, a + .02, z + .06, r=.03 if z else .036); pennon(k, (0, H - .05, z), .56 if z else .7, .2)
+            [ropeline(k, [(0, a + .05, z), (q * .9, .3, z - .35)], .012) for q in (1, -1)]
+            if z: crest(k, f, 2.5, 2., .8, .76); k.cyl(WOOD2, (0, a + .12, z), .09, .13, 7, 1.5)
+        ropeline(k, [(0, 2.9, -1.94), (0, 2.3, 0)], .012); ropeline(k, [(0, 2.35, 0), (0, .45, 1.05)], .012)
+    for s in (1, -1): oars(k, s, (1.0, .9, -.3), (-1.35, -.7, -.05, .6), (-.24, .1), (.8, -.86), .024, bl=.24, bw=.09)
+    cask(k, (.72, DK, -1.72), .85); cask(k, (.5, DK, -1.8), .75); crate(k, (-.62, DK, -1.74), .28, .15); cask(k, (-.74, DK, 1.62), .8); crate(k, (.7, DK, 1.6), .26, -.2)
 def ship_war(k):                                                        # Jagdgaleere mit Rammsporn und Schildreihe
     h = Hull(4.0, lambda u: .5 * (1 - .95 * abs(u) ** 3.4), lambda u: .44 + .2 * max(0, u) ** 4 + .3 * max(0, -u) ** 4, lambda u: -.33 + .22 * abs(u) ** 4, .5, (.12, .3))
     shell(k, h, lambda j, i: (0x5f3822, 'v') if j == 0 else (mix(0x8a5530, 0x6e4224, (j * .45 + i * .07) % 1), 'v'), 12, 4, .25, .045, .02, strips=3, rail=GOLD, rh=.022); stem(k, h, 1, up=.22, curl=-.12, r=.045); stem(k, h, -1, up=.02, r=.04)
@@ -235,7 +254,7 @@ def ship_fire(k):                                                       # Brande
         a, b = f(1, 2), f(2, 3); two(k, [a, (a[0] + .1, a[1] - .16, a[2] + .03), (a[0] + .12, a[1], a[2])], [(0, 1, 2)], T, 't'); [ropeline(k, [(.02, 1.4, 0), (q * .4, .22, -.3)], .009, 0xa8946c) for q in (1, -1)]
     k.box(DARK, (0, -.3, h.z(-1, .2) - .05), (.04, .66, .15), b=0); k.tube(0x8a7a66, [(0, .46, h.z(-1, .3) - .05), (.03, .5, -.98)], .018, 4); mate(k, (.02, .12, -.86), 0, (.02, .34, -.08), (-.13, .42, .17), hat='scarf', hc=0x4a4038, hm='v', coat=0x6a5a48, cm='v', hair=0x2a1d16, beard=0x2a1d16, hold=lambda q: (q.rod(WOOD, (-.13, .36, .16), (-.15, .62, .24), .013, 4), q.ball(0xffb04a, (-.152, .65, .25), .045, 0, .2, m='g'), q.box(T, (0, .16, .1), (.07, .1, .012), b=0, m='t')))
     mate(k, (0, .13, .985), PI, (.07, .27, .16), (-.07, .3, .16), hat='scarf', skin=SK, hair=0x2a1d16, s=.98)   # zweiter Mann am vorderen Teerfass
-SHIPS = {f.__name__: lift(f) for f in (ship_boat, ship_canoe, ship_cog, ship_war, ship_gun, ship_fire)}
+SHIPS = {f.__name__: lift(f) for f in (ship_boat, ship_canoe, ship_cog, ship_troop, ship_war, ship_gun, ship_fire)}
 # ---------- Brückenteile: Laufrichtung x, Lauffläche y 0; alles Wiederkehrende hat die Periode 0,75, damit die Stücke nahtlos passen ----------
 BW, BZ = 1.5, 1.42
 def bridge_s0(k):                                                       # Holzsegment
