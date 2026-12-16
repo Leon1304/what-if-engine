@@ -287,52 +287,146 @@ if (!only || only === 'haeuser') {
   const R = L([h(1, 10, 10), h(2, 13, 9), h(3, 14, 11), h(4, 16, 9)]); ok('Je Hausseite höchstens eine Verbindung, die kürzeste', R.filter(q => q.a === 1).length === 1 && R.find(q => q.a === 1)?.b === 2 && R.some(q => q.a === 2 && q.b === 4), JSON.stringify(R));
   const row = L([0, 1, 2, 3, 4].map(i => h(i + 1, 10 + i * 3, 10))); ok('Häuserzeile: jede Lücke einmal', row.length === 4 && row.every(q => q.b === q.a + 1), row.length);
 }
-// Verbindungen zwischen Häusern nachrechnen (im Browser mit den echten Modellen): je Volk viele Hauspaare (Stufe, Variante, Drehung, Lücke, Richtung, Versatz),
+// Verbindungen zwischen Häusern nachrechnen (im Browser mit den echten Modellen): je Volk 160 Hauspaare (Stufe, Variante, Drehung, Lücke, Richtung, Versatz),
 // für jede geplante Verbindung: Fuß jeder Stütze auf ebenem Boden (Gelände oder Hof, ±0,03, kein Beet und keine Kante darunter), Kopf an der Unterseite von Steg, Bogen oder Laube (±0,03),
-// Brückenpfosten neben den Bohlen bis über den Handlauf, Leinenpfahl bis zur Leine, beide Enden eines erhöhten Stegs stecken über die ganze Breite in der Wand (oder liegen auf einer Plattform)
+// keine Stütze durch ein Haus, Brückenpfosten neben den Bohlen bis über den Handlauf, Leinenpfahl bis zur Leine; ein erhöhter Steg ist an beiden Enden getragen: er steckt über die
+// Breite in der Wand (Fenster und Türen dürfen offen sein), liegt auf einer Plattform oder endet auf Stützen mit einer Leiter (Fuß auf dem Boden, oben am Stegende, nicht im Haus);
+// quer durch den ganzen Querschnitt steckt nirgends ein Teil des Hauses (kein Dach, keine Wand, kein Vorsprung im Gang).
+// Anteil: enge Nachbarn (Lücke 1–2 Zellen) bekommen bei Völkern mit Stegen oft eine hochliegende Verbindung (vorher unter 1 %).
+// Dorf: dicht gebaute Viertel mehrerer Völker in einer echten Welt, fremde Türme an den Lücken: keine Verbindung (Steg, Stütze, Leiter, Leine) schneidet ein anderes Gebäude.
 if (!only || only === 'stege') {
-  const { serve, browser, hush, watch } = await import('./lib.mjs'), S = await serve(), B = await browser(), cx = await B.newContext({ viewport: { width: 640, height: 400 } }), pg = await cx.newPage(), errs = []; await hush(cx); watch(pg, errs);
-  await pg.goto(S.url + 'tools/stage.html?min=0&f=0,1&age=2&lv=-1&size=1&me=-1&map=0&events=0'); await pg.waitForFunction(() => window.__ready, null, { timeout: 90000 });
-  const R = await pg.evaluate(async NF => {
-    const THREE = await import('three'), A = await import('/bannermark/js/assets.js'), { fuse } = await import('/bannermark/js/figs.js'), { pairs } = await import('/bannermark/js/links.js'), { STYLE } = await import('/bannermark/js/data.js');
-    for (let f = 0; f < NF; f++) await A.loadFile('n' + f).catch(() => null); for (let i = 0; i < 6; i++) await A.loadFile('s' + i).catch(() => null);
-    const v = __v, W = __W, L = v.links, RC = new THREE.Raycaster(), MAT = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), GEO = new Map(), V3 = (x, y, z) => new THREE.Vector3(x, y, z), UP = V3(0, 1, 0), DN = V3(0, -1, 0);
+  const { serve, browser, hush, watch } = await import('./lib.mjs'), S = await serve(), B = await browser(), errs = [];
+  const open = async q => { const cx = await B.newContext({ viewport: { width: 640, height: 400 } }), pg = await cx.newPage(); await hush(cx); watch(pg, errs); await pg.goto(S.url + 'tools/stage.html?min=0&age=2&lv=-1&size=1&me=-1&map=0&events=0&' + q); await pg.waitForFunction(() => window.__ready, null, { timeout: 90000 }); return pg; };
+  // Prüfwerkzeug im Browser: legt globalThis.__chk an (check(o, A, B, tag, X) mit X = Netze fremder Gebäude)
+  const tools = async () => {
+    const THREE = await import('three'), A = await import('/bannermark/js/assets.js'), { fuse } = await import('/bannermark/js/figs.js');
+    for (let i = 0; i < 6; i++) await A.loadFile('s' + i).catch(() => null);
+    const v = __v, RC = new THREE.Raycaster(), MAT = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), GEO = new Map(), V3 = (x, y, z) => new THREE.Vector3(x, y, z), UP = V3(0, 1, 0), DN = V3(0, -1, 0);
     const geo = (n, body) => { const k = n + body; let g = GEO.get(k); if (g) return g; const f = fuse(n), I = []; for (let i = 0; i < f.ix.length; i += 3) if (!body || f.pv[f.ix[i] * 4 + 3] === 128) I.push(f.ix[i], f.ix[i + 1], f.ix[i + 2]); g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(f.pos, 3)); g.setIndex(I); g.computeBoundingSphere(); GEO.set(k, g); return g; };
     const mesh = (n, m, body) => { const o = new THREE.Mesh(geo(n, body), MAT); o.matrixAutoUpdate = false; o.matrix.copy(m); o.updateMatrixWorld(true); return o; };
-    const hit = (O, o, d, far) => { RC.set(o, d); RC.far = far; const h = RC.intersectObjects(O, false); return h.length ? h[0] : null; };
-    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, N = W.N, X0 = (N / 2 | 0) - 6, Y0 = (N / 2 | 0) - 6, bad = [], cnt = {}, ST = { paare: 0, stuetzen: 0, masten: 0, enden: 0 };
-    for (let f = 0; f < NF; f++) { W.P[0].f = f; const st = STYLE[f];
-      for (let k = 0, np = st === 3 ? 480 : 140; k < np; k++) {      // Hängebrücken sind selten (es braucht zwei passende Wände), daher bei diesem Baustil mehr Paare
-        const ax = k & 1, gap = (rnd() * 4) | 0, sh = ((rnd() * 3) | 0) - 1; let x0 = X0, y0 = Y0;
+    const hit = (O, o, d, far) => { if (!O.length) return null; RC.set(o, d); RC.far = far; const h = RC.intersectObjects(O, false); return h.length ? h[0] : null; };
+    const place = (n, b, y) => mesh(n, new THREE.Matrix4().compose(V3(b.cx, y, b.cy), new THREE.Quaternion().setFromAxisAngle(UP, b.dir != null ? b.dir * Math.PI / 4 : (b.r || 0) * Math.PI / 2), V3(1, 1, 1)), 1);
+    const RAISED = ['steg', 'bohle', 'bogen', 'bruecke'], ST = { stuetzen: 0, masten: 0, leitern: 0, enden: 0, proben: 0, fremd: 0 }, bad = [];
+    const seg = (X, a, b, tag, what) => { const d = b.clone().sub(a), l = d.length(); if (l < .01) return; d.divideScalar(l); ST.fremd++; if (hit(X, a, d, l) || hit(X, b, d.clone().negate(), l)) bad.push(`${tag}: ${what} schneidet ein anderes Gebäude`); };
+    const check = (o, Ah, Bh, tag, X = []) => {
+      const H = [Ah, Bh].map(h => place(h.s.n, h.b, h.s.y)), D = o.I.filter(([n]) => /_(steg|bohle|leine)$/.test(n)); if (!D.length) { bad.push(`${tag}: ohne Steg`); return; }
+      const deck = D.map(([n, m]) => mesh(n, m, 0)), P = D.map(([, m]) => m.elements), e = P.at(-1), s0 = V3(P[0][12], P[0][13], P[0][14]), s1 = V3(e[12] + e[0], e[13] + e[1], e[14] + e[2]), dir = s1.clone().sub(s0).setY(0).normalize(), side = V3(-dir.z, 0, dir.x), mid = s0.clone().add(s1).multiplyScalar(.5);
+      // fremde Gebäude: Stützen, Leitern, Leinen und Stegstücke (Boden, Brüstung, Dach, quer ±0,28) als Strecken
+      if (X.length) for (const [n, m] of o.I) { const E = m.elements, at = (x, y, z) => V3(x, y, z).applyMatrix4(m);
+        if (/_(stuetze|mast|leiter)$/.test(n)) for (const l of /_leiter$/.test(n) ? [-.12, .12] : [0]) seg(X, at(0, .02, l), at(0, 1, l), tag, n);
+        else if (/_leine$/.test(n)) seg(X, at(0, 0, 0), at(1, 0, 0), tag, n);
+        else for (const dy of o.kind === 'bogen' ? [-.15, .1, .3] : o.kind === 'laube' ? [.05, .2] : /_steg$/.test(n) && o.kind === 'steg' ? [.05, .4, .8] : [.05, .3]) for (const l of [-.28, 0, .28]) seg(X, at(0, dy, l), at(1, dy, l), tag, n); }
+      const posts = [];
+      for (const [n, m] of o.I.filter(([n]) => /_(stuetze|mast)$/.test(n))) {
+        const E = m.elements, x = E[12], z = E[14], base = E[13], top = E[13] + E[5], hb = hit(H, V3(x, base + .3, z), DN, .6), ground = Math.max(v.ter.h(x, z), hb ? hb.point.y : -9); posts.push(V3(x, top, z));
+        if (Math.abs(base - ground) > .03) bad.push(`${tag}: ${n} Fuß ${(base - ground).toFixed(3)} neben dem Boden`);
+        for (const [dx, dz] of [[-.09, -.09], [.09, -.09], [-.09, .09], [.09, .09]]) { const X = x + dx, Z = z + dz, hc = hit(H, V3(X, base + .3, Z), DN, .6), gc = Math.max(v.ter.h(X, Z), hc ? hc.point.y : -9); if (Math.abs(gc - ground) > .05) { bad.push(`${tag}: ${n} steht nicht eben (Beet, Stufe oder Kante, ${(gc - ground).toFixed(2)})`); break; } }
+        if (hit(H, V3(x, base + .25, z), UP, Math.max(.01, top - base - .3))) bad.push(`${tag}: ${n} geht durch ein Haus`);
+        if (o.kind === 'leine') { ST.masten++; let ly = null; for (const Q of P) for (const [X, Y, Z] of [[Q[12], Q[13], Q[14]], [Q[12] + Q[0], Q[13] + Q[1], Q[14] + Q[2]]]) if (Math.hypot(X - x, Z - z) < .05) ly = Y; if (ly == null) bad.push(`${tag}: Leinenpfahl ohne Leine (${x.toFixed(2)}, ${z.toFixed(2)})`); else if (top - ly < -.01 || top - ly > .05) bad.push(`${tag}: Leinenpfahl endet ${(top - ly).toFixed(3)} neben der Leine`); continue; }
+        ST.stuetzen++;
+        if (o.kind === 'bruecke') { const t = side.clone().multiplyScalar(Math.sign(side.x * (mid.x - x) + side.z * (mid.z - z)) * .12); let h = null; for (const d of [0, -.1, .1, -.2, .2]) h ||= hit(deck, V3(x + t.x + dir.x * d, ground + .05, z + t.z + dir.z * d), UP, 3); if (!h) bad.push(`${tag}: Brückenpfosten ohne Bohlen daneben`); else if (top < h.point.y + .45 || top > h.point.y + .7) bad.push(`${tag}: Brückenpfosten reicht ${(top - h.point.y).toFixed(2)} über die Bohlen`); continue; }
+        let u = -9; for (const d of [-.04, 0, .04]) { const h = hit(deck, V3(x + dir.x * d, ground + .05, z + dir.z * d), UP, 4); if (h) u = Math.max(u, h.point.y); }
+        if (top - base < .3) bad.push(`${tag}: ${n} ist nur ein Stummel (${(top - base).toFixed(2)} hoch)`);
+        if (u < -8) bad.push(`${tag}: ${n} trägt nichts`); else if (Math.abs(top - u) > .03) bad.push(`${tag}: ${n} Kopf ${(top - u).toFixed(3)} neben der Unterseite`);
+      }
+      if (!RAISED.includes(o.kind)) return;
+      // Leitern: Fuß auf dem Boden, oben an der Lauffläche am Stegende, nichts vom Haus in der Leiter
+      for (const [, m] of o.I.filter(([n]) => /_leiter$/.test(n))) { ST.leitern++; const E = m.elements, x = E[12], z = E[14], base = E[13], hb = hit(H, V3(x, base + .3, z), DN, .6), ground = Math.max(v.ter.h(x, z), hb ? hb.point.y : -9), tp = V3(x + E[4], base + E[5], z + E[6]);
+        if (Math.abs(base - ground) > .03) bad.push(`${tag}: Leiter Fuß ${(base - ground).toFixed(3)} neben dem Boden`);
+        const [ne] = [s0, s1].sort((p, r) => Math.hypot(p.x - tp.x, p.z - tp.z) - Math.hypot(r.x - tp.x, r.z - tp.z)), de = Math.hypot(ne.x - tp.x, ne.z - tp.z); if (de > .12 || Math.abs(tp.y - ne.y) > .05) bad.push(`${tag}: Leiter endet ${de.toFixed(2)} neben dem Stegende, ${(tp.y - ne.y).toFixed(2)} über der Lauffläche`);
+        for (const u of [.25, .5, .75]) for (const l of [-.12, .12]) { const p = V3(x, base, z).lerp(tp, u).addScaledVector(side, l); if (hit(H, p.clone().addScaledVector(dir, -.03), dir, .06) || hit(H, p.clone().addScaledVector(dir, .03), dir.clone().negate(), .06)) { bad.push(`${tag}: Leiter steckt im Haus`); break; } } }
+      // beide Enden getragen: in der Wand (über die Breite, 4 von 6 Strahlen: Fenster und Türen dürfen offen sein), auf der Plattform oder auf Stützen (mit Leiter)
+      const w = o.kind === 'bogen' ? .26 : .2;
+      for (const [pt, d, hm, ab, ek] of [[s0, dir, H[0], 'A', o.end?.[0]], [s1, dir.clone().negate(), H[1], 'B', o.end?.[1]]]) { ST.enden++;
+        if (ek === 'leiter') { if (!posts.some(p => Math.hypot(p.x - pt.x, p.z - pt.z) < .45)) bad.push(`${tag}: Ende ${ab} ohne Stützen`); continue; }
+        const miss = []; for (const l of [-w, 0, w]) for (const dy of [.08, .25]) { const t = pt.clone().addScaledVector(side, l); t.y += dy; if (!hit([hm], t, d, .35) && !(o.kind !== 'bogen' && hit([hm], V3(t.x, pt.y + .05, t.z), DN, .14))) miss.push(`quer ${l} +${dy}`); }
+        if (miss.length > 2) bad.push(`${tag}: Ende ${ab} schwebt (steckt nicht in der Wand: ${miss.join(', ')})`); }
+      // nichts vom Haus im Steg: Strahlen quer durch den Querschnitt (Boden, Brüstung, Dach), außer an Wandenden 0,34 vor der Wand
+      const len = s0.distanceTo(s1), hgt = o.kind === 'bogen' ? [-.15, .1, .3, .45] : /_steg$/.test(D[0][0]) && o.kind === 'steg' ? [.05, .3, .6, .85, 1] : [.05, .25, .4], hw = .28, xa = o.end?.[0] === 'leiter' ? .02 : .34, xb = o.end?.[1] === 'leiter' ? .02 : .34;
+      for (let i = 1, m = Math.max(2, Math.ceil(len / .1)); i < m; i++) { const u = i / m; if (u * len < xa || (1 - u) * len < xb) continue; const c = s0.clone().lerp(s1, u); let yb = c.y; for (const E of P) { const a = V3(E[12], E[13], E[14]), b = V3(E[12] + E[0], E[13] + E[1], E[14] + E[2]), l = a.distanceTo(b), f = c.clone().sub(a).dot(b.clone().sub(a)) / (l * l); if (f >= 0 && f <= 1) { yb = a.y + (b.y - a.y) * f; break; } }
+        for (const dy of hgt) { ST.proben++; const hh = hit(H, V3(c.x, yb + dy, c.z).addScaledVector(side, -hw), side, 2 * hw); if (hh) { bad.push(`${tag}: Haus ${hh.object === H[0] ? 'A' : 'B'} im Steg (${(u * len).toFixed(2)} von ${len.toFixed(2)}, ${dy} über dem Boden)`); break; } } }
+    };
+    globalThis.__chk = { check, bad, ST, RAISED, place };
+  };
+  // 1) Hauspaare je Volk
+  const pg = await open('f=0,1'); await pg.evaluate(`(${tools})()`);
+  const R = await pg.evaluate(async NF => {
+    const A = await import('/bannermark/js/assets.js'), { pairs } = await import('/bannermark/js/links.js'), { STYLE } = await import('/bannermark/js/data.js'); for (let f = 0; f < NF; f++) await A.loadFile('n' + f).catch(() => null);
+    const v = __v, W = __W, L = v.links, { check, bad, ST, RAISED } = __chk, cnt = {}, by = {}; let seed = 7, paare = 0; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, N = W.N, X0 = (N / 2 | 0) - 6, Y0 = (N / 2 | 0) - 6;
+    for (let f = 0; f < NF; f++) { W.P[0].f = f; const st = STYLE[f], sh = by[st] ||= { eng: 0, hoch: 0 };
+      for (let k = 0; k < 160; k++) {
+        const ax = k & 1, gap = (rnd() * 4) | 0, sx = ((rnd() * 3) | 0) - 1; let x0 = X0, y0 = Y0;
         // jedes zweite Paar irgendwo auf der Karte, auch am Hang (kein Wasser, kein Fels): die Häuser stehen wie im Spiel auf eingeebnetem Grund
         if (k & 2) for (let t = 0; t < 30; t++) { const x = 6 + (rnd() * (N - 20)) | 0, y = 6 + (rnd() * (N - 20)) | 0; let ok = true; for (let j = -1; j < 9 && ok; j++) for (let i = -1; i < 9 && ok; i++) if (W.pf.block[(y + j) * N + x + i] === 1) ok = false; if (ok) { x0 = x; y0 = y; break; } }
-        const hs = [[x0, y0], ax ? [x0 + sh, y0 + 2 + gap] : [x0 + 2 + gap, y0 + sh]].map(([x, y], i) => { const lv = (rnd() * 3) | 0, vv = (rnd() * 3) | 0, n = `fhome_${f}_${lv}` + ['', '_b', '_c'][vv], b = { id: 1e6 + (f * 1000 + k) * 2 + i, t: 'house', p: 0, x, y, w: 2, h: 2, r: (rnd() * 4) | 0, cx: (x + 1) * 1.5, cy: (y + 1) * 1.5 }; return { id: b.id, x, y, w: 2, h: 2, p: 0, b, s: { n: A.LIB[n] ? n : `fhome_${f}_${lv}`, y: v.ter.flat(b) } }; });
-        const q = pairs(hs, () => true)[0]; if (!q) continue; const [Ah, Bh] = q.a === hs[0].id ? hs : [hs[1], hs[0]], o = L._link(Ah, Bh, q); ST.paare++; if (!o) continue; cnt[o.kind] = (cnt[o.kind] || 0) + 1;
-        const tag = `${o.kind} ${Ah.s.n} r${Ah.b.r} ↔ ${Bh.s.n} r${Bh.b.r} Lücke ${gap}`, H = [Ah, Bh].map(h => mesh(h.s.n, new THREE.Matrix4().compose(V3(h.b.cx, h.s.y, h.b.cy), new THREE.Quaternion().setFromAxisAngle(UP, h.b.r * Math.PI / 2), V3(1, 1, 1)), 1));
-        const D = o.I.filter(([n]) => /_(steg|leine)$/.test(n)), deck = D.map(([n, m]) => mesh(n, m, 0)), P = D.map(([, m]) => m.elements), e = P.at(-1), s0 = V3(P[0][12], P[0][13], P[0][14]), s1 = V3(e[12] + e[0], e[13] + e[1], e[14] + e[2]), dir = s1.clone().sub(s0).setY(0).normalize(), side = V3(-dir.z, 0, dir.x), mid = s0.clone().add(s1).multiplyScalar(.5);
-        for (const [n, m] of o.I.filter(([n]) => /_(stuetze|mast)$/.test(n))) {
-          const E = m.elements, x = E[12], z = E[14], base = E[13], top = E[13] + E[5], hb = hit(H, V3(x, base + .3, z), DN, .6), ground = Math.max(v.ter.h(x, z), hb ? hb.point.y : -9);
-          if (Math.abs(base - ground) > .03) bad.push(`${tag}: ${n} Fuß ${(base - ground).toFixed(3)} neben dem Boden`);
-          for (const [dx, dz] of [[-.09, -.09], [.09, -.09], [-.09, .09], [.09, .09]]) { const X = x + dx, Z = z + dz, hc = hit(H, V3(X, base + .3, Z), DN, .6), gc = Math.max(v.ter.h(X, Z), hc ? hc.point.y : -9); if (Math.abs(gc - ground) > .05) { bad.push(`${tag}: ${n} steht nicht eben (Beet, Stufe oder Kante, ${(gc - ground).toFixed(2)})`); break; } }
-          if (o.kind === 'leine') { ST.masten++; let ly = null; for (const Q of P) for (const [X, Y, Z] of [[Q[12], Q[13], Q[14]], [Q[12] + Q[0], Q[13] + Q[1], Q[14] + Q[2]]]) if (Math.hypot(X - x, Z - z) < .05) ly = Y; if (ly == null) bad.push(`${tag}: Leinenpfahl ohne Leine (${x.toFixed(2)}, ${z.toFixed(2)})`); else if (top - ly < -.01 || top - ly > .05) bad.push(`${tag}: Leinenpfahl endet ${(top - ly).toFixed(3)} neben der Leine`); continue; }
-          ST.stuetzen++;
-          if (o.kind === 'bruecke') { const t = side.clone().multiplyScalar(Math.sign(side.x * (mid.x - x) + side.z * (mid.z - z)) * .12); let h = null; for (const d of [0, -.1, .1, -.2, .2]) h ||= hit(deck, V3(x + t.x + dir.x * d, ground + .05, z + t.z + dir.z * d), UP, 3); if (!h) bad.push(`${tag}: Brückenpfosten ohne Bohlen daneben`); else if (top < h.point.y + .45 || top > h.point.y + .7) bad.push(`${tag}: Brückenpfosten reicht ${(top - h.point.y).toFixed(2)} über die Bohlen`); continue; }
-          let u = -9; for (const d of [-.04, 0, .04]) { const h = hit(deck, V3(x + dir.x * d, ground + .05, z + dir.z * d), UP, 4); if (h) u = Math.max(u, h.point.y); }
-          if (top - base < .3) bad.push(`${tag}: ${n} ist nur ein Stummel (${(top - base).toFixed(2)} hoch)`);
-          if (u < -8) bad.push(`${tag}: ${n} trägt nichts`); else if (Math.abs(top - u) > .03) bad.push(`${tag}: ${n} Kopf ${(top - u).toFixed(3)} neben der Unterseite`);
-        }
-        if (o.kind === 'leine' || o.kind === 'laube') continue;
-        const w = o.kind === 'bogen' ? .26 : .2;
-        for (const [pt, d, hm, ab] of [[s0, dir, H[0], 'A'], [s1, dir.clone().negate(), H[1], 'B']]) { ST.enden++; const miss = [];
-          for (const l of [-w, 0, w]) for (const dy of [.08, .25]) { const t = pt.clone().addScaledVector(side, l); t.y += dy; if (!hit([hm], t, d, .35) && !(o.kind !== 'bogen' && hit([hm], V3(t.x, pt.y + .05, t.z), DN, .14))) miss.push(`quer ${l} +${dy}`); }
-          if (miss.length) bad.push(`${tag}: Ende ${ab} steckt nicht in der Wand (${miss.join(', ')})`); }
+        const hs = [[x0, y0], ax ? [x0 + sx, y0 + 2 + gap] : [x0 + 2 + gap, y0 + sx]].map(([x, y], i) => { const lv = (rnd() * 3) | 0, vv = (rnd() * 3) | 0, n = `fhome_${f}_${lv}` + ['', '_b', '_c'][vv], b = { id: 1e6 + (f * 1000 + k) * 2 + i, t: 'house', p: 0, x, y, w: 2, h: 2, r: (rnd() * 4) | 0, cx: (x + 1) * 1.5, cy: (y + 1) * 1.5 }; return { id: b.id, x, y, w: 2, h: 2, p: 0, b, s: { n: A.LIB[n] ? n : `fhome_${f}_${lv}`, y: v.ter.flat(b) } }; });
+        const q = pairs(hs, () => true)[0]; if (!q) continue; const [Ah, Bh] = q.a === hs[0].id ? hs : [hs[1], hs[0]], o = L._link(Ah, Bh, q); paare++; const eng = gap >= 1 && gap <= 2; if (eng) sh.eng++; if (!o) continue;
+        cnt[o.kind] = (cnt[o.kind] || 0) + 1; if (eng && (RAISED.includes(o.kind) || o.kind === 'laube')) sh.hoch++; check(o, Ah, Bh, `${o.kind} ${Ah.s.n} r${Ah.b.r} ↔ ${Bh.s.n} r${Bh.b.r} Lücke ${gap} ${o.end || ''}`);
       } }
-    return { bad, cnt, ST };
+    return { bad: bad.slice(0, 12), nb: bad.length, cnt, ST: { paare, ...ST }, by };
   }, FACTIONS.length);
+  // 2) Dorf: je Spieler ein dichtes Viertel (8 Häuser mit Lücken 1–2, Kaserne), dazwischen Türme des Nachbarn direkt an den Lücken
+  const D = { bad: [], nb: 0, links: 0, hoch: 0, ST: {} };
+  for (const fs of ['0,1,3,7', '11,12,6,16']) {
+    const pd = await open('relief=0&f=' + fs); await pd.evaluate(`(${tools})()`);
+    const r = await pd.evaluate(async () => {
+      const W = __W, v = __v, N = W.N, { check, bad, ST, RAISED, place } = __chk, H = [[0, 0], [3, 0], [7, 0], [10, 0], [0, 3], [4, 4], [7, 3], [11, 4]], used = []; let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      W.P.forEach((p, i) => {
+        let x0 = -1, y0 = -1; const good = (x, y) => { for (let j = -2; j < 13; j++) for (let k = -2; k < 16; k++) { const X = x + k, Y = y + j, c = Y * N + X; if (X < 4 || Y < 4 || X > N - 5 || Y > N - 5 || W.ter[c] || W.occ[c] || used.some(([a, b]) => Math.abs(a - x) < 20 && Math.abs(b - y) < 17)) return false; } return true; };
+        for (let r = 0; r < N && x0 < 0; r += 2) for (let a = 0; a < 16 && x0 < 0; a++) { const x = (N / 2 - 8 + Math.cos(a * Math.PI / 8) * r) | 0, y = (N / 2 - 6 + Math.sin(a * Math.PI / 8) * r) | 0; if (good(x, y)) { x0 = x; y0 = y; } } if (x0 < 0) return; used.push([x0, y0]);
+        for (let j = -2; j < 13; j++) for (let k = -2; k < 16; k++) { const c = (y0 + j) * N + x0 + k; if (W.res[c]) W._deplete(c); }
+        for (const [dx, dy] of H) { const b = W._put('house', i, x0 + dx, y0 + dy, (rnd() * 4) | 0, true); b.lv = (rnd() * 3) | 0; }
+        for (const [dx, dy] of [[2, 2], [9, 2]]) W._put('tower', (i + 1) % W.P.length, x0 + dx, y0 + dy, 0, true); W._put('barracks', i, x0 + 2, y0 + 8, 0, true);
+      });
+      // Häuser abseits der Kamera bekommen ihr Modell sonst erst beim Zeichnen: hier gleich setzen, damit alle Viertel geplant und alle Gebäude geprüft werden
+      const { look } = await import('/bannermark/js/view.js'), wait = ms => new Promise(r => setTimeout(r, ms)); W.pf.ver++; for (const b of W.B) b.hp = W.maxHp(b); await wait(800);
+      for (const b of W.B) { const s = v.bs.get(b.id); if (s && !s.n) s.n = look(b, W.P[b.p]); } await wait(1500);
+      const X = W.B.map(b => { const s = v.bs.get(b.id); return s?.n ? [b, place(s.n, b, s.y)] : null; }).filter(Boolean); let hoch = 0;
+      for (const o of v.links.L) { const a = v.bs.get(o.a), b = v.bs.get(o.b), h = s => ({ b: s.b, s }); if (RAISED.includes(o.kind)) hoch++; check(o, h(a), h(b), `Dorf ${o.kind} ${a.n} ↔ ${b.n} ${o.end || ''}`, X.filter(([q]) => q.id !== o.a && q.id !== o.b && Math.hypot(q.cx - o.x, q.cy - o.z) < 9).map(([, m]) => m)); }
+      return { bad: bad.slice(0, 8), nb: bad.length, links: v.links.L.length, hoch, ST };
+    });
+    D.bad.push(...r.bad); D.nb += r.nb; D.links += r.links; D.hoch += r.hoch; for (const [k, n] of Object.entries(r.ST)) D.ST[k] = (D.ST[k] || 0) + n;
+  }
   await B.close(); S.close?.();
-  ok('Verbindungen: Stützen stehen auf dem Boden und tragen, Enden in der Wand', !R.bad.length, JSON.stringify(R.ST), JSON.stringify(R.cnt), R.bad.slice(0, 12).join(' | '));
-  ok('Verbindungen: jede Bauart kommt vor (Steg, Bogen, Brücke, Laube, Leine)', ['steg', 'bogen', 'bruecke', 'laube', 'leine'].every(k => R.cnt[k] > 0), JSON.stringify(R.cnt));
+  const pc = st => { const o = R.by[st] || { eng: 0, hoch: 0 }; return o.eng ? o.hoch / o.eng : 0; }, share = Object.fromEntries(Object.keys(R.by).map(k => ['s' + k, Math.round(pc(k) * 100) + ' %'])), all = [0, 1, 3, 4, 5].reduce((s, k) => s + (R.by[k]?.hoch || 0), 0) / Math.max(1, [0, 1, 3, 4, 5].reduce((s, k) => s + (R.by[k]?.eng || 0), 0));
+  ok('Verbindungen: Stützen stehen auf dem Boden und tragen, Enden in der Wand oder auf Stützen mit Leiter, nichts vom Haus im Steg', !R.nb, JSON.stringify(R.ST), JSON.stringify(R.cnt), R.bad.join(' | '));
+  ok('Verbindungen: jede Bauart kommt vor (Steg, offener Steg, Bogen, Brücke, Laube, Leine, Leiter)', ['steg', 'bohle', 'bogen', 'bruecke', 'laube', 'leine'].every(k => R.cnt[k] > 0) && R.ST.leitern > 0, JSON.stringify(R.cnt));
+  ok('Verbindungen: enge Nachbarn (Lücke 1–2) oft erhöht verbunden (Fachwerk und Lehm ab 25 %, Brücke ab 12 %, Gang ab 8 %, Laube ab 80 %, zusammen ab 30 %)', pc(0) >= .25 && pc(1) >= .25 && pc(3) >= .12 && pc(5) >= .08 && pc(4) >= .8 && all >= .3, JSON.stringify(share), Math.round(all * 100) + ' %');
+  ok('Verbindungen im Dorf: keine schneidet ein anderes Gebäude, alle getragen', !D.nb && D.links >= 40 && D.hoch >= 15, `${D.links} Verbindungen, ${D.hoch} erhöht`, JSON.stringify(D.ST), D.bad.join(' | '));
   ok('Verbindungen: keine Seitenfehler', !errs.length, errs.slice(0, 3).join(' | '));
+}
+// Gerüstabbau (js/site.js, nur Bild): ist ein Bau fertig und das Gerüst zu sehen, wird es in 2–3 s von oben nach unten abgebaut: Geländer, Bohlen, Riegel und Streben je nach Höhe
+// (höhere zuerst), dann die Stangen, die Leiter zuletzt; fallende Teile gehen nach außen (nicht ins Haus) und nicht unter den Boden, der Kran klappt den Ausleger ein und wird
+// umgelegt (Haken unten), höchstens ein kleiner Staubhauch.
+// War das Gerüst eben nicht zu sehen, ist es gleich weg.
+if (!only || only === 'abbau') {
+  const { serve, browser, hush, watch } = await import('./lib.mjs'), S = await serve(), B = await browser(), cx = await B.newContext({ viewport: { width: 640, height: 400 } }), pg = await cx.newPage(), errs = []; await hush(cx); watch(pg, errs);
+  await pg.goto(S.url + 'tools/stage.html?min=0&f=0,1&age=2&lv=-1&size=1&me=-1&map=0&events=0'); await pg.waitForFunction(() => window.__ready, null, { timeout: 90000 });
+  const R = await pg.evaluate(async () => {
+    const THREE = await import('three'), { scaffold, strike, STRIKE } = await import('/bannermark/js/site.js'), { LIB } = await import('/bannermark/js/assets.js'), W = __W, hall = W.B.find(b => b.t === 'hall' && b.p === 0), n = __v.bs.get(hall.id)?.n;
+    if (!n || !LIB[n]) return { err: 'kein Hallenmodell' };
+    let rec = []; const dust = [], v = { o: { low: false }, put: (q, m) => rec.push([q, m.clone()]), fx: { dust: (...a) => dust.push(a) } }, M = new THREE.Matrix4(), b = { id: 77, t: 'hall', w: 4, h: 4, r: 0 }, small = { ...b, w: 2, h: 2 };
+    const key = m => Array.from(m.elements, x => x.toFixed(3)).join(','), s = {}; scaffold(v, b, s, n, M, LIB[n].top, .97, 10); const G = s.sc, L = G.L.length, first = rec.slice(0, L), info = new Map(first.map(([q, m]) => [key(m), { q, y: m.elements[13], d: Math.hypot(m.elements[12], m.elements[14]), mv: null, gone: null }]));
+    const E = []; let last = -1, block0 = null, blockLow = null, under = 0, inward = 0;
+    for (let a = 0; a <= 3.2; a += .05) {
+      rec = []; strike(v, small, s, 10.1 + a); const sc = rec; rec = []; if (s.sc) strike(v, b, s, 10.1 + a); const cr = rec.slice(sc.length); if (sc.length) last = a;
+      const here = new Set(sc.map(([, m]) => key(m)));
+      for (const [k, o] of info) if (o.mv == null && !here.has(k)) o.mv = a;
+      for (const [q, m] of sc) { const e = m.elements; if (here.has(key(m)) && info.has(key(m))) continue; if (e[13] < -.12) under++; if (e[12] > G.x0 + .35 && e[12] < G.x1 - .35 && e[14] > G.z0 + .35 && e[14] < G.z1 - .35) inward++; }
+      const bl = cr.find(([q]) => q === 'x_block'); if (bl) { const y = bl[1].elements[13]; if (block0 == null) block0 = y; blockLow = Math.min(blockLow ?? 9, y); }
+    }
+    const P = [...info.values()], flat = P.filter(o => !/^x_(pole|ladder)/.test(o.q)), poles = P.filter(o => /^x_pole/.test(o.q)), lad = P.filter(o => o.q === 'x_ladder');
+    let order = 0; for (const p of flat) for (const r of flat) if (p.y > r.y + .3 && p.mv > r.mv + .15) order++;
+    // nicht zu sehen: gleich weg
+    rec = []; const s2 = {}; scaffold(v, b, s2, n, M, LIB[n].top, .97, 20); rec = []; strike(v, b, s2, 20.6);
+    return { L, last, end: STRIKE.end, order, under, inward, fmax: Math.max(...flat.map(o => o.mv)), pmin: Math.min(...poles.map(o => o.mv)), pmax: Math.max(...poles.map(o => o.mv)), lmin: Math.min(...lad.map(o => o.mv)), lad: lad.length, block0, blockLow, dust: dust.map(d => d[4]), hidden: rec.length + (s2.sc ? 1 : 0) };
+  });
+  await B.close(); S.close?.();
+  ok('Gerüstabbau: dauert 2–3 s und ist dann ganz weg', !R.err && R.last >= 2 && R.last <= 3 && R.end <= 3, R.err || `${R.L} Teile, letztes Bild nach ${R.last?.toFixed(2)} s`);
+  ok('Gerüstabbau: von oben nach unten (Geländer, Bohlen, Riegel, dann Stangen, die Leiter zuletzt)', R.order === 0 && R.fmax <= R.pmin + .05 && R.lad > 0 && R.lmin >= R.pmax - .3 && R.lmin > R.fmax, JSON.stringify({ falsch: R.order, flach: R.fmax, stangen: [R.pmin, R.pmax], leiter: R.lmin }));
+  ok('Gerüstabbau: Teile fallen nach außen, nicht ins Haus und nicht in den Boden', R.under === 0 && R.inward === 0, `unter dem Boden ${R.under}, nach innen ${R.inward}`);
+  ok('Gerüstabbau: der Kran wird eingeklappt und umgelegt, höchstens ein kleiner Staubhauch', R.block0 > 2 && R.blockLow < 1 && R.dust.length <= 1 && R.dust.every(k => k <= 4), `Haken ${R.block0?.toFixed(2)} → ${R.blockLow?.toFixed(2)}, Staub ${JSON.stringify(R.dust)}`);
+  ok('Gerüstabbau: war es nicht zu sehen, ist es gleich weg', R.hidden === 0, R.hidden);
+  ok('Gerüstabbau: keine Seitenfehler', !errs.length, errs.slice(0, 3).join(' | '));
 }
 // Lebendige Welt (js/nature.js, nur Bild): Obergrenzen halten, low schaltet Spuren, Falter und Nebel ab, calm ohne Blitzlicht, W bleibt unberührt
 if (!only || only === 'natur') {
