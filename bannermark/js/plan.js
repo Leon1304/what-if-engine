@@ -1,6 +1,6 @@
 // Planung am Boden: Raster mit freien und gesperrten Zellen, durchscheinende Gebäude, Mauerzug, Brücke, Wirkungskreise, geplante Aufstellung. Nur Bild, entscheidet nichts.
 import * as THREE from 'three';
-import { C, BUILDINGS, NEAR_R, NEAR_SEA, UPS } from './data.js'; import { ghost, model, MAT } from './assets.js'; import { look, yaw } from './view.js';
+import { C, BUILDINGS, NEAR_R, NEAR_SEA, UPS } from './data.js'; import { ghost, model, MAT } from './assets.js'; import { look, yaw } from './view.js'; import { GATE_K } from './sim.js';
 let Walls = null; import('./walls.js').then(m => { Walls = m; }).catch(() => {});
 const COL = { ok: 0xd9ffc4, bad: 0xff8f7c }, GR = 10, S = GR * 2 + 1, flat = o => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, fog: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, side: THREE.DoubleSide, ...o });
 // Umkreise beim Bauen, in Welteinheiten: [Radius, Farbe]
@@ -21,8 +21,8 @@ export class Plan {
   name(v) { return v == null ? this.n : (this.nv[v] ??= look({ ...this.base, v }, this.pl)); }
   end() { if (!this.mat) return; for (const k in this.pool) { for (const g of this.pool[k]) g.removeFromParent(); this.pool[k].length = 0; } for (const k of ['ok', 'bad']) for (const m of Object.values(this.mat[k])) m.dispose(); this._wall(null); this.grid.removeFromParent(); this.grid.visible = false; this.mat = null; }
   hide() { for (const k in this.pool) for (const g of this.pool[k]) g.visible = false; if (this.wg) this.wg.visible = false; this.grid.visible = false; }
-  // Gebäude an ihre Plätze stellen: [{ x, y, w, h, r, ok }]
-  pieces(L) { const n = {}; let good = 0; for (const q of L) { const s = q.ok ? 'ok' : 'bad', nm = this.name(q.v), k = s + ':' + nm, P = this.pool[k] ||= []; n[k] ||= 0; if (q.ok) good++; let g = P[n[k]++]; if (!g) { g = model(nm, this.mat[s], false); if (!g) return; P.push(g); this.v.scene.add(g); } const x = (q.x + q.w / 2) * C, z = (q.y + q.h / 2) * C; g.visible = true; g.position.set(x, this.v.ter.top(x, z, BUILDINGS[this.t].shore ? -.3 : 0), z); g.rotation.y = yaw(q); if (q.dir != null && q.ok && (L.length < 2 || good % 3 === 1)) this.v.lane(this.t, x, z, q.dir); } for (const k in this.pool) for (let i = n[k] || 0; i < this.pool[k].length; i++) this.pool[k][i].visible = false; }
+  // Gebäude an ihre Plätze stellen: [{ x, y, w, h, r, dg, ok }] (dg = schräges Tor)
+  pieces(L) { const n = {}; let good = 0; for (const q of L) { const s = q.ok ? 'ok' : 'bad', nm = this.name(q.v), k = s + ':' + nm, P = this.pool[k] ||= []; n[k] ||= 0; if (q.ok) good++; let g = P[n[k]++]; if (!g) { g = model(nm, this.mat[s], false); if (!g) return; P.push(g); this.v.scene.add(g); } const x = (q.x + q.w / 2) * C, z = (q.y + q.h / 2) * C; g.visible = true; g.position.set(x, this.v.ter.top(x, z, BUILDINGS[this.t].shore ? -.3 : 0), z); g.rotation.y = yaw(q); g.scale.x = q.dg ? GATE_K : 1; if (q.dir != null && q.ok && (L.length < 2 || good % 3 === 1)) this.v.lane(this.t, x, z, q.dir); } for (const k in this.pool) for (let i = n[k] || 0; i < this.pool[k].length; i++) this.pool[k][i].visible = false; }
   // Raster rund um (x, y): own = Zellen des Vorhabens (Zelle → 1 gut, 0 schlecht)
   cells(x, y, own, free) {
     const W = this.W, N = W.N, ter = this.v.ter, P = this.grid.geometry.attributes.position, K = this.grid.geometry.attributes.color, p = P.array, c = K.array, X = Math.round(x) - GR, Y = Math.round(y) - GR; let i = 0; for (let j = 0; j < S; j++) for (let k = 0; k < S; k++, i++) {
