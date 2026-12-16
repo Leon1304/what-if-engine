@@ -334,7 +334,8 @@ if (!only || only === 'stege') {
   ok('Verbindungen: jede Bauart kommt vor (Steg, Bogen, Brücke, Laube, Leine)', ['steg', 'bogen', 'bruecke', 'laube', 'leine'].every(k => R.cnt[k] > 0), JSON.stringify(R.cnt));
   ok('Verbindungen: keine Seitenfehler', !errs.length, errs.slice(0, 3).join(' | '));
 }
-// Lebendige Welt (js/nature.js, nur Bild): Obergrenzen halten, low schaltet Spuren, Falter und Nebel ab, calm ohne Blitzlicht, W bleibt unberührt
+// Lebendige Welt (js/nature.js, nur Bild): Obergrenzen halten, low schaltet Spuren, Falter, Nebel und Regenbogen ab, calm ohne Blitzlicht, W bleibt unberührt; Falter und Spuren groß genug,
+// Regenbogen als Ding in der Welt, Handelsschiff nur über offenem Meer (auf drei Meereskarten) und kehrt vor Neugebautem um
 if (!only || only === 'natur') {
   const { serve, browser, hush, watch } = await import('./lib.mjs'), S = await serve(), B = await browser(), errs = [];
   const page = async q => { const cx = await B.newContext({ viewport: { width: 640, height: 400 } }), pg = await cx.newPage(); await hush(cx); watch(pg, errs); await pg.goto(S.url + 'tools/stage.html?min=4&f=0,1&map=forest&events=0&hour=.45' + q); await pg.waitForFunction(() => window.__ready, null, { timeout: 90000 }); return pg; };
@@ -352,16 +353,45 @@ if (!only || only === 'natur') {
     v.zoom = 12; await sleep(400);
     const R = { same, lo, flocks: n.flocks.length, debris: n.debris.length, sites: n.sites.length, prints: n.prints ? n.prints.n : -1, pools: n.pools.n, fish: n.jumps.length, crows: fig('a_crow') + fig('a_crowg'), flies: [0, 1, 2, 3].reduce((a, k) => a + fig('a_fly' + k), 0), boats: fig('a_skiff'), mist: !!n.mist, CAP };
     // calm: weder der Blitz der Simulation noch das Wetterleuchten hellt auf
-    v.o.calm = true; v.light.fl = 0; v.$bolt(['bolt', v.tx, v.tz], null, v.fx); const r0 = W.rain; W.rain = 1; v.light.gloom = 1; n.test('bolt'); n._storm(() => true); W.rain = r0; R.calm = v.light.fl; v.o.calm = false;
+    v.o.calm = true; v.light.fl = 0; v.$bolt(['bolt', v.tx, v.tz], null, v.fx); const r0 = W.rain; W.rain = 1; v.light.gloom = 1; n.test('bolt'); n._storm(() => true); W.rain = r0; R.calm = v.light.fl; v.o.calm = false; v.light.gloom = 0;
+    // Größe beim üblichen Spielabstand (Zoom 34), in Bildpunkten eines 860 Punkte hohen Bildes: Spannweite der Falter, Länge (quer zur Kamera, verkürzt) und Breite einer Fußspur
+    const { LIB, SUND } = await import('/bannermark/js/assets.js'), nat = await import('/bannermark/js/nature.js'); v.zoom = 34; v._cam(); const X = v.tx, Z = v.tz, Y = v.fx.gy(X, Z), P = (x, y, z) => { const q = v.cam.position.clone().set(x, y, z).project(v.cam); return [q.x * 430 * v.cam.aspect, q.y * 430]; }, px = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const wing = LIB.a_fly0.parts.find(q => q.name === 'wingL'), span = 2 * (wing.p[0] + wing.v.boundingBox.max.x) * nat.FLYS, F = nat.PRINT.foot; R.px = { fly: px(P(X - span / 2, Y + .6, Z), P(X + span / 2, Y + .6, Z)), foot: px(P(X, Y, Z - F[1]), P(X, Y, Z + F[1])), footW: px(P(X - F[0], Y, Z), P(X + F[0], Y, Z)) };
+    // Regenbogen: Ding in der Szene (keine Überlagerung vor der Kamera), der Sonne gegenüber, bleibt beim Verschieben der Kamera an seinem Ort und wandert darum mit der Welt übers Bild; mit low keiner
+    const b = n.bow; R.bow = b ? { scene: b.parent === v.scene, depth: b.material.depthTest, n: v.scene.children.filter(o => o.material?.fragmentShader === b.material.fragmentShader).length } : null;
+    if (b) { n.test('bow'); n.bowT = v.fx.t - 15; n._rainbow(); const p0 = b.position.clone(), top = () => b.localToWorld(b.position.clone().set(0, 1, 0)), s0 = top().project(v.cam), S = SUND.value; R.bow.vis = b.visible; R.bow.sun = (p0.x - X) * S.x + (p0.z - Z) * S.z;
+      v.tx += 6; v.tz -= 4; v._cam(); n._rainbow(); const s1 = top().project(v.cam); R.bow.still = b.position.distanceTo(p0); R.bow.shift = Math.hypot(s1.x - s0.x, s1.y - s0.y); R.bow.cam = b.quaternion.angleTo(v.cam.quaternion); v.tx -= 6; v.tz += 4; v._cam(); }
     return R;
   })();
-  const A = await (await page('')).evaluate(probe), L = await (await page('&low=1')).evaluate(probe); await B.close(); S.close?.();
+  // Handelsschiff auf Meereskarten: jeder Weg in beide Richtungen, Rumpf (5 × 1,7 m, dicht abgetastet) nur über offenem Meer oder jenseits der Karte, nie über Land, Brücke oder Hafen.
+  // Wird unterwegs etwas in die Rinne gebaut, kehrt es um, ohne hineinzufahren; neu geprüfte Rinnen meiden das Feld. Größe beim üblichen Abstand
+  const sea = () => (async () => {
+    const v = __v, W = __W, n = v.nature, N = W.N, C = 1.5, nat = await import('/bannermark/js/nature.js'), { LIB } = await import('/bannermark/js/assets.js'), T = v.ter, m = N * C, R = { bad: [], n: 0, CAP: nat.CAP };
+    const hull = (x, z, a) => { const sn = Math.sin(a), cs = Math.cos(a), L = 2.05 * nat.SC, B = .7 * nat.SC; for (let f = -L; f <= L + 1e-6; f += .25) for (let g = -B; g <= B + 1e-6; g += B / 3) { const X = x + sn * f + cs * g, Z = z + cs * f - sn * g; if (X < 0 || Z < 0 || X >= m || Z >= m) continue; const c = W.pf.cell(X, Z); if (W.ter[c] !== 1 || !T.seaC?.[c] || W.deck[c] || W.occ[c]) return c; } return -1; };
+    const walk = (L, tag) => { for (const l of L) for (const back of [false, true]) { const q = n._route(l, back), end = q.D[q.D.length - 1]; for (let s = 0; s <= end; s += .4) { const [x, z, h] = n._at(q, s); R.n++; const c = hull(x, z, h); if (c >= 0) { R.bad.push(`${tag} Seite ${l.side} ${l.k0}-${l.k1} ${back ? 'zurück' : 'hin'} bei ${s.toFixed(1)} m: Feld ${c}`); break; } } } };
+    n.lanes = n._lanes(); n.laneT = 1e9; n.tradeT = 1e9; R.lanes = n.lanes.length; walk(n.lanes, 'frei'); if (!n.lanes.length) return R;
+    const l = [...n.lanes].sort((a, b) => (b.k1 - b.k0) - (a.k1 - a.k0))[0], q = n._route(l, false); n.trader = { ...q, s: q.D[q.D.length - 1] * .35, sp: 1, dir: 1, a: null, id: 1, chk: 0 }; const [bx, bz] = n._at(n.trader, n.trader.s + 10), c = W.pf.cell(bx, bz), o = W.occ[c]; W.occ[c] = 1;
+    v.dt = .1; let near = 1e9, rev = 0, steps = 0; for (; steps < 1500 && n.trader; steps++) { v.fx.t += .1; n._trade(() => true); const t = n.trader; if (!t) break; if (t.dir < 0) rev = 1; const [x, z, h] = n._at(t, Math.max(0, t.s)); if (hull(x, z, h) === c) near = 0; near = Math.min(near, Math.hypot(x - (c % N + .5) * C, z - (((c / N) | 0) + .5) * C)); }
+    R.block = { rev, near: +near.toFixed(2), gone: !n.trader, steps }; walk(n._lanes(), 'gebaut'); W.occ[c] = o; n.trader = null;
+    v.zoom = 34; v._cam(); const bb = LIB.a_trade.v.boundingBox, len = (bb.max.z - bb.min.z) * nat.SC, P = (x, y, z) => { const p = v.cam.position.clone().set(x, y, z).project(v.cam); return [p.x * 430 * v.cam.aspect, p.y * 430]; }, a = P(v.tx, .3, v.tz - len / 2), b2 = P(v.tx, .3, v.tz + len / 2); R.px = Math.hypot(a[0] - b2[0], a[1] - b2[1]);
+    n.test('trade'); n.laneT = 0; v.dt = .05; for (let i = 0; i < 40; i++) { v.fx.t += .05; n._trade(() => true); } R.one = !!n.trader && v.figs.get('a_trade') !== undefined;
+    return R;
+  })();
+  const A = await (await page('')).evaluate(probe), L = await (await page('&low=1')).evaluate(probe), seaPage = async q => { const cx = await B.newContext({ viewport: { width: 640, height: 400 } }), pg = await cx.newPage(); await hush(cx); watch(pg, errs); await pg.goto(S.url + 'tools/stage.html?min=0&f=0,1&lv=-1&events=0&hour=.45&' + q); await pg.waitForFunction(() => window.__ready, null, { timeout: 90000 }); const r = await pg.evaluate(sea); await cx.close(); return r; };
+  const SEA = []; for (const q of ['map=islands&seed=2', 'map=coast&seed=1', 'map=carib&seed=3']) SEA.push([q, await seaPage(q)]); await B.close(); S.close?.();
   for (const [R, k] of [[A, 0], [L, 1]]) { const c = q => R.CAP[q][k], tag = k ? 'low' : 'normal';
     ok(`Natur ${tag}: W bleibt unberührt (Summe, Takt, Zufall, Karte, Ereignisse)`, R.same);
     ok(`Natur ${tag}: Obergrenzen halten`, R.flocks <= c('flocks') && R.debris <= c('debris') && R.sites <= 8 && R.prints <= c('prints') && R.pools <= c('pools') && R.fish <= c('fish') && R.crows <= c('crows') && R.flies <= c('flies') && R.boats <= c('boats'), JSON.stringify({ ...R, CAP: undefined }));
     ok(`Natur ${tag}: calm ohne Blitzlicht`, R.calm === 0, R.calm); }
   ok('Natur: Spuren, Falter und Talnebel nur ohne low', A.prints > 0 && A.mist && L.prints === -1 && !L.mist && L.flies === 0, `normal ${A.prints}/${A.mist} low ${L.prints}/${L.mist}/${L.flies}`);
   ok('Natur: Schwärme, Reste und Krähen erscheinen', A.flocks > 0 && A.debris > 0 && A.crows > 0, A.flocks, A.debris, A.crows);
+  ok('Natur: Falter und Spuren beim üblichen Abstand groß genug (Falter ≥ 16, Fußspur ≥ 10 × 7,5 Bildpunkte bei 860 Punkten Bildhöhe)', A.px.fly >= 16 && A.px.foot >= 10 && A.px.footW >= 7.5, JSON.stringify(A.px));
+  ok('Natur: Regenbogen ist ein Ding in der Szene (Tiefe, nicht an der Kamera), höchstens einer', A.bow?.scene && A.bow.depth && A.bow.cam > .1 && A.bow.n <= A.CAP.bow[0], JSON.stringify(A.bow));
+  ok('Natur: Regenbogen der Sonne gegenüber, bleibt beim Verschieben stehen und zieht mit der Welt übers Bild', A.bow?.vis && A.bow.sun < 0 && A.bow.still < 1e-6 && A.bow.shift > .1, JSON.stringify(A.bow));
+  ok('Natur: mit low kein Regenbogen', L.bow === null, JSON.stringify(L.bow));
+  for (const [q, R] of SEA) { ok(`Natur ${q}: Handelsschiff nur über offenem Meer (Wege und Rumpf)`, R.lanes > 0 && !R.bad.length && R.n > 100, R.lanes + ' Rinnen, ' + R.n + ' Stellen', R.bad.slice(0, 4).join(' | '));
+    ok(`Natur ${q}: Handelsschiff kehrt vor Neugebautem um`, R.block?.rev && R.block.near > 2, JSON.stringify(R.block));
+    ok(`Natur ${q}: Handelsschiff groß genug (≥ 120 Bildpunkte lang) und nur eines`, R.px >= 120 && R.one && R.CAP.trader[0] === 1, R.px?.toFixed(0)); }
   ok('Natur: keine Seitenfehler', !errs.length, errs.slice(0, 3).join(' | '));
 }
 // Völker 14–19: Jurten, Langschiff, Überfall, Bootshaus, Terrassen, Hängebrücken, Chinampas, Schwemmland, Gold, Pfeilreiter, eigene Formationen

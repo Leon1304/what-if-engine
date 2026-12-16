@@ -1,13 +1,13 @@
 // Lebendige Welt, nur Bild: Vogelschwärme fliegen aus dem Wald auf, wenn ein Heer vorbeizieht oder nahebei gekämpft wird; Fische springen in Seen und Flüssen; tagsüber flattern Schmetterlinge über Blumenwiesen.
-// Spuren im Schnee und am Strand, Pfützen nach dem Regen und manchmal ein Regenbogen, Wetterleuchten im Gewitter, Nebel in Tälern und Senken am Morgen; nach der Schlacht zerbrochene Schilde, Speere und Pfeile, darüber Krähen;
-// kleine Fischerboote vor eigenen Häfen, ab und zu ein Handelsschiff am Kartenrand. Liest nur aus W und der Ansicht und ändert dort nichts; Zufall nur aus fx.rnd() und hash(). Nichts davon ist anwählbar oder steht im Weg.
+// Spuren im Schnee und am Strand, Pfützen nach dem Regen (Himmel im Spiegel, Tropfenringe) und manchmal ein Regenbogen, der fest in der Welt steht, Wetterleuchten im Gewitter, Nebel in Tälern und Senken am Morgen;
+// nach der Schlacht zerbrochene Schilde, Speere und Pfeile, darüber Krähen; kleine Fischerboote vor eigenen Häfen, ab und zu segelt eine Kogge aus der Nebelbank am Kartenrand vorbei. Liest nur aus W und der Ansicht und ändert dort nichts; Zufall nur aus fx.rnd() und hash(). Nichts davon ist anwählbar oder steht im Weg.
 // view.js ruft tick() nach jedem Takt und frame(dt, on) in jedem Bild. Obergrenzen in CAP ([normal, low]); calm (weniger Bewegung) ohne Blitzlicht.
 import * as THREE from 'three';
 import { C, UNITS } from './data.js'; import { LIB, FOG, FOGS, SUN, SUND, AMB, HAZEC, TIME } from './assets.js'; import { hash, noise } from './num.js'; import { J, Quads } from './figs.js'; import { WATER } from './terrain.js'; import { tris } from './shore.js'; import { craft } from './gore.js'; import { T } from './fx.js'; import { play } from './audio.js';
-const M = new THREE.Matrix4(), V = new THREE.Vector3(), V2 = new THREE.Vector3(), V3 = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), YA = new THREE.Vector3(0, 1, 0), WHITE = new THREE.Color(1, 1, 1), SAIL = new THREE.Color(0xd9ceb4);
+const M = new THREE.Matrix4(), V = new THREE.Vector3(), V2 = new THREE.Vector3(), V3 = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), YA = new THREE.Vector3(0, 1, 0), WHITE = new THREE.Color(1, 1, 1);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, has = (t, k) => !!UNITS[t]?.tags.includes(k), turn = (a, b, k) => { let d = b - a; d -= Math.round(d / 6.2832) * 6.2832; return a + d * k; };
-// Obergrenzen [normal, low]: gleichzeitige Schwärme und Vögel je Schwarm, Spuren, Pfützen, Fische in der Luft, Schmetterlinge, Reste, Krähen, Fischerboote, Talnebel
-export const CAP = { flocks: [4, 2], birds: [14, 6], prints: [900, 0], pools: [140, 40], fish: [3, 1], flies: [18, 0], debris: [160, 50], crows: [9, 4], boats: [6, 2], mist: [1, 0] };
+// Obergrenzen [normal, low]: gleichzeitige Schwärme und Vögel je Schwarm, Spuren, Pfützen, Fische in der Luft, Schmetterlinge, Reste, Krähen, Fischerboote, Talnebel, Regenbogen, Handelsschiffe
+export const CAP = { flocks: [4, 2], birds: [14, 6], prints: [900, 0], pools: [140, 40], fish: [3, 1], flies: [18, 0], debris: [160, 50], crows: [9, 4], boats: [6, 2], mist: [1, 0], bow: [1, 0], trader: [1, 1] };
 
 // ---------- Modelle aus Dreiecken (wie die Möwe in shore.js) ----------
 const quad = (L, a, b, c, d, col) => { L.push([a, b, c, col], [a, c, d, col]); return L; };
@@ -15,6 +15,8 @@ const quad = (L, a, b, c, d, col) => { L.push([a, b, c, col], [a, c, d, col]); r
 const box = (L, x, y, z, w, h, d, col, top = col) => { const P = i => [x + ((i & 1) - .5) * w, y + ((i >> 1 & 1) - .5) * h, z + ((i >> 2 & 1) - .5) * d]; for (const [f, c] of [[[0, 2, 6, 4], col], [[1, 3, 7, 5], col], [[0, 1, 5, 4], col], [[2, 3, 7, 6], top], [[0, 1, 3, 2], col], [[4, 5, 7, 6], col]]) quad(L, P(f[0]), P(f[1]), P(f[2]), P(f[3]), c); return L; };
 // Vierkantstab von a nach b (Ruder, Arme)
 const bar = (L, a, b, w, col) => { V.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const s = V2.crossVectors(V, Math.abs(V.y) > .9 * V.length() ? V3.set(1, 0, 0) : V3.set(0, 1, 0)).normalize().multiplyScalar(w / 2), t = V3.crossVectors(V, s).normalize().multiplyScalar(w / 2), P = (p, i, j) => [p[0] + s.x * i + t.x * j, p[1] + s.y * i + t.y * j, p[2] + s.z * i + t.z * j]; for (const [i, j, k, l] of [[1, 1, 1, -1], [1, -1, -1, -1], [-1, -1, -1, 1], [-1, 1, 1, 1]]) quad(L, P(a, i, j), P(b, i, j), P(b, k, l), P(a, k, l), col); return L; };
+// Handelsschiff: Fahrrinne RD Felder vom Kartenrand; edge(N, Seite, k, d) = Feld k entlang der Seite (0 oben, 1 unten, 2 links, 3 rechts), d Felder vom Rand
+export const RD = 5, SC = 1.25; const edge = (N, side, k, d) => side === 0 ? d * N + k : side === 1 ? (N - 1 - d) * N + k : side === 2 ? k * N + d : k * N + N - 1 - d;
 const part = (name, p, L) => ({ name, p, v: tris(L) }), lib = (n, L, parts = [], top = .1) => { LIB[n] = { name: n, v: tris(L), parts, smoke: [], fire: [], top }; };
 // Krähe im Flug (Flügel wingL/wingR, J[0] hebt beide) und am Boden (Flügel angelegt, Beine)
 function crows() {
@@ -30,7 +32,9 @@ function fishes() {
   lib('a_fish', [[h, a, u, S], [h, u, b, S], [h, d, a, B], [h, b, d, B], [t, u, a, D], [t, b, u, D], [t, a, d, S], [t, d, b, S], [u, [0, .064, -.025], [0, .036, -.055], D], [[.03, .006, .03], [.06, -.012, .0], [.03, -.008, -.01], S], [[-.03, .006, .03], [-.06, -.012, .0], [-.03, -.008, -.01], S]], [part('tail', [0, .004, -.09], [[[0, .004, 0], [0, .055, -.065], [0, .014, -.048], D], [[0, .004, 0], [0, -.045, -.065], [0, -.004, -.048], D]])], .07);
 }
 // Schmetterlinge: Kohlweißling, Zitronenfalter, Fuchs, Bläuling (im Regenwald groß und blau)
-const FLY = [[0xf4f1e6, 0x2c2a28], [0xf2dc4a, 0xe8c838], [0xe07a2a, 0x2a1e18], [0x5a8ee8, 0x2a4fa8]];
+const FLY = [[0xf4f1e6, 0x2c2a28], [0xf2dc4a, 0xc9a42a], [0xe07a2a, 0x2a1e18], [0x5a8ee8, 0x2a4fa8]];
+// Größe der Falter und der Spuren (halbe Länge × halbe Breite in m) beim üblichen Spielabstand gut sichtbar; features.mjs (Teil natur) rechnet die Bildpunkte nach
+export const FLYS = 3.1, PRINT = { foot: [.12, .2], hoof: [.16, .16], wheel: [.4, .3] };
 function flies() {
   if (LIB.a_fly0) return; const B = 0x2a2420; FLY.forEach(([c1, c2], k) => {
     const body = [[[0, .004, .03], [.006, 0, 0], [-.006, 0, 0], B], [[0, .004, -.034], [-.006, 0, 0], [.006, 0, 0], B], [[0, .006, .03], [.003, .008, .05], [.01, .008, .06], B], [[0, .006, .03], [-.003, .008, .05], [-.01, .008, .06], B]];
@@ -49,6 +53,24 @@ function skiff() {
   for (const [x, z] of [[-.05, .36], [.04, .4], [0, .32]]) box(L, x, .1, z, .09, .05, .08, 0x5c564a, 0x6a6456); for (const [x, z] of [[.07, .42], [-.08, .3], [.03, .28]]) box(L, x, .14, z, .035, .03, .035, 0xd9b85a);
   const oar = s => bar(bar([], [-s * .16, .03, -.1], [s * .44, -.16, .02], .022, 0x9a7a50), [s * .4, -.14, .0], [s * .52, -.2, .04], .02, 0x8a6a44).concat(box([], s * .48, -.18, .025, .1, .012, .055, 0x8a6a44));
   lib('a_skiff', L, [part('oarL', [.19, .19, -.06], oar(1)), part('oarR', [-.19, .19, -.06], oar(-1))], .45);
+}
+// Handelsschiff (Kogge): bauchiger Rumpf mit hohem Heck- und Bugkastell, Ladung an Deck, großes helles Rahsegel mit zwei roten Bahnen, schräg angebraßt (von oben auch
+// längs der Fahrt gut zu sehen), Wimpel am Topp als Teil cloth (flattert von selbst). Etwa 4 m lang (gezeichnet mit SC = 1,25), Kiel unter der Wasserlinie
+function cog() {
+  if (LIB.a_trade) return; const L = [], Z = [-1.95, -1.55, -.85, 0, .85, 1.5, 2.02], Wd = [.4, .56, .64, .66, .62, .46, .04], G = [1.02, .9, .78, .74, .8, .95, 1.12], K = [-.1, -.22, -.3, -.32, -.3, -.22, .02], at = (i, s, k) => [s * Wd[i] * (1 - k * .4), G[i] + (K[i] - G[i]) * k, Z[i]];
+  for (let i = 0; i < 6; i++) for (const s of [1, -1]) { quad(L, at(i, s, 0), at(i + 1, s, 0), at(i + 1, s, .1), at(i, s, .1), 0x9a6a3a); quad(L, at(i, s, .1), at(i + 1, s, .1), at(i + 1, s, .5), at(i, s, .5), 0x6a4426); quad(L, at(i, s, .5), at(i + 1, s, .5), at(i + 1, s, .62), at(i, s, .62), 0x2f2a26); quad(L, at(i, s, .62), at(i + 1, s, .62), at(i + 1, s, 1), at(i, s, 1), 0x3c2a1c); quad(L, at(i, s, 1), at(i + 1, s, 1), [0, K[i + 1], Z[i + 1]], [0, K[i], Z[i]], 0x2c1e14); }
+  quad(L, at(0, 1, 0), at(0, -1, 0), at(0, -1, 1), at(0, 1, 1), 0x5a3a22); quad(L, [-.58, .6, -1.55], [.58, .6, -1.55], [.56, .6, 1.5], [-.56, .6, 1.5], 0x7e5e3a); for (let i = -4; i <= 4; i++) bar(L, [i * .12, .61, -1.5], [i * .12, .61, 1.45], .012, 0x7a5a36);
+  box(L, 0, .98, -1.5, 1.02, .4, .78, 0x7a5232, 0xb08a58); for (const s of [1, -1]) bar(L, [s * .5, 1.3, -1.88], [s * .5, 1.3, -1.12], .04, 0x5a3a22); bar(L, [-.5, 1.3, -1.12], [.5, 1.3, -1.12], .04, 0x5a3a22); for (const [x, z] of [[.5, -1.85], [-.5, -1.85], [.5, -1.15], [-.5, -1.15]]) bar(L, [x, 1.18, z], [x, 1.32, z], .04, 0x5a3a22);
+  box(L, 0, 1.0, 1.55, .66, .3, .5, 0x7a5232, 0xb08a58); box(L, 0, .45, -2.0, .06, .7, .14, 0x4a3020); bar(L, [0, 1.15, 1.75], [0, 1.45, 2.55], .07, 0x6a4a2c);
+  for (const [x, z, w, h, d, c] of [[-.28, .7, .34, .26, .34, 0x9c7a4a], [.18, .62, .3, .2, .3, 0x8a6a3c], [.25, -.55, .36, .3, .4, 0x9c7a4a], [-.3, -.6, .3, .22, .3, 0x7a5a34]]) box(L, x, .6 + h / 2, z, w, h, d, c, c + 0x101008);
+  for (const [x, z] of [[.3, .2], [.42, .02], [-.36, -.1]]) box(L, x, .72, z, .16, .22, .16, 0x6a4a2c, 0x8a6a40); quad(L, [-.48, .9, .35], [-.1, .9, .35], [-.1, .9, .95], [-.48, .9, .95], 0x6f7a5a);
+  for (const [x, z, y] of [[.05, -1.45, 1.18], [-.3, .3, .6]]) { box(L, x, y + .15, z, .14, .3, .1, 0x4a5a72); box(L, x, y + .35, z, .1, .1, .1, 0xd6a27a); }
+  bar(L, [0, .55, .1], [0, 3.55, .1], .1, 0x5a3d26); box(L, 0, 3.22, .1, .26, .16, .26, 0x4a3020);
+  const br = .7, cb = Math.cos(br), sb = Math.sin(br), rot = ([x, y, z]) => [x * cb + (z - .1) * sb, y, .1 + (z - .1) * cb - x * sb]; bar(L, rot([-1.32, 3.06, .2]), rot([1.32, 3.06, .2]), .07, 0x6a4a2c); bar(L, rot([-1.22, 1.16, .2]), rot([1.22, 1.16, .2]), .045, 0x6a4a2c);
+  const nx = 6, ny = 4, P = (i, j) => { const u = i / nx, w = j / ny; return rot([-1.2 + u * 2.4, 3.02 - w * 1.86, .22 + Math.sin(u * Math.PI) * Math.sin((w * .85 + .12) * Math.PI) * .46]); };
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) quad(L, P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1), i === 1 || i === 4 ? 0xb4472e : (i + j) % 2 ? 0xf4eedf : 0xece4d0);
+  for (const s of [1, -1]) { bar(L, [0, 3.5, .1], [s * .62, .95, -.2], .015, 0x3a2a1c); bar(L, rot([s * 1.2, 1.16, .2]), [s * .55, .95, -.9], .015, 0x3a2a1c); } bar(L, [0, 3.5, .1], [0, 1.45, 2.5], .015, 0x3a2a1c);
+  lib('a_trade', L, [part('cloth', [0, 3.52, .1], [[[0, .06, 0], [.95, 0, 0], [0, -.08, 0], 0xc0392b], [[0, .06, 0], [.5, .02, 0], [.5, -.02, 0], 0xe0b040]])], 1.2);
 }
 // Reste nach der Schlacht: zerbrochene Schilde in drei Farben, gebrochene Speere, geknickte Pfeile (Holz 8, Metall 14, Leder 13 wie in gore.js)
 const PAINT = [0x8a3a2c, 0x3a5878, 0xa88a3e], WOOD = 0x6f4a2a, PALE = 0xb08a5a, STEEL = 0xb9c0c6;
@@ -72,16 +94,20 @@ let sheet = null; function atlas() {
 const DVS = `attribute vec4 aA, aB, aC; attribute vec2 aD; uniform float uT; varying vec2 vU, vQ; varying vec3 vS, vW;
 void main() { float age = uT - aC.x; if ( age < 0. || age > aC.y ) { gl_Position = vec4( 2., 2., 2., 1. ); return; } vec2 q = position.xy * aB.xy; float a = cos( aA.w ), b = sin( aA.w ); q = vec2( a * q.x + b * q.y, a * q.y - b * q.x ); vW = vec3( aA.x + q.x, aA.y + dot( q, aD ) + .012, aA.z + q.y ); vQ = position.xy; vU = ( vec2( mod( aB.z, 4. ), floor( aB.z / 4. ) ) + ( position.xy * .97 * .5 + .5 ) ) / 4.; vS = vec3( age / aC.y, aC.z, aB.w );
  vec4 c = viewMatrix * vec4( vW, 1. ); gl_Position = projectionMatrix * c; vec4 e = projectionMatrix * ( c + vec4( 0., 0., .07, 0. ) ); gl_Position.z = e.z / e.w * gl_Position.w; }`;
-// Spur: dunkelt den Boden darunter ab (Mischung dst × src), im Schnee bläulich, im Sand bräunlich; vergeht zum Ende hin
+// Spur: dunkelt den Boden darunter ab (Mischung dst × src), im Schnee blaugrau, im Sand dunkelbraun (beim üblichen Abstand deutlich, aber nicht schwarz); vergeht zum Ende hin
 const PFS = `uniform sampler2D uA, uFog; uniform float uFogS; varying vec2 vU, vQ; varying vec3 vS, vW;
-void main() { float h = texture2D( uA, vU ).r, k = h * vS.y * ( 1. - smoothstep( .45, 1., vS.x ) ) * smoothstep( .2, .9, texture2D( uFog, vW.xz * uFogS ).r ); if ( k < .01 ) discard; vec3 t = vS.z < .5 ? vec3( .64, .71, .86 ) : vec3( .68, .58, .46 ); gl_FragColor = vec4( mix( vec3( 1. ), t, k ), 1. ); }`;
-// Pfütze: spiegelt den Himmel, Sonnenglanz, nasser dunkler Rand; trocknet von außen (uPud), im Regen Ringe auf dem Wasser
+void main() { float h = texture2D( uA, vU ).r, k = h * vS.y * ( 1. - smoothstep( .45, 1., vS.x ) ) * smoothstep( .2, .9, texture2D( uFog, vW.xz * uFogS ).r ); if ( k < .01 ) discard; vec3 t = vS.z < .5 ? vec3( .5, .58, .76 ) : vec3( .58, .47, .35 ); gl_FragColor = vec4( mix( vec3( 1. ), t, min( 1., k * 1.15 ) ), 1. ); }`;
+// Pfütze: spiegelt den Himmel (Dunst am Horizont, Blau nach oben, ziehende Wolken, im Regen grau verhangen) und den Sonnenglanz; am flachen Rand scheint der Schlamm durch, darum ein dunkler nasser Rand.
+// Trocknet von außen (uPud): erst schrumpft das Wasser (th), der nasse Fleck (tw) bleibt länger. Im Regen (uRain) setzen Tropfen Ringe, die sich ausbreiten und vergehen
 const WFS = `uniform sampler2D uA, uFog; uniform float uFogS, uPud, uT, uRain; uniform vec3 uSun, uSunD, uAmb, uSky; varying vec2 vU, vQ; varying vec3 vS, vW;
 float hs( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); } float ns( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f ); return mix( mix( hs( i ), hs( i + vec2( 1., 0. ) ), f.x ), mix( hs( i + vec2( 0., 1. ) ), hs( i + 1. ), f.x ), f.y ); }
-vec2 drop( vec2 p ) { vec2 i = floor( p ), f = fract( p ) - .5; float t = uT * 1.7 + hs( i ) * 7., a = fract( t ); vec2 q = f - ( vec2( hs( i + floor( t ) ), hs( i - floor( t ) ) ) - .5 ) * .5; float r = length( q ), w = sin( ( r - a * .42 ) * 52. ) * smoothstep( .09, 0., abs( r - a * .42 ) ) * ( 1. - a ); return q / max( r, .02 ) * w; }
-void main() { float h = texture2D( uA, vU ).r, d = clamp( uPud * vS.y, 0., 1. ), th = mix( .8, .16, d ), a = smoothstep( th, th + .05, h ), rim = smoothstep( th - .2, th, h ) * ( 1. - a ) * smoothstep( 0., .15, d ), fv = smoothstep( .2, .9, texture2D( uFog, vW.xz * uFogS ).r ); if ( ( a + rim ) * fv < .01 ) discard;
- vec3 v = normalize( cameraPosition - vW ), n = normalize( vec3( drop( vW.xz * 2.2 ) * .7 * uRain, 1. ).xzy ), r = reflect( - v, n ); float fr = .3 + .6 * pow( 1. - max( 0., dot( v, n ) ), 2.5 ), sp = pow( max( 0., dot( r, uSunD ) ), 160. ), cl = mix( .75, 1.1, ns( vW.xz * .35 + uT * .01 ) );
- vec3 sky = mix( uSky, vec3( .24, .4, .68 ) * length( uAmb ) * .7, smoothstep( .3, .9, r.y ) ) * cl, c = mix( vec3( .07, .06, .05 ) * uAmb, sky, fr ) + uSun * sp * 1.6; c = mix( vec3( .04, .03, .022 ) * uAmb, c, a / max( a + rim, .001 ) ); gl_FragColor = vec4( c, ( a * .82 + rim * .3 ) * fv );
+vec3 drop( vec2 p, float s ) { vec2 i = floor( p ), f = fract( p ) - .5; float t = uT * .9 + hs( i + s ) * 9., a = fract( t ), m = floor( t ); vec2 q = f - ( vec2( hs( i + m + s ), hs( i - m + 7.3 ) ) - .5 ) * .5; float r = length( q ), e = r - .04 - a * .36, w = smoothstep( .075, .01, abs( e ) ) * ( 1. - a ) * ( 1. - a ); return vec3( q / max( r, .02 ) * w * sign( e ), w ); }
+void main() { float h = texture2D( uA, vU ).r, d = clamp( uPud * vS.y, 0., 1. ), th = mix( .88, .42, d ), tw = mix( .94, .02, sqrt( d ) ), a = smoothstep( th, th + .04, h ), wet = smoothstep( tw, max( tw + .03, th ), h ) * ( 1. - a ), fv = smoothstep( .2, .9, texture2D( uFog, vW.xz * uFogS ).r ); if ( ( a + wet ) * fv < .01 ) discard;
+ vec3 rr = ( drop( vW.xz * 1.7, 0. ) + drop( vW.xz * 2.3 + 5.7, 3. ) * .85 + drop( vW.xz * 2.9 - 3.1, 6. ) * .7 ) * uRain; vec2 g = rr.xy * .8 + ( vec2( ns( vW.xz * 1.7 + uT * .15 ), ns( vW.zx * 1.9 - uT * .12 ) ) - .5 ) * .05;
+ vec3 v = normalize( cameraPosition - vW ), n = normalize( vec3( g.x, 1., g.y ) ), r = reflect( - v, n ); float fr = .42 + .5 * pow( 1. - max( 0., dot( v, n ) ), 3. ), sp = pow( max( 0., dot( r, uSunD ) ), 240. ), L = length( uAmb ) * .62 + .1;
+ vec2 cp = r.xz / max( r.y, .2 ) * .8 + vW.xz * .7 + uT * vec2( .03, .012 ); float cl = smoothstep( .36, .72, ns( cp ) * .65 + ns( cp * 2.3 + 4.1 ) * .35 ) * ( 1. - uRain * .7 );
+ vec3 sky = mix( uSky * .8 + .02, vec3( .34, .55, .9 ) * L * .85, smoothstep( .1, .95, r.y ) ); sky = mix( sky, vec3( .96, .97, 1. ) * L * .95 + uSun * .04, cl * .85 ); sky = mix( sky, vec3( .3, .35, .42 ) * L * .85, uRain * .8 );
+ vec3 c = mix( vec3( .15, .115, .08 ) * uAmb, sky, fr * ( .3 + .7 * smoothstep( th, th + .3, h ) ) ) + uSun * sp * 2.4 + sky * rr.z * .9; c = mix( vec3( .05, .038, .026 ) * uAmb, c, a / max( a + wet, .001 ) ); gl_FragColor = vec4( c, ( a * .94 + wet * sqrt( wet ) * .55 ) * fv );
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
  }`;
@@ -94,19 +120,21 @@ void main() { vec2 p = vW.xz; float n = ns( p * .09 + vec2( uT * .012, uT * .007
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
  }`;
-// Regenbogen: Halbring vor der Kamera, Farben von innen violett nach außen rot, Füße blenden aus
-const BVS = 'varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1. ); }';
-const BFS = `uniform float uK; varying vec2 vP; vec3 hue( float h ) { return clamp( abs( mod( h * 6. + vec3( 0., 4., 2. ), 6. ) - 3. ) - 1., 0., 1. ); }
-void main() { float r = length( vP ), u = ( r - .93 ) / .07; if ( u < 0. || u > 1. ) discard; vec3 c = hue( ( 1. - u ) * .78 ); float a = sin( u * 3.1416 ) * smoothstep( 0., .35, vP.y / r ) * uK; gl_FragColor = vec4( c * a * .3, 1. ); }`;
+// Regenbogen als Ding in der Welt: Ring in einer senkrechten Ebene, Mitte unter dem Boden (nur ein Bogenstück ragt heraus). Innen violett, außen rot, darüber schwach der
+// Nebenbogen mit umgekehrten Farben, innen etwas heller. Die Füße blenden zum Boden hin aus (uY = Boden, uR = Halbmesser); Hügel, Bäume und Häuser davor verdecken ihn
+const BVS = 'varying vec2 vP; varying vec3 vW; void main() { vP = position.xy; vec4 w = modelMatrix * vec4( position, 1. ); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }';
+const BFS = `uniform float uK, uY, uR; varying vec2 vP; varying vec3 vW; vec3 hue( float h ) { return clamp( abs( mod( h * 6. + vec3( 0., 4., 2. ), 6. ) - 3. ) - 1., 0., 1. ); }
+void main() { float r = length( vP ), u = ( r - .925 ) / .075, u2 = ( r - 1.11 ) / .1; vec3 c = vec3( 0. ); if ( u > 0. && u < 1. ) c += hue( ( 1. - u ) * .78 ) * sin( u * 3.1416 ) * .3; if ( u2 > 0. && u2 < 1. ) c += hue( u2 * .78 ) * sin( u2 * 3.1416 ) * .1;
+ c += vec3( .85, .9, 1. ) * smoothstep( .925, .7, r ) * smoothstep( .45, .85, r ) * .03; float f = smoothstep( uY - .3, uY + uR * .2, vW.y ); if ( f * uK < .003 ) discard; gl_FragColor = vec4( c * uK * f, 1. ); }`;
 
 export class Nature {
   constructor(v) {
-    this.v = v; this.low = !!v.o.low; this.s = v.scene; crows(); fishes(); flies(); skiff(); props();
-    this.flocks = []; this.quiet = []; this.stir = []; this.jumps = []; this.fishT = 0; this.sites = []; this.debris = []; this.boats = new Map(); this.lanes = null; this.trader = null; this.tradeT = 30; this.boltT = 3; this.later = []; this.wasRain = 0; this.pud = 0; this.bowT = -99; this.foot = new Map(); this.poolT = -9; this.at = [0, 0, 0]; this.meadows = null; this.mT = 0;
+    this.v = v; this.low = !!v.o.low; this.s = v.scene; crows(); fishes(); flies(); skiff(); cog(); props();
+    this.flocks = []; this.quiet = []; this.stir = []; this.jumps = []; this.fishT = 0; this.sites = []; this.debris = []; this.boats = new Map(); this.lanes = []; this.laneT = 0; this.trader = null; this.tradeT = 30; this.boltT = 3; this.later = []; this.wasRain = 0; this.pud = 0; this.rk = 0; this.bowT = -99; this.foot = new Map(); this.poolT = -9; this.at = [0, 0, 0]; this.meadows = null; this.mT = 0;
     const U = (o = {}) => ({ uA: { value: atlas() }, uT: TIME, uFog: FOG, uFogS: FOGS, ...o });
     this.prints = this.cap('prints') ? new Quads(this.s, { aA: 4, aB: 4, aC: 4, aD: 2 }, new THREE.ShaderMaterial({ vertexShader: DVS, fragmentShader: PFS, uniforms: U(), transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, side: THREE.DoubleSide }), 64, 1) : null; this.pi = 0;
     this.pools = new Quads(this.s, { aA: 4, aB: 4, aC: 4, aD: 2 }, new THREE.ShaderMaterial({ vertexShader: DVS, fragmentShader: WFS, uniforms: U({ uPud: { value: 0 }, uRain: { value: 0 }, uSun: SUN, uSunD: SUND, uAmb: AMB, uSky: HAZEC }), transparent: true, depthWrite: false, side: THREE.DoubleSide }), 32, 1);
-    this.bow = new THREE.Mesh(new THREE.RingGeometry(.93, 1, 128, 1, 0, Math.PI), new THREE.ShaderMaterial({ vertexShader: BVS, fragmentShader: BFS, uniforms: { uK: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); this.bow.visible = false; this.bow.frustumCulled = false; this.bow.renderOrder = 8; this.s.add(this.bow);
+    this.bow = this.cap('bow') ? new THREE.Mesh(new THREE.RingGeometry(.9, 1.24, 160, 1, 0, Math.PI), new THREE.ShaderMaterial({ vertexShader: BVS, fragmentShader: BFS, uniforms: { uK: { value: 0 }, uY: { value: 0 }, uR: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })) : null; if (this.bow) { this.bow.visible = false; this.bow.renderOrder = 8; this.s.add(this.bow); } this.bowA = null;
     this.mist = this.cap('mist') ? this._mist() : null;
   }
   get W() { return this.v.W; }
@@ -114,7 +142,7 @@ export class Nature {
   get lo() { return this.low || !!this.v.o.low; }
   get calm() { return !!this.v.o.calm; }
   cap(k) { return CAP[k][this.lo ? 1 : 0]; }
-  drop() { this.prints?.drop(); this.pools.drop(); this.bow.removeFromParent(); this.bow.geometry.dispose(); this.bow.material.dispose(); if (this.mist) { for (const m of this.mist.L) m.removeFromParent(); this.mist.L[0].geometry.dispose(); for (const m of this.mist.L) m.material.dispose(); } }
+  drop() { this.prints?.drop(); this.pools.drop(); if (this.bow) { this.bow.removeFromParent(); this.bow.geometry.dispose(); this.bow.material.dispose(); } if (this.mist) { for (const m of this.mist.L) m.removeFromParent(); this.mist.L[0].geometry.dispose(); for (const m of this.mist.L) m.material.dispose(); } }
 
   // ---------- nach jedem Takt: Unruhe sammeln, Spuren setzen, Gefallene zählen ----------
   tick() {
@@ -131,8 +159,8 @@ export class Nature {
       if (u.t !== 'worker' && foot && W.t % 8 === 0) ter.roads?.tread(W.pf.cell(u.x, u.y), 1);
       if (!near(u.x, u.y)) continue; if (march && u.t !== 'worker' && UNITS[u.t]?.atk) { const k = ((u.y / 9) | 0) * 4096 + ((u.x / 9) | 0), q = march.get(k); if (q) { q[0] += u.x; q[1] += u.y; q[2]++; } else march.set(k, [u.x, u.y, 1]); }
       if (!P || !dense || this.lo) continue; const c = W.pf.cell(u.x, u.y); if (W.ter[c] || W.deck[c] || W.occ[c] || !v.sees(u.x, u.y)) continue; const sand = !snow && this._sand(u.x, u.y); if (!snow && !sand) { this.foot.delete(u.id); continue; }
-      let f = this.foot.get(u.id); if (!f) { this.foot.set(u.id, f = { x: u.x, z: u.y, s: 0 }); continue; } const dx = u.x - f.x, dz = u.y - f.z, d = Math.hypot(dx, dz), wheel = !foot && !has(u.t, 'cav') && !has(u.t, 'beast'), step = foot ? .36 : wheel ? .42 : .55; if (d < step) continue; if (d > 2.5) { f.x = u.x; f.z = u.y; continue; }
-      const a = Math.atan2(dx, dz), side = foot ? (f.s ? 1 : -1) * .085 : 0, x = u.x + Math.cos(a) * side, z = u.y - Math.sin(a) * side; f.x = u.x; f.z = u.y; f.s ^= 1; this._print(x, z, a, foot ? f.s : wheel ? 3 : 2, foot ? [.09, .15] : wheel ? [.34, .28] : [.12, .12], sand ? 1 : 0, snow ? 55 : 32);
+      let f = this.foot.get(u.id); if (!f) { this.foot.set(u.id, f = { x: u.x, z: u.y, s: 0 }); continue; } const dx = u.x - f.x, dz = u.y - f.z, d = Math.hypot(dx, dz), wheel = !foot && !has(u.t, 'cav') && !has(u.t, 'beast'), step = foot ? .42 : wheel ? .45 : .6; if (d < step) continue; if (d > 2.5) { f.x = u.x; f.z = u.y; continue; }
+      const a = Math.atan2(dx, dz), side = foot ? (f.s ? 1 : -1) * .1 : 0, x = u.x + Math.cos(a) * side, z = u.y - Math.sin(a) * side; f.x = u.x; f.z = u.y; f.s ^= 1; this._print(x, z, a, foot ? f.s : wheel ? 3 : 2, foot ? PRINT.foot : wheel ? PRINT.wheel : PRINT.hoof, sand ? 1 : 0, snow ? 55 : 32);
     }
     if (march) for (const [, [x, z, n]] of march) if (n >= 6) this.stir.push([x / n, z / n, 1]);
     if (W.t % 50 === 0) for (const id of this.foot.keys()) if (!W.id.get(id)) this.foot.delete(id);
@@ -173,13 +201,14 @@ export class Nature {
     } J.fill(0);
   }
   // ---------- Schmetterlinge: tagsüber, ohne Regen, nicht im Winter, über Blumen (im Regenwald über Farn) ----------
+  // Beim üblichen Abstand (Zoom 34) gut 20 Bildpunkte Spannweite: dreifach vergrößert, Flügel meist offen (kurze Schläge, längeres Gleiten), damit sie von oben als Farbtupfer lesbar sind
   _flies(on) {
-    const v = this.v, W = this.W, L = v.light, t = v.fx.t, look = W.cfg.look | 0, n = this.cap('flies'); if (!n || look === 2 || look === 3 || v.zoom > 44 || L.night > .04 || L.gloom > .15 || L.hour < .26 || L.hour > .74) return;
+    const v = this.v, W = this.W, L = v.light, t = v.fx.t, look = W.cfg.look | 0, n = this.cap('flies'); if (!n || look === 2 || look === 3 || v.zoom > 50 || L.night > .04 || L.gloom > .15 || L.hour < .26 || L.hour > .74) return;
     if (!this.meadows || t > this.mT) { this.mT = t + 60; const B = new Map(), want = look === 4 ? /^f_fern/ : /^f_flower/; for (const [, A] of v.ter.at) for (const e of A) if (want.test(e.name)) { const k = ((e.q[1] / 6) | 0) * 4096 + ((e.q[0] / 6) | 0), b = B.get(k); if (b) { b[0] += e.q[0]; b[1] += e.q[1]; b[2]++; } else B.set(k, [e.q[0], e.q[1], 1, k]); } this.meadows = [...B.values()].filter(b => b[2] >= 2).map(b => ({ x: b[0] / b[2], z: b[1] / b[2], id: b[3] })); }
     const S2 = this.meadows.filter(m => on(m.x, m.z) && v.sees(m.x, m.z)).sort((a, b) => Math.hypot(a.x - v.tx, a.z - v.tz) - Math.hypot(b.x - v.tx, b.z - v.tz)); let k = 0;
     for (const m of S2) for (let i = 0; i < (look === 1 ? 2 : 3) && k < n; i++, k++) {
-      const h = j => hash(m.id, i, j), p = h(1) * 6.28, w1 = .35 + h(2) * .3, w2 = .5 + h(3) * .4, r = .8 + h(4) * 1.1, x = m.x + Math.sin(t * w1 + p) * r + Math.sin(t * 1.7 + p * 2) * .2, z = m.z + Math.cos(t * w2 + p) * r * .8 + Math.cos(t * 2.3 + p) * .2, dx = Math.cos(t * w1 + p) * w1 * r, dz = -Math.sin(t * w2 + p) * w2 * r * .8, glide = Math.sin(t * .9 + p * 3) > .7;
-      J.fill(0); J[0] = glide ? .5 : Math.sin(t * 26 + p * 9) * 1.1 + .3; const y = v.fx.gy(x, z) + .3 + h(5) * .35 + Math.sin(t * 3.1 + p) * .14 + Math.max(0, Math.sin(t * 13 + p)) * .05; M.compose(V.set(x, y, z), Q.setFromEuler(E.set(-.25, Math.atan2(dx, dz), 0, 'YXZ')), S.setScalar(look === 4 ? 2.6 : 2));
+      const h = j => hash(m.id, i, j), p = h(1) * 6.28, w1 = .35 + h(2) * .3, w2 = .5 + h(3) * .4, r = 1 + h(4) * 1.4, x = m.x + Math.sin(t * w1 + p) * r + Math.sin(t * 1.7 + p * 2) * .25, z = m.z + Math.cos(t * w2 + p) * r * .8 + Math.cos(t * 2.3 + p) * .25, dx = Math.cos(t * w1 + p) * w1 * r, dz = -Math.sin(t * w2 + p) * w2 * r * .8, glide = Math.sin(t * .9 + p * 3) > .35;
+      J.fill(0); J[0] = glide ? .22 + Math.sin(t * 2.2 + p) * .08 : Math.sin(t * 17 + p * 9) * .75 + .2; const y = v.fx.gy(x, z) + .45 + h(5) * .4 + Math.sin(t * 3.1 + p) * .16 + Math.max(0, Math.sin(t * 13 + p)) * .06; M.compose(V.set(x, y, z), Q.setFromEuler(E.set(-.2, Math.atan2(dx, dz), Math.sin(t * 1.3 + p) * .12, 'YXZ')), S.setScalar(FLYS * (look === 4 ? 1.25 : 1)));
       v.put('a_fly' + (look === 4 ? 3 : Math.floor(h(6) * 3)), M, WHITE, 0, 0, m.id + i);
     } J.fill(0);
   }
@@ -226,18 +255,34 @@ export class Nature {
       if (go && v.zoom < 60) { fx.put(q.x - Math.sin(q.a) * .5, WATER + .03, q.z - Math.cos(q.a) * .5, .7, [.9, .95, .97], .35, q.a + Math.PI, 15, 0, 0, 1); if (Math.sin(q.row) > .97 && fx.rnd() < .5) for (const s of [1, -1]) fx.foam(q.x + Math.cos(q.a) * .55 * s, WATER + .03, q.z - Math.sin(q.a) * .55 * s, .05, .18, .9, .5); }
     } } J.fill(0);
   }
-  // ---------- Handelsschiff fährt fern am Kartenrand durch offenes Meer ----------
+  // ---------- Handelsschiff: kommt aus der Nebelbank jenseits des Kartenrands, segelt in der Fahrrinne am Rand entlang und verschwindet wieder darin ----------
+  // Fahrrinne RD Felder vom Rand; frei ist ein Stück, wo vom Rand bis RD + 2 nur offenes Meer liegt (kein Land, keine Brücke, kein Hafen). Alle 10 s neu geprüft; unterwegs
+  // prüft das Schiff den Rumpf voraus und kehrt um, wenn dort inzwischen gebaut wurde
   _lanes() {
-    const W = this.W, N = W.N, S = this.v.ter.seaC, L = []; if (!S) return L; const sea = c => S[c] && W.ter[c] === 1 && !W.deck[c];
-    for (const [side, d] of [[0, 2], [1, 2], [2, 2], [3, 2]]) { let run = []; const flush = () => { if (run.length >= 22) L.push(run); run = []; }; for (let k = 2; k < N - 2; k++) { const x = side === 0 ? k : side === 1 ? k : side === 2 ? d : N - 1 - d, y = side === 0 ? d : side === 1 ? N - 1 - d : k; const ok = [-1, 0, 1].every(o => sea(side < 2 ? (y + o) * N + x : y * N + x + o)); if (ok) run.push([(x + .5) * C, (y + .5) * C]); else flush(); } flush(); }
+    const W = this.W, N = W.N, S = this.v.ter.seaC, L = []; if (!S) return L; const sea = c => S[c] && W.ter[c] === 1 && !W.deck[c] && !W.occ[c];
+    for (let side = 0; side < 4; side++) { let k0 = -1; for (let k = 1; k <= N - 1; k++) { let ok = k < N - 1; for (let d = 0; d <= RD + 2 && ok; d++) ok = sea(edge(N, side, k, d)); if (ok && k0 < 0) k0 = k; else if (!ok && k0 >= 0) { if (k - k0 >= 24) L.push({ side, k0, k1: k - 1 }); k0 = -1; } } }
     return L;
   }
+  // Weg (in Weltkoordinaten): aus der Nebelbank herein, in die Rinne einschwenken, am Rand entlang, wieder hinaus
+  _route(l, back) {
+    const m = this.W.N * C, c = (RD + .5) * C, a0 = (l.k0 + 1.5) * C, a1 = (l.k1 - .5) * C, A = [], q = (P0, P1, P2) => { for (let i = 0; i <= 14; i++) { const t = i / 14, u = 1 - t; A.push([u * u * P0[0] + 2 * u * t * P1[0] + t * t * P2[0], u * u * P0[1] + 2 * u * t * P1[1] + t * t * P2[1]]); } };
+    q([a0, -6], [a0, c], [a0 + 11, c]); q([a1 - 11, c], [a1, c], [a1, -6]); if (back) A.reverse(); const P = A.map(([a, k]) => l.side === 0 ? [a, k] : l.side === 1 ? [a, m - k] : l.side === 2 ? [k, a] : [m - k, a]), D = [0];
+    for (let i = 1; i < P.length; i++) D.push(D[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); return { P, D };
+  }
+  // Ort und Richtung bei Weglänge s
+  _at(q, s) { const { P, D } = q; let i = 1; while (i < P.length - 1 && D[i] < s) i++; const a = P[i - 1], b = P[i], f = clamp((s - D[i - 1]) / (D[i] - D[i - 1] || 1), 0, 1); return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, Math.atan2(b[0] - a[0], b[1] - a[1])]; }
+  // Rumpf frei? Bug, Mitte und Heck (und je eine Rumpfbreite daneben) liegen über offenem Meer oder jenseits der Karte
+  _free(x, z, a) { const W = this.W, m = W.N * C, sn = Math.sin(a), cs = Math.cos(a); for (const f of [-2.6, -1.3, 0, 1.3, 2.7]) for (const g of [-.9, 0, .9]) { const X = x + sn * f + cs * g, Z = z + cs * f - sn * g; if (X < 0 || Z < 0 || X >= m || Z >= m) continue; const c = W.pf.cell(X, Z); if (W.ter[c] !== 1 || W.deck[c] || W.occ[c]) return false; } return true; }
   _trade(on) {
-    const v = this.v, fx = v.fx, t = fx.t; this.lanes ||= this._lanes(); if (!this.lanes.length) return; if (!this.trader && t > this.tradeT) { const L = this.lanes[Math.floor(fx.rnd() * this.lanes.length)], back = fx.rnd() < .5; this.trader = { P: back ? [...L].reverse() : L, u: 0, a: 0, id: (fx.rnd() * 1e6) | 0 }; }
-    const q = this.trader; if (!q) return; const P = q.P, n = P.length - 1; q.u += v.dt * .75 / C; if (q.u >= n) { this.trader = null; this.tradeT = t + 70 + fx.rnd() * 110; return; }
-    const k = Math.floor(q.u), f = q.u - k, a = P[k], b = P[Math.min(n, k + 1)], x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f; q.a = turn(q.a || Math.atan2(b[0] - a[0], b[1] - a[1]), Math.atan2(b[0] - a[0], b[1] - a[1]), Math.min(1, v.dt * 2)); if (!on(x, z) || !v.knows(x, z)) return;
-    const n2 = LIB.ship_cog ? 'ship_cog' : 'ship_war'; J.fill(0); J[0] = .25; J[1] = -.16; M.compose(V.set(x, WATER + .02 + Math.sin(t * 1.1 + q.id) * .03, z), Q.setFromEuler(E.set(Math.sin(t * .9) * .025, q.a, Math.sin(t * 1.2) * .04, 'YXZ')), S.setScalar(1)); v.put(n2, M, SAIL, 0, 0, q.id);
-    if (v.zoom < 70) fx.put(x - Math.sin(q.a) * 1.4, WATER + .035, z - Math.cos(q.a) * 1.4, 2.2, [.9, .95, .97], .4, q.a + Math.PI, 15, 0, 0, 1);
+    const v = this.v, fx = v.fx, t = fx.t, dt = v.dt; if (t > this.laneT) { this.lanes = this._lanes(); this.laneT = t + 10; } if (!this.lanes.length && !this.trader) return;
+    if (!this.trader && t > this.tradeT && this.lanes.length && this.cap('trader')) { const l = this.lanes[Math.floor(fx.rnd() * this.lanes.length)], r = this._route(l, fx.rnd() < .5); this.trader = { ...r, s: 0, sp: 1, dir: 1, a: null, id: (fx.rnd() * 1e6) | 0, chk: 0 }; }
+    const q = this.trader; if (!q) return; const end = q.D[q.D.length - 1]; q.sp += (q.dir - q.sp) * Math.min(1, dt * .45); q.s += q.sp * dt; if (q.s >= end || q.s <= 0 && q.dir < 0) { this.trader = null; this.tradeT = t + 70 + fx.rnd() * 110; return; }
+    const [x, z, h] = this._at(q, Math.max(0, q.s)); if (q.dir > 0 && t > q.chk) { q.chk = t + .5; const [X, Z, H] = this._at(q, q.s + 4.5); if (!this._free(X, Z, H) || !this._free(x, z, h)) q.dir = -1; }
+    const want = q.sp < 0 ? h + Math.PI : h; q.a = q.a == null ? want : turn(q.a, want, Math.min(1, dt * (q.dir < 0 ? .7 : 1.6))); if (!on(x, z) || !v.knows(x, z)) return;
+    const sn = Math.sin(q.a), cs = Math.cos(q.a), k = clamp(Math.abs(q.sp), 0, 1); J.fill(0); M.compose(V.set(x, WATER + .01 + Math.sin(t * 1.1 + q.id) * .035, z), Q.setFromEuler(E.set(Math.sin(t * .9) * .025 - .015 * k, q.a, Math.sin(t * 1.2) * .04 + .05 * k, 'YXZ')), S.setScalar(SC)); v.put('a_trade', M, WHITE, 0, 0, q.id);
+    // Bugwelle, Kielwasser und Schaum am Heck
+    if (v.zoom < 70 && k > .05) { fx.put(x - sn * 1.4 * SC, WATER + .035, z - cs * 1.4 * SC, 3.2 * SC, [.92, .96, .98], .4 * k, q.a + Math.PI, 15, 0, 0, 1);
+      if (fx.rnd() < dt * 14 * k) for (const s of [1, -1]) fx.foam(x + (sn * 1.95 + cs * .3 * s) * SC, WATER + .04, z + (cs * 1.95 - sn * .3 * s) * SC, .16, .6, 1.8, .8); }
   }
 
   // ---------- Wetter fürs Auge: Wetterleuchten mit Donner, Pfützen, Regenbogen, Talnebel ----------
@@ -249,19 +294,22 @@ export class Nature {
     this.later.push([t + .35 + d / 28, far ? .25 : .45]);
   }
   _pools(moved) {
-    const v = this.v, W = this.W, t = v.fx.t, L = v.light, P = this.pools, U = P.m.material.uniforms, look = W.cfg.look | 0; if (W.rain) { this.pud = Math.min(1, this.pud + v.dt / 35); this.wasRain = 1; } else this.pud = Math.max(0, this.pud - v.dt / 160); U.uPud.value = this.pud; U.uRain.value = L.gloom;
+    const v = this.v, W = this.W, t = v.fx.t, L = v.light, P = this.pools, U = P.m.material.uniforms, look = W.cfg.look | 0; if (W.rain) { this.pud = Math.min(1, this.pud + v.dt / 35); this.wasRain = 1; } else this.pud = Math.max(0, this.pud - v.dt / 160); this.rk += ((W.rain ? 1 : 0) - this.rk) * Math.min(1, v.dt * .8); U.uPud.value = this.pud; U.uRain.value = this.rk * Math.min(1, L.gloom * 1.5);
     if (this.pud < .01 || look === 2) { if (P.n) { P.begin(); P.end(); } return; } if (!moved && t < this.poolT) return; this.poolT = t + 1.5;
     const N = W.N, T = v.ter, R = v.roads || T.roads, reach = v.span * 1.1 + 4, up = v.zoom * 1.25 + 4, x0 = Math.max(1, ((v.tx - reach) / C) | 0), x1 = Math.min(N - 2, ((v.tx + reach) / C) | 0), y0 = Math.max(1, ((v.tz - up) / C) | 0), y1 = Math.min(N - 2, ((v.tz + up * .62) / C) | 0), cap = this.cap('pools'), seed = W.cfg.seed | 0, gy = v.fx.gy; P.begin();
     for (let y = y0; y <= y1 && P.n < cap; y++) for (let x = x0; x <= x1 && P.n < cap; x++) {
-      const c = y * N + x; if (W.ter[c] || W.occ[c] || W.deck[c] || (W.res[c] && W.res[c] !== 5) || W.pf.block[c]) continue; const worn = Math.min(1, (R?.tr[c] || 0) / 80), way = R ? R.px[((y * 4 + 2) * R.n + x * 4 + 2) * 4 + 3] / 255 : 0, p = .018 + worn * .16 + way * .14; if (hash(x, y, seed + 71) > p) continue;
+      const c = y * N + x; if (W.ter[c] || W.occ[c] || W.deck[c] || (W.res[c] && W.res[c] !== 5) || W.pf.block[c]) continue; const worn = Math.min(1, (R?.tr[c] || 0) / 80), way = R ? R.px[((y * 4 + 2) * R.n + x * 4 + 2) * 4 + 3] / 255 : 0, p = .03 + worn * .2 + way * .18; if (hash(x, y, seed + 71) > p) continue;
       const X = (x + .2 + hash(x, y, seed + 72) * .6) * C, Z = (y + .2 + hash(x, y, seed + 73) * .6) * C, k = Math.round(Z / C * 2) * T.nx + Math.round(X / C * 2); if ((T.wt[k] || 0) > .3) continue; const e = .35, sx = (gy(X + e, Z) - gy(X - e, Z)) / (2 * e), sz = (gy(X, Z + e) - gy(X, Z - e)) / (2 * e); if (Math.hypot(sx, sz) > .14) continue;
-      const s = (.3 + hash(x, y, seed + 74) * .35 + way * .2) * C * .5, j = P.next(), A = P.a; A[j] = X; A[j + 1] = gy(X, Z); A[j + 2] = Z; A[j + 3] = hash(x, y, seed + 75) * 6.283; A[j + 4] = s * (1 + way * .5); A[j + 5] = s; A[j + 6] = 4 + Math.floor(hash(x, y, seed + 76) * 4); A[j + 7] = 0; A[j + 8] = -1; A[j + 9] = 1e9; A[j + 10] = .75 + hash(x, y, seed + 77) * .5; A[j + 11] = 0; A[j + 12] = sx; A[j + 13] = sz;
+      const s = (.45 + hash(x, y, seed + 74) * .45 + way * .25) * C * .5, j = P.next(), A = P.a; A[j] = X; A[j + 1] = gy(X, Z); A[j + 2] = Z; A[j + 3] = hash(x, y, seed + 75) * 6.283; A[j + 4] = s * (1 + way * .5); A[j + 5] = s; A[j + 6] = 4 + Math.floor(hash(x, y, seed + 76) * 4); A[j + 7] = 0; A[j + 8] = -1; A[j + 9] = 1e9; A[j + 10] = .75 + hash(x, y, seed + 77) * .5; A[j + 11] = 0; A[j + 12] = sx; A[j + 13] = sz;
     } P.end();
   }
+  // Regenbogen nach dem Regen: entsteht dort, wohin man gerade schaut, der Sonne gegenüber (von der Bildmitte aus) und jenseits der Mitte; steht dann fest in der Welt.
+  // Die Spielkamera blickt steil hinab und zeigt keinen Horizont: der Bogen wölbt sich darum über dem fernen Teil des Bildes, groß wie das halbe Land im Blick
   _rainbow() {
     const v = this.v, W = this.W, L = v.light, t = v.fx.t, B = this.bow; if (W.rain) this.wasRain = 1; else if (this.wasRain && L.gloom < .5) { this.wasRain = 0; if (L.night < .1 && L.hour > .24 && L.hour < .76 && v.fx.rnd() < .65) this.bowT = t; }
-    const a = t - this.bowT, k = sm(3, 12, a) * (1 - sm(40, 58, a)) * (1 - L.gloom) * (1 - sm(.05, .2, L.night)); B.visible = k > .01; if (!B.visible) return; B.material.uniforms.uK.value = k * (this.calm ? .8 : 1);
-    const cam = v.cam, d = cam.position.distanceTo(V.set(v.tx, v.gy || 0, v.tz)) * .8, hh = d * Math.tan(cam.fov * Math.PI / 360), hw = hh * cam.aspect, sx = clamp(-SUND.value.x * 1.5, -.5, .5); cam.getWorldDirection(V2); B.quaternion.copy(cam.quaternion); B.position.copy(cam.position).addScaledVector(V2, d); V3.set(sx * hw, -hh * 1.3, 0).applyQuaternion(cam.quaternion); B.position.add(V3); B.scale.setScalar(Math.max(hw * 1.15, hh * 2.1));
+    if (!B) return; const a = t - this.bowT, k = sm(3, 12, a) * (1 - sm(40, 58, a)) * (1 - L.gloom) * (1 - sm(.05, .2, L.night)); B.visible = k > .01; if (!B.visible) return; B.material.uniforms.uK.value = k * (this.calm ? .8 : 1);
+    if (this.bowA === this.bowT) return; this.bowA = this.bowT; const z = clamp(v.zoom, 26, 60), d = SUND.value, l = Math.hypot(d.x, d.z) || 1, ax = -d.x / l, az = -d.z / l, R = z * .75, h = R * .62, x = v.tx + ax * z * .22, Z = v.tz - z * .1, g = Math.max(WATER, v.fx.gy(x, Z));
+    B.position.set(x, g - h, Z); B.rotation.set(0, clamp(Math.atan2(-ax, -az) * .25, -.3, .3), 0); B.scale.setScalar(R); B.updateMatrixWorld(); const U = B.material.uniforms; U.uY.value = g; U.uR.value = R;
   }
   _mist() {
     const v = this.v, T = v.ter, W = this.W, N = W.N, st = N > 140 ? 2 : 1, n = Math.floor(N / st) + 1, h = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = Math.min(N * C - .01, i * st * C), z = Math.min(N * C - .01, j * st * C); h[j * n + i] = Math.max(T.h(x, z), WATER); }
@@ -280,5 +328,5 @@ export class Nature {
     if (this.mist) { const h = v.light.hour, k = this.lo ? 0 : sm(.19, .24, h) * (1 - sm(.3, .37, h)) * (1 - v.light.gloom * .5); this.mist.uM.value = k; for (const m of this.mist.L) m.visible = k > .01; }
   }
   // Für Prüfungen und Bilder: Schwarm, Schlachtfeld, Regenbogen sofort
-  test(k, x = this.v.tx, z = this.v.tz) { const t = this.v.fx.t; if (k === 'bow') this.bowT = t - 4; else if (k === 'bolt') { this.boltT = 0; this.near = 1; } else if (k === 'birds') { this.quiet.length = 0; this.stir.push([x, z, 1]); this._scare(t); } else if (k === 'battle') { for (let i = 0; i < 9; i++) this._fallen(['sword', 'spear', 'archer'][i % 3], x + this.v.fx.r(-2, 2), z + this.v.fx.r(-2, 2)); for (const s of this.sites) s.last = t - 30; } else if (k === 'trade') { this.tradeT = 0; this.trader = null; } }
+  test(k, x = this.v.tx, z = this.v.tz) { const t = this.v.fx.t; if (k === 'bow') this.bowT = t - 4; else if (k === 'bolt') { this.boltT = 0; this.near = 1; } else if (k === 'birds') { this.quiet.length = 0; this.stir.push([x, z, 1]); this._scare(t); } else if (k === 'battle') { for (let i = 0; i < 9; i++) this._fallen(['sword', 'spear', 'archer'][i % 3], x + this.v.fx.r(-2, 2), z + this.v.fx.r(-2, 2)); for (const s of this.sites) s.last = t - 30; } else if (k === 'trade') { this.tradeT = this.laneT = 0; this.trader = null; } }
 }
