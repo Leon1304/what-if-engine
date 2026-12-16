@@ -5,7 +5,7 @@ import { hash } from './num.js';
 export const TRAITS = [
   { k: 'even', n: ['Ausgewogen', 'Balanced'], d: ['Von allem etwas', 'A bit of everything'], v: 'f' },
   { k: 'bold', n: ['Angriffslustig', 'Aggressive'], d: ['Greift früher an, schickt öfter Reiter gegen Siedler', 'Attacks earlier, sends riders against settlers more often'], v: 'm' },
-  { k: 'wary', n: ['Vorsichtig', 'Cautious'], d: ['Türme, Burgen und Fallen, greift spät, aber mit großem Heer an', 'Towers, castles and traps, attacks late but in force'], v: 'm' },
+  { k: 'wary', n: ['Vorsichtig', 'Cautious'], d: ['Mehr Türme und Fallen, greift spät, aber mit großem Heer an', 'More towers and traps, attacks late but in force'], v: 'm' },
   { k: 'trade', n: ['Händlerin', 'Trader'], d: ['Markt, Händler und Söldner, viel Gold', 'Market, traders and mercenaries, plenty of gold'], v: 'f' },
   { k: 'build', n: ['Baumeister', 'Builder'], d: ['Mehr Siedler, schneller in die nächste Zeit', 'More settlers, faster into the next age'], v: 'm' },
 ];

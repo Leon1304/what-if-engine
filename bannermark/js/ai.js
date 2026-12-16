@@ -241,7 +241,9 @@ const MOOD = [
   { gold: 1.1, mkt: 26, inn: 34, deal: 1.3, merc: .32, hit: 1.2, path: 0 },
   { work: 1.05, up: .92, hit: 1.2, path: 0 },
 ];
-const mood = p => MOOD[p.trait] || MOOD[0], K1 = (p, k) => mood(p)[k] ?? 1;
+// Tempo und Wirtschaft (die Faktoren über K1: wave, size, work, up, gold, deal, hit) greifen je Stufe verschieden stark: Leicht und Mittel gar nicht, dort zeigt sich die Art nur im Stil (Türme, Fallen, Markt, Truppen, Großes Werk),
+// Schwer zu 60 %, Sehr schwer und Gnadenlos ganz. So wiegt keine Art eine Stufe auf (Leiter: eine schwache Stufe mit Wirtschaftsvorteil schlug sonst die nächste)
+const GRIP = [0, 0, .6, 1, 1], mood = p => MOOD[p.trait] || MOOD[0], K1 = (p, k) => { const v = mood(p)[k]; return v == null ? 1 : 1 + (v - 1) * (GRIP[p.ai] ?? 1); };
 // Vor jedem Nachdenken: bevorzugtes Großes Werk, Spruch bei verlorener Halle, aufgeben, wenn alles verloren ist. true = hat aufgegeben
 // Aufgeben: keine Halle mehr (mit Halle: kaum noch Truppen), unter 6 Truppen und wenigen Siedlern, der größte Gegner hat mindestens 40 Leute und sechsmal so viele.
 // Das muss drei Minuten am Stück gelten (mit Halle fünf), frühestens nach zehn Minuten Spielzeit. Dann ein Spruch und dieselbe Niederlage wie ohne Halle
