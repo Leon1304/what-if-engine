@@ -16,6 +16,8 @@ export const yaw = b => (b.dg ? (b.dg === 1 ? -1 : 1) * Math.PI / 4 : b.dir != n
 const has = (...L) => L.find(n => LIB[n]) || L[L.length - 1];
 // Wohnhaus-Varianten (b.v 0–2): Modell ohne Zusatz, _b, _c. Fehlt eine, steht das Grundmodell
 const VAR = ['', '_b', '_c'];
+// Auflösung (View.ratio): höchstens so viele Bildpunkte [Grafik hoch, niedrig], und unter Last nicht unter FLOOR Bildpunkte je Bildschirmpunkt
+const PIX = [4.5e6, 2e6], FLOOR = .55;
 // Modelle eines Volkes nachladen (fehlt die Datei noch, tragen die allgemeinen Modelle)
 export const loadNation = f => loadFile('n' + f).catch(() => null), loadLate = () => loadFile('late').catch(() => null);      // late: Truppen und Werke der Kaiser- und Dampfzeit, kommen nach dem Start dazu
 // Modellname eines Gebäudes: Volk zuerst, dann Baustil nach Zeitalter
@@ -38,7 +40,7 @@ export class View {
   // Grundmodelle, dazu Völker und Baustile der Partie (ohne Partie: die ersten vier)
   async load(W) { const F = [...new Set(W ? W.P.map(p => p.f) : [0, 1, 2, 3])]; await Promise.all([...(W?.P.some(p => p.age > 3) ? [loadLate(), ...F.map(f => loadFile('l' + f).catch(() => null))] : []), ...['common', 'b0', 'b1', 'b2', 'extra', 'gear'].map(loadFile), loadDetail(), ...F.map(loadNation), ...[...new Set(F.map(f => D.STYLE?.[f] ?? 0))].map(s => loadFile('s' + s).catch(() => null))]); }
   set(o) { if (o.blood != null) { this.blood = o.blood; if (!o.blood && this.gore) { this.gore.clear(-9, -9, 1e5, 1e5); } } if (o.bars != null) this.bars2 = o.bars; }
-  size() { const c = this.r.domElement, w = c.clientWidth || innerWidth, h = c.clientHeight || innerHeight; this.w = w; this.hh = h; this.r.setPixelRatio(Math.max(Math.min(1, devicePixelRatio || 1), Math.min(devicePixelRatio || 1, this.o.low ? 1 : 1.75) - (this.drop || 0))); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
+  size() { const c = this.r.domElement, w = c.clientWidth || innerWidth, h = c.clientHeight || innerHeight; this.w = w; this.hh = h; this.r.setPixelRatio(this.ratio(w, h)); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
   // Neue Partie zeigen
   start(W, me) {
     this.stop(); this.load(W); this.W = W; this.me = me; const N = W.N, lk = W.cfg.look | 0, low = this.o.low; SNOW.value = lk === 2 ? .74 : 0; this.fogA = new Float32Array(N * N); this.fogT = new Uint8Array(N * N); const t = this.fogX = new THREE.DataTexture(this.fogT, N, N, THREE.RedFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; FOG.value = t; FOGS.value = 1 / (N * C);
@@ -162,10 +164,14 @@ export class View {
     const { o, d } = this.ray(px, py); for (let y = this.ter.cliff ? 10 : 6, e = this.ter.cliff ? -4 : 0; y >= e; y -= .25) { const t = (y - o.y) / d.y, x = o.x + d.x * t, z = o.z + d.z * t; if (x < 0 || z < 0 || x >= W.N * C || z >= W.N * C) continue; const g = this.ter.h(x, z), i = W.occ[W.pf.cell(x, z)], s = i && this.bs.get(i); if (s && !s.gone) { const e = LIB[look(s.b, W.P[s.b.p])]; if (y - s.y <= (s.b.done ? (e?.top || 1) * .86 : .5) && y >= s.y - .2) return s.b; } if (y <= g) break; } const [x, z] = this.ground(px, py), s = this.bs.get(W.occ[W.pf.cell(x, z)]); return s && !s.gone ? s.b : null;
   }
   // ---------- ein Bild ----------
-  // Wird es in großen Schlachten zäh, rechnet das Bild gröber statt langsamer. Erst nach ruhigen Sekunden geht es wieder eine Stufe hoch, nach einem Rückfall mit längerer Pause
+  // Bildpunkte je Bildschirmpunkt: höchstens 1,75 (Grafik niedrig: 1) und höchstens PIX Bildpunkte im Ganzen, damit große Bildschirme die Grafikkarte nicht schon ohne Schlacht auslasten.
+  // Darunter senkt _pace bei Last stufenweise (sc), bis auf FLOOR. Große Schlachten mit 800 Figuren hängen an der Pixelzahl, nicht am Rechnen (halbe Auflösung = wieder 60 Bilder/s)
+  ratio(w = this.w, h = this.hh) { const low = this.o.low, top = Math.min(devicePixelRatio || 1, low ? 1 : 1.75, Math.sqrt(PIX[+!!low] / Math.max(1, w * h))); return Math.max(Math.min(top, FLOOR), top * (this.sc || 1)); }
+  // Wird es zäh (im Mittel unter 54 Bildern/s), rechnet das Bild gröber statt langsamer: je Stufe 20 % weniger Auflösung, unter 38 Bildern/s 35 %, damit es mit wenigen Umstellungen geht (jede kostet auf Retina 150–200 ms).
+  // Erst nach ruhigen Sekunden geht es wieder eine Stufe hoch, nach einem Rückfall mit längerer Pause (10 s, 20 s, … bis 2 Minuten)
   _pace() {
-    const n = performance.now(), d = n - (this.pt || n); this.pt = n; if (d > 250 || d <= 0) return; this.pa = (this.pa || 16) * .96 + d * .04; if (n < (this.pn || 0)) return; this.pn = n + 1200; const top = Math.min(devicePixelRatio || 1, this.o.low ? 1 : 1.75) - 1, c = this.drop || 0;
-    if (this.pa > 21 && c < top) { this.drop = Math.min(top, c + .25); this.pw = n + (this.pb = Math.min(120000, (this.pb || 10000) * 2)); this.size(); this.pn = n + 2500; } else if (c && this.pa < 18 && n > this.pw) { this.drop = Math.max(0, c - .25); this.size(); this.pn = n + 2500; this.pw = n + 8000; }
+    const n = performance.now(), d = n - (this.pt || n); this.pt = n; if (d > 250 || d <= 0) return; this.pa = (this.pa || 16) * .96 + d * .04; if (n < (this.pn || 0)) return; this.pn = n + 1200; const s = this.sc || 1, low = this.r.getPixelRatio() <= FLOOR + .01;
+    if (this.pa > 18.5 && !low) { this.sc = s * (this.pa > 26 ? .65 : .8); this.pw = n + (this.pb = Math.min(120000, (this.pb || 10000) * 2)); this.size(); this.pn = n + 2500; } else if (s < 1 && this.pa < 17 && n > this.pw) { this.sc = Math.min(1, s / .8); this.size(); this.pn = n + 2500; this.pw = n + 8000; }
   }
   frame(dt, mix) { this._pace();
     const W = this.W; if (!W) return; this.mix = mix; this.dt = dt; const fx = this.fx, L = this.light, B = this.bars; TIME.value += dt; this._cam(); this.ter.far?.(this.zoom); this.ter.update(fx.t); L.begin(); fx.begin(); B.begin(dt, this.w, this.hh, this.r.getPixelRatio(), this.zoom); this.fields.begin(); for (const f of this.figs.values()) f.begin(); for (const q of this.trees.values()) for (const i of q) i.begin();

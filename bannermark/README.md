@@ -1,7 +1,7 @@
 # Bannermark
 
 Echtzeitstrategie in 3D (Draufsicht, Low Poly): Dorf aufbauen, durch sechs Zeitalter aufsteigen, Heere führen, Mauern und Burgen einreißen. Allein gegen bis zu 7 Computergegner oder mit Freunden über einen Link.
-Statische Seite ohne Build und ohne eigenen Server (Three.js 0.170 per Importmap), Deutsch/Englisch, Maus, Tastatur und Touch. Name, Modelle, Karten, Klänge und Texte sind eigen; übernommen ist nur das Spielprinzip des Genres. Grafik: helle Low-Poly-Modelle auf leicht strukturiertem Boden, schmale Trampelpfade, ab der Bannerzeit Kopfsteinpflaster, ab der Kaiserzeit Laternen, in der Dampfzeit Gehsteige.
+Statische Seite ohne Build und ohne eigenen Server (Three.js 0.170 per Importmap), Deutsch/Englisch, Maus, Tastatur und Touch. Name, Modelle, Karten, Klänge und Texte sind eigen; übernommen ist nur das Spielprinzip des Genres. Grafik: helle Low-Poly-Modelle auf leicht strukturiertem Boden, schmale Trampelpfade, ab der Bannerzeit Kopfsteinpflaster, ab der Kaiserzeit Laternen, in der Dampfzeit Gehsteige. Auflösung (`View.ratio`/`_pace` in `view.js`): höchstens 1,75 Bildpunkte je Bildschirmpunkt und 4,5 Mio. Bildpunkte (Grafik niedrig: 1 und 2 Mio.); fällt das Bild unter etwa 54 Bilder/s, rechnet es stufenweise gröber (bis Faktor 0,55), weil große Schlachten an der Pixelzahl hängen und nicht an der Rechenzeit.
 
 ## Spiel
 - **Rohstoffe:** Nahrung, Holz, Gold, Stein. Was ein Siedler sammelt, zählt sofort; nahe am passenden Lager geht es schneller (in den Regeln auf „Zum Lager tragen“ umstellbar). Vorkommen sind endlich, weiter draußen liegen größere, oft bewachte.
