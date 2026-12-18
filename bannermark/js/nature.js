@@ -72,7 +72,7 @@ function cog() {
   for (const s of [1, -1]) { bar(L, [0, 3.5, .1], [s * .62, .95, -.2], .015, 0x3a2a1c); bar(L, rot([s * 1.2, 1.16, .2]), [s * .55, .95, -.9], .015, 0x3a2a1c); } bar(L, [0, 3.5, .1], [0, 1.45, 2.5], .015, 0x3a2a1c);
   lib('a_trade', L, [part('cloth', [0, 3.52, .1], [[[0, .06, 0], [.95, 0, 0], [0, -.08, 0], 0xc0392b], [[0, .06, 0], [.5, .02, 0], [.5, -.02, 0], 0xe0b040]])], 1.2);
 }
-// Reste nach der Schlacht: zerbrochene Schilde in drei Farben, gebrochene Speere, geknickte Pfeile (Holz 8, Metall 14, Leder 13 wie in gore.js)
+// Reste nach der Schlacht (50–80 s, wie die Gefallenen): zerbrochene Schilde in drei Farben, gebrochene Speere, geknickte Pfeile (Holz 8, Metall 14, Leder 13 wie in gore.js)
 const PAINT = [0x8a3a2c, 0x3a5878, 0xa88a3e], WOOD = 0x6f4a2a, PALE = 0xb08a5a, STEEL = 0xb9c0c6;
 function props() {
   PAINT.forEach((p, i) => craft('w_shard' + i, [[-.085, .012, .02, .09, .02, .3, p, 8, .05], [.012, .012, -.01, .09, .02, .26, 0x8a6238, 8, -.04], [.105, .012, .05, .08, .02, .15, p, 8, .12], [.12, .01, -.06, .02, .014, .09, PALE, 8, .5], [-.07, .01, -.17, .016, .014, .07, PALE, 8, -.4], [-.02, .03, .02, .08, .03, .08, STEEL, 14, 0, 1], [-.135, .02, 0, .022, .022, .26, 0x5a4030, 13, .15], [.15, .016, .12, .016, .01, .06, PALE, 8, 1.1]]));
@@ -219,17 +219,17 @@ export class Nature {
     const u = UNITS[k], fx = v.fx; if (!u || has(k, 'beast') || has(k, 'siege') || has(k, 'wagon') || has(k, 'trader')) return; const L = [];
     // Fußvolk mit Schild verliert Schildstücke, Speerträger und Lanzenreiter Schaft und Spitze, überall liegen ein paar abgeknickte Pfeile
     if (has(k, 'inf') && has(k, 'melee') && k !== 'lands' && fx.rnd() < .55) L.push('w_shard' + Math.floor(fx.rnd() * 3)); if ((k === 'spear' || k === 'f13' || has(k, 'cav') && has(k, 'melee')) && fx.rnd() < .45) L.push('w_spear2'); if (fx.rnd() < .25) L.push('w_arrows');
-    for (const n of L) { if (this.debris.length >= this.cap('debris')) this.debris.shift(); const a = v.fx.rnd() * 6.283, d = .3 + v.fx.rnd() * .55, X = x + Math.cos(a) * d, Z = z + Math.sin(a) * d, c = this.W.pf.cell(X, Z); if (this.W.ter[c] === 1 || this.W.ter[c] === 2 || this.W.deck[c] || this.W.occ[c]) continue; this.debris.push({ n, x: X, z: Z, r: v.fx.rnd() * 6.283, t0: t + .6, end: t + 170 + v.fx.rnd() * 90, c, id: (v.fx.rnd() * 1e6) | 0 }); }
+    for (const n of L) { if (this.debris.length >= this.cap('debris')) this.debris.shift(); const a = v.fx.rnd() * 6.283, d = .3 + v.fx.rnd() * .55, X = x + Math.cos(a) * d, Z = z + Math.sin(a) * d, c = this.W.pf.cell(X, Z); if (this.W.ter[c] === 1 || this.W.ter[c] === 2 || this.W.deck[c] || this.W.occ[c]) continue; this.debris.push({ n, x: X, z: Z, r: v.fx.rnd() * 6.283, t0: t + .6, end: t + 50 + v.fx.rnd() * 30, c, id: (v.fx.rnd() * 1e6) | 0 }); }
   }
   _debris(on) {
     const v = this.v, W = this.W, t = v.fx.t, g = v.fx.gy, check = t > (this.dT || 0); if (check) this.dT = t + 1; this.debris = this.debris.filter(q => t < q.end + 8 && !(check && (W.occ[q.c] || W.flood && W.ter[q.c] === 2)));
     if (v.zoom > 70) return; J.fill(0); for (const q of this.debris) { if (t < q.t0 || !on(q.x, q.z) || !v.knows(q.x, q.z)) continue; const e = .3, sx = (g(q.x + e, q.z) - g(q.x - e, q.z)) / (2 * e), sz = (g(q.x, q.z + e) - g(q.x, q.z - e)) / (2 * e), sink = Math.max(0, t - q.end) * .012; M.compose(V.set(q.x, g(q.x, q.z) - sink, q.z), Q.setFromEuler(E.set(Math.atan(sz), q.r, -Math.atan(sx), 'YXZ')), S.setScalar(1.18)); v.put(q.n, M, WHITE, 0, 0, q.id); }
   }
-  // Krähen: nach ruhigen sechs Sekunden über einem Feld mit mindestens vier Gefallenen, zweieinhalb Minuten lang; ein Teil landet und pickt
+  // Krähen: nach ruhigen sechs Sekunden über einem Feld mit mindestens vier Gefallenen, gut eine Minute lang (so lange liegen die Gefallenen, KEEP in gore.js); ein Teil landet und pickt
   _crows(on) {
-    const v = this.v, t = v.fx.t, max = this.cap('crows'); this.sites = this.sites.filter(s => t - s.last < 180); let k = 0; if (v.zoom > 75) return;
+    const v = this.v, t = v.fx.t, max = this.cap('crows'); this.sites = this.sites.filter(s => t - s.last < 90); let k = 0; if (v.zoom > 75) return;
     for (const s of [...this.sites].sort((a, b) => b.last - a.last)) {
-      const a = t - s.last; if (s.n < 4 || a < 6 || !on(s.x, s.z) || !v.sees(s.x, s.z)) continue; const m = Math.min(max - k, 2 + Math.floor(s.n / 3)), fade = sm(6, 14, a) * (1 - sm(150, 175, a)); if (m <= 0) break;
+      const a = t - s.last; if (s.n < 4 || a < 6 || !on(s.x, s.z) || !v.sees(s.x, s.z)) continue; const m = Math.min(max - k, 2 + Math.floor(s.n / 3)), fade = sm(6, 14, a) * (1 - sm(65, 85, a)); if (m <= 0) break;
       for (let i = 0; i < m; i++, k++) {
         const h = j => hash(s.id, i, j), w = (.32 + h(1) * .22) * (h(2) < .5 ? 1 : -1), g = t * w + h(3) * 6.28, r = 2.2 + h(4) * 2.4, cy = v.fx.gy(s.x, s.z), land = i % 3 === 2 && a > 22 + h(5) * 20, down = land ? sm(0, 3, a - 22 - h(5) * 20) : 0;
         if (down >= 1) { const px = s.x + (h(6) - .5) * 3, pz = s.z + (h(7) - .5) * 3, hop = Math.max(0, Math.sin(t * 2.3 + i * 3)) > .96 ? .05 : 0, peck = Math.max(0, Math.sin(t * 3.4 + i * 2)) ** 6 * .7, yaw = h(8) * 6.28 + Math.floor(t * .3 + h(9) * 4) * 1.7; J.fill(0); M.compose(V.set(px, v.fx.gy(px, pz) + hop, pz), Q.setFromEuler(E.set(peck, yaw, 0, 'YXZ')), S.setScalar(1.25)); v.put('a_crowg', M, WHITE, 0, 0, s.id + i); continue; }
