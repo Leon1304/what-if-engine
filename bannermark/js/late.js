@@ -26,6 +26,9 @@ const SKIN = {
     [[-1, 0xa29781, 0xb9765a, .1, .1, 11], [0, 0x67797f, 0x48705f, .16, 1, 12]], [[1, 0x8c6b38, 0x74482a, .16, .5, 8]]
   ]
 };
+// Test-Volk 20 (Wehrmacht): Bauten ohne eigenes Modell in jedem Zeitalter in Teerpappe, feldgrau gestrichenem Holz, Beton und dunklem Klinker; Felder, Pflanzen und Spielerfarbe bleiben
+const GREY = { 20: [[1, 0xa0704a, 0x474b46, .55, .3, 0], [1, 0x8a8a8a, 0x52565a, .12, .3, 0], [-1, 0x7a5532, 0x666b57, .32, .1, 8], [0, 0xd9c79a, 0xa8a69c, .26, .1, 0], [0, 0x8f8a80, 0x9d9c94, .16, .1, 9], [0, 0xb5482f, 0x7b5143, .3, .1, 11]] };
+const OWN = {}, KEEP = /^(farm_|work_|wonder|bridge_|well|d_|berry)/;      // eigene Modelle des Volkes, Felder, Große Werke, Brücken und Brunnen bleiben
 const load = new Set(), hue = c => { const r = c >> 16, g = c >> 8 & 255, b = c & 255, m = Math.max(r, g, b, 1); return [r / m, g / m, b / m, m, r, g, b]; };
 function dye(g, L) {
   if (!g || !L.length) return g; const p = g.attributes.position.array, o = g.attributes.color.array, I = g.index.array, c = o.slice(), S = L.map(([w, a, b, t, y, m]) => [w, hue(a), hue(b), t, y, m]), q = new THREE.BufferGeometry(), up = new Float32Array(c.length / 4), al = new Float32Array(c.length / 4);
@@ -41,6 +44,7 @@ function join(L) {
 }
 // Modellname für das Zeitalter des Besitzers. Ab der Bannerzeit werden die Anbauten schon geholt, damit sie beim Aufstieg bereitliegen
 export function late(n, p) {
+  const G = p && GREY[p.f]; if (G) { const f = p.f; if (KEEP.test(n) || (OWN[f] ||= new RegExp(`^(hall_\\d_${f}|fhome_${f}_|uniq_${f}|n${f}_)`)).test(n)) return n; const key = n + '@g', b = LIB[n]; if (LIB[key]) return key; if (!b) return n; LIB[key] = { ...b, name: key, v: dye(b.v, G) }; return key; }
   const A = p ? p.age : 0; if (A < 3 || !/^(hall_|fhome_|uniq_|[ns]\d+_)/.test(n) || /_(walls|wallw|gates)/.test(n)) return n; const f = 'l' + p.f; if (!load.has(f)) { load.add(f); loadFile(f).catch(() => null); } if (A < 4) return n;
   const key = n + '@' + A; if (LIB[key]) return key; const b = LIB[n]; if (!b || !LIB[`l4_hall_2_${p.f}`]) return n; const S = [...(A > 4 ? SKIN[5][p.f] || [] : []), ...(SKIN[4][p.f] || [])], L = [b, LIB['l4_' + n], A > 4 && LIB['l5_' + n]].filter(Boolean); if (L.length < 2 && !S.length) return n;
   const e = { name: key, parts: b.parts, smoke: [...L].reverse().flatMap(q => q.smoke), fire: L.flatMap(q => q.fire), v: join([dye(b.v, S), ...L.slice(1).map(q => q.v)]), t: join(L.map(q => q.t)), g: join(L.map(q => q.g)) }; e.top = Math.max(...[e.v, e.t, e.g].filter(Boolean).map(g => g.boundingBox.max.y)); LIB[key] = e; return key;

@@ -18,6 +18,7 @@ export const NAMES = [
   ['Aylin', 'Leyla', 'Defne', 'Emre', 'Kaan', 'Kerem'], ['Thandi', 'Nomsa', 'Zanele', 'Sipho', 'Mandla', 'Themba'], ['Sigrid', 'Astrid', 'Gunnhild', 'Halvar', 'Torvald', 'Bjarni'],
   ['Saran', 'Bolor', 'Tuya', 'Altan', 'Ganbaatar', 'Arslan'], ['Killa', 'Chaska', 'Illa', 'Kusi', 'Waman', 'Kuntur'], ['Citlali', 'Xochitl', 'Yaretzi', 'Cuauhtli', 'Itzli', 'Mazatl'],
   ['Neferet', 'Meryt', 'Henut', 'Sabu', 'Ankhu', 'Hori'], ['Fanta', 'Awa', 'Kadiatou', 'Seydou', 'Bakary', 'Sekou'],
+  ['Greta', 'Hanna', 'Ilse', 'Konrad', 'Egon', 'Gustav'],                         // Test-Volk 20: spielt nie der Computer, Namen nur der Vollständigkeit halber
 ];
 // Art aus Kartennummer und Platz (Platz = Nummer im Menü bzw. Spielernummer in der Welt)
 export const traitOf = (seed, i) => Math.floor(hash(seed | 0, i | 0, 4111) * TRAITS.length) % TRAITS.length;

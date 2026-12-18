@@ -11,6 +11,7 @@ def lat(k, P, C, *a, **kw): lat_(k, P, (C + C[-1:] * len(P))[:len(P) - 1] if isi
 def zeichen(k, P, c, z=.006, m=None): two(k, [(x, y, z) for x, y in P], [tuple(range(len(P)))], c, m or mt(c))      # flaches Wappenbild, Umriss (x, y)
 class Volk:
     flinte = None                                                       # andere Schusswaffe als die Muskete (spaet.py)
+    gewehrschuetzen = False                                             # Bogen- und Armbrustschützen halten ein Gewehr (Test-Volk 20, wehr.py)
     def __init__(s, nr, haut=SK, **kw): s.nr = nr; s.haut = haut; s.__dict__.update(kw)
     def __call__(s, feld, r, k, *a):
         D = s.__dict__.get(feld); f = D.get(r, D.get(r.replace('_1', ''), D.get('*'))) if isinstance(D, dict) else D; return f(k, *a) if callable(f) else f
@@ -31,8 +32,8 @@ def figur(v, r):
         sch = lambda k: (lambda H: v('schild', r, k, (-.05, H[1] + .03, H[2] - .01), -1.08) if ritt else v('schild', r, k, (-.04, H[1], H[2] + .045), -.4))(ar(k, -1)); frei = lambda k: ar(k, -1)
         bg = v('bogen', r, k) or {}; waffe = lambda feld: lambda k: v(feld, r, k, ar(k, 1)); li = lambda k: v('linke', r, k, ar(k, -1))
         R, L = {'worker': lambda: (lambda k: ar(k, 1, bend=False), lambda k: ar(k, -1, bend=False)), 'scout': lambda: (waffe('signal'), frei), 'spear': lambda: (waffe('speer'), sch), 'rider': lambda: (waffe('speer'), sch), 'sword': lambda: (waffe('klinge'), sch), 'knight': lambda: (waffe('lanze'), sch),
-            'archer': lambda: (lambda k: (bowR(k, c, mt(c), haut, A['faust']), z and z(k, 1, (.055, -.075, -.015), (-.035, -.05, .085))), lambda k: (bowL(k, c, mt(c), haut, fist=A['faust'], **bg), z and z(k, -1, (-.03, -.05, .08), (-.005, -.04, .19)))),
-            'xbow': lambda: (waffe('armbrust'), frei), 'healer': lambda: (waffe('stab'), li), 'banner': lambda: (waffe('fahne'), li), 'gunner': lambda: (gr, gl), 'musk': lambda: (gr, gl), 'skirm': lambda: (gr, gl), 'drag': lambda: (gr, gl),
+            'archer': lambda: (gr, gl) if getattr(v, 'gewehrschuetzen', False) else (lambda k: (bowR(k, c, mt(c), haut, A['faust']), z and z(k, 1, (.055, -.075, -.015), (-.035, -.05, .085))), lambda k: (bowL(k, c, mt(c), haut, fist=A['faust'], **bg), z and z(k, -1, (-.03, -.05, .08), (-.005, -.04, .19)))),
+            'xbow': lambda: (gr, gl) if getattr(v, 'gewehrschuetzen', False) else (waffe('armbrust'), frei), 'healer': lambda: (waffe('stab'), li), 'banner': lambda: (waffe('fahne'), li), 'gunner': lambda: (gr, gl), 'musk': lambda: (gr, gl), 'skirm': lambda: (gr, gl), 'drag': lambda: (gr, gl),
             'gren': lambda: (lambda k: v('bombe', r, k, ar(k, 1, bend=False)), lambda k: v('linke', r, k, ar(k, -1, (-.045, -.095, .03), (.075, -.06, .115)))), 'keg': lambda: (lambda k: ar(k, 1, (.04, -.1, .06), (-.005, -.145, .18)), lambda k: ar(k, -1, (-.04, -.1, .06), (.005, -.145, .18)))}[u]()
         if u == 'keg': k.st.append(k.st[-1] @ Matrix.Translation((0, .15, .195))); v('fass', r, k); k.st.pop()
         arms(k, R, L, sy, sz, w)
