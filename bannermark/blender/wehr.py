@@ -1,13 +1,15 @@
 # Volk 20 Wehrmacht (Test-Volk, nur mit „Cheats erlauben“, siehe js/data.js FACTIONS[20]): Feldgrau, Stahlhelm, Karabiner, Stielhandgranaten, Panzer, MG-Bunker aus Beton,
-# Kommandantur, Kaserne und Wohnbaracken; alle übrigen Bauten färbt js/late.js in Beton, Feldgrau und Teerpappe um.
+# Kommandantur, Wohnbaracken und alle Bauten des Volkes (Kaserne, Schießstand, Stall, Nachschub, Lazarett, Panzerwerkstatt, Türme, Festung, Lager, Hafen, Mauer, Tor);
+# Bauten ohne eigenes Modell (Vorposten, Wirtshaus, Windmühle …) färbt js/late.js in Beton, Feldgrau und Teerpappe um.
 # Bewusst ohne NS-Zeichen (kein Hakenkreuz, keine SS-Runen, kein Hoheitsadler) und ohne Rotes Kreuz: die Spielerfarbe tragen Helmband, Armbinden, Schulterklappen,
 # Fahnen, Planen, Türen und Fliegertücher; das Balkenkreuz nur am Panzer.
 # Maße wie überall: y hoch, Vorderseite +z, Zelle 1,5, Mensch .62. T = Spielerfarbe (Material t).
 import math, re
 from tracht import *
 import spaet as SP
-from nations import bx, crt, disc
-from common import mast, stack
+from nations import bx, crt, disc, nag, trough, lg, stp, brt, sck, steg, see, boxen
+from common import mast, stack, hayb, rail
+import late as LT
 from empires import bod
 from imm import stumpf
 V3 = Vector
@@ -29,6 +31,8 @@ GRD, GRD2, ERD, ERD2 = 0x8f8670, 0x7f7762, 0x7a715a, 0x6c6650              # Sch
 PGR, PGR2, KET = 0x4c5356, 0x5d6467, 0x2d2c2a                              # Panzergrau, Kette
 GUMMI, ROST = 0x232322, 0x7a5238
 ZIEG = 0x8a4c3c
+ZBR, WBL = 0x9a5a48, 0x7a7e74                                              # Klinker, Wellblech
+HOLZ_, RINDE = 0x8a6a44, 0x5a4632                                          # Schnittholz, Rinde
 # ====================================================================== Figuren
 def stahlhelm(k, band=T, c=HLM, haut=SK, tarn=None):
     """Stahlhelm mit ausgestelltem Rand und Nackenschirm; band = Helmband in der Spielerfarbe, tarn = Tarnbezug"""
@@ -426,5 +430,307 @@ def n20_barracks_1(k):                                                  # Kasern
     k.box(0x9a947c, (0, .0, .65), (3.4, .045, 1.6), b=0); [k.box(0xe8e4d8, (x, .046, .65), (.025, .004, 1.5), b=0) for x in (-1.5, -.5, .5, 1.5)]
     [flagge(k, (x, 0, 1.75), 1.8) for x in (-1.0, 1.0)]; [wachhaus(k, (x, 0, 1.9), PI / 2 * (1 if x < 0 else -1)) for x in (-1.9, 1.9)]; lkw(k, (1.45, 0, .3), -.15); [mann(k, (x, 0, z), PI) for x in (-.8, -.4, 0, .4) for z in (.5, .85)]
     k.mark('spots', (0, 0, 1.75), PI)
+# ====================================================================== Bauteile der übrigen Bauten
+def halbtonne(k, p, R, L, ry=0, c=WBL, stirn=HW, n=9):
+    """Wellblechbaracke (Halbtonne) entlang z, Stirnwände aus Holz bei ±L/2"""
+    with k.at(p, ry):
+        for i in range(n): a0, a1 = PI * i / n, PI * (i + 1) / n; slab(k, tint(c, .94 + .1 * (i % 2)), [(-R * math.cos(a0), R * math.sin(a0), L / 2), (-R * math.cos(a1), R * math.sin(a1), L / 2), (-R * math.cos(a1), R * math.sin(a1), -L / 2), (-R * math.cos(a0), R * math.sin(a0), -L / 2)], .02)
+        for e in (1, -1): k.add([(math.cos(PI * i / 10) * R * .98, math.sin(PI * i / 10) * R * .98, e * L / 2 * .99) for i in range(11)], [tuple(range(11)) if e > 0 else tuple(reversed(range(11)))], stirn, jit=.04)
+def betonwand(k, a, b, h=.85, t=.3, c=BET2, draht=True):
+    """Betonmauer von a nach b (x, z) mit Schalungsfugen, Abdeckung und Stacheldraht auf Y-Stützen"""
+    L = math.dist(a, b)
+    with k.at((a[0], 0, a[1]), math.atan2(b[0] - a[0], b[1] - a[1])):
+        k.box(c, (0, 0, L / 2), (t, h, L), b=0); k.box(tint(c, 1.08), (0, h, L / 2), (t + .08, .05, L + .04), b=0)
+        n = max(1, round(L / .5)); [k.box(tint(c, .88), (e * (t / 2 + .003), 0, L * i / n), (.006, h, .02), b=0) for i in range(1, n) for e in (1, -1)]; [k.box(tint(c, .92), (e * (t / 2 + .003), h * .5, L / 2), (.006, .015, L), b=0) for e in (1, -1)]
+        if draht:
+            for z in [L * (i + .5) / max(1, round(L / .6)) for i in range(max(1, round(L / .6)))]: [k.rod(0x4a4a46, (0, h + .05, z), (e * .12, h + .3, z), .01, 3) for e in (1, -1)]
+            [k.rod(0x5c5c58, (x, h + y, 0), (x, h + y - .01, L), .004, 3) for x, y in ((-.12, .3), (.12, .3), (-.06, .17), (.06, .17))]
+def kuppel(k, p, r=.3, c=PGR, n=5, ph=0.):
+    """Gepanzerte Kuppel mit n Scharten ringsum"""
+    with k.at(p):
+        lat(k, [(r * 1.08, 0), (r, r * .12), (r * .96, r * .4), (r * .78, r * .7), (r * .42, r * .9), (0, r * .96)], [tint(c, .9), c, c, tint(c, 1.05), tint(c, 1.1)], 12, cap=False)
+        for i in range(n): a = ph + i / n * TAU; k.box(0x141313, (math.sin(a) * r * .92, r * .3, math.cos(a) * r * .92), (r * .32, r * .14, r * .22), (0, a, 0), b=0)
+def hoecker(k, p, n, sp=.36, ry=0, reihen=2):
+    """Höckerlinie: versetzte Reihen von Betonhöckern entlang x, hintere Reihen höher"""
+    with k.at(p, ry): [stumpf(k, mix(BET, BET2, k.R()), (-(n - 1) * sp / 2 + i * sp + (sp / 2 if j % 2 else 0), 0, -j * sp * .9), .26, .26, .07, .07, .28 + .07 * j, k.R(-.12, .12)) for j in range(reihen) for i in range(n - (j % 2))]
+def flak(k, p, ry=0, c=PGR):
+    """Leichte Flak auf Kreuzlafette mit Schutzschild, Rohr schräg nach oben (+z)"""
+    with k.at(p, ry):
+        [k.box(c, (0, 0, 0), (.62, .045, .08), (0, a, 0), b=0) for a in (PI / 4, -PI / 4)]; [k.cyl(KOP, (math.sin(a) * .3, 0, math.cos(a) * .3), .035, .03, 6) for a in (PI / 4, 3 * PI / 4, 5 * PI / 4, 7 * PI / 4)]
+        k.cyl(PGR2, (0, .045, 0), .1, .1, 8); k.box(c, (0, .14, -.02), (.2, .14, .2), b=.01); k.box(c, (0, .16, .15), (.36, .2, .02), (-.2, 0, 0), b=0)
+        k.rod(WM, (0, .26, -.04), (0, .58, .4), .02, 6); k.rod(WM, (0, .53, .33), (0, .62, .45), .03, 6); k.box(KOP, (.11, .24, -.06), (.05, .16, .06), b=0); k.box(KOP, (-.12, .2, -.1), (.08, .03, .08), b=0)
+def scheinwerfer(k, p, ry=0):
+    """Scheinwerfer auf Dreibein, schräg nach oben (+z)"""
+    with k.at(p, ry):
+        [k.rod(WM, (math.sin(a) * .16, 0, math.cos(a) * .16), (0, .28, 0), .01, 4) for a in (0, 2.1, 4.2)]; k.box(KOP, (0, .26, 0), (.1, .06, .1), b=0)
+        k.cyl(PGR, (0, .3, -.08), .12, .18, 10, 1, (1.07, 0, 0)); k.cyl(0xd8dcc8, (0, .3 + .18 * .48, -.08 + .18 * .88), .1, .012, 10, 1, (1.07, 0, 0))
+def sehrohr(k, p, h=.3): x, y, z = p; k.cyl(WM, (x, y, z), .035, h, 6); k.box(WM, (x, y + h, z + .02), (.06, .05, .08), b=0); k.box(GLAS, (x, y + h + .01, z + .061), (.04, .03, .004), b=0)
+def scherenfernrohr(k, p, ry=0):
+    """Scherenfernrohr auf Dreibein"""
+    with k.at(p, ry): [k.rod(WM, (math.sin(a) * .1, 0, math.cos(a) * .1), (0, .3, 0), .008, 3) for a in (0, 2.1, 4.2)]; k.box(KOP, (0, .3, 0), (.04, .05, .04), b=0); [k.rod(FG3, (0, .33, 0), (e * .09, .44, .02), .012, 4) for e in (1, -1)]
+def krad(k, p, ry=0, c=FG3):
+    """Krad mit Beiwagen rechts: Rahmen mit Motor, Tank, Sattel, Lenker und Scheinwerfer, Beiwagen mit Ersatzrad (Front +z)"""
+    with k.at(p, ry):
+        [k.cyl(GUMMI, (.025, .085, z), .085, .05, 8, 1, (0, 0, PI / 2)) for z in (.28, -.26)]; [k.cyl(BLE, (.03, .085, z), .03, .06, 6, 1, (0, 0, PI / 2)) for z in (.28, -.26)]
+        k.box(KOP, (0, .1, -.02), (.08, .1, .2), b=.01); k.box(c, (0, .2, .08), (.09, .07, .2), b=.015); k.box(KOP, (0, .24, -.12), (.09, .03, .14), b=0); k.box(c, (0, .17, -.28), (.06, .02, .16), b=0)
+        k.rod(WM, (0, .1, .28), (0, .3, .22), .01, 4); k.rod(WM, (-.11, .32, .2), (.11, .32, .2), .009, 4); k.cyl(0xf0e6b0, (0, .26, .25), .03, .025, 6, 1, (PI / 2, 0, 0), m='g'); k.rod(KOP, (.04, .1, -.1), (.05, .07, -.34), .012, 4)
+        k.box(c, (.27, .07, -.02), (.2, .16, .5), b=.05); k.box(KOP, (.27, .2, -.1), (.13, .03, .18), b=0); k.cyl(GUMMI, (.39, .085, -.05), .08, .04, 8, 1, (0, 0, PI / 2)); k.rod(WM, (.03, .09, .05), (.18, .09, .05), .008, 3); k.cyl(GUMMI, (.27, .15, -.3), .08, .035, 8, 1, (PI / 2, 0, 0))
+def sanka(k, p, ry=0, c=FG3):
+    """Krankenwagen: Motorhaube, Fahrerhaus und Kofferaufbau; weißes Feld mit Band in Spielerfarbe statt eines Roten Kreuzes (Front +z)"""
+    with k.at(p, ry):
+        k.box(KOP, (0, .1, 0), (.34, .06, 1.3), b=0); k.box(c, (0, .14, .5), (.46, .2, .3), b=.03); k.box(c, (0, .14, .2), (.54, .44, .3), b=.03); k.box(GLAS, (0, .4, .352), (.46, .14, .02), (-.15, 0, 0), b=0)
+        k.box(c, (0, .14, -.32), (.58, .58, .76), b=.03); k.box(tint(c, .85), (0, .72, -.32), (.6, .03, .78), b=0)
+        for s in (1, -1): k.box(0xe8e4d8, (s * .292, .4, -.32), (.006, .2, .34), b=0); k.box(T, (s * .296, .47, -.32), (.006, .05, .34), b=0, m='t')
+        k.box(0xe8e4d8, (0, .4, -.703), (.3, .2, .006), b=0); k.box(T, (0, .47, -.707), (.3, .05, .006), b=0, m='t'); k.box(0x1e1c1a, (0, .16, -.706), (.004, .5, .004), b=0)
+        [k.cyl(GUMMI, (x, .12, z), .12, .08, 8, 1, (0, 0, PI / 2)) for x in (-.24, .32) for z in (.48, -.45)]; [k.cyl(0xf0e6b0, (x, .26, .655), .03, .02, 6, 1, (PI / 2, 0, 0), m='g') for x in (-.15, .15)]
+def trage(k, p, ry=0):
+    """Krankentrage mit Decke"""
+    with k.at(p, ry): [k.rod(HOLZ_, (e * .12, .08, -.42), (e * .12, .08, .42), .012, 4) for e in (1, -1)]; k.box(DRL, (0, .07, 0), (.22, .02, .66), b=0); k.box(FG2, (0, .09, -.08), (.24, .04, .4), b=.01); [k.box(KOP, (e * .12, 0, z), (.02, .08, .02), b=0) for e in (1, -1) for z in (-.3, .3)]
+def sankiste(k, p, ry=0): k.box(0xdcd8c8, p, (.28, .16, .18), (0, ry, 0), b=.01); k.box(T, (p[0], p[1] + .06, p[2]), (.285, .04, .185), (0, ry, 0), b=0, m='t')
+def gleis(k, a, b, y=0.):
+    """Feldbahngleis von a nach b (x, z): Schwellen und zwei Schienen (Spur ±.09)"""
+    L = math.dist(a, b); n = max(2, round(L / .15))
+    with k.at((a[0], y, a[1]), math.atan2(b[0] - a[0], b[1] - a[1])): [k.box(0x4a3a2c, (0, 0, L * (i + .5) / n), (.3, .03, .06), b=0) for i in range(n)]; [k.box(0x5d5852, (e * .09, .03, L / 2), (.022, .025, L), b=0) for e in (1, -1)]
+def lore(k, p, ry=0, voll=None):
+    """Kipplore der Feldbahn; voll = Farbe der Ladung"""
+    with k.at(p, ry):
+        [k.cyl(WM, (x, .055, z), .05, .025, 8, 1, (0, 0, PI / 2)) for x in (.1, -.075) for z in (.1, -.1)]; k.box(KOP, (0, .06, 0), (.2, .04, .32), b=0); k.box(KOP, (0, .1, 0), (.06, .04, .1), b=0)
+        stumpf(k, ROST, (0, .13, 0), .22, .3, .32, .4, .17); voll is not None and k.blob(voll, (0, .29, 0), (.13, .07, .17), 1, .25)
+def bockkran(k, p, w, h, ry=0, c=0x5f645a, last=None):
+    """Bockkran: zwei A-Böcke mit Querträger entlang x, Laufkatze, Seil und Haken (auf Höhe last)"""
+    with k.at(p, ry):
+        for e in (1, -1): [k.beam(c, (e * w / 2, 0, f * .3), (e * w / 2, h, 0), .07, .07, 0) for f in (1, -1)]; k.beam(c, (e * w / 2, .14, -.3), (e * w / 2, .14, .3), .05, .05, 0); [k.box(KOP, (e * w / 2, 0, f * .3), (.12, .04, .12), b=0) for f in (1, -1)]
+        k.box(c, (0, h, 0), (w + .16, .12, .12), b=.01); k.box(T, (0, h + .02, .062), (w * .4, .07, .008), b=0, m='t'); y = last or h * .5
+        k.box(KOP, (.25, h - .12, 0), (.18, .12, .18), b=.01); k.rod(0x2a2a28, (.25, h - .12, 0), (.25, y + .06, 0), .006, 3); k.box(KOP, (.25, y, 0), (.06, .07, .06), b=0); k.rod(BLE, (.25, y, 0), (.25, y - .06, .03), .008, 3)
+def mg_lafette(k, p, ry=0):
+    """Maschinengewehr auf Dreibein-Lafette mit Patronenkasten"""
+    with k.at(p, ry):
+        [k.rod(WM, (0, .16, 0), (math.sin(a) * .2, 0, math.cos(a) * .2), .01, 4) for a in (PI * .75, -PI * .75, 0)]
+        k.box(WM, (0, .16, -.02), (.05, .05, .1), b=0); k.rod(WM, (0, .2, -.1), (0, .2, .3), .016, 6); k.cyl(KOP, (0, .2, .16), .022, .12, 6, 1, (PI / 2, 0, 0)); k.box(SCH, (0, .16, -.2), (.04, .07, .12), b=0); k.box(FG3, (.07, .13, -.02), (.06, .08, .12), b=0)
+def feldschmiede(k, p, ry=0):
+    """Fahrbare Feldschmiede: Kasten auf zwei Rädern mit Esse, Rauchrohr, Blasebalg und Glut"""
+    with k.at(p, ry):
+        k.box(FG3, (0, .14, 0), (.42, .22, .5), b=.02); k.box(0x3a3632, (0, .36, .05), (.36, .04, .3), b=0); k.ball(0xffa040, (0, .38, .05), .07, 0, m='g'); k.mark('fire', (0, .42, .05))
+        k.cone(KOP, (0, .42, -.12), .12, .14, 6); k.cyl(KOP, (0, .5, -.16), .035, .35, 6); k.mark('smoke', (0, .9, -.16)); k.box(LED, (0, .14, -.32), (.3, .12, .16), b=.03)
+        [k.cyl(GUMMI, (x, .15, 0), .15, .05, 10, 1, (0, 0, PI / 2)) for x in (-.21, .26)]; k.rod(FG3, (0, .14, .25), (0, .04, .6), .015, 4)
+def leitungsmast(k, p, h=1.3):
+    """Fernsprechmast mit Querträger und Isolatoren"""
+    x, y, z = p; k.rod(RINDE, (x, y, z), (x, y + h, z), .03, 5, .8); k.box(RINDE, (x, y + h - .12, z), (.36, .04, .04), b=0); [k.ball(0xe8e4d8, (x + dx, y + h - .06, z), .022, 0) for dx in (-.15, -.05, .05, .15)]
+def trommel(k, p, ry=0):
+    """Kabeltrommel"""
+    with k.at(p, ry): [k.cyl(HOLZ_, (x, .16, 0), .16, .02, 10, 1, (0, 0, PI / 2)) for x in (.11, -.09)]; k.cyl(0x2a2a28, (.09, .16, 0), .1, .18, 10, 1, (0, 0, PI / 2))
+def sturmboot(k, p, ry=0, c=FG3):
+    """Sturmboot mit Außenbordmotor (Bug +z), p = Wasserlinie"""
+    with k.at(p, ry):
+        stumpf(k, c, (0, -.06, -.07), .3, .74, .48, .78, .18); two(k, [(-.24, .12, .32), (.24, .12, .32), (0, .14, .62), (-.15, -.06, .31), (.15, -.06, .31), (0, 0, .6)], [(0, 2, 1), (0, 3, 5, 2), (1, 2, 5, 4), (3, 4, 5)], c)
+        k.box(KOP, (0, .1, -.1), (.42, .02, .5), b=0); [k.box(HOLZ_, (0, .1, z), (.44, .03, .08), b=0) for z in (-.3, .05)]; k.box(KOP, (0, .06, -.5), (.09, .16, .1), b=.02); k.rod(KOP, (0, .06, -.52), (0, -.14, -.54), .015, 4); k.box(T, (0, .12, .3), (.4, .03, .02), b=0, m='t')
+def seemine(k, p, r=.14):
+    """Ankertaumine mit Hörnern auf dem Ankerwagen"""
+    x, y, z = p; k.box(KOP, (x, y, z), (r * 1.6, r * .7, r * 1.6), b=.01); c = (x, y + r * 1.7, z); k.ball(0x2e3230, c, r, 1)
+    [k.rod(KOP, (c[0] + dx * r * .9, c[1] + dy * r * .9, c[2] + dz * r * .9), (c[0] + dx * r * 1.25, c[1] + dy * r * 1.25, c[2] + dz * r * 1.25), .016, 4) for dx, dy, dz in ((0, 1, 0), (.7, .7, 0), (-.7, .7, 0), (0, .7, .7), (0, .7, -.7))]
+def hindernis(k, p, ry=0):
+    """Sprunghindernis: zwei Ständer, Stange in Spielerfarbe und Weiß"""
+    with k.at(p, ry): [k.box(0xeae6dc, (e * .42, 0, 0), (.05, .46, .05), b=0) for e in (1, -1)]; [k.box(T if i % 2 == 0 else 0xeae6dc, (-.36 + i * .18, .32, 0), (.18, .04, .04), b=0, m='t' if i % 2 == 0 else 'v') for i in range(5)]
+def bank(k, p, ry=0):
+    """Gartenbank mit Lehne"""
+    with k.at(p, ry): k.box(HW2, (0, .14, 0), (.5, .03, .14), b=0); k.box(HW2, (0, .2, -.07), (.5, .12, .02), b=0); [k.box(KOP, (e * .2, 0, 0), (.03, .14, .12), b=0) for e in (1, -1)]
+def baum(k, p, s=1.):
+    """Laubbaum: Stamm und drei Laubballen"""
+    with k.at(p, k.R(0, 6), s): k.rod(RINDE, (0, 0, 0), (0, .55, 0), .05, 5, .7); [k.blob(mix(0x4f6a3a, 0x6b8a48, k.R()), (math.sin(a) * .14, .6 + i * .12, math.cos(a) * .14), (.26, .22, .26), 1, .12) for i, a in enumerate((0, 2.1, 4.2))]
+def mischer(k, p, ry=0):
+    """Betonmischer: Trommel auf Fahrgestell mit zwei Rädern, Motor und Aufgabekasten"""
+    with k.at(p, ry):
+        k.box(FG3, (0, .12, 0), (.36, .05, .6), b=0); [k.cyl(GUMMI, (x, .12, -.05), .12, .05, 8, 1, (0, 0, PI / 2)) for x in (-.18, .23)]; k.rod(FG3, (0, .14, .3), (0, .04, .55), .015, 4)
+        k.box(KOP, (0, .17, -.22), (.26, .16, .16), b=.02); lat(k, [(.08, 0), (.17, .1), (.18, .2), (.12, .32), (.08, .34)], [0xb8b2a0, 0xa8a290, 0xb8b2a0, 0x3a3632], 10, (0, .32, .1), rx=.6); k.box(KOP, (0, .17, .26), (.2, .2, .08), b=0)
+def stamm_lore(k, p, ry=0): lore(k, p, ry); [lg(k, (p[0] + .04 * (i - 1), p[1] + .24 + (.05 if i == 1 else 0), p[2]), .5, .045, ry + PI / 2, RINDE) for i in range(3)]
+# ====================================================================== Schießplatz, Reiterhof, Markt, Lazarett (3 × 3)
+def n20_range_0(k):                                                     # Schießstand: Kugelfang aus Erde, Scheiben, Anzeigerdeckung, Schützenstand mit Wellblechdach und Sandsäcken, Gewehrständer, Munition, Warnflagge
+    grund(k, 4.45, 4.45); stumpf(k, ERD, (0, 0, -1.85), 4.3, .75, 4.0, .3, .75, jit=.08); stumpf(k, ERD2, (0, .75, -1.85), 4.0, .3, 3.7, .2, .1)
+    [scheibe(k, (x, 0, -1.25)) for x in (-1.35, -.45, .45, 1.35)]; k.box(BET2, (0, 0, -.9), (3.7, .26, .14), b=.01); k.box(BET3, (0, .26, -.9), (3.75, .04, .2), b=0)
+    k.box(0x9a947c, (0, 0, .25), (3.9, .045, 1.9), b=0); [k.box(0xe8e4d8, (x, .045, .25), (.025, .004, 1.8), b=0) for x in (-.9, 0, .9)]
+    with k.at((0, 0, 1.45)):
+        [k.rod(HW2, (x, 0, z), (x, .93 - (z + .42) * .117, z), .03, 5) for x in (-1.75, -.6, .6, 1.75) for z in (-.3, .4)]
+        slab(k, WBL, [(-1.95, .93, -.42), (1.95, .93, -.42), (1.95, .82, .52), (-1.95, .82, .52)], .025); [k.box(tint(WBL, .86), (-1.85 + i * .185, .9, .05), (.02, .02, .95), (.117, 0, 0), b=0) for i in range(21)]
+        sandsack(k, (0, 0, -.55), 3.6, 2); [mann(k, (x, 0, -.15), PI) for x in (-1.2, -.4, .4, 1.2)]; tisch(k, (.0, 0, .3)); kisten(k, (1.45, 0, .25), 4, .3)
+        with k.at((-1.45, 0, .25)): k.box(HW2, (0, .25, 0), (.6, .04, .12), b=0); [k.rod(HW2, (x, 0, 0), (x, .25, 0), .015, 4) for x in (-.25, .25)]; [k.rod(SCH, (x, .05, .02), (x - .02, .55, -.03), .012, 4) for x in [-.22 + i * .11 for i in range(5)]]
+    flagge(k, (2.0, 0, -.55), 1.6); k.mark('spots', (0, 0, 2.1), PI)
+def n20_range_1(k):                                                     # Schießanlage: Kugelfang mit Betonmauer, Scheiben, Anzeigerdeckung, Hochblende auf Betonpfeilern, Schützenstände aus Beton mit Pultdach, Aufsichtsturm aus Klinker
+    grund(k, 4.45, 4.45, GRD2); stumpf(k, ERD, (0, 0, -1.7), 4.3, .8, 4.1, .4, .6, jit=.08); k.box(BET2, (0, 0, -2.05), (4.2, 1.15, .2), b=.01); k.box(BET, (0, 1.15, -2.05), (4.28, .06, .28), b=0)
+    [k.box(tint(BET2, .88), (-2.1 + i * .6, 0, -1.946), (.02, 1.15, .006), b=0) for i in range(1, 7)]; [scheibe(k, (x, 0, -1.2)) for x in (-1.4, -.47, .47, 1.4)]; k.box(BET2, (0, 0, -.9), (3.6, .28, .16), b=.01); k.box(BET3, (0, .28, -.9), (3.65, .04, .22), b=0)
+    k.box(0x9a947c, (0, 0, .05), (3.7, .04, 1.7), b=0); [k.box(0xe8e4d8, (x, .04, .05), (.025, .004, 1.6), b=0) for x in (-.93, 0, .93)]
+    [k.box(BET3, (e * 1.95, 0, .3), (.18, 1.3, .18), b=.01) for e in (1, -1)]; k.box(BET, (0, 1.0, .3), (4.1, .3, .12), b=.01); k.box(tint(BET, .86), (0, 1.0, .361), (4.0, .02, .004), b=0)
+    with k.at((-.35, 0, 1.45)):
+        [k.box(BET2, (x, 0, 0), (.1, .6, .8), b=.01) for x in (-1.5, -.75, 0, .75, 1.5)]; k.box(BET2, (0, 0, -.42), (3.1, .3, .1), b=.01)
+        slab(k, PAP2, [(-1.6, .82, .02), (1.6, .82, .02), (1.6, .72, .5), (-1.6, .72, .5)], .04); [mann(k, (x, 0, -.15), PI) for x in (-1.125, -.375, .375, 1.125)]
+        with k.at((-1.1, 0, .3)): k.box(HW2, (0, .25, 0), (.5, .04, .12), b=0); [k.rod(HW2, (x, 0, 0), (x, .25, 0), .015, 4) for x in (-.2, .2)]; [k.rod(SCH, (x, .05, .02), (x - .02, .55, -.03), .012, 4) for x in [-.18 + i * .09 for i in range(5)]]
+        kisten(k, (.4, 0, .32), 3, .2)
+    with k.at((1.65, 0, 1.55)):
+        k.box(BET2, (0, 0, 0), (.86, .14, .86), b=0); k.box(ZBR, (0, .14, 0), (.8, 1.26, .8), b=.01); [k.box(tint(ZBR, .86), (0, .14 + y, 0), (.82, .04, .82), b=0) for y in (.4, .8)]; tuer(k, (0, .14, .41), .3, .56, 0, T, HW2, BET2)
+        k.box(PTZ, (0, 1.4, 0), (.92, .44, .92), b=.01)
+        for a in (0, PI / 2, PI, -PI / 2):
+            with k.at((0, 0, 0), a): fenster(k, (0, 1.52, .47), .5, .2)
+        k.box(BET, (0, 1.84, 0), (1.04, .06, 1.04), b=0); flagge(k, (-.3, 1.9, .25), .9); k.rod(0x5a5c58, (.3, 1.9, -.3), (.3, 2.55, -.3), .012, 4); k.rod(0x5a5c58, (.18, 2.45, -.3), (.42, 2.45, -.3), .008, 3)
+    k.mark('spots', (0, 0, 2.15), PI)
+def n20_stable_0(k):                                                    # Feldstall: Bretterstall mit Boxen und Pferdeköpfen, Lüftungsreiter, Koppel mit Stangenzaun, Dienstpferde mit Decken, Tränke, Heu, Krad mit Beiwagen
+    grund(k, 4.45, 4.45)
+    with k.at((0, 0, -1.55)):
+        k.box(BET2, (0, 0, 0), (3.86, .1, 1.06), b=0); k.box(HW, (0, .1, 0), (3.8, .72, 1.0), b=0); dach(k, (0, .82, 0), 3.8, 1.0, .32, PAP, .14, .045, 0, HW)
+        boxen(k, (0, .1, .5), 5, 3.5, .56, (0x6b4a32, None, 0x3a2a22, 0x8a5a34, None), HW2, HW, 0x1e1c1a); k.box(HW2, (0, 1.06, 0), (.46, .18, .24), b=0); k.box(PAP, (0, 1.24, 0), (.58, .04, .36), b=0)
+    for a, b in (((-2.0, -.9), (-2.0, 2.0)), ((2.0, -.9), (2.0, 2.0)), ((-2.0, 2.0), (-.55, 2.0)), ((.55, 2.0), (2.0, 2.0))): rail(k, a, b, HW2)
+    [nag(k, (x, 0, z), r, c) for x, z, r, c in ((-1.1, .2, .5, 0x6b4a32), (.25, .7, -.4, 0x3a2a22), (1.15, -.1, 2.4, 0x8a5a34))]; trough(k, (-1.55, 0, 1.2), PI / 2, .8, HW2)
+    hayb(k, (1.5, 0, -.6)); hayb(k, (1.12, 0, -.62), .3); hayb(k, (1.32, .24, -.6), .1); krad(k, (1.4, 0, 1.35), -.5); mann(k, (-.35, 0, 1.0), .6); flagge(k, (2.0, 0, -.75), 1.5); k.mark('spots', (0, 0, 2.15), PI)
+def n20_stable_1(k):                                                    # Reitschule: Klinkerstall mit Boxen, Band in Spielerfarbe und Lüftungsreiter, Reitplatz mit Sprunghindernissen, Pferde, Kübelwagen und Krad, Fahnen
+    grund(k, 4.45, 4.45, GRD2)
+    with k.at((0, 0, -1.5)):
+        k.box(BET2, (0, 0, 0), (4.06, .14, 1.16), b=0); k.box(ZBR, (0, .14, 0), (4.0, .86, 1.1), b=.01); dach(k, (0, 1.0, 0), 4.0, 1.1, .42, PAP2, .14, .05, 0, ZBR)
+        boxen(k, (0, .14, .55), 6, 3.7, .6, (0x6b4a32, 0x3a2a22, None, 0xd8c3a0, 0x8a5a34, None), HW2, HW, 0x1e1c1a); k.box(T, (0, .84, .556), (1.0, .1, .01), b=0, m='t')
+        with k.at((0, 1.4, 0)): k.box(HW2, (0, 0, 0), (.9, .2, .3), b=0); [k.box(0x2a2a28, (x, .05, .151), (.1, .1, .004), b=0) for x in (-.3, 0, .3)]; dach(k, (0, .2, 0), .9, .3, .1, PAP2, .06, .03)
+    k.box(0xa89a78, (-.5, 0, .75), (2.7, .035, 2.3), b=0)
+    for a, b in (((-1.85, -.4), (-1.85, 1.9)), ((.85, -.4), (.85, 1.9)), ((-1.85, 1.9), (-.9, 1.9)), ((-.1, 1.9), (.85, 1.9))): rail(k, a, b, 0xd8d2c0)
+    hindernis(k, (-1.05, 0, .55), .25); hindernis(k, (.2, 0, 1.3), -.3); [nag(k, (x, 0, z), r, c) for x, z, r, c in ((-.3, .2, -.6, 0xd8c3a0), (-1.3, 1.35, .9, 0x3a2a22))]
+    wagen(k, (1.6, 0, .45), .05, FG3, T); krad(k, (1.55, 0, 1.7), .3); mann(k, (-.55, 0, .75), 2.2); [flagge(k, (e * 1.98, 0, -.75), 1.7) for e in (1, -1)]; k.mark('spots', (0, 0, 2.15), PI)
+def n20_market_0(k):                                                    # Nachschubplatz: Marketenderzelt mit Ausgabetheke, Lkw mit Plane, Kisten auf Paletten, Fässer, Mehl- und Feldpostsäcke, Wegweiser, Soldaten in der Schlange
+    grund(k, 4.45, 4.45); zelt(k, (-.9, 0, -1.1), 1.5, 2.1, .95, -PI / 2, FG2, T)
+    k.box(HW, (-.9, 0, -.15), (1.4, .32, .22), b=.01); k.box(HW2, (-.9, .32, -.15), (1.5, .03, .3), b=0); [k.box(c, (x, .35, -.15), (.1, .08, .08), b=.01) for x, c in ((-1.4, 0xd8d0bc), (-1.15, DRL), (-.6, HOLZ_))]; kanister(k, (-.35, .35, -.12), .3)
+    lkw(k, (1.25, 0, -1.0), 0, FG3, T); [k.box(HW2, (x, 0, z), (.5, .06, .4), b=0) for x, z in ((.3, .55), (1.45, .65))]; kisten(k, (.3, .06, .55), 5, .2); kisten(k, (1.45, .06, .65), 3, -.3)
+    [fass(k, (x, 0, z)) for x, z in ((-1.75, .55), (-1.55, .7), (-1.7, .85))]; [sck(k, (x, 0, z), 1.0, c) for x, z, c in ((-1.95, -.2, DRL), (-1.85, .05, DRL), (-2.0, .15, 0x8e8a7c), (-1.75, -.1, 0x8e8a7c))]
+    with k.at((.8, 0, 1.5)): k.rod(HW2, (0, 0, 0), (0, 1.0, 0), .025, 5); [(k.box(T if i % 2 == 0 else 0xe8e4d8, (0, .85 - i * .15, .0), (.4, .1, .02), (0, r, 0), b=0, m='t' if i % 2 == 0 else 'v')) for i, r in enumerate((.4, -.5, 1.2))]
+    [mann(k, (x, 0, z), PI) for x, z in ((-1.1, .3), (-.75, .55), (-.45, .82))]; mann(k, (-.9, 0, -.45), 0); flagge(k, (2.0, 0, 1.2), 1.6); k.mark('spots', (0, 0, 2.05), PI)
+def n20_market_1(k):                                                    # Heeresverpflegungsamt: Klinkerlager mit Laderampe und Rolltoren in Spielerfarbe, zwei Lkw an der Rampe, Kontor, Dezimalwaage, Paletten, Fässer, Säcke
+    grund(k, 4.45, 4.45, GRD2)
+    with k.at((0, 0, -1.5)):
+        k.box(BET2, (0, 0, 0), (4.06, .14, 1.16), b=0); k.box(ZBR, (0, .14, 0), (4.0, 1.06, 1.1), b=.01); dach(k, (0, 1.2, 0), 4.0, 1.1, .28, PAP2, .14, .05, 0, ZBR); [k.box(tint(ZBR, .86), (x, .14, .555), (.12, 1.06, .02), b=0) for x in (-1.94, -.65, .65, 1.94)]
+        for x in (-1.3, 0, 1.3): k.box(0x1e1c1a, (x, .44, .556), (.7, .66, .01), b=0); k.box(T, (x, .76, .562), (.66, .34, .01), b=0, m='t'); [k.box(KOP, (x, .78 + j * .08, .568), (.66, .008, .004), b=0) for j in range(4)]
+        k.box(BET2, (0, 0, .75), (3.9, .44, .4), b=.01); k.box(KOP, (0, .3, .952), (3.9, .1, .02), b=0); [k.box(BET, (2.0, 0, .62 + i * .1), (.2, .44 - i * .11, .12), b=0) for i in range(4)]
+    lkw(k, (-.85, 0, .4), 0, FG3, T); lkw(k, (.65, 0, .5), 0, FG2, T); baracke(k, (1.8, 0, 1.2), .7, .6, .55, 0, HW, PAP, 2, 0., BET2, .2)
+    with k.at((1.35, 0, 1.85)): k.box(KOP, (0, 0, 0), (.3, .05, .25), b=0); k.rod(KOP, (.1, .05, -.08), (.1, .45, -.08), .015, 4); k.box(BLE, (.1, .45, -.08), (.2, .03, .03), b=0); k.box(SAND, (-.03, .05, 0), (.14, .12, .1), b=.01)
+    [k.box(HW2, (x, 0, z), (.5, .06, .4), b=0) for x, z in ((-1.7, 1.45),)]; [sck(k, (x, .06, z), 1.0, DRL) for x, z in ((-1.85, 1.35), (-1.6, 1.4), (-1.75, 1.6))]; [fass(k, (x, 0, z)) for x, z in ((-1.95, .55), (-1.75, .65), (-1.9, .8))]
+    mann(k, (.0, 0, 1.25), 2.8); mann(k, (-.35, 0, 1.6), PI); flagge(k, (-2.05, 0, -.1), 1.7); k.mark('spots', (0, 0, 2.15), PI)
+def n20_temple_0(k):                                                    # Hauptverbandplatz: zwei Sanitätszelte mit Eingang in Spielerfarbe, Krankenwagen, Tragen, Sanitätskisten, Feldküche mit heißem Wasser, Verbandszeug auf der Leine
+    grund(k, 4.45, 4.45); zelt(k, (-1.0, 0, -1.2), 1.4, 2.0, 1.0, -PI / 2, FG2, T); zelt(k, (1.15, 0, -1.35), 1.2, 1.6, .85, -PI / 2, mix(FG2, TARN[0], .4), T)
+    sanka(k, (1.5, 0, .7), -.25); trage(k, (-1.45, 0, .1), .1); trage(k, (-.65, 0, .2), -.1); [sankiste(k, (x, y, z), r) for x, y, z, r in ((.2, 0, -.35, .2), (.45, 0, -.3, -.1), (.32, .16, -.33, .05))]
+    feldkueche(k, (-.15, 0, 1.25), .5)
+    with k.at((-1.25, 0, 1.3)): [k.rod(HW2, (e * .55, 0, 0), (e * .55, .55, 0), .015, 4) for e in (1, -1)]; k.rod(0xd8d0bc, (-.55, .53, 0), (.55, .53, 0), .004, 3); [k.box(0xf0ece0, (x, .38, 0), (.08, .15, .01), b=0) for x in (-.35, -.2, -.05, .1, .25)]
+    [mann(k, (x, 0, z), r) for x, z, r in ((-1.05, .4, .4), (-.25, .55, -.3), (.6, .9, 2.5))]; flagge(k, (-2.0, 0, .6), 1.7); k.mark('spots', (0, 0, 2.05), PI)
+def n20_temple_1(k):                                                    # Lazarett: zweigeschossiger Putzbau mit Eingangsvorbau, Vordach und Band in Spielerfarbe, Krankenwagen, Bänke, Hecken, Bäume, zwei Fahnenmasten
+    grund(k, 4.45, 4.45, GRD2); block(k, (0, 0, -1.35), 4.1, 1.35, 1.75, 0, PTZ, 2, 8, BET2, True, False, PAP2, HW2)
+    with k.at((0, 0, -.62)): k.box(PTZ2, (0, 0, 0), (1.1, 1.0, .3), b=.01); tuer(k, (0, .14, .16), .5, .62, 0, T, HW2, None); k.box(T, (0, .84, .155), (.9, .1, .01), b=0, m='t'); [bx(k, BET, (0, i * .07, .22 + (2 - i) * .1), (1.0, .07, (3 - i) * .1 + .02)) for i in range(3)]
+    slab(k, BET, [(-.8, 1.0, -.45), (.8, 1.0, -.45), (.8, .96, .35), (-.8, .96, .35)], .05); [k.rod(BLE, (e * .74, 0, .3), (e * .74, .97, .3), .02, 5) for e in (1, -1)]
+    sanka(k, (1.45, 0, .75), -.3); [bank(k, (x, 0, z), r) for x, z, r in ((-1.5, .3, 0), (-1.75, 1.1, PI / 2))]; [k.blob(0x4f6a3a, (x, 0, 1.95), (.24, .22, .16), 0, .1) for x in (-1.9, -1.5, -1.1, 1.1, 1.5, 1.9)]
+    baum(k, (-1.0, 0, 1.0)); baum(k, (1.95, 0, -.3), .9); [flagge(k, (e * .75, 0, 1.75), 1.8) for e in (1, -1)]; [mann(k, (x, 0, z), r) for x, z, r in ((-.4, .8, .2), (.45, .55, -.6))]
+    k.mark('spots', (0, 0, 2.15), PI)
+# ====================================================================== Belagerungswerk: Panzerwerkstatt
+def n20_siege_0(k):                                                     # Panzerwerkstatt: Klinkerhalle mit Sheddach, Rolltoren in Spielerfarbe und Schlot, Bockkran über einer Panzerwanne, Turm am Haken, Kettenglieder, Laufrollen, Motor, Fässer
+    grund(k, 4.45, 4.45, GRD2)
+    with k.at((0, 0, -1.3)):
+        k.box(BET2, (0, 0, 0), (4.06, .14, 1.76), b=0); k.box(ZBR, (0, .14, 0), (4.0, .96, 1.7), b=.01); [k.box(tint(ZBR, .86), (x, .14, .855), (.12, .96, .02), b=0) for x in (-1.94, -.65, .65, 1.94)]; k.box(BET, (0, 1.1, 0), (4.06, .06, 1.76), b=0)
+        LT.saegedach(k, (0, 1.16, 0), 4.0, 1.7, .5, 4, 0x5f6a76); LT.schlot(k, (1.55, 0, -.55), 3.0, .15, ZBR)
+        for x in (-1.3, 0, 1.3): k.box(0x1e1c1a, (x, .14, .856), (.9, .78, .01), b=0); k.box(T, (x, .56, .862), (.86, .36, .01), b=0, m='t'); [k.box(KOP, (x, .58 + j * .08, .868), (.86, .008, .004), b=0) for j in range(4)]
+    bockkran(k, (-.5, 0, .9), 2.2, 1.35, 0, last=.95)
+    with k.at((-.5, 0, .9), PI / 2):
+        k.box(PGR, (0, .14, 0), (.78, .3, 1.7), b=.02); [k.box(KET, (s * .5, 0, 0), (.24, .3, 1.8), b=.03) for s in (1, -1)]; [k.cyl(PGR2, (s * .64, .14, z), .12, .03, 8, 1, (0, 0, PI / 2)) for s in (1, -1) for z in (-.6, -.3, 0, .3, .6)]
+        k.box(PGR, (0, .44, -.1), (1.0, .18, 1.3), b=.02); k.cyl(0x1a1a1a, (0, .62, .05), .3, .01, 12)
+    stumpf(k, PGR, (-.25, .68, .9), .7, .72, .62, .64, .22); k.rod(PGR2, (-.25, .8, 1.25), (-.25, .8, 1.75), .03, 6)
+    [k.box(KET, (1.45, i * .035, .35), (.26, .035, .7), (0, .12 * i, 0), b=0) for i in range(4)]; [k.cyl(PGR2, (1.0, i * .05, 1.75), .12, .045, 10) for i in range(3)]
+    k.box(HW2, (1.55, 0, 1.3), (.6, .06, .5), b=0); k.box(0x4a4f57, (1.55, .06, 1.3), (.42, .26, .36), b=.03); [k.cyl(KOP, (1.45 + .1 * i, .32, 1.3), .04, .06, 6) for i in range(3)]; [fass(k, (x, 0, z)) for x, z in ((1.95, .5), (1.95, .75), (1.8, .62))]
+    [mann(k, (x, 0, z), r) for x, z, r in ((-.95, 1.55, 2.8), (.5, 1.3, -1.2))]; flagge(k, (-2.0, 0, .45), 1.6); k.mark('spots', (0, 0, 2.15), PI)
+# ====================================================================== Türme, Waffenmeisterei, Nachrichtenzentrale (2 × 2)
+def n20_tower_0(k):                                                     # Beobachtungsstand: Hochstand aus Rundholz mit Kreuzstreben, Bretterbrüstung, Tarnnetzdach, Leiter, Scherenfernrohr, Posten, Sandsäcke
+    grund(k, 2.85, 2.85); H = 1.9
+    for sx in (1, -1):
+        for sz in (1, -1): k.beam(0x6a5440, (sx * .55, 0, sz * .55), (sx * .42, H, sz * .42), .07, .07, 0)
+    for q in range(4):
+        with k.at((0, 0, 0), q * PI / 2): [k.beam(0x7a6450, (e * .53, .15, .54), (-e * .45, H * .48, .48), .035, .035, 0) for e in (1, -1)]; [k.beam(0x7a6450, (e * .46, H * .52, .48), (-e * .43, H - .1, .43), .035, .035, 0) for e in (1, -1)]
+    k.box(HW2, (0, H, 0), (1.06, .06, 1.06), b=0); [k.box(HW, (0, H + .06, e * .51), (1.06, .3, .04), b=0) for e in (1, -1)]; [k.box(HW, (e * .51, H + .06, 0), (.04, .3, .98), b=0) for e in (1, -1)]
+    tarnnetz(k, (0, H + .06, 0), 1.0, 1.0, .7); [k.rod(0x7a6450, (x, 0, .85), (x, H + .05, .55), .015, 4) for x in (.12, .34)]; [k.rod(0x7a6450, (.12, y, .85 - .3 * y / (H + .05)), (.34, y, .85 - .3 * y / (H + .05)), .01, 3) for y in [.2 + i * .22 for i in range(8)]]
+    scherenfernrohr(k, (-.2, H + .06, .25)); mann(k, (.15, H + .06, -.05), 0); sandsack(k, (-.45, 0, 1.05), .8, 2, .15); kisten(k, (.95, 0, -.85), 2, .3); flagge(k, (-.45, H + .06, -.45), 1.0); k.mark('spots', (0, 0, 1.15), PI)
+def n20_tower_1(k):                                                     # Bunkerturm: geböschter Betonturm mit Schartenreihen, Stahltür in Spielerfarbe, Brüstung mit Scharten, Scheinwerfer, Sehrohr, Flagge, Sandsäcke und Stacheldraht
+    grund(k, 2.85, 2.85, GRD2); H = 2.7; k.ao = 1.0; k.aos = .55
+    stumpf(k, BET, (0, 0, -.05), 1.55, 1.55, 1.3, 1.3, H, jit=.04); k.box(BET2, (0, H, -.05), (1.5, .1, 1.5), b=.01)
+    for i in range(4):
+        with k.at((0, 0, -.05), i * PI / 2):
+            k.box(BET, (0, H + .1, .68), (1.5, .34, .14), b=.01); [k.box(0x141313, (x, H + .24, .752), (.16, .08, .01), b=0) for x in (-.4, .4)]
+            for y in ((1.25, 2.05) if i == 0 else (.8, 1.65)): s = .775 - .125 * y / H; k.box(0x141313, (0, y, s), (.24, .1, .02), b=0); k.box(BET3, (0, y + .1, s + .005), (.36, .05, .05), b=0)
+            [k.box(BET3, (k.R(-.5, .5), k.R(.3, 2.4), .775 - .125 * 1.2 / H - .03), (k.R(.06, .14), k.R(.05, .1), .03), b=0) for _ in range(2)]
+    tuer(k, (0, 0, .726), .38, .72, 0, T, BET3, BET2); scheinwerfer(k, (.35, H + .1, .3), .3); sehrohr(k, (-.35, H + .1, -.4), .3); flagge(k, (.45, H + .1, -.5), 1.0)
+    sandsack(k, (-.75, 0, 1.0), .6, 2, .4); sandsack(k, (.75, 0, 1.0), .6, 2, -.4); stacheldraht(k, (-1.3, -.4), (-1.3, .9)); stacheldraht(k, (1.3, -1.2), (1.3, .2)); igel(k, (1.05, 0, -1.05), .8, .4); k.mark('spots', (0, 0, 1.2), PI)
+def n20_arms_0(k):                                                      # Waffenmeisterei: Werkstattbaracke, Vordach über der Werkbank mit Schraubstock, Gewehrständer, MG auf Dreibein, fahrbare Feldschmiede mit Glut, Schleifbock, Munitionskisten
+    grund(k, 2.85, 2.85); baracke(k, (-.15, 0, -.75), 2.2, .95, .62, 0, HW, PAP, 3, .55, BET2, .3)
+    with k.at((-.15, 0, -.1)):
+        [k.rod(HW2, (x, 0, .45), (x, .73, .45), .025, 4) for x in (-1.0, .2)]; slab(k, PAP2, [(-1.1, .8, -.2), (.3, .8, -.2), (.3, .72, .5), (-1.1, .72, .5)], .03)
+        k.box(HW2, (-.4, 0, .05), (1.1, .3, .3), b=.01); k.box(HOLZ_, (-.4, .3, .05), (1.15, .04, .34), b=0); k.box(WM, (-.8, .34, .12), (.07, .06, .1), b=0); [k.rod(SCH, (x, .36, -.02), (x + .02, .36, .22), .012, 4) for x in (-.45, -.25)]; k.box(KOP, (-.05, .34, .0), (.12, .05, .08), b=0)
+    with k.at((-1.05, 0, .65)): k.box(HW2, (0, .25, 0), (.5, .04, .12), b=0); [k.rod(HW2, (x, 0, 0), (x, .25, 0), .015, 4) for x in (-.2, .2)]; [k.rod(SCH, (x, .05, .02), (x - .02, .55, -.03), .012, 4) for x in [-.18 + i * .09 for i in range(5)]]
+    feldschmiede(k, (.9, 0, .45), -.3); mg_lafette(k, (-.25, 0, .85), .3); kisten(k, (.35, 0, 1.05), 3, .2)
+    with k.at((.55, 0, -.05)): k.box(HW2, (0, 0, 0), (.08, .3, .2), b=0); k.cyl(0x8e8a80, (.06, .36, 0), .13, .05, 10, 1, (0, 0, PI / 2)); k.rod(BLE, (-.04, .36, 0), (.14, .36, 0), .012, 4)
+    flagge(k, (1.25, 0, -.6), 1.3); k.mark('spots', (0, 0, 1.2), PI)
+def n20_know_0(k):                                                      # Nachrichtenzentrale: Putzbau mit Flachdach und Band in Spielerfarbe, Funkmast mit Antennendraht, Leitungsmast mit Isolatoren, Funkwagen, Kabeltrommeln, Kartentisch
+    grund(k, 2.85, 2.85, GRD2); block(k, (-.2, 0, -.6), 1.9, 1.2, 1.05, 0, PTZ, 1, 3, BET2, True, True, PAP2, HW2); k.box(T, (-.2, .86, .005), (.8, .1, .01), b=0, m='t')
+    funkmast(k, (.4, 1.11, -.9), 2.0); leitungsmast(k, (1.15, 0, 1.05), 1.4); k.rod(0x3a3a38, (.4, 2.95, -.9), (1.15, 1.36, 1.05), .004, 3); [k.rod(0x3a3a38, (x, 1.11 + .35, -.95), (x + .5, 1.11 + .35, -.95), .004, 3) for x in (-1.05,)]; [k.rod(0x5a5c58, (x, 1.11, -.95), (x, 1.46, -.95), .012, 4) for x in (-1.05, -.55)]
+    wagen(k, (1.0, 0, .2), .2, FG3, T); k.rod(WM, (1.1, .45, -.1), (1.16, 1.4, -.16), .006, 3); trommel(k, (-1.0, 0, .55), .4); trommel(k, (-.75, 0, .85), -.2)
+    tisch(k, (-.2, 0, .55), .1); mann(k, (-.45, 0, .75), 2.6); mann(k, (.25, 0, .8), -.4); k.mark('spots', (0, 0, 1.2), PI)
+# ====================================================================== Festung (4 × 4)
+def n20_castle_0(k):                                                    # Festung: Panzerwerk aus Beton mit Drehturm, MG-Kuppeln und Erdanschüttung, Ringmauer mit Eckbunkern und Stacheldraht, Torbunker mit Schlagbaum, Höckerlinie, Flak im Sandsackring, Lkw
+    bod(k, 6.0, 6.0, GRD2, 24, 2, 3); W = 2.55
+    for a, b in (((-W, -W), (W, -W)), ((-W, -W), (-W, W)), ((W, -W), (W, W)), ((-W, W), (-.95, W)), ((.95, W), (W, W))): betonwand(k, a, b, .85, .3)
+    k.ao = 1.0; k.aos = .55
+    for x, z in ((-W, -W), (W, -W), (-W, W), (W, W)):
+        sx, sz = (1 if x > 0 else -1), (1 if z > 0 else -1); stumpf(k, BET, (x, 0, z), 1.0, 1.0, .86, .86, 1.2, jit=.04); k.box(BET2, (x, 1.2, z), (.96, .1, .96), b=.01); kuppel(k, (x, 1.3, z), .24, PGR, 4, PI / 4)
+        k.box(0x141313, (x + sx * .47, .6, z), (.02, .1, .24), b=0); k.box(0x141313, (x, .6, z + sz * .47), (.24, .1, .02), b=0)
+        sz > 0 and flagge(k, (x - sx * .3, 1.3, z - .3), 1.1)
+    with k.at((0, 0, -.85)):
+        stumpf(k, ERD, (0, 0, -.3), 3.7, 2.1, 3.1, 1.7, .55, jit=.08); stumpf(k, BET, (0, 0, 0), 2.9, 2.0, 2.7, 1.85, 1.5, jit=.04); k.box(BET2, (0, 1.5, 0), (3.0, .16, 2.1), b=.02)
+        [k.box(0x141313, (x, 1.0, .952), (.3, .12, .02), b=0) for x in (-1.0, -.45, .45, 1.0)]; [k.box(BET3, (x, 1.12, .955), (.42, .05, .05), b=0) for x in (-1.0, -.45, .45, 1.0)]
+        k.box(0x1e1c1a, (0, 0, .99), (.7, .92, .02), b=0); tuer(k, (0, 0, 1.0), .55, .85, 0, T, BET3, None); [k.box(BET3, (k.R(-1.2, 1.2), k.R(.2, 1.3), .96), (k.R(.06, .14), k.R(.05, .1), .03), b=0) for _ in range(5)]
+        with k.at((0, 1.66, 0)):
+            kuppel(k, (-.55, 0, -.15), .5, PGR, 0); k.box(PGR2, (-.55, .14, .3), (.24, .18, .14), b=.02); k.rod(WM, (-.55, .23, .35), (-.55, .26, 1.15), .045, 8); k.rod(WM, (-.55, .26, 1.05), (-.55, .265, 1.2), .06, 8)
+            kuppel(k, (.85, 0, .45), .26, PGR, 4); kuppel(k, (.95, 0, -.55), .22, PGR, 3, .5); sehrohr(k, (.2, 0, -.7), .35); funkmast(k, (-1.25, 0, -.75), 1.6)
+            for i in range(6): a = i * 2.39; r = .4 + .12 * i; two(k, [(math.sin(a) * r - .2, .02, math.cos(a) * r - .15), (math.sin(a) * r + .18, .03, math.cos(a) * r - .2), (math.sin(a) * r + .2, .02, math.cos(a) * r + .15), (math.sin(a) * r - .16, .04, math.cos(a) * r + .2)], [(0, 1, 2, 3)], k.pick([TARN[1], TARN[3], 0x6a7a44]))
+    for e in (1, -1): stumpf(k, BET, (e * 1.35, 0, W), .75, .9, .65, .8, 1.15, jit=.04); k.box(BET2, (e * 1.35, 1.15, W), (.72, .08, .86), b=0); k.box(0x141313, (e * 1.35, .62, W + .44), (.24, .1, .02), b=0); kuppel(k, (e * 1.35, 1.23, W - .05), .2, PGR, 3)
+    schlagbaum(k, (.05, 0, W + .3), 1.6); hoecker(k, (-1.85, 0, 2.85), 4, .34, 0, 1); hoecker(k, (1.85, 0, 2.85), 4, .34, 0, 1)
+    flak(k, (-1.5, 0, 1.15), .4); [sandsack(k, (-1.5 + math.sin(a) * .55, 0, 1.15 + math.cos(a) * .55), .7, 2, a) for a in (0, 2.1, 4.2)]; lkw(k, (1.55, 0, 1.15), .1, FG3, T)
+    kisten(k, (.6, 0, 1.65), 5, .2); [fass(k, (x, 0, z)) for x, z in ((.95, 2.05), (1.12, 2.15))]; [mann(k, (x, 0, z), r) for x, z, r in ((-.45, 1.6, PI), (.3, 2.2, .2), (-1.2, 2.88, 0))]; k.mark('spots', (0, 0, 2.75), PI)
+# ====================================================================== Lager (3 × 2)
+def n20_store_0(k):                                                     # Verpflegungslager: zwei Wellblechbaracken mit Holzstirnwand und Tür in Spielerfarbe, Mehlsäcke, Fässer, Kisten auf Paletten, Lkw
+    grund(k, 4.4, 2.9)
+    for x in (-1.45, .05):
+        halbtonne(k, (x, 0, -.35), .62, 1.9)
+        with k.at((x, 0, .6)): tuer(k, (0, 0, .0), .34, .5, 0, T, HW2, BET2); [fenster(k, (e * .36, .2, 0), .14, .16) for e in (1, -1)]
+    [sck(k, (x, 0, z), 1.0, DRL) for x, z in ((-1.85, .95), (-1.6, 1.0), (-1.72, 1.18), (-1.0, 1.05))]; [fass(k, (x, 0, z)) for x, z in ((.55, .85), (.72, .95), (.6, 1.1))]
+    k.box(HW2, (1.0, 0, 1.0), (.5, .06, .4), b=0); kisten(k, (1.0, .06, 1.0), 4, .1); lkw(k, (1.7, 0, -.15), 0, FG3, T); mann(k, (-.55, 0, 1.05), .4); flagge(k, (-2.05, 0, -1.2), 1.4); k.mark('spots', (0, 0, 1.0), PI)
+def n20_wood_0(k):                                                      # Holzplatz: offener Sägeschuppen mit Pultdach und Gattersäge, Kreissäge mit Motor, Stammstapel, Bretterstapel, Hackklotz, Lore mit Stämmen auf dem Feldbahngleis
+    grund(k, 4.4, 2.9)
+    with k.at((-1.05, 0, -.6)):
+        [k.rod(HW2, (x, 0, z), (x, .97 - (z + .62) * .137, z), .035, 5) for x in (-1.0, 0, 1.0) for z in (-.5, .5)]; slab(k, PAP, [(-1.15, .97, -.62), (1.15, .97, -.62), (1.15, .8, .62), (-1.15, .8, .62)], .04)
+        [k.box(0x4a4f57, (x, 0, -.1), (.08, .85, .08), b=0) for x in (-.35, .35)]; [k.box(0x4a4f57, (0, y, -.1), (.8, .07, .1), b=0) for y in (.2, .78)]; [k.box(BLE, (x, .27, -.1), (.012, .51, .02), b=0) for x in (-.15, -.05, .05, .15)]
+        k.box(KOP, (0, 0, -.1), (.3, .1, 1.1), b=0); lg(k, (0, .1, -.3), .9, .11, PI / 2, RINDE); brt(k, (.0, .1, .38), 3, .26, .4, PI / 2, 0xc9a86c, HOLZ_)
+    k.box(HW2, (.3, 0, .55), (.6, .32, .35), b=.01); k.cyl(BLE, (.32, .3, .55), .14, .012, 12, 1, (0, 0, PI / 2)); k.box(FG3, (.8, 0, .55), (.25, .22, .2), b=.02); k.rod(KOP, (.68, .18, .55), (.4, .3, .55), .012, 3)
+    stp(k, (1.2, 0, -.75), 3, 4, 1.6, .1, 0, RINDE, HOLZ_); brt(k, (1.55, 0, .55), 5, .5, 1.0, 0, 0xc9a86c, HOLZ_); k.cyl(RINDE, (-1.75, 0, .75), .12, .18, 8); k.rod(HOLZ_, (-1.72, .18, .75), (-1.55, .3, .8), .012, 3)
+    gleis(k, (-2.0, 1.15), (1.95, 1.15)); stamm_lore(k, (-.9, .055, 1.15), PI / 2); mann(k, (-.05, 0, .9), PI * .3); flagge(k, (2.05, 0, .1), 1.3); k.mark('spots', (0, 0, .95), PI)
+def n20_stone_0(k):                                                     # Schotterwerk: Steinbruchwand, Brecherhaus mit Trichter und Förderband, Schotterhalde, Feldbahn mit zwei vollen Loren, Betonmischer, Zementsäcke
+    grund(k, 4.4, 2.9); [k.rock(mix(0x8e8a80, 0x6e6a62, k.R()), (x, 0, z), (w, h, d), 13) for x, z, w, h, d in ((-1.75, -1.05, .7, .9, .5), (-.9, -1.15, .7, 1.1, .45), (.05, -1.1, .6, .8, .5))]
+    k.box(BET2, (1.3, 0, -.65), (.8, .5, .7), b=.01); k.box(WBL, (1.3, .5, -.65), (.7, .55, .6), b=.01); slab(k, PAP, [(.9, 1.1, -1.0), (1.7, 1.1, -1.0), (1.7, 1.02, -.3), (.9, 1.02, -.3)], .03); stumpf(k, ROST, (1.3, 1.1, -.75), .26, .26, .55, .55, .3); k.box(0x1e1c1a, (1.3, .2, -.29), (.36, .3, .01), b=0)
+    lat(k, [(.66, 0), (.52, .3), (.24, .62), (0, .7)], [0x9a958a, 0x8e8a80, 0xa5a095], 11, (-.3, 0, .15), jit=.12); k.beam(0x4a4f57, (1.0, .3, -.35), (-.15, .95, .05), .16, .05, 0); [k.rod(0x4a4f57, (x, 0, z), (x, y, z), .015, 4) for x, y, z in ((.6, .5, -.2), (.2, .73, -.07))]
+    gleis(k, (-2.0, 1.1), (1.95, 1.1)); [lore(k, (x, .055, 1.1), PI / 2, 0x8e8a80) for x in (-1.3, -.85)]; mischer(k, (1.5, 0, .75), -.5); [sck(k, (x, 0, z), .9, 0xcfcabb) for x, z in ((.65, .7), (.85, .8), (.72, .92))]
+    mann(k, (.2, 0, .75), 2.6); flagge(k, (-2.05, 0, .45), 1.3); k.mark('spots', (0, 0, .95), PI)
+# ====================================================================== Hafen (3 × 4)
+def n20_harbor_0(k):                                                    # Marinehafen: Betonkai mit Pollern und Fenderleiste, zwei Stege, Hafenkommandantur aus Putz, Bockkran an der Kaikante, Seeminen, Sturmboot, Molenfeuer, Fässer
+    with k.at((0, 0, -1.55)): grund(k, 4.35, 2.85, GRD2)
+    see(k); stumpf(k, BET2, (0, -.5, -.3), 4.4, 1.0, 4.35, .95, .72); k.box(BET, (0, .2, -.3), (4.4, .04, .98), b=0); k.box(KOP, (0, .02, .2), (4.36, .1, .03), b=0); [k.cyl(KOP, (x, .22, .05), .05, .1, 8) for x in (-2.0, -.2, 1.6)]; [k.cyl(KOP, (x, .32, .05), .065, .03, 8) for x in (-2.0, -.2, 1.6)]
+    [steg(k, x, .7, .2, 2.75, (0x8e8d83, 0x9d9c94), 0x5a5c58) for x in (-1.45, .75)]; block(k, (-.85, 0, -1.95), 2.3, 1.05, 1.3, 0, PTZ, 2, 4, BET2, True, True, PAP2, HW2); funkmast(k, (-.15, 1.36, -2.2), 1.2)
+    bockkran(k, (1.55, .22, -.45), 1.3, 1.5, PI / 2, last=.9); [seemine(k, (x, .22, -.95), .12) for x in (.1, .5)]; kisten(k, (-2.0, .22, -.55), 3, .3); [fass(k, (x, .22, z)) for x, z in ((.9, -.25), (1.05, -.15))]
+    sturmboot(k, (-.35, -.4, 1.55), 0); sturmboot(k, (1.5, -.4, 1.75), .1, FG2)
+    with k.at((.75, .22, 2.6)): lat(k, [(.13, 0), (.12, .18), (.11, .36), (.1, .54)], [0xeae6dc, T, 0xeae6dc], 8); k.cyl(0xfff0b0, (0, .54, 0), .06, .1, 8, m='g'); k.cone(KOP, (0, .64, 0), .09, .08, 8)
+    [mann(k, (x, .22, z), r) for x, z, r in ((-.6, -.6, .4), (.3, -.4, 2.8))]; flagge(k, (-2.05, .22, -.25), 1.6); k.mark('spots', (0, .22, -.1), PI)
+# ====================================================================== Mauern und Tor
+def n20_walls_c(k): k.ao = .6; k.aos = .55; k.box(BET2, (0, 0, 0), (.46, 1.0, .46), b=.01); k.box(T, (0, .84, 0), (.47, .07, .47), b=0, m='t'); k.box(BET, (0, 1.0, 0), (.54, .06, .54), b=0); [k.rod(0x4a4a46, (0, 1.06, 0), (e * .12, 1.3, f * .12), .012, 3) for e in (1, -1) for f in (1, -1)]; k.box(0x141313, (0, .62, .232), (.16, .06, .01), b=0)
+def n20_walls_a(k): k.ao = .6; k.aos = .35; betonwand(k, (0, 0), (.75, 0), .85, .3)
+def n20_gates(k):                                                       # Tor: zwei Torbunker aus Beton mit Scharten, Kuppel und Flagge, Sturz mit Stacheldraht, Stahlgittertor in Spielerfarbe
+    bod(k, 4.4, 1.5, GRD2, 18); k.ao = .9; k.aos = .5
+    for s in (1, -1):
+        x = s * 1.3; stumpf(k, BET, (x, 0, 0), .95, 1.3, .85, 1.2, 1.6, jit=.04); k.box(BET2, (x, 1.6, 0), (.92, .08, 1.26), b=0); [k.box(0x141313, (x, .9, e * .63), (.24, .1, .02), b=0) for e in (1, -1)]; kuppel(k, (x, 1.68, -.15), .2, PGR, 3); flagge(k, (x + s * .25, 1.68, .3), .9)
+        betonwand(k, (s * 1.78, 0), (s * 2.2, 0), .85, .3)
+    k.box(BET, (0, 1.25, 0), (1.8, .35, 1.0), b=.01); k.box(BET2, (0, 1.6, 0), (1.8, .05, 1.06), b=0); [k.rod(0x4a4a46, (x, 1.65, 0), (x + e * .1, 1.88, 0), .01, 3) for x in (-.6, 0, .6) for e in (1, -1)]; [k.rod(0x5c5c58, (-.82, 1.65 + y, 0), (.82, 1.64 + y, 0), .004, 3) for y in (.12, .22)]
+    with k.part('door', (0, 0, 0)):
+        [k.box(WM, (-.78 + i * .13, .04, 0), (.035, 1.18, .05), b=0) for i in range(13)]; [k.box(T, (0, y, 0), (1.62, .08, .07), b=0, m='t') for y in (.18, .62, 1.06)]; k.box(WM, (0, .04, 0), (1.62, .06, .06), b=0); [k.box(BLE, (x, .64, .04), (.04, .3, .01), b=0) for x in (-.7, .7)]
 _G = dict(globals())
 ALL |= {n: _G[n] for n in _G if callable(_G[n]) and re.match(r'(hall_\d_20|fhome_20_\d(_[bc])?|uniq_20|n20_\w+)$', n)}
