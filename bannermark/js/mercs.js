@@ -1,6 +1,6 @@
 // Acht weitere Söldner mit eigener Fähigkeit: Schildwall-Veteran, Falkner, Netzkämpfer, Feldarzt, Hundeführer, Saboteur, Rauchgrenadier, Kopfgeldjäger. Rechnet in der Simulation mit (kein Math.random, kein DOM).
 // Knöpfe stehen in mercui.js, was man sieht in mercfx.js. Befehl { c: 'merc', k: Einheit, u: [Figuren], x, y, b: Ziel, q }.
-// Felder der Figuren: acd = ab diesem Takt wieder bereit · wal, wac = Schildwall wirkt bis (dauernd, ausgerufen) · net = im Netz bis · mk, mkp = Steckbrief bis, von wem · ttl = läuft nur bis (Hunde).
+// Felder der Figuren: acd = ab diesem Takt wieder bereit · wal, wac = Schildwall wirkt bis (dauernd, ausgerufen) · net = im Netz bis · kgt, kgp = Steckbrief bis, von wem · ttl = läuft nur bis (Hunde).
 // W.mz = { eyes: [Falken], clouds: [Rauch], bombs: [Sprengladungen] }, entsteht erst mit der ersten Fähigkeit und ist danach wieder null
 import { C, UNITS, MERCS, MELEE, BUILDINGS } from './data.js'; import { dist, clamp, hash, sin, cos, TAU } from './num.js';
 const HZ = 10, WILD = 'w', worth = c => c[0] + c[1] + c[2] + c[3], own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
@@ -60,7 +60,7 @@ function fire(W, u, k, x = u.x, y = u.y, e = null) {
   else if (k === 'falc') { const d = dist(u.x, u.y, x, y); zone(W).eyes.push({ p: pi, u: u.id, x, y, X: u.x, Y: u.y, t, a: t + Math.max(4, Math.round(d / 16 * HZ)), T: t + Math.round(d / 16 * HZ) + A.time * HZ }); }
   else if (k === 'netz') { W.near(x, y, A.rad, v => { if (!W.foe(pi, v.p) || heavy(v) || v.on || UNITS[v.t].tags.includes('ele')) return; v.net = Math.max(v.net || 0, t + A.time * HZ); v.mv = null; n++; }); if (!n) return 'heroAim'; }
   else if (k === 'rauch') zone(W).clouds.push({ p: pi, x, y, t, T: t + 6 + A.time * HZ });
-  else if (k === 'bounty') { e.mk = t + A.time * HZ; e.mkp = pi; }
+  else if (k === 'bounty') { e.kgt = t + A.time * HZ; e.kgp = pi; }
   if (A.aim && (x !== u.x || y !== u.y)) { u.vx = x - u.x; u.vy = y - u.y; } u.acd = t + skillCd(k); W.ev.push(['merc', pi, u.id, k, u.x, u.y, x, y, e ? e.id : 0]); return null;
 }
 // ---------- Auftrag 'cast': hingehen, bis das Ziel in Reichweite ist, dann wirken ----------
@@ -81,9 +81,9 @@ function plant(W, u, o, b, spd) {
 export function pinned(W, u, s, d) { u.mv = null; u.act = 0; if (d.atk && u.t !== 'worker') { const e = W._target(u, s, d, Math.max(s.rng, 1.4)); if (e) W._fight(u, e, s, false); } return true; }
 // ---------- Schaden: Schildwall, Steckbrief, Rauch. 1 = nichts davon wirkt ----------
 const fog = (W, x, y) => { for (const c of W.mz.clouds) if (W.t >= c.t + 6 && dist(c.x, c.y, x, y) < SKILL.rauch.rad) return true; return false; };
-export function mercWard(W, e, a, s, sg) { let k = e.wac > W.t ? WALLED : e.wal > W.t ? GUARD : 1; if (e.mk > W.t) k *= 1 + SKILL.bounty.more; if (W.mz && W.mz.clouds.length && a.rng && !a.area && !sg && (fog(W, e.x, e.y) || (s.x != null && fog(W, s.x, s.y)))) k *= SMOKE; return k; }
+export function mercWard(W, e, a, s, sg) { let k = e.wac > W.t ? WALLED : e.wal > W.t ? GUARD : 1; if (e.kgt > W.t) k *= 1 + SKILL.bounty.more; if (W.mz && W.mz.clouds.length && a.rng && !a.area && !sg && (fog(W, e.x, e.y) || (s.x != null && fog(W, s.x, s.y)))) k *= SMOKE; return k; }
 // Ein Gesuchter fällt: Gold für den, der den Steckbrief ausgesetzt hat. Hunde zählen nicht als Verlust
-export function mercFell(W, u) { if (u.ttl) W.P[u.p].sum.lost--; if (u.mk > W.t) { const p = W.P[u.mkp]; if (p && p.alive && W.foe(u.mkp, u.p)) { const g = Math.round(clamp(worth(UNITS[u.t].cost) * .35, 15, 90)); p.res[2] += g; p.sum.got[2] += g; W.ev.push(['bounty', u.mkp, u.x, u.y, g]); } } }
+export function mercFell(W, u) { if (u.ttl) W.P[u.p].sum.lost--; if (u.kgt > W.t) { const p = W.P[u.kgp]; if (p && p.alive && W.foe(u.kgp, u.p)) { const g = Math.round(clamp(worth(UNITS[u.t].cost) * .35, 15, 90)); p.res[2] += g; p.sum.got[2] += g; W.ev.push(['bounty', u.kgp, u.x, u.y, g]); } } }
 // Wer am Ende eines Falkenflugs etwas sieht: see(x, y, Zellen) aus _fog
 export function mercSight(W, T, see) { for (const q of W.mz.eyes) if (W.t >= q.a && W.P[q.p].team === T) see(Math.floor(q.x / C), Math.floor(q.y / C), SKILL.falc.rad / C); }
 // ---------- Jeder Takt ----------
@@ -99,7 +99,7 @@ function blow(W, m) {
   if (b && b.k === 'b' && !b.dead) { W._harm(b, BUILDINGS[b.t].wall ? A.wall : A.dmg, m.p); if (!b.dead) W._kindle(b, m.p, .4); }
 }
 function leave(W, u) { if (u.in) { const b = W.id.get(u.in); if (b?.inn) b.inn = b.inn.filter(i => i !== u.id); } if (u.gr) W._leave(u); W._drop(u); u.dead = true; W.id.delete(u.id); W.ev.push(['whistle', u.x, u.y]); }
-export function mercSum(W, m) { for (const u of W.U) { if (u.acd) m(u.acd); if (u.wac) m(u.wac); if (u.net) m(u.net + 3); if (u.mk) m(u.mk + 5); if (u.ttl) m(u.ttl + 7); } const Z = W.mz; if (Z) { for (const q of Z.eyes) { m(q.x); m(q.y); m(q.T); } for (const q of Z.clouds) { m(q.x); m(q.y); m(q.T); } for (const q of Z.bombs) { m(q.x); m(q.y); m(q.T + q.df); } } }
+export function mercSum(W, m) { for (const u of W.U) { if (u.acd) m(u.acd); if (u.wac) m(u.wac); if (u.net) m(u.net + 3); if (u.kgt) m(u.kgt + 5); if (u.ttl) m(u.ttl + 7); } const Z = W.mz; if (Z) { for (const q of Z.eyes) { m(q.x); m(q.y); m(q.T); } for (const q of Z.clouds) { m(q.x); m(q.y); m(q.T); } for (const q of Z.bombs) { m(q.x); m(q.y); m(q.T + q.df); } } }
 export function mercLoad(W, s) { W.mz = s.mz || null; }
 
 // ---------- Computergegner ----------
@@ -119,7 +119,7 @@ export function mercAi(X) {
     else if (u.t === 'houndm') { if (F.filter(v => !heavy(v) && dist(v.x, v.y, u.x, u.y) < 14).length > 1) go(); }
     else if (u.t === 'netz') { let b = null, bs = 1.5; for (const v of troop) { if (heavy(v) || v.on || v.net > W.t || dist(v.x, v.y, u.x, u.y) > S.r + 1.5) continue; let n = 0; for (const w of troop) if (!heavy(w) && dist(v.x, v.y, w.x, w.y) < S.rad) n += UNITS[w.t].tags.includes('cav') ? 2 : 1; if (n > bs) { bs = n; b = v; } } if (b) go({ x: b.x, y: b.y }); }
     else if (u.t === 'rauch') { const G = troop.filter(v => UNITS[v.t].rng && !heavy(v)); if (G.length < 3 || mine < 2) continue; let b = null, bn = 2; for (const v of G) { if (dist(v.x, v.y, u.x, u.y) > S.r + 2) continue; let n = 0; for (const w of G) if (dist(v.x, v.y, w.x, w.y) < S.rad) n++; if (n > bn && !W.mz?.clouds.some(c => dist(c.x, c.y, v.x, v.y) < S.rad)) { bn = n; b = v; } } if (b) go({ x: b.x, y: b.y }); }
-    else if (u.t === 'bounty') { let b = null, bs = 110; for (const v of troop) { if (ship(v) || v.mk > W.t || dist(v.x, v.y, u.x, u.y) > S.r) continue; const s = Math.min(v.hp, 400) * .5 + worth(UNITS[v.t].cost) * .5; if (s > bs) { bs = s; b = v; } } if (b) go({ x: b.x, y: b.y, b: b.id }); }
+    else if (u.t === 'bounty') { let b = null, bs = 110; for (const v of troop) { if (ship(v) || v.kgt > W.t || dist(v.x, v.y, u.x, u.y) > S.r) continue; const s = Math.min(v.hp, 400) * .5 + worth(UNITS[v.t].cost) * .5; if (s > bs) { bs = s; b = v; } } if (b) go({ x: b.x, y: b.y, b: b.id }); }
     else if (u.t === 'sabot') { let b = null, bs = 1e9; if (A.st !== 'attack' && !X.foot) continue; for (const e of W.B) { if (!blastable(W, me, e) || W.reg[W.pf.cell(u.x, u.y)] !== X.reg && !W.touches(u, box(e))) continue; const d = edge(u.x, u.y, e), B = BUILDINGS[e.t]; if (d > 26 || !W.touches(u, box(e)) || W.mz?.bombs.some(m => m.b === e.id && m.p === me)) continue; const s = d - (B.arrows || B.gun ? 14 : B.gate ? 12 : ['barracks', 'range', 'stable', 'siege', 'hall', 'castle'].includes(e.t) ? 8 : 0) + (B.wall && !B.gate ? 14 : 0); if (s < bs) { bs = s; b = e; } } if (b) go({ b: b.id }); }
     else if (u.t === 'falc') { const t = X.threat || (A.st === 'attack' ? A.tgt : null); let x, y; if (t) { x = t.x; y = t.y; } else { if ((W.t + u.id * 13) % 900 > 60) continue; const a = hash(W.t, u.id, 5) * TAU; x = clamp(u.x + cos(a) * 42, 6, W.N * C - 6); y = clamp(u.y + sin(a) * 42, 6, W.N * C - 6); } if (!t || dist(u.x, u.y, x, y) < S.r + 8 && W.vis[me][W.pf.cell(x, y)] !== 2) go({ x, y }); }
   }

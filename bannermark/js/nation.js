@@ -1,7 +1,7 @@
 // Truppen je Volk: Überlagerung der gemeinsamen Einheiten aus data.js. Ohne DOM, bitgleich. Kennungen bleiben gleich (KI, Konter, Forschung, Spielstände),
 // Name, Beschreibung, Werte, Haltung und kleine Eigenheiten kommen von hier. Texte immer [Deutsch, Englisch].
 // kit(t, f) = Einheitendaten der Art t beim Volk f · unitName/unitDesc = Anzeige · swap(t, f) = was das Volk statt t ausbildet (null = nichts) · Aussehen: Modelle u_<t>_v<f> aus blender/eigen.py in assets/v<f>.glb
-import { UNITS, TECH, FACTIONS, BUILDINGS, WORKS, LAST, cardIc } from './data.js'; import { SHIPS } from './ships.js';
+import { UNITS, TECH, FACTIONS, BUILDINGS, WORKS, LAST, cardIc } from './data.js'; import { SHIPS } from './ships.js'; import { spezOf } from './spezial.js';
 // ---------- Zwei eigene Fußtruppen für Völker ohne schwere Reiterei: run statt leichter, elit statt schwerer Reiter ----------
 const U = o => ({ rng: 0, am: 0, ap: 0, sight: 9, r: .28, bonus: {}, pop: 1, acc: 1, nat: 1, ...o });
 UNITS.run = U({ n: ['Läufer', 'Runner'], d: ['Leichtes, sehr schnelles Fußvolk. Jagt Schützen, Geschütze und Siedler wie anderswo die leichten Reiter, fürchtet aber keine Speere', 'Light, very fast infantry. Hunts marksmen, siege and settlers as light cavalry does elsewhere, but does not fear spears'], sh: 1, tags: ['inf', 'light', 'melee'], hp: 112, atk: 10, cd: 1.45, spd: 3, am: 0, ap: 2, cost: [75, 15, 0, 0], time: 17, age: 1, key: 'Q', bonus: { range: 9, siege: 14, worker: 3 }, line: 2, m: ['u_sword_0'], sight: 10, pose: 'sword' });
@@ -149,7 +149,7 @@ export const kit = (t, f) => K[f]?.[t] || UNITS[t];
 export const poseOf = (t, f) => K[f]?.[t]?.pose || UNITS[t]?.pose || t, shotOf = (t, f) => K[f]?.[t]?.shot || UNITS[t]?.shot || null;      // Bild und Ton: Haltung, Geschoss
 export const swap = (t, f) => { const s = SWAP[f]; return s && t in s ? s[t] : t; };
 // Was in einer Lieferung oder im Wirtshaus statt t kommt: immer eine Truppe
-export const instead = (t, f) => { const s = swap(t, f); if (s) return s; const q = LATER[f]?.[t] || STAND[t]; return q ? instead(q, f) : t; };
+export const instead = (t, f) => { if (UNITS[t]?.art && UNITS[t].f !== f) return spezOf(f)[t.at(-1) === 'a' ? 0 : 1] || FACTIONS[f].unit; const s = swap(t, f); if (s) return s; const q = LATER[f]?.[t] || STAND[t]; return q ? instead(q, f) : t; };
 export const squadOf = (U, f) => { const o = {}; for (const t in U) { const k = instead(t, f); o[k] = (o[k] || 0) + U[t]; } return o; };
 export const lineup = (L, f) => { const o = []; for (const t of L) { const k = swap(t, f); if (k && !o.includes(k)) o.push(k); } return o; };      // Ausbildungsliste eines Gebäudes
 export const lacking = f => Object.keys(SWAP[f] || {});
@@ -188,5 +188,5 @@ export const cardDesc = (c, f) => { if (!other(c, f)) return c.d; const U = squa
 export const cardName = (c, f) => (c.f == null && other(c, f) ? [0, 1].map(i => `${i ? 'Reinforcements' : 'Verstärkung'}: ${Object.keys(squadOf(c.units, f)).map(t => unitName(t, f)[i]).join(', ')}`) : c.n);
 export const cardPic = (c, f) => instead(cardIc(c, f), f);      // Bild der Karte
 // Menü: Truppen, die das Volk ausmachen, und ein Satz dazu
-export const troopsOf = f => (SIGN[f] ? { units: SIGN[f][0], text: SIGN[f][1] } : null);
+export const troopsOf = f => (SIGN[f] ? { units: [...SIGN[f][0], ...spezOf(f)], text: SIGN[f][1] } : null);
 export const NATIONS = Object.keys(KIT).map(Number);

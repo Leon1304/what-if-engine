@@ -1,7 +1,7 @@
 // Bewegung der Figuren: gehen, marschieren, galoppieren, ausholen und zuschlagen, parieren, taumeln, zielen, laden, rudern. Rechnet nur Gelenkwerte (J) und die Lage; gezeichnet wird in figs.js.
 import * as THREE from 'three';
 import { LIB } from './assets.js'; import { J, BIT, fuse } from './figs.js'; import { UNITS, C, MELEE, rifles } from './data.js'; import { DT } from './sim.js'; import { hash } from './num.js'; import { dress, blade } from './gear.js'; import { WATER } from './terrain.js';
-import { poseOf } from './nation.js'; import { crewOf, hullName, hullWide } from './ships.js';
+import { poseOf } from './nation.js'; import { crewOf, hullName, hullWide } from './ships.js'; import { limbs } from './spezview.js';
 const M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), M3 = new THREE.Matrix4(), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), E = new THREE.Euler(), FS = 1.18, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = t => t * t * (3 - 2 * t), lerp = (a, b, t) => a + (b - a) * t;
 const TOOL = { 1: 't_axe2', 2: 't_pick', 3: 't_pick', 4: 't_basket', 5: 't_axe2', 6: 't_hoe', 7: 't_hammer' }, LOAD = ['c_food', 'c_wood', 'c_gold', 'c_stone'];
 export const THRUST = /^(spear|f0|f1|f9|f13|f19|knight|rider|scout)$/, SHIELD = /^(sword|spear|f0|f1|f6|f8|f9|f13|f16|f17|f19|bandit|rider|knight|camel)$/, GUN = /^(gunner|musk|skirm|f7|f12|f20|drag|guard|rep|corsair|sniper|pathf|pathr)$/, THROW = /^(gren|f3|sling)$/;
@@ -56,6 +56,7 @@ export function figure(w, n, t, p, id, x, y, z, v, mv, sp, act, u, col, stain = 
     if (!cav && !mv) { J[2] = -.26 - Math.max(0, lean) * .8; J[3] = .26 + Math.max(0, lean) * .6; }
   } else if (mv) { const k = cav ? .12 : SHIELD.test(t) ? .3 : .6; J[0] = -sw * (t === 'banner' || d.heal ? .12 : k); J[1] = sw * (cav ? .1 : k); if (THRUST.test(t) && cav && gal) J[0] = .95 + sw * .05; } else { J[0] = Math.sin(T * 1.4 + id) * .05; J[1] = -J[0]; }
   if (!work && t === 'worker' && u?.o && !load && !mv) v.tool ||= null; const hurt = T - (v.hurt ?? -9); if (hurt < .32) { const k = Math.sin(hurt / .32 * 3.1416); lean += (v.hf || -1) * .22 * k * (four ? .4 : 1); sx += (v.hx || 0) * .09 * k; sz += (v.hz || 0) * .09 * k; if (!four) J[1] -= .4 * k; }
+  if (UNITS[t0]?.art) bob -= limbs(w, UNITS[t0], T, id, v, u, mv, sw, fight, act, J);
   // Formation: Schild und Speer halten ihre Stellung, auch im Marsch und beim Zustechen
   let turn = 0; const sh = d.rng || four || siege ? 0 : u?.sh || 0; if (sh || v.sp4?.[0] > .01) { const s = sh === 2 && act === 2 ? 1 : sh, P = hold(w, n, id, v, s, THRUST.test(t) && (s === 6 || (s && (u.fm === 15 || u.fm === 18)))), b = T - (v.blk ?? -9), k = P[0], ks = grow(n)[1] ? k : 0; J[1] = lerp(J[1], P[1] - (b < .3 ? .2 * (1 - b / .3) : 0), ks); J[7] = lerp(J[7], P[2], ks); J[8] = (ks && P[4]) + Math.round(P[5] * 11) * 10; turn = P[3]; lean *= 1 - k * .6; if (P[5] > .01 && !fight) J[0] = lerp(J[0], LANCE[Math.min(5, v.rk || 0)] + Math.sin(T * 1.1 + id) * .02 + (hash(id, 24) - .5) * .08, P[5]); if (!fight && mv) { J[2] *= 1 - k * .3; J[3] *= 1 - k * .3; } }
   if (four || siege) { const e = siege ? .5 : .4, s = Math.sin(a) * e, c = Math.cos(a) * e, g = w.ter; lean += Math.atan2(g.gy(x - s, z - c) - g.gy(x + s, z + c), 2 * e) * .85; }

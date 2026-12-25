@@ -1,0 +1,29 @@
+// Spezialeinheiten im Bild (js/spezial.js): Pauken schlagen, Hunde laufen, das Kamel lässt sich nieder; Netz, Schlinge, Benommenheit und Lichtzeichen am Getroffenen. Ändert nichts am Spielstand
+import * as THREE from 'three';
+import { LIB } from './assets.js'; import { UNITS } from './data.js';
+const M = new THREE.Matrix4(), { sin, abs, min } = Math;
+// Gelenke nach der gewöhnlichen Haltung (pose.js). J = [Arm R, Arm L, Bein 0–3, Arm R quer, Arm L quer]; gibt zurück, wie tief der Körper sinkt
+export function limbs(w, d, T, id, v, u, mv, sw, fight, act, J) {
+  const a = d.art; let low = 0; if (a.key === 'sp2a') { J[4] = mv ? sin(v.ph * 1.25) * .8 : 0; J[5] = mv ? sin(v.ph * 1.25 + 2.4) * .8 : 0; }
+  if (a.tune === 'drums' && !fight) { const q = T * (mv ? 6.4 : 4.2) + id; J[0] = -.06 - abs(sin(q)) * .42; J[1] = -.06 - abs(sin(q + 1.57)) * .42; } else if (a.tune === 'horn' && !fight) { J[0] = -.05 + sin(T * 1.3 + id) * .04; J[1] = mv ? sw * .25 : -.1; } else if (a.song && !fight) { J[0] = -.1 + sin(T * 8 + id) * .05; J[1] = -.1 + sin(T * 6.3 + id) * .05; J[6] = -.18; J[7] = .18; }
+  if (a.key === 'sp3b' && act === 2) { J[0] = 1.18 + sin(T * 2.1 + id) * .03; J[1] = -.45; }
+  if (a.kneel) { const k = v.low = (v.low || 0) + ((act === 2 && !mv && w.W.t - (u?.mvd ?? -99) > 2 ? 1 : 0) - (v.low || 0)) * min(1, w.dt * 4.5); if (k > .01) { J[2] = J[2] * (1 - k) - 1.3 * k; J[3] = J[3] * (1 - k) - 1.3 * k; J[4] = J[4] * (1 - k) + 1.3 * k; J[5] = J[5] * (1 - k) + 1.3 * k; low = .4 * k; } }
+  return low;
+}
+// Zustände am Getroffenen: Netz oder Schlinge, Hornissen und Sterne über Benommenen, Blinken über Angestrahlten
+// Allein ausgewählt (sel): Umkreis, in dem Ruf, Trommel, Lied, Schanze oder Feldschmiede wirken
+export function marks(w, u, x, y, z, sel) {
+  const q = UNITS[u.t].art, t = w.W.t; if (q && sel && u.p === w.me && w.sel.size === 1) { const r = q.aura?.[1] || q.song?.[0] || q.mend?.[0] || q.dig; if (r) w.fx.range(x, z, r, 0xffd76a); } if (!u.sx) return;
+  const fx = w.fx, cav = UNITS[u.t].tags.includes('cav'), h = cav ? 1.35 : .85; if (u.nt > t) { const n = cav ? 'p_noose' : 'p_net'; if (LIB[n]) w.put(n, M.makeRotationY(u.id).setPosition(x, y, z), w.col(-1)); }
+  if (w.zoom > 55) return; if (u.dz > t && fx.rnd() < w.dt * 9) { const a = fx.r(0, 6.28); fx.p(x + sin(a) * .22, y + h * fx.r(.6, 1), z + Math.cos(a) * .22, fx.r(-.9, .9), fx.r(-.3, .5), fx.r(-.9, .9), .4, .022, .018, 0, 0x2a2014, .95, { drag: .5, grav: 0 }); }
+  if (u.mk > t && fx.rnd() < w.dt * 3.5) fx.gleam(x + fx.r(-.1, .1), y + h + .25, z, .26, 0xe8f6ff);
+}
+// Ereignisse aus spezial.js; view.js ruft sie als $net, $praise, $tune
+export const EVENTS = {
+  $net([, id], T, fx) { const u = this.W.id.get(id); if (!u || this.zoom > 60 || !this.sees(u.x, u.y)) return; const y = fx.gy(u.x, u.y); fx.dust(u.x, y, u.y, .2, 5, 0xb5a080, .6); },
+  $praise([, id], T, fx) { const u = this.W.id.get(id); if (!u || !this.sees(u.x, u.y)) return; const y = fx.gy(u.x, u.y); for (let i = 0; i < 5; i++) fx.gleam(u.x + fx.r(-.3, .3), y + fx.r(.6, 1.3), u.y + fx.r(-.3, .3), .24, 0xffd76a); },
+  $tune([, id, k], T, fx) { const u = this.W.id.get(id); if (!u || this.zoom > 60 || !this.sees(u.x, u.y)) return; const y = fx.gy(u.x, u.y), c = k === 'song' ? 0xffd76a : k === 'horn' ? 0xf4e2b8 : 0xffb070; for (let i = 0; i < 4; i++) fx.gleam(u.x + fx.r(-.35, .35), y + 1.1 + i * .13, u.y + fx.r(-.35, .35), .16, c); },
+};
+// Mündung je Waffe: [vor, hoch, Stärke]. Das Kamel liegt beim Schuss
+const MUZ = { sp1b: [.95, .92, 1.7], sp4b: [.72, .93, 1], sp7b: [.72, .53, 1.9], sp10b: [.74, .53, 1.9] };
+export const muzzle = (t, at) => at(...(MUZ[t] || [.86, .53, 1]));

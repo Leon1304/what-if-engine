@@ -20,11 +20,11 @@ export const mercView = {
   _mercs(dt, on) {
     const W = this.W, fx = this.fx, B = this.bars, t = fx.t, low = this.o.low, T = W.t, at = u => { const v = this.us.get(u.id); if (!v) return null; const x = v.px + (v.x - v.px) * this.mix, z = v.py + (v.y - v.py) * this.mix; return [x, fx.gy(x, z), z]; }, ok = u => !u.dead && !u.in && on(u.x, u.y) && this.sees(u.x, u.y);
     for (const u of W.U) {
-      const wac = u.wac > T, mk = u.mk > T, sh = u.t === 'shwall' && this.sel.has(u.id); if (!(wac || mk || sh || u.net > T) || !ok(u)) continue; const p = at(u); if (!p) continue; const [x, y, z] = p;
+      const wac = u.wac > T, mk = u.kgt > T, sh = u.t === 'shwall' && this.sel.has(u.id); if (!(wac || mk || sh || u.net > T) || !ok(u)) continue; const p = at(u); if (!p) continue; const [x, y, z] = p;
       if (wac) { const r = cav(u) ? .7 : .44; B.ring(x, y, z, r + Math.sin(t * 4 + u.id) * .02, STEEL, .8, 0); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.2832 + t * .7; B._mark(x + Math.cos(a) * r, y + .06, z + Math.sin(a) * r, -a - 1.5708, .13, .05, 3, 0, STEEL, .95); } }
       if (sh) B.range(x, z, AURA, STEEL, fx.gy, .45);
       if (u.net > T && !low && fx.rnd() < dt * 2) fx.dust(x, y, z, .3, 2, 0xb9a27c, .5);
-      if (mk && LIB.x_poster) { const k = Math.min(1, (u.mk - T) / 5 + .1), s = .95 * k; J.fill(0); M.compose(V.set(x, y + (cav(u) ? 1.75 : 1.2) + Math.sin(t * 2.4 + u.id) * .04, z), Q.setFromEuler(E.set(-.5, Math.sin(t * 1.3 + u.id) * .45, 0, 'YXZ')), S.set(s, s, s)); this.put('x_poster', M); B.ring(x, y, z, cav(u) ? .74 : .48, FIRE, .9, 1); }
+      if (mk && LIB.x_poster) { const k = Math.min(1, (u.kgt - T) / 5 + .1), s = .95 * k; J.fill(0); M.compose(V.set(x, y + (cav(u) ? 1.75 : 1.2) + Math.sin(t * 2.4 + u.id) * .04, z), Q.setFromEuler(E.set(-.5, Math.sin(t * 1.3 + u.id) * .45, 0, 'YXZ')), S.set(s, s, s)); this.put('x_poster', M); B.ring(x, y, z, cav(u) ? .74 : .48, FIRE, .9, 1); }
     }
     // Netz: fliegt kurz, liegt dann über den Gefangenen, bis es reißt
     if (this.nets?.length) { this.nets = this.nets.filter(n => t < n.T + .3); for (const n of this.nets) { if (!on(n.x, n.z) || !this.sees(n.x, n.z)) continue; const k = Math.min(1, (t - n.t) / .22), g = Math.min(1, (n.T + .3 - t) / .3), x = n.X + (n.x - n.X) * k, z = n.Z + (n.z - n.Z) * k, r = SKILL.netz.rad * (.35 + .65 * k), y = fx.gy(n.x, n.z); J.fill(0); M.compose(V.set(x, y + (1 - k) * .8 + .3 * g, z), Q.setFromEuler(E.set(0, n.r + Math.sin(t * 9) * .02, 0)), S.set(r, 1.25 * g + .1 + Math.sin(t * 11 + n.r) * .06, r)); this.put('x_net', M); } }

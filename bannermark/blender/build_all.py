@@ -3,7 +3,8 @@
 import sys, os, re, bpy, zlib, importlib, math; HERE = os.path.dirname(os.path.abspath(__file__)); EON = os.path.join(HERE, '..', '..', 'eonvale', 'blender'); sys.path.insert(0, EON); sys.path.insert(0, HERE)
 from kit import Kit, export
 M = {}; SEA, TRACHT = set(), set(); LATE = set(); LIFE = set(); NEU2 = set()
-for m in ('halls', 'war', 'works', 'walls', 'neutral', 'units', 'tribes', 'tribes2', 'nations', 'empires', 'east', 'south', 'civic', 'sea', 'props', 'late', 'annex', 'volk_a', 'volk_b', 'volk_c', 'spaet', 'ruestung', 'merc', 'nord', 'steppe', 'nil', 'volk_d', 'annex_d', 'inka', 'mexica', 'mali', 'volk_imm', 'annex_imm', 'dorf', 'wehr', 'eigen', 'route', 'merc2', 'schiffe'):
+for m in ('halls', 'war', 'works', 'walls', 'neutral', 'units', 'tribes', 'tribes2', 'nations', 'empires', 'east', 'south', 'civic', 'sea', 'props', 'late', 'annex', 'volk_a', 'volk_b', 'volk_c', 'spaet', 'ruestung', 'merc', 'nord', 'steppe', 'nil', 'volk_d', 'annex_d', 'inka', 'mexica', 'mali', 'volk_imm', 'annex_imm', 'dorf', 'wehr', 'eigen', 'spezial', 'route', 'merc2', 'schiffe')
+:
     if not os.path.exists(os.path.join(HERE, m + '.py')): continue
     try: q = importlib.import_module(m).ALL
     except Exception as e: print('FEHLER in', m + '.py:', repr(e), flush=True); continue
@@ -33,9 +34,10 @@ def group(n):
     if n.startswith('rt_'): return 'route'                       # Handelsroute: Posten, Kutsche, Bahn, Handelsschiffe
     if n in LIFE: return 'life'                                  # Dorfleben: Kinder, Ball, Reifen, Feuerstelle (js/life.js)
     if n == 'u_yurtcart': return 'n15'                           # Jurtenkarren der Mongolen
+    if n in ('p_wood', 'p_flame'): return {'p_wood': 'v18', 'p_flame': 'v19'}[n]      # Geschosse der Spezialeinheiten beim Volk (spezial.py)
     v = re.match(r'l[45]_(?:hall_2_|fhome_|n)(\d+)', n)
     if v: return 'l' + v[1]                                      # Anbauten an die Bauten eines Volkes
-    v = re.match(r'u_[a-z]+_v(\d+)$', n)
+    v = re.match(r'u_(?:[a-z]+|sp\d+[ab])_v(\d+)$', n)
     if v: return 'v' + v[1]                                      # eigene Truppen eines Volkes (eigen.py)
     v = re.match(r'u_(?:guard|rep|cuir)_f(\d+)$', n)
     if v: return 'l' + v[1]                                      # Truppen der späten Zeit in der Tracht des Volkes

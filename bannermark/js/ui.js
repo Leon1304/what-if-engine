@@ -25,7 +25,7 @@ let labels = null; navigator.keyboard?.getLayoutMap?.().then(m => { labels = m; 
 const DE = { KeyY: 'z', KeyZ: 'y' }; export const keyName = i => { const c = GRID[i]; return !c ? '' : (labels?.get(c) || (document.documentElement.lang === 'de' && DE[c]) || c.slice(3)).toUpperCase(); };
 export const RESN = [['Nahrung', 'food'], ['Holz', 'wood'], ['Gold', 'gold'], ['Stein', 'stone']];
 // Wovor muss sich eine Truppe hüten? Die Einheiten mit dem größten Zuschlag gegen ihre Merkmale
-const WK = {}; export const foesOf = k => WK[k] ||= Object.entries(UNITS).filter(([q, d]) => d.age <= LAST && !/^(f\d|run$|elit$)/.test(q) && q !== k && d.tags[0] !== 'ship').map(([q, d]) => [q, Math.max(0, ...UNITS[k].tags.map(g => (d.bonus[g] || 0) / d.atk))]).filter(q => q[1] > .45).sort((a, b) => b[1] - a[1]).slice(0, 3).map(q => q[0]);
+const WK = {}; export const foesOf = k => WK[k] ||= Object.entries(UNITS).filter(([q, d]) => d.age <= LAST && !/^(f\d|sp\d|run$|elit$)/.test(q) && q !== k && d.tags[0] !== 'ship').map(([q, d]) => [q, Math.max(0, ...UNITS[k].tags.map(g => (d.bonus[g] || 0) / d.atk))]).filter(q => q[1] > .45).sort((a, b) => b[1] - a[1]).slice(0, 3).map(q => q[0]);
 export const goodOf = d => Object.keys(d.bonus || {}).filter(g => TAGS[g] && d.bonus[g] > 2).map(g => tx(TAGS[g]));
 export class Hud {
   constructor(app) {
