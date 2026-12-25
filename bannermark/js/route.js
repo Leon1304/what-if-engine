@@ -42,12 +42,14 @@ export function lay(M, sm) {
   // Brückenköpfe: zwei Zellen weit geradeaus, außer dicht an einem Posten
   const G = deck.slice(); for (const [x, y, w, h] of M.bridges) for (let k = 1; k < 3; k++) for (let i = 0; i < Math.min(w, h); i++) for (const [a, b] of w > h ? [[x - k, y + i], [x + w - 1 + k, y + i]] : [[x + i, y - k], [x + i, y + h - 1 + k]]) if (a > 0 && b > 0 && a < N && b < N && !G[at(a, b)] && K[at(a, b)] < INF && !P.some(([u, v]) => a >= u - 1 && b >= v - 1 && a <= u + 2 && b <= v + 2)) G[at(a, b)] = w > h ? 1 : 2;
   // Halteplatz: vor dem Posten, sonst die nächste freie Zelle am Rand
-  const R = P.map(([x, y]) => ring(N, x, y)), halt = R.map(L => [1, 2, 3, 0, 4, 11, 5, 10, 6, 9, 7, 8].map(i => L[i]).find(c => K[c] < INF) ?? -1), S = halt.map(h => (h < 0 ? null : spread(N, K, h, G)));
+  const R = P.map(([x, y]) => ring(N, x, y)), halt = R.map(L => [1, 2, 3, 0, 4, 11, 5, 10, 6, 9, 7, 8].map(i => L[i]).find(c => K[c] < INF) ?? -1);
+  // Geht es so nicht zu jedem Posten (schmales Ufer am Brückenkopf), darf die Straße dort auch schräg auf die Brücke
+  const all = g => halt.map(h => (h < 0 ? null : spread(N, K, h, g))), met = S => S.reduce((n, s) => n + (s ? halt.filter(h => h >= 0 && s.D[h] < INF).length : 0), 0); let S = all(G), g0 = G; if (M.bridges.length && met(S) < halt.length * halt.length) { const T = all(deck); if (met(T) > met(S)) { S = T; g0 = deck; } }
   const group = (n, ok) => { const L = [], used = new Set(); for (let i = 0; i < n; i++) { if (used.has(i)) continue; const g = [i]; used.add(i); for (let j = i + 1; j < n; j++) if (!used.has(j) && ok(i, j)) { g.push(j); used.add(j); } L.push(g); } return L; }, alone = [];
   for (const g of group(P.length, (i, j) => S[i] && halt[j] >= 0 && S[i].D[halt[j]] < INF)) {
     if (g.length < 2) { alone.push(g[0]); continue; } const o = order(g.length, (a, b) => S[g[a]].D[halt[g[b]]]).map(i => g[i]), cells = [halt[o[0]]], stops = [[0, o[0]]];
     // Etappe für Etappe: neben schon gelegter Straße wird es teuer, damit die Strecke nicht auf sich selbst zurückläuft
-    const add = []; for (let i = 1; i < o.length; i++) { const T = spread(N, K, halt[o[i - 1]], G), L = trace(T.F, halt[o[i]]); for (const c of L) { const X = c % N, Y = (c / N) | 0; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const q = at(X + a, Y + b); if (K[q] < INF && !deck[q] && ter[q] !== 2) { K[q] += a || b ? 1.2 : 2.5; add.push(q); } } } for (const c of L.slice(1)) cells.push(c); stops.push([cells.length - 1, o[i]]); }
+    const add = []; for (let i = 1; i < o.length; i++) { const T = spread(N, K, halt[o[i - 1]], g0), L = trace(T.F, halt[o[i]]); for (const c of L) { const X = c % N, Y = (c / N) | 0; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const q = at(X + a, Y + b); if (K[q] < INF && !deck[q] && ter[q] !== 2) { K[q] += a || b ? 1.2 : 2.5; add.push(q); } } } for (const c of L.slice(1)) cells.push(c); stops.push([cells.length - 1, o[i]]); }
     for (const c of cells) route.push(c); lines.push(make('land', o, cells, stops, [R[o[0]], R[o[o.length - 1]]].map(L => (L.some(c => deck[c]) ? null : L)), K, N));
   }
   if (alone.length) sea(M, sm, alone, lines);
