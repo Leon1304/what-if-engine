@@ -126,13 +126,17 @@ export function unpack(W, s) { if (Array.isArray(s) && s.length === W.lines.leng
 export function mix(W, m) { for (const l of W.lines) { m(l.lv * 3 + l.up); for (const c of l.cars) { m(c.x); m(c.i * 7 + c.w + c.b * 11); } } for (const b of W.marks) m(b.own * 5 + (b.good ?? 2)); }
 
 // ---------- Computergegner ----------
+// Eigener Posten, von dem aus sich der Ausbau lohnt: das eigene Team hält dort mehr Posten als die Gegner (min: wenigstens so viele)
+export function railAt(W, p, min = 1) {
+  if (p.ai < 1 || p.age < RAIL.age) return null; for (const b of W.marks) { if (b.own !== p.i) continue; const l = lineOf(W, b), why = railWhy(W, p.i, b); if (!l || (why && why !== 'poor')) continue; let me = 0, them = 0; for (const i of l.posts) { const o = W.marks[i].own; if (o < 0) continue; if (W.P[o].team === p.team) me++; else them++; } if (me > them && me >= min) return b; } return null;
+}
 // Wählt an eigenen Posten, was am knappsten ist, und baut die Bahn, wenn genug übrig ist und sie selbst am meisten davon hat
 export function trade(W, p, need = [0, 0, 0, 0], calm = true) {
   const own = W.marks.filter(b => b.own === p.i); if (!own.length || (W.t + p.i * 7) % 100 > 40) return; const want = [1, .9, 1, .4], s = r => (p.res[r] - (need[r] || 0) * .6) / want[r]; let r = 0; for (let k = 1; k < 4; k++) if (s(k) < s(r)) r = k; if (W.home && s(r) > 3500) r = XPR;
   for (const b of own) { const g = good(W, b); if (g !== r && (g === XPR ? s(r) < 2500 : r === XPR || s(g) > s(r) + 350)) W.act(p.i, { c: 'route', b: b.id, r }); }
-  if (p.ai < 1 || !calm || p.age < RAIL.age) return; for (const b of own) { const l = lineOf(W, b), why = railWhy(W, p.i, b); if (!l || (why && why !== 'poor')) continue; let me = 0, them = 0; for (const i of l.posts) { const o = W.marks[i].own; if (o < 0) continue; if (W.P[o].team === p.team) me++; else them++; } if (me <= them) continue;
-    // Holz und Stein sind bei der KI immer knapp: Was fehlt, kauft sie wie ein Spieler am Markt gegen Gold, aber nur, wenn das Gold für alles reicht
-    const lack = r => Math.max(0, Math.ceil((RAIL.cost[r] - p.res[r]) / 60)), k = lack(1) + lack(3); if (p.res[2] < RAIL.cost[2] + k * 100 + (k ? 250 : 100)) continue;
-    for (const r of [1, 3]) for (let i = 0; i < 6 && p.res[r] < RAIL.cost[r]; i++) if (!W.act(p.i, { c: 'swap', f: 2, t: r }).ok) break;
-    if (W.act(p.i, { c: 'rail', b: b.id }).ok) return; }
+  const b = calm && railAt(W, p); if (!b) return;
+  // Holz und Stein sind bei der KI immer knapp: Was fehlt, kauft sie wie ein Spieler am Markt gegen Gold, aber nur, wenn das Gold für alles reicht
+  const lack = r => Math.max(0, Math.ceil((RAIL.cost[r] - p.res[r]) / 60)), k = lack(1) + lack(3); if (p.res[2] < RAIL.cost[2] + k * 100 + (k ? 250 : 100)) return;
+  for (const r of [1, 3]) for (let i = 0; i < 6 && p.res[r] < RAIL.cost[r]; i++) if (!W.act(p.i, { c: 'swap', f: 2, t: r }).ok) break;
+  W.act(p.i, { c: 'rail', b: b.id });
 }
