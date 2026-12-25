@@ -34,7 +34,8 @@ export class RouteView {
   _place(q, x, half, side, up, o) { const fx = this.v.fx, a = [0, 0], b = [0, 0]; spot(q, x - half, a); spot(q, x + half, b); const dx = b[0] - a[0], dz = b[1] - a[1], g = Math.hypot(dx, dz) || 1e-6, nx = -dz / g * side, nz = dx / g * side, ya = fx.gy(a[0] + nx, a[1] + nz), yb = fx.gy(b[0] + nx, b[1] + nz); o.x = (a[0] + b[0]) / 2 + nx; o.z = (a[1] + b[1]) / 2 + nz; o.y = (ya + yb) / 2 + up; o.a = Math.atan2(dx, dz); o.t = -Math.atan2(yb - ya, g); return o; }
   _put(n, o, seed = 0, roll = 0) { M.compose(V.set(o.x, o.y, o.z), Q.setFromEuler(E.set(o.t, o.a, roll)), S); this.v.put(n, M, WHITE, 0, 0, seed); }
   frame(dt, on) {
-    const v = this.v, W = v.W, fx = v.fx, N = v.light.night, o = {}; this.go.length = 0; if (!LIB.rt_coach) return; W.lines.forEach((l, i) => {
+    const v = this.v, W = v.W, fx = v.fx, N = v.light.night, o = {}; this.go.length = 0; if (!LIB.rt_coach) return; if (this.nb !== v.bs.size) { this.nb = v.bs.size; this.rails.clear(); }      // neue Häuser ebnen den Boden: Gleise neu auflegen
+    W.lines.forEach((l, i) => {
       if (l.kind === 'fix') return; const q = curve(W, l); if (l.kind === 'land' && (l.lv || l.up)) this._rails(l, on);
       l.cars.forEach((c, k) => {
         const s = this._at(l, k, c), mv = s.sp > .25; spot(q, s.x, this.o ||= [0, 0]); const [x, z] = this.o; if (!v.sees(x, z)) return; this.go.push({ x, y: z, k: l.kind === 'sea' ? 'ship' : l.lv ? 'rail' : 'coach', mv }); if (!on(x, z)) return;
