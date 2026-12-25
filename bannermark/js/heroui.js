@@ -1,6 +1,6 @@
 // Knöpfe und Anzeigen für den Kundschafter-Helden und die eroberbaren Orte: Helden-Knopf, Fähigkeiten im Befehlsfeld, Wahl beim Aufstieg, Auswahlfeld, Meldungen. Gerechnet wird in hero.js und places.js
 import { UNITS, BUILDINGS, COLORS, hero } from './data.js'; import { ABIL, PICKS, HERO, HERO_MAX, heroUnit, openPick, hasAbil, abilCd, shotAt } from './hero.js'; import { PLACE, isPlace } from './places.js';
-import { svg } from './icons.js'; import { t, tx } from './lang.js'; import { play } from './audio.js'; import { dist } from './num.js';
+import { svg } from './icons.js'; import { t, tx } from './lang.js'; import { play } from './audio.js'; import { dist } from './num.js'; import { unitDesc } from './nation.js';
 const HZ = 10, esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), secs = (W, T) => Math.max(0, Math.ceil((T - W.t) / HZ));
 const has = H => H.a.me >= 0 && H.p?.alive && H.p.hero && !H.W.over, left = (W, p, k) => secs(W, p.hero.cd[k] || 0);
 // Beschreibung mit der Abklingzeit, wie sie für diesen Spieler gilt
@@ -31,7 +31,7 @@ export function heroDo(H, k, v) { if (k === 'hero') heroGo(H); else if (k === 'h
 // Drei Plätze, sobald der Held (allein oder im Heer) ausgewählt ist; dazu die Söldner im eigenen Lager
 export function heroCards(H, o) {
   if (!has(H) || H.page) return o; const { a, W, p } = H, h = p.hero, S = a.units(), u = heroUnit(W, p);
-  if (!S.length) { const b = a.blds(true)[0]; if (b?.t === 'pmerc' && b.own === a.me) (b.off || []).forEach(([k, g], i) => { o[i] = { html: H.uImg(k), gold: g, ...H.sq(k), n: tx(UNITS[k].n), d: tx(UNITS[k].d), unit: k, cost: [0, 0, g, 0], why: p.res[2] < g ? 'poor' : '', on: () => a.cmd({ c: 'placeHire', b: b.id, i }) }; }); return o; }
+  if (!S.length) { const b = a.blds(true)[0]; if (b?.t === 'pmerc' && b.own === a.me) (b.off || []).forEach(([k, g], i) => { o[i] = { html: H.uImg(k), gold: g, ...H.sq(k), d: tx(unitDesc(k, p.f)), unit: k, cost: [0, 0, g, 0], why: p.res[2] < g ? 'poor' : '', on: () => a.cmd({ c: 'placeHire', b: b.id, i }) }; }); return o; }
   if (!u || !S.includes(u) || !o[6]) return o; const free = [2, 3, 4, 8, 12, 1].filter(i => !o[i]), put = c => { const i = free.shift(); if (i != null) o[i] = c; };
   const card = k => { const A = ABIL[k], s = left(W, p, k), n = tx(A.n), d = about(p, k); if (!hasAbil(p, k)) return put({ html: svg(A.icon) + `<em>${A.lv}</em>`, n, d: `${d}. ${t('heroFrom', A.lv)}`, why: 'heroLow' }); put({ html: svg(A.icon) + (s ? `<i class="cool" style="--p:${Math.round(s / (abilCd(p, k) / HZ) * 100)}%"></i><u>${s}</u>` : ''), n, d, why: s ? 'heroCd' : '', act: a.inp.mode?.c === 'h_' + k, on: () => (A.aim ? heroAim(H, k) : a.cmd({ c: 'hero', k })) }); };
   card('cry'); if (h.pick[0] >= 0) card(PICKS[0].o[h.pick[0]].k); else if (h.lv < 3) put({ html: svg('tent') + '<em>3</em>', n: `${tx(ABIL.camp.n)} / ${tx(ABIL.ambush.n)}`, d: t('heroPickD', 3), why: 'heroLow' }); else put({ icon: 'star', hot: 1, n: t('heroPickT'), d: t('heroPickD', 3), on: () => { H.later = 0; H.dirty(); } }); card('shot'); return o;

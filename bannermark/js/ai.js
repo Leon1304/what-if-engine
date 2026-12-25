@@ -131,7 +131,7 @@ function train(X, item, cost, save) {
 }
 // ---------- Krieg ----------
 function military(X) {
-  const { W, p, A, L, me, T } = X, V = new Set([...A.sq, ...A.raid, ...(A.den?.u || [])]), away = X.army.filter(u => !u.in && W.regOf(u) !== X.reg); if (away.length) abroad(X, away); if (A.st === 'ship') return landing(X);
+  const { W, p, A, L, me, T } = X, V = new Set([...A.sq, ...A.raid, ...(A.den?.u || []), ...(A.pl?.u || [])]), away = X.army.filter(u => !u.in && W.regOf(u) !== X.reg); if (away.length) abroad(X, away); if (A.st === 'ship') return landing(X);
   let army = X.army.filter(u => !V.has(u.id) && !u.in && W.regOf(u) === X.reg); const ids = a => a.map(u => u.id), all = strength(W, X.army), mid = a => { let x = 0, y = 0; for (const u of a) { x += u.x; y += u.y; } return [x / a.length, y / a.length]; }; A.sq = A.sq.filter(i => W.id.has(i)); A.raid = A.raid.filter(i => W.id.has(i));
   const grace = (W.cfg.grace || 0) * 600, calm = W.t < grace;
   // Verteidigen geht vor. Nur gegen Feinde, die das Heer zu Fuß erreicht: Schiffe vor der Küste oder ein Feind auf einer anderen Insel halten es sonst für immer zu Hause fest

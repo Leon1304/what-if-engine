@@ -179,8 +179,8 @@ const list = (L, f, i) => { const n = L.map(t => unitName(t, f)[i]); return n.le
 // Gebäude: Text der Ausbildungsstätten nennt die Truppen des Volkes; ohne Pferde ist der Reiterhof ein Kampfplatz
 export const buildName = (t, f) => (t === 'stable' && SWAP[f]?.rider ? ['Kriegerhof', 'Warriors’ Yard'] : BUILDINGS[t].n);
 export const buildDesc = (t, f) => (FIELD[t] && KIT[f] ? [0, 1].map(i => `${i ? 'Trains' : 'Bildet aus'}: ${list(lineup(BUILDINGS[t].train, f), f, i)}`) : BUILDINGS[t].d);
-// Große Werke mit Namen einzelner Truppen im Text
-export function workDesc(step, path, f) { const w = WORKS[step][path]; if (!KIT[f] || !w.eff.train || !(step === 3 || (step === 1 && SWAP[f]?.rider))) return w.d; return w.d.map((s, i) => { const p = s.split('. '); p.pop(); return [...p, `${i ? 'Trains' : 'Bildet aus'}: ${list(lineup(w.eff.train, f), f, i)}`].join('. '); }); }
+// Vorteile des Aufstiegs mit Namen einzelner Truppen im Text
+export function workDesc(step, path, f) { const w = WORKS[step][path]; const L = w.eff.train && KIT[f] ? lineup(w.eff.train, f) : null, N = L && Math.round((w.eff.fast - 1) * 100); if (!L || !(step === 3 || ((step === 1 || step === 2) && L.join() !== w.eff.train.join()))) return w.d; return w.d.map((s, i) => { const p = s.split('. '); p.pop(); if (L.length) p.push(list(L, f, i) + (i ? ` train ${N}% faster` : ` ${L.length > 1 ? 'werden' : 'wird'} ${N} % schneller ausgebildet`)); return p.join('. '); }); }
 // Heimatkarten: Truppenzahl mit dem Namen beim Volk, dahinter der übrige Text
 const other = (c, f) => !!c.units && Object.keys(c.units).some(t => instead(t, f) !== t || kit(t, f).own);
 export const cardDesc = (c, f) => { if (!other(c, f)) return c.d; const U = squadOf(c.units, f); return c.d.map((s, i) => { const p = s.split('. ').slice(1), L = Object.entries(U).map(([t, n]) => `${n} × ${unitName(t, f)[i]}`); if (c.res && !p.length) { const q = s.split(', ').pop(); if (/Gold|gold/.test(q)) L.push(q); } return [L.join(', '), ...p].join('. '); }); };

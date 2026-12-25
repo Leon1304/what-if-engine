@@ -1,14 +1,14 @@
 // Aufstieg ins nächste Zeitalter: Fortschritt starten statt bauen, die gewählten Vorteile (Große Werke) und die freiwillige Aufgabe dazu. DOM-frei und bitgleich wie sim.js.
 // p.rise = null | { s Stufe, path 0–2, w Sekunden bisher, W Sekunden insgesamt, c bezahlter Preis } · p.wk = [[Stufe, Weg], …] fertige Vorteile · p.pk = [Handel, Wissen, Krieg] erfüllte Aufgaben mit dauerhaftem Lohn
 // p.task = null | { s Stufe, path, k Art, n geschafft, m nötig, b Zählerstand am Anfang, T letzter Takt (0 = endet mit dem Aufstieg), rw 0 Rest halbiert, 1 dauerhafter Zusatz, ok 0 läuft, 1 geschafft, -1 vorbei, off ruht nach Abbruch, x, y, r, id }
-import { UNITS, FACTIONS, WORKS, STEP_TIME, LAST, UPS, CAMPS, hero } from './data.js'; import { rnd, dist, clamp } from './num.js'; import { HZ, XP } from './sim.js';
+import { UNITS, FACTIONS, WORKS, STEP_TIME, LAST, UPS, CAMPS, hero } from './data.js'; import { rnd, dist, clamp } from './num.js'; import { HZ, XP } from './sim.js'; import { lineup } from './nation.js';
 export const PERK = { gather: .03, tech: .05, train: .05 }, HOLD = 120;      // Zusatz je Aufgabe: Sammeln, Forschungskosten, Ausbildung · Sekunden am Markstein
 export const fresh = p => { p.rise = null; p.wk = []; p.pk = [0, 0, 0]; p.task = null; };
 // ---------- Vorteile ----------
 export const merits = p => (p.wk || []).map(([s, w]) => WORKS[s][w].eff);
 // Zusätze zu p.eff: quick = Tempo je Einheit, qk = für alle Truppen, arr = Pfeile an Hallen und Burgen, far = Sicht der Hallen
 export function boost(p, e, W) {
-  e.quick = {}; e.qk = 1; e.arr = 0; e.far = 0; for (const w of W) { if (w.train) for (const k of w.train) e.quick[k] = (e.quick[k] || 1) * (w.fast || 1); if (w.arrows) e.arr += w.arrows; if (w.far) e.far = Math.max(e.far, w.far); }
+  e.quick = {}; e.qk = 1; e.arr = 0; e.far = 0; for (const w of W) { if (w.train) for (const k of lineup(w.train, p.f)) e.quick[k] = (e.quick[k] || 1) * (w.fast || 1); if (w.arrows) e.arr += w.arrows; if (w.far) e.far = Math.max(e.far, w.far); }
   const [a, b, c] = p.pk || [0, 0, 0]; e.gather *= 1 + PERK.gather * a; e.techCost *= 1 - PERK.tech * b; e.qk += PERK.train * c;
 }
 export const quick = (p, t) => (p.eff.quick?.[t] || 1) * (t === 'worker' ? 1 : p.eff.qk || 1);
