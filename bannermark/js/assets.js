@@ -89,14 +89,16 @@ function bake(list, off, kind = '') {                                   // mehre
   for (const { mesh: m, mat } of list) { const g = m.geometry, p = g.attributes.position, c = g.attributes.color, q = g.index; for (let i = 0; i < p.count; i++) { P.fromBufferAttribute(p, i).applyMatrix4(mat); pos[(a + i) * 3] = P.x - off[0]; pos[(a + i) * 3 + 1] = P.y - off[1]; pos[(a + i) * 3 + 2] = P.z - off[2]; col[(a + i) * 4] = c.getX(i) * 255 + .5; col[(a + i) * 4 + 1] = c.getY(i) * 255 + .5; col[(a + i) * 4 + 2] = c.getZ(i) * 255 + .5; col[(a + i) * 4 + 3] = stuff(col[(a + i) * 4], col[(a + i) * 4 + 1], col[(a + i) * 4 + 2], kind); } const l = q ? q.count : p.count; for (let i = 0; i < l; i++) ix[b + i] = a + (q ? q.getX(i) : i); a += p.count; b += l; g.dispose(); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 4, true)); g.setIndex(new THREE.BufferAttribute(ix, 1)); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
 }
+export const LOADS = { n: 0, d: 0, on: null };      // begonnene und fertige Dateien, für das Startbild
 export function loadFile(f) {
-  if (!jobs.has(f)) jobs.set(f, loader.loadAsync(new URL(`../assets/${f}.glb`, import.meta.url).href).then(G => {
+  if (!jobs.has(f)) LOADS.n++, jobs.set(f, loader.loadAsync(new URL(`../assets/${f}.glb`, import.meta.url).href).then(G => {
     G.scene.updateMatrixWorld(true); for (const root of [...G.scene.children]) {
       const u = root.userData, e = { name: u.m || root.name, parts: [], smoke: JSON.parse(u.smoke || '[]'), fire: JSON.parse(u.fire || '[]') }, by = new Map(); I.copy(root.parent.matrixWorld).invert();
       root.traverse(o => { if (!o.isMesh) return; let q = o; while (q && q !== root && !q.userData.part) q = q.parent; const part = q?.userData.part ? q : null, key = part?.userData.part || ''; if (!by.has(key)) by.set(key, { node: part, mats: {} }); (by.get(key).mats[o.material.name[0]] ||= []).push({ mesh: o, mat: new THREE.Matrix4().multiplyMatrices(I, o.matrixWorld) }); });
       for (const [key, { node, mats }] of by) { const off = node ? node.userData.p : [0, 0, 0], t = key ? { name: key, p: off, spin: node.userData.spin?.some(Boolean) ? node.userData.spin : null } : e; for (const m in mats) t[m] = bake(mats[m], off, m !== 'v' ? (m === 't' ? 'c' : 'x') : /^(u_|t_|a_|c_|p_)/.test(e.name) ? 'u' : MODERN.test(e.name) ? 'w' : ''); if (key) e.parts.push(t); }
       e.parts.sort((a, b) => a.name < b.name ? -1 : 1); e.top = Math.max(.1, ...[e.v, e.t, e.g].filter(Boolean).map(g => g.boundingBox.max.y)); LIB[e.name] = e;
     }
+    LOADS.d++; LOADS.on?.();
   }).catch(e => { jobs.delete(f); throw e; })); return jobs.get(f);
 }
 // Viele gleiche Körper in einem Zeichenaufruf; jedes Bild: begin(), put(…), end(). Wächst bei Bedarf mit

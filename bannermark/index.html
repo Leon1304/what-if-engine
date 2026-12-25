@@ -7,6 +7,7 @@
 <title>Bannermark</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M5 1h3v30H5z' fill='%23a98c5c'/%3E%3Cpath d='M8 3h20l-6 7 6 7H8z' fill='%23c9452f'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js">
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
 </head><body>
 <canvas id="c"></canvas><div id="box" hidden></div>
@@ -28,6 +29,7 @@
 </div>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <div id="menu" hidden></div>
-<div id="load"><h1>Bannermark</h1><i></i><p></p></div>
+<div id="load"><h1>Bannermark</h1><p></p><small id="skip"></small></div>
+<script type="module" src="js/start.js"></script>
 <script type="module" src="js/main.js"></script>
 </body></html>
