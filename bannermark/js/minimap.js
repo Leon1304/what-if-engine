@@ -16,7 +16,11 @@ const cart = (g, x, y, k) => { g.fillStyle = '#1a110a'; g.fillRect(x - 6.4, y - 
 // Vorschau im Menü: Gelände, Brücken, Handelsposten und Startplätze
 export function preview(cv, M, img, starts = []) {
   const g = cv.getContext('2d'), Z = cv.width, s = Z / M.N; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, Z, Z); const R = [null, null, 2, 3, 4]; for (let i = 0; i < M.res.length; i++) if (R[M.res[i]]) { g.fillStyle = SPOT[M.res[i]]; g.fillRect(i % M.N * s, ((i / M.N) | 0) * s, Math.max(1, s * .86), Math.max(1, s * .86)); } g.fillStyle = '#8a5a30'; for (const [x, y, w, h] of M.bridges) g.fillRect(x * s, y * s, Math.max(1.5, w * s), Math.max(1.5, h * s)); for (const [x, y] of M.marks) dia(g, x * s, y * s, Math.max(2.4, Z * .019), '#fff4d8');
-  starts.forEach(([x, y, c, me]) => { dot(g, x * s, y * s, Z * (me ? .034 : .025), c, me ? '#fff6df' : '#1a110a'); });
+  starts.forEach(([x, y, c, me, q], i) => {
+    const X = x * s, Y = y * s; if (q?.on) { g.beginPath(); g.arc(X, Y, Z * .056, 0, 7); g.lineWidth = Z * .008; g.strokeStyle = '#ffd97a'; g.stroke(); } dot(g, X, Y, Z * (q ? .036 : me ? .034 : .025), c, me ? '#fff6df' : '#1a110a'); if (!q) return;
+    // wählbare Plätze: Nummer im Punkt, Name darunter (am unteren Rand darüber)
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.strokeStyle = '#1a110ae0'; g.fillStyle = '#fff6df'; g.lineWidth = Z * .009; g.font = `800 ${Math.round(Z * .042)}px system-ui, sans-serif`; g.strokeText(i + 1, X, Y + 1); g.fillText(i + 1, X, Y + 1); g.font = `700 ${Math.round(Z * .032)}px system-ui, sans-serif`; const n = String(q.n || '').slice(0, 14), w = g.measureText(n).width / 2 + 4, tx = Math.max(w, Math.min(Z - w, X)), ty = Y + (Y > Z * .86 ? -1 : 1) * Z * .078; g.lineWidth = Z * .011; g.strokeText(n, tx, ty); g.fillText(n, tx, ty);
+  });
 }
 export class Minimap {
   constructor(app, cv) {
