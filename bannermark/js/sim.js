@@ -55,7 +55,7 @@ export class World {
     // Startplätze: Teams sitzen nebeneinander
     const seats = this.P.map((p, i) => i).sort((a, b) => this.P[a].team - this.P[b].team || a - b); seats.forEach((pi, k) => this._settle(pi, M.bases[k]));
     for (const [x, y] of M.posts) this._put('post', -1, x, y, 0, true); this.marks = M.marks.map(([x, y]) => this._put('mark', -1, x, y, 0, true)); for (const b of this.marks) Object.assign(b, { own: -1, cap: -1, pr: 0, good: 2 }); for (const q of M.camps) this._camp(q);
-    heroInit(this); placesInit(this); if (cfg.sand) open(this);      // Sandbox (sandbox.js) iceInit(this);
+    heroInit(this); placesInit(this); iceInit(this); if (cfg.sand) open(this);      // Sandbox (sandbox.js)
     this._bins(); for (let i = 0; i < this.P.length; i++) this._fog(i, true); this.ev.length = 0;
   }
   _player(q, i) { const s = [[200, 150, 100, 0], [400, 350, 200, 100], [1200, 1200, 800, 500]][this.cfg.start || 0], hl = q.ai >= 0 ? clamp((q.ai | 0) + 1, 0, 40) : clamp(q.hl | 0, 0, 40); const f = isTest(q.f) && (!this.cfg.cheats || (q.ai ?? -1) >= 0) ? 0 : q.f; return { i, name: String(q.name || '').slice(0, 18), f, cheated: isTest(f) ? 1 : 0, team: q.team, color: q.color, ai: q.ai ?? -1, trait: traitOk(q.trait) ? q.trait : traitOf(this.cfg.seed, i), res: s.slice(), age: clamp(this.cfg.age | 0, 0, LAST), tech: {}, pop: 0, cap: 0, up: {}, alive: true, st: {}, eff: {}, hurt: null, ad: null, xp: 0, hn: 0, hf: 0, hl, deck: this._deckOf(q, hl), cards: {}, way: [], wq: [], boon: [], sow: 1, dry: [0, 0, 0, 0], sum: { got: [0, 0, 0, 0], kill: 0, lost: 0, razed: 0, made: 0, ages: [], xp: 0, built: 0, fell: 0, trade: 0, loot: 0 }, rate: [0, 0, 0, 0], hist: [] }; }
