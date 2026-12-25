@@ -2,11 +2,11 @@
 // Alles ändert sich nur über act(p, befehl) und tick(). W.ev = Ereignisse dieses Takts für Bild und Ton.
 import { C, UNITS, BUILDINGS, FACTIONS, WORKS, STEP_COST, STEP_TIME, TECH, SPOT, FARM_V, CARRY, HOSTS, SQUAD, SIZES, LEVELS, MAPS, BRIDGE_MAX, CARDS, HOME, autoDeck, inDeck, levyUnit, CAMPS, DIRECT, NEAR, NEAR_R, NEAR_SEA, UPS, RUMOR, MERCS, FARM_AMT, SOW, FORMS, LAST, MELEE, RIDE, hero, isTest, MG } from './data.js'; import { fits, own as ownForm, ranks, guard as shelter, edge, rush, reach as further, load as reload, hold as onCue, evade, still, pike, kind, AUTO } from './arms.js'; import { guard as station, guards, worthy, watch, roam } from './watch.js';
 import { kit, lineup, squadOf, instead, zeal, cover } from './nation.js';      // Truppen je Volk
-import { rnd, dist, clamp, hash, sin, cos, TAU } from './num.js';
+import { rnd, dist, clamp, hash, sin, cos, TAU } from './num.js'; import { landInit, landLoad, landTick, landCheck, soil, pace } from './land.js';      // Oasen, Kirschblütental, Kaiserstraße, Vulkanebene
 import { Paths } from './path.js'; import { generate, span, seaMap } from './mapgen.js'; import { think } from './ai.js'; import { events, wild } from './events.js'; import { traitOf, traitOk } from './persona.js';
 import { start, stop, finish, rising, merits, boost, quick, fresh, digest, adopt } from './rise.js';
 import { heroInit, heroStats, heroKill, heroTick, heroSecond, heroSum, heroCast, heroPick } from './hero.js'; import { placesInit, placesLoad, placesTick, placesSecond, placesSum, placesFree, placeSight, placeHire } from './places.js';
-import * as route from './route.js'; import { landInit, landLoad, landTick, landCheck, soil, pace } from './land.js';      // Oasen, Kirschblütental, Kaiserstraße, Vulkanebene
+import * as route from './route.js';
 export const HZ = 10, DT = 1 / HZ, VERSION = 2, HIST = 30 * HZ; const NOARMY = /^(worker|trader|wagon|boat|cog|troop)$/;
 // Wilde Tiere und Plünderer gehören einem eigenen Spieler unter dem Schlüssel 'w': W.P.w. Schleifen über W.P sehen ihn nicht.
 export const WILD = 'w', real = p => p >= 0, some = p => p === WILD || p >= 0;
