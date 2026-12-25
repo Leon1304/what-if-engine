@@ -34,3 +34,6 @@
 @media (max-width: 760px) and (orientation: portrait) { #edp { left: 4px; right: 4px; top: auto; bottom: calc(4px + var(--b)); width: auto; max-height: 42dvh } }
 @media (max-height: 559px) and (orientation: landscape) { #edt { top: calc(4px + var(--t)); padding: 4px 6px } #edt .btn span { display: none } #edp { top: calc(62px + var(--t)); bottom: calc(6px + var(--b)); max-height: none } #edh { top: calc(62px + var(--t)); max-width: calc(54vw - 28px) } }
 @media (max-width: 760px), (max-height: 559px) { #edp .zt { margin-right: 0 } #edp header { display: none } }
+/* Zwei Punkte mehr im Hauptmenü: auf niedrigen Bildschirmen etwas enger, damit alles ohne Rollen passt */
+@media (min-width: 761px) and (min-height: 481px) and (max-height: 820px) { .flagm { padding: 24px 36px 62px; gap: 7px } .flagm h1 { font-size: 42px } .flagm > p { margin-bottom: 6px } .flagm > .btn { min-height: 40px; padding-block: 5px } }
+@media (max-height: 480px) and (min-width: 560px) { .flagm { padding: 12px 26px 48px; gap: 6px } .flagm h1 { font-size: 30px } .flagm > .btn { min-height: 40px; padding-block: 3px } }
