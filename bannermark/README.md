@@ -92,7 +92,7 @@ Statische Seite ohne Build und ohne eigenen Server (Three.js 0.170 per Importmap
 - `node tools/mass.mjs` → `MASS OK` (Rechenzeit großer Schlachten, dazu die Fackel-Masse im Browser: 600 Soldaten bei Nacht, Häuser brennen und stürzen ein; längstes Bild und längster Takt unter der Grenze; allein mit `node tools/mass.mjs fackel 1000`), `node tools/mass.mjs spiel 600 8` (wie groß Heere und Schlachten in echten Partien je Armeegröße werden; `HOSTS` in `js/data.js`)
 - `node tools/ladder.mjs 8` → `LADDER OK` (jede KI-Stufe schlägt die darunter), `node tools/nations.mjs 12` (Siegquoten der Völker), `node tools/duel.mjs karten` (jede Karte wird entschieden)
 - `node tools/shots.mjs <ordner> '[["name","min=14&f=0,1&hour=.45","__v.zoom=30",2500]]'` (Bilder einer KI-Partie ohne Bedienung, meldet Konsolenfehler)
-- Nach Änderungen an Logik oder Daten `node tools/demo.mjs` (Partie hinter dem Menü), danach `node tools/intro.mjs` (die Papierkarte im Startbild zeigt genau diese Partie) und bei neuem Speicherformat `VERSION` in `sim.js` erhöhen. `tools/stage.html?min=12&seed=1` zeigt eine KI-Partie ohne Bedienung.
+- Nach Änderungen an Logik oder Daten `node tools/demo.mjs` (Partie hinter dem Menü), danach `node tools/intro.mjs` (die Papierkarte im Startbild zeigt genau diese Partie) und bei neuem Speicherformat `VERSION` in `sim.js` erhöhen. Bei jeder Änderung an Logik, Karten oder Werten `RULES` in `sim.js` erhöhen (Netzspieler mit verschiedenen Fassungen werden abgewiesen). `tools/stage.html?min=12&seed=1` zeigt eine KI-Partie ohne Bedienung.
 
 ## Was es (noch) nicht gibt
 Kampagne und Filmszenen, Ranglisten, Zuschauer- und Wiederholungsmodus.

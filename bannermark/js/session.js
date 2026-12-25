@@ -1,6 +1,6 @@
 // Eine laufende Partie: taktet die Simulation und führt Befehle aus. Allein sofort; im Netz gibt der Gastgeber die Reihenfolge vor (Lockstep):
 // Er bündelt alle Befehle je Runde (2 Takte) und schickt sie an alle. Jeder rechnet dieselbe Welt, Prüfsummen fallen auf, dann kommt ein Abgleich.
-import { World, HZ } from './sim.js'; import { PeerNet, LocalNet, Wire, newCode } from './net.js';
+import { World, HZ, RULES } from './sim.js'; import { PeerNet, LocalNet, Wire, newCode } from './net.js';
 export const TURN = 2, SPEEDS = [.5, 1, 1.5, 2, 3];
 // Höchstens so viele Millisekunden Takte je Bild (mindestens ein Takt). Kommt die Rechnung nicht mehr mit (riesige Schlacht, schwaches Gerät, hohe Geschwindigkeit),
 // läuft das Spiel langsamer, statt mehrere Takte in ein Bild zu stopfen und zu stocken. Die Takte selbst bleiben dieselben
@@ -32,8 +32,8 @@ export class Lobby {
   constructor(local) { this.local = local; this.guests = new Map(); }
   _net() { const n = this.local ? new LocalNet() : new PeerNet(); this.raw = n; return n; }
   async host(code) { const n = this._net(); this.code = code || newCode(); this.wire = new Wire(n, (id, m) => this._fromGuest(id, m)); n.onOpen = id => this.guests.set(id, { id, p: -1, in: false, name: '' }); n.onClose = id => { const g = this.guests.get(id); this.guests.delete(id); if (g) this.onLeave?.(g); }; await n.host(this.code); this.role = 'host'; return this.code; }
-  async join(code, me) { const n = this._net(); this.code = code; this.wire = new Wire(n, (id, m) => this.onMsg?.(m)); await n.join(code); n.onClose = () => this.onGone?.(); this.role = 'guest'; this.wire.send(0, { t: 'hi', ...me }); }
-  send(id, m) { this.wire?.send(id, m); } all(m) { for (const g of this.guests.values()) this.wire.send(g.id, m); }
-  _fromGuest(id, m) { const g = this.guests.get(id); if (g) this.onGuest?.(g, m); }
+  async join(code, me) { const n = this._net(); this.code = code; this.wire = new Wire(n, (id, m) => this.onMsg?.(m.t === 'lobby' && m.v !== RULES ? { t: 'old' } : m)); await n.join(code); n.onClose = () => this.onGone?.(); this.role = 'guest'; this.wire.send(0, { t: 'hi', v: RULES, ...me }); }
+  send(id, m) { this.wire?.send(id, m.t === 'lobby' ? { ...m, v: RULES } : m); } all(m) { for (const g of this.guests.values()) this.wire.send(g.id, m); }
+  _fromGuest(id, m) { const g = this.guests.get(id); if (g && m.t === 'hi' && m.v !== RULES) return this.wire.send(id, { t: m.v == null ? 'full' : 'old' }); if (g) this.onGuest?.(g, m); }
   close() { try { this.raw?.close(); } catch { /* schon zu */ } this.raw = this.wire = null; this.guests.clear(); }
 }

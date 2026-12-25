@@ -65,7 +65,8 @@ export class LocalNet {
     if (id == null) { this.unlock?.(); const c = this.ch; setTimeout(() => c?.close(), 50); }
   }
 }
-// Große Nachrichten (Spielstand) in Stücken
+// Große Nachrichten (Spielstand) in Stücken. Riesige Partien zu acht brauchen gut 100 davon (1,5 Mio. Zeichen)
+const MAXN = 400;
 export class Wire {
   constructor(net, on) { this.net = net; this.parts = new Map(); net.onText = (id, s) => { const m = this._in(id, s); if (m) on(id, m); }; }
   send(id, m) {
@@ -74,7 +75,7 @@ export class Wire {
   }
   _in(id, s) {
     if (typeof s !== 'string' || s.length > CHUNK * 2.5) return null; let m; try { m = JSON.parse(s); } catch { return null; } if (!m || typeof m !== 'object') return null;
-    if (m.t !== '~') return m; if (!(m.n > 0 && m.n < 20 && m.i >= 0 && m.i < m.n)) return null;
+    if (m.t !== '~') return m; if (!(m.n > 0 && m.n <= MAXN && m.i >= 0 && m.i < m.n)) return null;
     const key = id + ':' + m.k; let b = this.parts.get(key); if (!b) { if (this.parts.size > 20) this.parts.clear(); this.parts.set(key, b = []); } b[m.i] = String(m.s); if (b.filter(x => x != null).length < m.n) return null;
     this.parts.delete(key); try { return JSON.parse(b.join('')); } catch { return null; }
   }

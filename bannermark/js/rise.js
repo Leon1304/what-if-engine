@@ -50,9 +50,9 @@ function follow(W, p, q) {
   if (q.n >= q.m) { q.ok = 1; if (q.rw) W._restat(p, () => { p.pk[q.path]++; }); else if (p.rise) p.rise.w += (p.rise.W - p.rise.w) * .5; W.ev.push(['task', p.i, 1, q.rw, q.path]); } else if (q.T && W.t >= q.T) { q.ok = -1; W.ev.push(['task', p.i, -1, q.rw, q.path]); }
 }
 // ---------- Prüfsumme und ältere Spielstände ----------
-export function digest(p, m) { const r = p.rise, q = p.task; m(r ? r.w * 8 + r.s * 5 + r.path + 1 : 0); m(q ? q.n * 9 + q.ok * 4 + q.rw * 2 + q.off + q.m * 31 : 0); for (const [s, w] of p.wk || []) m(s * 3 + w + 1); for (const v of p.pk || []) m(v); }
+export function digest(p, m) { const r = p.rise, q = p.task; m(r ? r.w * 8 + r.s * 5 + r.path + 1 : 0); m(r ? r.W : 0); m(q ? q.path + 1 : 0); m(q ? q.n * 9 + q.ok * 4 + q.rw * 2 + q.off + q.m * 31 : 0); for (const [s, w] of p.wk || []) m(s * 3 + w + 1); for (const v of p.pk || []) m(v); }
 // Stände von früher: fertige Große Werke werden zu Vorteilen (das Gebäude bleibt als Bau ohne Zusatzwirkung stehen), Baustellen zum laufenden Fortschritt. Abgerissene hatten ihren Vorteil schon verloren
 export function adopt(W) {
-  for (const p of W.P) { if (p.wk) continue; fresh(p); const G = W.B.filter(b => b.p === p.i && b.t === 'work' && !b.dead); for (const b of G) { if (b.done) { if (!p.wk.some(q => q[0] === b.step)) p.wk.push([b.step, b.path]); continue; } if (!p.rise) p.rise = { s: b.step, path: b.path, w: clamp(b.pr, 0, 1) * STEP_TIME[b.step], W: STEP_TIME[b.step], c: W.cost2(b) }; W._clearB(b); b.dead = true; W.id.delete(b.id); } p.wk.sort((a, b) => a[0] - b[0]); W._stats(p); }
+  for (const p of W.P) { if (p.wk) continue; fresh(p); const G = W.B.filter(b => b.p === p.i && b.t === 'work' && !b.dead); for (const b of G) { if (b.done) { if (!p.wk.some(q => q[0] === b.step)) p.wk.push([b.step, b.path]); continue; } if (!p.rise) p.rise = { s: b.step, path: b.path, w: clamp(b.pr, 0, 1) * STEP_TIME[b.step], W: STEP_TIME[b.step], c: W.cost2(b) }; W._clearB(b); b.dead = true; W.id.delete(b.id); } p.wk.sort((a, b) => a[0] - b[0]); const h = {}; for (const k in p.st) h[k] = p.st[k].hp; W._stats(p); for (const u of W.U) if (u.p === p.i && h[u.t] > 0) u.hp *= p.st[u.t].hp / h[u.t]; }      // Leben im gleichen Verhältnis: die Völker haben inzwischen eigene Werte
   W.B = W.B.filter(b => !b.dead);
 }
