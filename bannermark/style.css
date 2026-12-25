@@ -175,3 +175,7 @@ input:not([type]), input[type=number], select { width: 100%; height: 40px; paddi
 
 /* Das Banner im Hauptmenü entrollt sich von oben */
 @keyframes roll { from { clip-path: inset(0 -30px 100% -30px); transform: translateY(-14px) } 70% { transform: translateY(5px) } to { clip-path: inset(0 -30px -40px -30px); transform: none } } @media (prefers-reduced-motion: reduce) { .flagm { animation: none } #load::after { animation: none } }
+/* Aufgabe während des Aufstiegs, unter den Zielen */
+#task { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px } #task:empty { display: none } .chip.quest { overflow: hidden; box-shadow: 0 0 0 1px #d9ab55aa, 0 2px 6px #0007 } .chip.quest::before { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--p); background: #d9ab5538; transition: width .3s } .chip.quest > * { position: relative } .chip.quest b { color: var(--gold) } .chip.quest i { display: flex; align-items: center; gap: 3px; font-style: normal; font-size: 12px; opacity: .8; font-variant-numeric: tabular-nums } .chip.quest i .ic { width: 14px; height: 14px }
+@media (max-width: 640px) and (orientation: portrait) { #task { grid-column: 1 / -1; justify-self: start; justify-content: flex-start } }
+@media (max-height: 480px) { #task .chip { min-height: 26px; padding: 2px 8px; gap: 5px; font-size: 12px } }
