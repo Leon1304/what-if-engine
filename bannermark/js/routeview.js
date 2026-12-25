@@ -9,7 +9,9 @@ export const loadRoute = () => loadFile('route').catch(() => null);
 const CURVE = new WeakMap();
 // Punkte alle STEP Einheiten auf dem Rundkurs, über ein kurzes Fenster gemittelt; nach dem Laden rechnet sie jede Welt neu
 export function curve(W, l) {
-  let q = CURVE.get(l); if (q) return q; const N = W.N, n = Math.max(1, Math.round(l.len / STEP)), X = new Float32Array(n), Z = new Float32Array(n), at = c => [(c % N + .5) * C, (((c / N) | 0) + .5) * C]; let k = 0; for (let i = 0; i < n; i++) { const s = i / n * l.len; while (k < l.cells.length - 1 && l.L[k + 1] <= s) k++; const a = at(l.cells[k]), b = at(l.cells[(k + 1) % l.cells.length]), d = l.L[k + 1] - l.L[k], u = d ? (s - l.L[k]) / d : 0; X[i] = a[0] + (b[0] - a[0]) * u; Z[i] = a[1] + (b[1] - a[1]) * u; }
+  let q = CURVE.get(l); if (q) return q; const N = W.N, n = Math.max(1, Math.round(l.len / STEP)), X = new Float32Array(n), Z = new Float32Array(n), mid = new Map(); for (const [x, y, w, h] of W.M.bridges) for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) mid.set(j * N + i, w > h ? [0, (y + h / 2) * C] : [(x + w / 2) * C, 0]);
+  const at = c => { const m = mid.get(c); return [m?.[0] || (c % N + .5) * C, m?.[1] || (((c / N) | 0) + .5) * C]; }; let k = 0;      // über Brücken in der Mitte
+  for (let i = 0; i < n; i++) { const s = i / n * l.len; while (k < l.cells.length - 1 && l.L[k + 1] <= s) k++; const a = at(l.cells[k]), b = at(l.cells[(k + 1) % l.cells.length]), d = l.L[k + 1] - l.L[k], u = d ? (s - l.L[k]) / d : 0; X[i] = a[0] + (b[0] - a[0]) * u; Z[i] = a[1] + (b[1] - a[1]) * u; }
   const P = new Float32Array(n * 2); for (let i = 0; i < n; i++) { let x = 0, z = 0; for (let j = -SOFT; j <= SOFT; j++) { const o = wrap(i + j, n); x += X[o]; z += Z[o]; } P[i * 2] = x / (SOFT * 2 + 1); P[i * 2 + 1] = z / (SOFT * 2 + 1); }
   // Einmal gebaute Abschnitte: Hinweg mit Kehre und die Kehre am Anfang. Der Rückweg liegt auf dem Hinweg
   const m = l.path.length, end = l.cells.indexOf(l.path[m - 1], m), i1 = end < 0 ? m - 1 : end, back = Math.min(l.cells.length, i1 + m - 1); q = { P, n, len: l.len, runs: [[0, l.L[i1]], [l.L[back], l.len]].filter(r => r[1] - r[0] > .1) }; CURVE.set(l, q); return q;
@@ -50,7 +52,7 @@ export class RouteView {
   _train(q, s, id, mv, dt, on, N, o) {
     const v = this.v, fx = v.fx; J.fill(0); J[2] = s.roll / .16; TRAIN.forEach(([n, d], i) => { this._place(q, s.x + d, .42, 0, BED, o); if (!on(o.x, o.z)) return; this._put(n, o, id + i, mv ? Math.sin(s.roll * 1.7 + i) * .008 : 0); if (i) return;
       const a = Math.sin(o.a), c = Math.cos(o.a), X = o.x + a * .56, Z = o.z + c * .56, Y = o.y + 1.12; if (fx.rnd() < dt * (mv ? (v.o.low ? 6 : 15) : 3)) fx.puff(X + fx.r(-.04, .04), Y, Z + fx.r(-.04, .04), fx.r(-.15, .15), fx.r(1, 1.7), fx.r(-.15, .15), fx.rnd() < .35 ? 0x8d8a88 : 0xe9e8e6, fx.r(.75, 1.25), fx.r(1.3, 2.3), .55);
-      if (!mv && fx.rnd() < dt * 5) fx.puff(o.x + c * .3, o.y + .15, o.z - a * .3, c * .9, .15, -a * .9, 0xf2f4f5, .5, .8, .5); if (N > .05) { v.light.put(X + a * 1.5, o.y + .7, Z + c * 1.5, 5.5, .9 * N, 0xffe2a8, 0); v.light.put(o.x - a * .5, o.y + .5, o.z - c * .5, 2.6, .7 * N); } });
+      if (!mv && fx.rnd() < dt * 5) fx.puff(o.x + c * .3, o.y + .15, o.z - a * .3, c * .9, .15, -a * .9, 0xf2f4f5, .5, .8, .5); if (N > .05) { v.light.put(X + a * 1.5, o.y + .7, Z + c * 1.5, 4.6, .42 * N, 0xffe2a8, 0); v.light.put(o.x - a * .5, o.y + .5, o.z - c * .5, 2.6, .7 * N); } });
   }
   _ship(l, q, s, id, mv, dt, N, o) {
     const v = this.v, fx = v.fx, t = fx.t; s.ph += dt; const a = [0, 0], b = [0, 0]; spot(q, s.x - .9, a); spot(q, s.x + .9, b); const want = Math.hypot(b[0] - a[0], b[1] - a[1]) > .2 ? Math.atan2(b[0] - a[0], b[1] - a[1]) : s.a ?? 0; s.a = s.a == null ? want : s.a + turn(want - s.a) * Math.min(1, dt * 1.6); o.x = this.o[0]; o.z = this.o[1]; o.y = WATER + .05 + Math.sin(t * 1.1 + id) * .03; o.a = s.a; o.t = Math.sin(t * .9 + id) * .018;

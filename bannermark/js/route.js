@@ -14,12 +14,13 @@ const near4 = N => [1, -1, N, -N];
 
 // ---------- Strecke legen ----------
 // Kürzeste Wege von s über die Kosten K (Zellen mit K >= INF sind gesperrt). Schräg nur, wenn beide Nachbarn frei sind
-function spread(N, K, s) {
+// G: Brückenzellen und ihre Köpfe mit Richtung (1 = entlang x, 2 = entlang y): auf eine Brücke geht es nur gerade an ihren Enden, nie durchs Geländer
+function spread(N, K, s, G) {
   const D = new Float64Array(N * N).fill(INF), F = new Int32Array(N * N).fill(-1), hk = [], hv = []; D[s] = 0;
   const push = (k, v) => { let i = hk.length; hk.push(k); hv.push(v); while (i) { const p = (i - 1) >> 1; if (hk[p] <= k) break; hk[i] = hk[p]; hv[i] = hv[p]; i = p; } hk[i] = k; hv[i] = v; };
   const pop = () => { const v = hv[0], k = hk.pop(), w = hv.pop(), n = hk.length; if (n) { let i = 0; for (;;) { let c = i * 2 + 1; if (c >= n) break; if (c + 1 < n && hk[c + 1] < hk[c]) c++; if (hk[c] >= k) break; hk[i] = hk[c]; hv[i] = hv[c]; i = c; } hk[i] = k; hv[i] = w; } return v; };
   const done = new Uint8Array(N * N); push(0, s);
-  while (hk.length) { const c = pop(); if (done[c]) continue; done[c] = 1; for (const [dx, dy, q] of [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.4142], [-1, 1, 1.4142], [1, -1, 1.4142], [-1, -1, 1.4142]]) { const j = c + dy * N + dx; if (j < 0 || j >= N * N || done[j] || K[j] >= INF || (q > 1 && (K[c + dx] >= INF || K[c + dy * N] >= INF))) continue; const v = D[c] + q * (K[c] + K[j]) * .5; if (v < D[j]) { D[j] = v; F[j] = c; push(v, j); } } }
+  while (hk.length) { const c = pop(); if (done[c]) continue; done[c] = 1; for (const [dx, dy, q] of [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.4142], [-1, 1, 1.4142], [1, -1, 1.4142], [-1, -1, 1.4142]]) { const j = c + dy * N + dx; if (j < 0 || j >= N * N || done[j] || K[j] >= INF || (q > 1 && (K[c + dx] >= INF || K[c + dy * N] >= INF)) || (G && G[c] !== G[j] && (q > 1 || (G[c] || G[j]) !== (dx ? 1 : 2)))) continue; const v = D[c] + q * (K[c] + K[j]) * .5; if (v < D[j]) { D[j] = v; F[j] = c; push(v, j); } } }
   return { D, F };
 }
 const trace = (F, c) => { const o = []; for (; c >= 0; c = F[c]) o.push(c); return o.reverse(); };
@@ -31,21 +32,23 @@ const ring = (N, x, y) => { const o = []; for (let i = -1; i < 2; i++) o.push([x
 export function lay(M, sm) {
   const { N, ter, res, amt } = M, P = M.marks, way = new Uint8Array(N * N), route = [], lines = []; if (!P.length) return { way, route, lines };
   const at = (x, y) => y * N + x, deck = new Uint8Array(N * N), K = new Float64Array(N * N), land = c => (ter[c] === 0 || ter[c] === 2 || deck[c]);
-  for (const [x, y, w, h] of M.bridges) for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) deck[at(i, j)] = 1;
+  for (const [x, y, w, h] of M.bridges) for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) deck[at(i, j)] = w > h ? 1 : 2;
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const c = at(x, y); if (x < 4 || y < 4 || x > N - 5 || y > N - 5 || !land(c)) { K[c] = INF; continue; }
     let k = deck[c] ? 1.2 : ter[c] === 2 ? 2.4 : 1; const r = res[c]; k += r === 1 ? .7 : r && r < 5 ? 9 : 0; k += noise(x * .11, y * .11, (M.seed | 0) + 71) * 1.1;      // sanfte Bögen statt schnurgerader Striche
     if (!deck[c]) for (const d of near4(N)) if (!land(c + d)) k += .5; for (const [bx, by] of M.bases) { const d = Math.sqrt((x - bx) * (x - bx) + (y - by) * (y - by)); if (d < 17) k += (17 - d) * 1.3; } K[c] = k;
   }
   const shut = (x, y, w, h) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (i >= 0 && j >= 0 && i < N && j < N) K[at(i, j)] = INF; }; for (const [x, y] of P) shut(x, y, 2, 2); for (const [x, y] of M.posts) shut(x - 1, y - 1, 5, 5); for (const [x, y] of M.camps) shut(x - 2, y - 2, 5, 5); for (const [x, y] of M.bases) shut(x - 5, y - 5, 11, 11);
+  // Brückenköpfe: zwei Zellen weit geradeaus, außer dicht an einem Posten
+  const G = deck.slice(); for (const [x, y, w, h] of M.bridges) for (let k = 1; k < 3; k++) for (let i = 0; i < Math.min(w, h); i++) for (const [a, b] of w > h ? [[x - k, y + i], [x + w - 1 + k, y + i]] : [[x + i, y - k], [x + i, y + h - 1 + k]]) if (a > 0 && b > 0 && a < N && b < N && !G[at(a, b)] && K[at(a, b)] < INF && !P.some(([u, v]) => a >= u - 1 && b >= v - 1 && a <= u + 2 && b <= v + 2)) G[at(a, b)] = w > h ? 1 : 2;
   // Halteplatz: vor dem Posten, sonst die nächste freie Zelle am Rand
-  const R = P.map(([x, y]) => ring(N, x, y)), halt = R.map(L => [1, 2, 3, 0, 4, 11, 5, 10, 6, 9, 7, 8].map(i => L[i]).find(c => K[c] < INF) ?? -1), S = halt.map(h => (h < 0 ? null : spread(N, K, h)));
+  const R = P.map(([x, y]) => ring(N, x, y)), halt = R.map(L => [1, 2, 3, 0, 4, 11, 5, 10, 6, 9, 7, 8].map(i => L[i]).find(c => K[c] < INF) ?? -1), S = halt.map(h => (h < 0 ? null : spread(N, K, h, G)));
   const group = (n, ok) => { const L = [], used = new Set(); for (let i = 0; i < n; i++) { if (used.has(i)) continue; const g = [i]; used.add(i); for (let j = i + 1; j < n; j++) if (!used.has(j) && ok(i, j)) { g.push(j); used.add(j); } L.push(g); } return L; }, alone = [];
   for (const g of group(P.length, (i, j) => S[i] && halt[j] >= 0 && S[i].D[halt[j]] < INF)) {
     if (g.length < 2) { alone.push(g[0]); continue; } const o = order(g.length, (a, b) => S[g[a]].D[halt[g[b]]]).map(i => g[i]), cells = [halt[o[0]]], stops = [[0, o[0]]];
     // Etappe für Etappe: neben schon gelegter Straße wird es teuer, damit die Strecke nicht auf sich selbst zurückläuft
-    const add = []; for (let i = 1; i < o.length; i++) { const T = spread(N, K, halt[o[i - 1]]), L = trace(T.F, halt[o[i]]); for (const c of L) { const X = c % N, Y = (c / N) | 0; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const q = at(X + a, Y + b); if (K[q] < INF && !deck[q] && ter[q] !== 2) { K[q] += a || b ? 1.2 : 2.5; add.push(q); } } } for (const c of L.slice(1)) cells.push(c); stops.push([cells.length - 1, o[i]]); }
-    for (const c of cells) route.push(c); lines.push(make('land', o, cells, stops, [R[o[0]], R[o[o.length - 1]]], K, N));
+    const add = []; for (let i = 1; i < o.length; i++) { const T = spread(N, K, halt[o[i - 1]], G), L = trace(T.F, halt[o[i]]); for (const c of L) { const X = c % N, Y = (c / N) | 0; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const q = at(X + a, Y + b); if (K[q] < INF && !deck[q] && ter[q] !== 2) { K[q] += a || b ? 1.2 : 2.5; add.push(q); } } } for (const c of L.slice(1)) cells.push(c); stops.push([cells.length - 1, o[i]]); }
+    for (const c of cells) route.push(c); lines.push(make('land', o, cells, stops, [R[o[0]], R[o[o.length - 1]]].map(L => (L.some(c => deck[c]) ? null : L)), K, N));
   }
   if (alone.length) sea(M, sm, alone, lines);
   for (const l of lines) if (l.kind === 'land') for (const c of l.cells) way[c] = 1;
