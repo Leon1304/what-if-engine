@@ -67,7 +67,7 @@ export function groundB(W, look, soft, S, H) {
     paint(w, c, i, k, u, v) {
       let g = soil ? soil[k] : 0; const rk = w[i + 3] / 255, n2 = noise(u / 1.9, v / 1.9, seed + 2) - .5; T[0] = T[1] = T[2] = 1;
       if (B?.sand) { let e = sm(.24, .66, g + n2 * .3); if (ash) e = Math.max(e * .85, this.moss(k) * (1 - (bed ? sm(.05, .3, bed[k]) : 0)) * .95); const s = (1 - e) * (1 - rk); w[i + 2] = Math.max(w[i + 2] * (ash ? 1 : 1), s * 255); w[i] *= 1 - s; w[i + 1] *= 1 - s; }
-      else if (soil && !step) { const e = sm(.2, .7, g + n2 * .2); T[0] *= 1 - e * .1; T[1] *= 1 + e * .08; }
+      else if (soil && !step) { const e = sm(.2, .7, g + n2 * .2); T[0] *= 1 - e * .1; T[1] *= 1 + e * .08; if (L.k === 'oasis') w[i] = Math.max(w[i] * (1 - e * .7), (1 - e) * (1 - rk) * 235); }      // karger Boden bleibt auch in anderen Landschaften zu erkennen
       if (step) { const e = sm(.2, .7, step[k]), m = sm(.2, .6, wall[k] + n2 * .15); w[i] *= 1 - e; T[0] *= 1 - e * .12; T[1] *= 1 + e * .1; T[2] *= 1 - e * .1; if (m > 0) { w[i + 1] *= 1 - m; w[i + 2] *= 1 - m; w[i + 3] = Math.max(w[i + 3], m * 215); T[0] *= 1 - m * .16; T[1] *= 1 - m * .2; T[2] *= 1 - m * .2; } }
       // Dünen: Licht- und Schattenseite, feine Streifen quer zum Wind
       if (B?.sand && !ash && rk < .3) { const x = k % nx, q = (x > 0 && x < nx - 1 ? H[k + 1] - H[k - 1] : 0) * .5 + ((H[k + nx] ?? H[k]) - (H[k - nx] ?? H[k])) * .35, s = w[i + 2] / 255 * Math.max(-.3, Math.min(.16, -q * 1.1)); T[0] *= 1 + s * .8; T[1] *= 1 + s; T[2] *= 1 + s * 1.25; }

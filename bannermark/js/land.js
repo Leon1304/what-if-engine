@@ -6,7 +6,7 @@ import { C, LAND } from './data.js'; import { hash } from './num.js';
 const HZ = 10;
 export function landInit(W) { const L = W.land = W.M.land || null; if (!L) return; if (L.fast) { W.pf.fast = L.fast; W.pf.cheap = 1 / LAND.road; } if (L.bed) W.shut = new Uint8Array(W.N * W.N); }
 // Nach dem Laden: Sperren aus den laufenden Ausbrüchen wiederherstellen (vor W._regions())
-export function landLoad(W) { if (W.shut) apply(W, true); }
+export function landLoad(W, t) { if (W.shut) apply(W, true, t); }
 // Fürs Anzeigen: das Bett eines Ausbruchs, das der Haupthalle von Volk p am nächsten liegt
 export function nearBed(W, ring, p) { const L = W.land, h = W.B.find(b => b.p === p && !b.dead && b.t === 'hall') || W.B.find(b => b.p === p && !b.dead) || W.U.find(u => u.p === p && !u.dead); let o = null, bd = 1e9; for (const i of L.rings[ring]) { const x = L.beds[i][0] * C, y = L.beds[i][1] * C, d = h ? (x - (h.cx ?? h.x)) ** 2 + (y - (h.cy ?? h.y)) ** 2 : 0; if (d < bd) { bd = d; o = [x, y]; } } return o; }
 export const bedAt = (W, c) => !!W.land?.bed?.[c];
@@ -16,9 +16,9 @@ export const pace = (W, x, y) => (W.land?.fast?.[W.pf.cell(x, y)] ? LAND.road : 
 export const landCheck = (W, d, c) => (W.land.bed?.[c] ? 'lava' : W.land.fast?.[c] && !d.wall && !d.gate && !d.trap && !d.spiky ? 'paved' : null);
 // Ertrag eines Feldes durch den Boden: Faktor (1 = gewöhnlich)
 export function soil(W, x, y, w, h) { const S = W.land?.soil; if (!S) return 1; let n = 0; for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) n += S[j * W.N + i] || 0; const [lo, hi] = LAND.soil[W.land.k]; return lo + (hi - lo) * n / (w * h); }
-const isShut = (W, e) => W.t >= e.t0 - LAND.clear * HZ && W.t < e.t1;
-function apply(W, load) {
-  const B = W.land.bed, S = W.shut, on = new Set(); for (const e of W.E.cur) if (e.k === 'lava' && isShut(W, e)) for (const i of W.land.rings[e.ring]) on.add(i + 1); let ch = false; for (let c = 0; c < B.length; c++) { if (!B[c]) continue; const v = on.has(B[c]) ? 1 : 0; if (S[c] === v) continue; S[c] = v; W.pf.block[c] = v; ch = true; }
+const isShut = (e, t) => t >= e.t0 - LAND.clear * HZ && t < e.t1;
+function apply(W, load, t = W.t) {
+  const B = W.land.bed, S = W.shut, on = new Set(); for (const e of W.E.cur) if (e.k === 'lava' && isShut(e, t)) for (const i of W.land.rings[e.ring]) on.add(i + 1); let ch = false; for (let c = 0; c < B.length; c++) { if (!B[c]) continue; const v = on.has(B[c]) ? 1 : 0; if (S[c] === v) continue; S[c] = v; W.pf.block[c] = v; ch = true; }
   if (!ch || load) return; W.pf.ver++; W._regions(); if (on.size) for (const g of W.G.values()) if (g.cx != null && S[W.pf.cell(g.cx, g.cy)]) { const c = W.pf.near(Math.floor(g.cx / C), Math.floor(g.cy / C), W.team(g.p)); if (c >= 0) { g.cx = (c % W.N + .5) * C; g.cy = (((c / W.N) | 0) + .5) * C; g.P = null; } }
 }
 // Welcher Ring bricht beim k-ten Mal aus? Nie zweimal derselbe hintereinander, wenn es mehrere gibt
