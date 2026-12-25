@@ -9,7 +9,7 @@ class App {
     const o = S.get('opt', {}), calm = matchMedia('(prefers-reduced-motion:reduce)').matches; if (!o.v) { delete o.bars; delete o.art; }
     // Bis Fassung 2 hieß der Schalter „Kein Kamerawackeln“ (calm), jetzt „Kamerawackeln“ (shake). calm folgt immer dem System (weniger Bewegung gewünscht) und schaltet das Wackeln ab
     if ((o.v || 0) < 3 && o.shake == null && o.calm != null) o.shake = !o.calm; delete o.calm;
-    this.opt = { sfx: .8, music: .3, voice: .9, amb: .6, edge: !coarse, low: coarse, blood: 2, bars: true, nums: true, shake: true, tips: true, wasd: true, vlang: 0, ...o, calm, v: 3 }; this.forms = { ...AUTO, ...this.opt.forms }; this.pi = {}; this.pk = new Set(); this.me = 0; this.cell = -1; this.menuOpen = true; this.s = null; this.apply();
+    this.opt = { sfx: .8, music: .3, voice: .9, amb: .6, edge: !coarse, low: coarse, blood: 2, bars: true, nums: true, shake: true, ao: true, glow: true, tips: true, wasd: true, vlang: 0, ...o, calm, v: 3 }; this.forms = { ...AUTO, ...this.opt.forms }; this.pi = {}; this.pk = new Set(); this.me = 0; this.cell = -1; this.menuOpen = true; this.s = null; this.apply();
   }
   async boot() {
     for (const n of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(n, () => unlock(), { capture: true, passive: true }); /* Safari erlaubt Ton erst beim Loslassen */ intro.snd = k => { for (const [q, v, d] of INTRO[k] || []) setTimeout(() => play(q, v), d); }; LOADS.on = () => intro.load(LOADS.d / Math.max(LOADS.n, 16) * .9);
@@ -97,7 +97,7 @@ class App {
   resume() { if (!this.s) return; this.menuOpen = false; this.menu.hide(); if (this.s.role === 'solo') this.s.paused = this.wasP || false; this.hud.tools(); this.last = performance.now(); }
   sound() { const on = vol.on !== false; for (const k of ['sfx', 'music', 'voice', 'amb']) vol[k] = on ? this.opt[k] : 0; level(); voiceLang([lang, 'de', 'en'][this.opt.vlang | 0] || lang); if (this.s) this.hud.tools(); }   // Stimmen: wie die Oberfläche, Deutsch oder Englisch
   // Einstellungen anwenden, auch mitten in der Partie
-  apply() { const o = this.opt, v = this.view; useWasd(o.wasd !== false); if (v) { v.o.calm = o.calm; v.o.shake = o.shake !== false; v.set?.({ blood: o.blood, bars: o.bars ? 1 : 0 }); if (!!v.o.low !== !!o.low) { v.o.low = !!o.low; v.size(); } } this.sound(); }
+  apply() { const o = this.opt, v = this.view; useWasd(o.wasd !== false); if (v) { v.o.calm = o.calm; v.o.shake = o.shake !== false; v.set?.({ blood: o.blood, bars: o.bars ? 1 : 0, ao: o.ao, glow: o.glow }); if (!!v.o.low !== !!o.low) { v.o.low = !!o.low; v.size(); } } this.sound(); }
   // Aufstellung wählen: Wer untätig steht, nimmt sie sofort ein und behält dabei seine Blickrichtung
   // Rückzug: ohne zu kämpfen zur nächsten eigenen Haupthalle, Schiffe zum nächsten Hafen
   retreat(S) { const W = this.s.W; for (const sea of [false, true]) { const L = S.filter(u => W.ship(u) === sea); if (!L.length) continue; let b = null, bd = 1e9; for (const h of W.B) if (h.p === this.me && !h.dead && h.done && h.t === (sea ? 'harbor' : 'hall')) { const d = Math.hypot(h.cx - L[0].x, h.cy - L[0].y); if (d < bd) { bd = d; b = h; } } if (!b) continue; this.cmd({ c: 'move', u: L.map(u => u.id), x: b.cx, y: b.cy + 6, f: 0 }); this.inp.flag([b.cx, b.cy + 6], 0x7fc8f0); } play('order'); this.hud.voice('go'); }
