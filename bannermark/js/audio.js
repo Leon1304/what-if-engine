@@ -9,7 +9,7 @@
 //   Bedienung: click sel order war place done (eigenes Gebäude fertig, höchstens einmal je Sekunde) no born tech age mark alarm (Dorf angegriffen) warn (Truppen außer Sicht angegriffen) win lose chat coin chest ship (Lieferung da) free (Lieferung frei)
 // RUFE (say) · Antwort: sel go war (Truppe), work job build (Siedler), sail (Schiff), hunt; je Truppenart <art>_sel/_go/_war mit art = cav rng crew sea hero merc (hear.js) · Kampf: yell eff (Anstrengung beim Hieb) hit die wdie (Frau) last (letzte Worte, kommt bei die von selbst) down fire arrows horde (Sturm vieler) cheer · Meldung: done help gold bandit sink age won lost
 // SPRACHE der Rufe: voiceLang('de' | 'en') lädt assets/voices_de.mp3 bzw. voices.mp3 (CLIPS_DE / CLIPS). Fehlt eine Gruppe auf Deutsch, spricht die englische Aufnahme
-// MUSIK (assets/music, tools/music.mjs): music(szene, leise) jedes Bild · hurt(gebäude) bei Treffern auf Eigenes · sting('age' | 'win' | 'lose') → true, wenn gespielt. Ohne Dateien spielt song() wie bisher
+// MUSIK (assets/music, tools/music.mjs): music(szene, leise) jedes Bild · hurt(gebäude) bei Treffern auf Eigenes · storm(schwer) bei eigenen Treffern auf feindliche Gebäude · sting('age' | 'win' | 'lose') → true, wenn gespielt. Ohne Dateien spielt song() wie bisher
 import { SFX, AMB, MARK } from './sounds.js'; import { CLIPS, CLIPS_DE } from './voices.js'; import { LOOPS, STINGS } from './tunes.js';
 export const vol = { sfx: .8, music: .35, voice: .9, amb: .6 };
 let A = null, out, sfx, air, ui, mus, voc, amb, duck, dst, seen = -9, beat = 0, war = 0, busy = 0; const B = {}, last = {}, live = [], lay = {}, MAX = 24, VF = { en: 'voices.mp3', de: 'voices_de.mp3' }, CL = { en: CLIPS, de: CLIPS_DE }, R = (a, b) => a + Math.random() * (b - a), cl = (v, a = 0, b = 1) => Math.min(b, Math.max(a, +v || 0)), on = () => A && !document.hidden && (A.state === 'running' || !!A.startRendering);
@@ -51,14 +51,16 @@ export function ambient(o = {}) { if (!A) return; seen = A.currentTime; const n 
 function want(k, v) { const n = A.currentTime, L = lay[k] ||= {}; if (vol.amb <= 0 || !on()) v = 0; if (v > .02) { L.off = 0; if (!L.b) { L.p ||= grab('amb/' + k + '.mp3').then(b => { L.b = b; }, () => { setTimeout(() => { L.p = 0; }, 20000); }); return; } if (!L.g) { L.g = A.createGain(); L.g.gain.value = 0; L.g.connect(amb); L.s = [-.6, .6].map((p, i) => { const s = A.createBufferSource(); s.buffer = L.b; s.loop = true; s.loopStart = MARK; s.loopEnd = MARK + AMB[k]; s.playbackRate.value = i ? .985 : 1; let o = s; if (A.createStereoPanner) { o = A.createStereoPanner(); o.pan.value = p; s.connect(o); } o.connect(L.g); s.start(n, MARK + AMB[k] * (i ? .45 : Math.random() * .4)); return s; }); } } else if (!L.g) return; else if (!L.off) L.off = n; else if (n - L.off > 6) { L.s.forEach(s => s.stop()); L.g.disconnect(); L.g = L.s = 0; return; } L.g.gain.setTargetAtTime(v > .02 ? v * LV[k] : 0, n, 1); }
 export const battle = v => { war = Math.max(war, cl(v)); };
 
-// ---------- Musikstücke: Aufbau (calm0, calm1 im Wechsel), Kampf (war), Fanfare (age), Sieg (win), Niederlage (lose) ----------
-// Szene: 'menu' leise ein Aufbau-Stück · 'play' Aufbau-Stücke im Wechsel, bei Gefahr das Kampfstück, nach CALM s Ruhe zurück · '' still. leise = Menü über der Partie offen
+// ---------- Musikstücke: Aufbau (calm0, calm1 im Wechsel), Kampf (war), Sturm auf feindliche Gebäude (siege), Fanfare (age), Sieg (win), Niederlage (lose) ----------
+// Szene: 'menu' leise ein Aufbau-Stück · 'play' Aufbau-Stücke im Wechsel, beim eigenen Angriff auf feindliche Gebäude (storm) die Sturmhymne, sonst bei Gefahr das Kampfstück, nach CALM s Ruhe zurück · '' still. leise = Menü über der Partie offen
 // Gefahr: Gefecht im Bild (ambient battle ab .3) oder Treffer auf Eigenes (hurt: Gebäude zählen doppelt, ein einzelner Biss nicht). Wechsel mit Überblendung (FADE s), Aufbau-Stücke klingen erst aus
 // Geholt wird erst nach dem ersten Tippen und nach den Geräuschen. Kleine Geräte (Touch, wenig Speicher) holen alles, entpacken aber nur das laufende Stück (auf 32 kHz)
-const MZ = {}, CALM = 15, FADE = { war: 2.2, calm: 3 }, SV = { age: .9, win: 1, lose: 1 }, SMALL = typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches || (navigator.deviceMemory || 8) <= 4;
-let tb, td, cur = null, scene = '', quiet = false, hot = -1e9, rage = 0, rt = 0, held = 0, ci = 0, lost = 0, t0 = 0;
+const MZ = {}, CALM = 15, FIGHT = { war: 1, siege: 1 }, FADE = { war: 2.2, siege: 1.6, calm: 3 }, SV = { age: .9, win: 1, lose: 1 }, SMALL = typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches || (navigator.deviceMemory || 8) <= 4;
+let tb, td, cur = null, scene = '', quiet = false, hot = -1e9, rage = 0, rt = 0, sturm = -1e9, push = 0, pt = 0, held = 0, ci = 0, lost = 0, t0 = 0;
 export function music(s, q) { scene = s || ''; quiet = !!q; tunes(); }
 export function hurt(home) { if (A) heat(home ? .6 : .3); }
+// Ein verirrter Pfeil reicht nicht: etwa vier Treffer in zwei Sekunden, bei Geschützen (heavy) einer
+export function storm(heavy) { if (!A) return; const n = A.currentTime; push = push * .5 ** (Math.max(0, n - pt) / 2) + (heavy ? 1.1 : .32); pt = n; if (push > 1) sturm = n; }
 function heat(v) { const n = A.currentTime; rage = rage * .5 ** (Math.max(0, n - rt) / 2) + v; rt = n; if (rage > 1) hot = n; }
 // Stück holen (einmal) und entpacken; dec = 0 holt nur. Fehlschläge: nach 15, 30, 45 s noch einmal, dann nicht mehr
 function tuneBuf(k, dec = 1) {
@@ -67,7 +69,7 @@ function tuneBuf(k, dec = 1) {
     .catch(() => { m.n = (m.n || 0) + 1; m.wait = m.n > 3 ? 1e12 : A.currentTime + 15 * m.n; lost++; }).finally(() => { m.p = null; }); return null;
 }
 // Schleife ab dem Anfang der Datei: erst das Vorspiel, dann immer wieder [a, a + Länge]. wait: erst nach dem Ausklingen des vorigen Stücks
-function begin(k, b, wait = 0) { const n = A.currentTime + wait, [a, len] = LOOPS[k], s = A.createBufferSource(), g = A.createGain(); s.buffer = b; s.loop = true; s.loopStart = a; s.loopEnd = a + len; g.gain.setValueAtTime(0, A.currentTime); if (wait) g.gain.setTargetAtTime(1, n, .02); else g.gain.setTargetAtTime(1, n, FADE[k === 'war' ? 'war' : 'calm'] / 3); s.connect(g).connect(tb); s.start(n); cur = { k, s, g, end: n + a + len, len }; }
+function begin(k, b, wait = 0) { const n = A.currentTime + wait, [a, len] = LOOPS[k], s = A.createBufferSource(), g = A.createGain(); s.buffer = b; s.loop = true; s.loopStart = a; s.loopEnd = a + len; g.gain.setValueAtTime(0, A.currentTime); if (wait) g.gain.setTargetAtTime(1, n, .02); else g.gain.setTargetAtTime(1, n, (FADE[k] || FADE.calm) / 3); s.connect(g).connect(tb); s.start(n); cur = { k, s, g, end: n + a + len, len }; }
 function stop(c, f) { const n = A.currentTime; c.g.gain.cancelScheduledValues(n); c.g.gain.setTargetAtTime(0, n, f / 4); c.s.stop(n + f + .3); c.s.onended = () => { c.g.disconnect(); if (SMALL && cur?.k !== c.k && MZ[c.k]) MZ[c.k].b = null; }; }
 function tunes() {
   if (!A || !tb || document.hidden) return; const n = A.currentTime, base = scene === 'menu' || quiet ? .5 : 1; heat(0); if (tb.b !== base) { tb.b = base; tb.gain.setTargetAtTime(base, n, .6); }
@@ -75,8 +77,8 @@ function tunes() {
   // In der Partie: Fanfaren entpacken, die übrigen Stücke holen (große Geräte entpacken sie gleich mit, kleine erst 12 s vor dem Wechsel)
   if (scene === 'play') { for (const k in STINGS) tuneBuf(k); for (const k in LOOPS) tuneBuf(k, +!SMALL); } if (cur) while (n > cur.end) cur.end += cur.len; const other = cur?.k === 'calm0' ? 'calm1' : 'calm0';
   // Nach einem Durchgang (Vorspiel + einmal die Schleife, bzw. am nächsten Schleifenende) kommt das andere Aufbau-Stück; nach dem Kampf das, das vorher nicht lief
-  let k = scene === 'play' && n - hot < CALM ? 'war' : cur && cur.k !== 'war' ? cur.k : 'calm' + ci; if (scene === 'play' && k === cur?.k && k !== 'war' && n > cur.end - 12 && !tuneBuf(other)) return; if (scene === 'play' && k === cur?.k && k !== 'war' && n > cur.end - 3) k = other;
-  if (k === cur?.k) return; const b = tuneBuf(k); if (!b) return; const both = cur && cur.k !== 'war' && k !== 'war'; ci = k === 'war' ? (cur?.k === 'calm0' ? 1 : 0) : +k[4]; if (cur) stop(cur, both ? 3 : FADE[k === 'war' ? 'war' : 'calm']); begin(k, b, both ? 2.6 : 0);
+  let k = scene === 'play' && n - sturm < CALM && (MZ.siege?.b || tuneBuf('siege') || n - hot >= CALM) ? 'siege' : scene === 'play' && n - hot < CALM ? 'war' : cur && !FIGHT[cur.k] ? cur.k : 'calm' + ci; if (scene === 'play' && k === cur?.k && !FIGHT[k] && n > cur.end - 12 && !tuneBuf(other)) return; if (scene === 'play' && k === cur?.k && !FIGHT[k] && n > cur.end - 3) k = other;
+  if (k === cur?.k) return; const b = tuneBuf(k); if (!b) return; const both = cur && !FIGHT[cur.k] && !FIGHT[k]; if (!FIGHT[k]) ci = +k[4]; else if (!FIGHT[cur?.k]) ci = cur?.k === 'calm0' ? 1 : 0; if (cur) stop(cur, both ? 3 : FADE[k] || FADE.calm); begin(k, b, both ? 2.6 : 0);
 }
 export function sting(k) {
   if (!A || !on() || vol.music <= 0 || !STINGS[k] || !td) return false; const b = MZ[k]?.b; if (!b) { tuneBuf(k); return false; } const n = A.currentTime, d = STINGS[k], s = A.createBufferSource(), g = A.createGain(), q = td.gain; s.buffer = b; g.gain.value = SV[k]; s.connect(g).connect(mus); s.start(n); s.onended = () => g.disconnect();

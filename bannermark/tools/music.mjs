@@ -6,17 +6,18 @@
 // abgespielt ab 0 mit loopStart a und loopEnd a + Länge; jedes Fenster dieser Länge um a herum ist nahtlos, auch wenn der MP3-Vorlauf eines Browsers die Stelle um einige ms verschiebt
 import { mkdirSync, existsSync, writeFileSync, statSync } from 'node:fs'; import { spawnSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 const R = fileURLToPath(new URL('..', import.meta.url)), DIR = R + 'assets/raw/music/', OUT = R + 'assets/music/', SR = 44100, PAD = .3, XF = 2;
-// Name → [Art, Sekunden beim Erzeugen, Schleifenanfang a von … bis s, Schleifenlänge von … bis s, Lautheit LUFS der Schleife bzw. des Kurzstücks, Text]
+// Name → [Art, Sekunden beim Erzeugen, Schleifenanfang a von … bis s, Schleifenlänge von … bis s, Lautheit LUFS der Schleife bzw. des Kurzstücks, Text, so viele Sekunden Aufbau vorn weglassen]
 export const TUNES = {
   calm0: ['loop', 84, [2.4, 8], [62, 76], -20, 'Gentle medieval folk instrumental for a peaceful village at dawn. Fingerpicked lute arpeggios, a soft wooden recorder melody, light sustained strings underneath, a quiet frame drum keeping time. D dorian, 84 BPM, warm, pastoral and unhurried. Even texture from the first to the last second, no intro, no build-up, no ending, no fade out, so it can loop seamlessly. Instrumental only, no vocals, no choir.'],
   calm1: ['loop', 84, [40, 48], [30, 42], -20, 'Calm medieval folk instrumental for a busy afternoon in a growing village. Plucked lute and small harp ostinato, a wooden transverse flute playing a cheerful mixolydian tune, gentle viola and cello pads, soft tambourine taps. G mixolydian, 92 BPM, relaxed and content. Even texture from the first to the last second, no intro, no build-up, no ending, no fade out, so it can loop seamlessly. Instrumental only, no vocals, no choir.'],
   war: ['loop', 72, [2.4, 36], [34, 64], -18, 'Tense medieval battle instrumental. Pounding deep war drums and frame drums in a driving rhythm, low strings (cellos and double basses) playing a relentless ostinato, short rough horn calls, D minor, 120 BPM, urgent and heavy. Constant full intensity from the first to the last second, no intro, no ending, no fade out, so it can loop seamlessly. Instrumental only, no vocals, no choir.'],
+  siege: ['loop', 100, [4, 40], [44, 76], -17, 'Epic heroic orchestral anthem for storming an enemy fortress in the age of muskets, cannon and tall ships. A bold, memorable, soaring main theme in French horns and trumpets, answered by full sweeping strings; fast driving spiccato string ostinato, military snare drum cadences, thundering timpani and huge bass drums, cymbal swells, a rustic fiddle and low whistle doubling the melody for a frontier folk colour. D minor lifting to a triumphant major, 132 BPM, grand, adventurous, unstoppable. Strong from the very first bar, constant high energy to the last second, no quiet breakdown, no ending, no fade out, so it can loop seamlessly. Instrumental only, no vocals, no choir.', 27.2],
   age: ['sting', 5, 0, 0, -16, 'Short bright medieval brass fanfare announcing a new era: natural trumpets and horns play a proud rising call, timpani roll, ending on one strong sustained major chord that rings out. Starts immediately. Instrumental only, no vocals.'],
   win: ['sting', 8, 0, 0, -16, 'Short triumphant medieval victory finale: trumpets, horns, strings and big drums play a jubilant rising theme and end on a strong final major chord that rings out. Starts immediately. Instrumental only, no vocals.'],
   lose: ['sting', 8, 0, 0, -18, 'Short mournful medieval defeat ending: slow low strings and one lonely horn in a minor key, a single soft deep drum beat, the last chord fades into silence. Starts immediately. Instrumental only, no vocals.'],
 };
 // Gewählte Aufnahme je Stück (0 oder 1), nach Anhören bzw. Prüfen der Bilder
-const PICK = { calm0: 0, calm1: 0, war: 0, age: 0, win: 0, lose: 0 };
+const PICK = { calm0: 0, calm1: 0, war: 0, siege: 0, age: 0, win: 0, lose: 0 };
 const arg = k => process.argv.includes(k), K = process.env.ELEVENLABS_API_KEY, pcm = (f, sr, ch = 2) => { const b = spawnSync('ffmpeg', ['-v', 'error', '-i', f, '-ac', String(ch), '-ar', String(sr), '-f', 'f32le', '-'], { maxBuffer: 1 << 30 }).stdout; return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + (b.length & ~3))); };
 const lufs = (x, sr) => { const r = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-f', 'f32le', '-ar', String(sr), '-ac', '2', '-i', '-', '-af', 'ebur128', '-f', 'null', '-'], { input: Buffer.from(x.buffer, x.byteOffset, x.byteLength), maxBuffer: 1 << 28 }); const m = String(r.stderr).match(/I:\s+(-?[\d.]+) LUFS/g); return m ? +m.at(-1).match(/-?[\d.]+/)[0] : -70; };
 const mp3 = (x, f, rate) => { const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'f32le', '-ar', String(SR), '-ac', '2', '-i', '-', '-b:a', rate, f], { input: Buffer.from(x.buffer, x.byteOffset, x.byteLength), maxBuffer: 1 << 28 }); if (r.status) throw Error(String(r.stderr)); };
@@ -37,7 +38,7 @@ if (arg('--look')) {
 }
 if (arg('--pack')) {
   mkdirSync(OUT, { recursive: true }); const LOOPS = {}, STINGS = {}; let size = 0;
-  for (const [n, [kind, , from, span, target]] of Object.entries(TUNES)) {
+  for (const [n, [kind, , from, span, target, , cut = 0]] of Object.entries(TUNES)) {
     const f = DIR + `${n}_${PICK[n]}.mp3`; if (!existsSync(f)) { console.log('FEHLT', n); continue; } const x = pcm(f, SR), N = x.length / 2; let y;
     if (kind === 'loop') {
       // Merkmale je 23 ms: Pegel in 24 Bändern (log), je Band vom Mittel befreit, auf Länge 1 gebracht. Gesucht: a und b, um die es vorher (2,5 s) und nachher (1,5 s) am ähnlichsten klingt
@@ -52,7 +53,7 @@ if (arg('--pack')) {
       const T = a0 + len + P; y = new Float32Array(T * 2); for (let j = 0; j < a0 + len; j++) for (let c = 0; c < 2; c++) { let v = x[2 * j + c]; const k = j - (a0 + len - X); if (k >= 0) { const t = k / X * Math.PI / 2; v = v * Math.cos(t) + x[2 * (a0 - X + k) + c] * Math.sin(t); } y[2 * j + c] = v; } y.copyWithin(2 * (a0 + len), 2 * a0, 2 * (a0 + P));
       // Ein leises Vorspiel (Kampfstück: Aufbau der Spannung) höchstens 1,5 dB unter der Schleife, damit ein Angriff nicht leiser klingt als der Aufbau. Die letzten 2 s davor bleiben unverändert (dort endet auch die Schleife)
       const Ll = lufs(y.subarray(2 * a0, 2 * (a0 + len)), SR), I = a0 - X, Ri = 3 * SR, gi = I > 2 * Ri ? 10 ** (Math.max(0, Ll - 1.5 - lufs(y.subarray(0, 2 * I), SR)) / 20) : 1; for (let j = 0; j < I; j++) { const f = gi + (1 - gi) * Math.max(0, (j - (I - Ri)) / Ri); y[2 * j] *= f; y[2 * j + 1] *= f; }
-      const g = 10 ** ((target - Ll) / 20); for (let i = 0; i < y.length; i++) y[i] = soft(y[i] * g); LOOPS[n] = [+(a0 / SR).toFixed(5), +(len / SR).toFixed(5)];
+      const g = 10 ** ((target - Ll) / 20); for (let i = 0; i < y.length; i++) y[i] = soft(y[i] * g); LOOPS[n] = [+(a0 / SR).toFixed(5), +(len / SR).toFixed(5)]; if (cut) { y = y.slice(2 * Math.round(cut * SR)); LOOPS[n][0] = +(a0 / SR - Math.round(cut * SR) / SR).toFixed(5); }      // Aufbau weg: das Stück setzt gleich mit dem Thema ein
       console.log(`${n}: Vorspiel ${(a0 / SR).toFixed(2)} s (${(20 * Math.log10(gi)).toFixed(1)} dB angehoben), Schleife ${(len / SR).toFixed(2)} s (bis ${(b0 / SR).toFixed(2)} s der Aufnahme), Ähnlichkeit ${best.toFixed(3)}, Verstärkung ${(20 * Math.log10(g)).toFixed(1)} dB`);
     } else {
       // Kurzstücke: Stille vorn weg, hinten nach dem Ausklingen abschneiden, 30 ms Einblenden, 0,4 s Ausblenden
