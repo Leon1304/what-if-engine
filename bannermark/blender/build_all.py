@@ -3,8 +3,7 @@
 import sys, os, re, bpy, zlib, importlib, math; HERE = os.path.dirname(os.path.abspath(__file__)); EON = os.path.join(HERE, '..', '..', 'eonvale', 'blender'); sys.path.insert(0, EON); sys.path.insert(0, HERE)
 from kit import Kit, export
 M = {}; SEA, TRACHT = set(), set(); LATE = set(); LIFE = set(); NEU2 = set()
-for m in ('halls', 'war', 'works', 'walls', 'neutral', 'units', 'tribes', 'tribes2', 'nations', 'empires', 'east', 'south', 'civic', 'sea', 'props', 'late', 'annex', 'volk_a', 'volk_b', 'volk_c', 'spaet', 'ruestung', 'merc', 'nord', 'steppe', 'nil', 'volk_d', 'annex_d', 'inka', 'mexica', 'mali', 'volk_imm', 'annex_imm', 'dorf', 'wehr', 'eigen', 'spezial', 'route', 'merc2', 'schiffe')
-:
+for m in ('halls', 'war', 'works', 'walls', 'neutral', 'units', 'tribes', 'tribes2', 'nations', 'empires', 'east', 'south', 'civic', 'sea', 'props', 'late', 'annex', 'volk_a', 'volk_b', 'volk_c', 'spaet', 'ruestung', 'merc', 'nord', 'steppe', 'nil', 'volk_d', 'annex_d', 'inka', 'mexica', 'mali', 'volk_imm', 'annex_imm', 'dorf', 'wehr', 'eigen', 'spezial', 'route', 'merc2', 'schiffe'):
     if not os.path.exists(os.path.join(HERE, m + '.py')): continue
     try: q = importlib.import_module(m).ALL
     except Exception as e: print('FEHLER in', m + '.py:', repr(e), flush=True); continue
@@ -13,6 +12,7 @@ if os.path.exists(os.path.join(HERE, 'reuse.py')): M |= importlib.import_module(
 import karten1; KARTEN1 = set(karten1.ALL); M |= karten1.ALL      # Bauwerke und Tiere der Karten aus maps_a.js (karten1.glb)
 import orte; ORTE = set(orte.ALL); M |= orte.ALL      # eroberbare Orte in der Kartenmitte und Feldlager des Helden (places.glb)
 import lands_b; LANDS_B = set(lands_b.ALL); M |= lands_b.ALL      # Bauwerke und Tiere der Karten aus js/maps_b.js (lands_b.glb)
+for m in ('polen', 'volk_polen', 'annex_polen', 'eigen_polen', 'schiffe_polen'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 22 Polen-Litauen
 for m in sorted(f[:-3] for f in os.listdir(HERE) if re.match(r'(wohn_\w+|stege)\.py$', f)): M |= importlib.import_module(m).ALL      # Wohnhaus-Varianten _b/_c je Volk, Verbindungen zwischen Häusern
 def names(): return list(M)
 def match(p): return [n for n in names() if n == p or (p.endswith('*') and n.startswith(p[:-1]))]
@@ -37,6 +37,7 @@ def group(n):
     if n in LIFE: return 'life'                                  # Dorfleben: Kinder, Ball, Reifen, Feuerstelle (js/life.js)
     if n == 'u_yurtcart': return 'n15'                           # Jurtenkarren der Mongolen
     if n in ('p_wood', 'p_flame'): return {'p_wood': 'v18', 'p_flame': 'v19'}[n]      # Geschosse der Spezialeinheiten beim Volk (spezial.py)
+    if n == 'u_sp22a_v22_1': return 'v22'                        # Haiduk mit Berdysch in der Hand (volk_polen.py, js/pose.js)
     v = re.match(r'l[45]_(?:hall_2_|fhome_|n)(\d+)', n)
     if v: return 'l' + v[1]                                      # Anbauten an die Bauten eines Volkes
     v = re.match(r'u_(?:[a-z]+|sp\d+[ab])_v(\d+)$', n)
