@@ -1,0 +1,20 @@
+// Eigene Karten im Browser: Verzeichnis 'maps' [{ id, n, size, look, starts, ok, at }], die Karte selbst gepackt unter 'map.<id>', dazu ein Entwurf 'mapdraft', falls der Editor ohne Speichern zugeht
+import * as S from './store.js'; import { SIZES, LOOKS, MAPS } from './data.js'; import { encode, decode, check, playable, land, cleanName, MAX, FILE } from './custom.js'; import { paintMap } from './minimap.js'; import { esc } from './ui.js'; import { tx } from './lang.js';
+export const MAPS_MAX = 20; const ID = /^[a-z0-9]{4,12}$/, C = new Map(), int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
+export const newId = () => Date.now().toString(36).slice(-6) + Math.floor(Math.random() * 46656).toString(36).padStart(3, '0');
+export const list = () => { const L = S.get('maps', []); return Array.isArray(L) ? L.filter(q => q && ID.test(q.id) && int(q.size, 0, SIZES.length - 1) && int(q.look, 0, LOOKS.length - 1) && int(q.starts, 0, MAX.bases)) : []; }, entry = id => (id && ID.test(id) ? list().find(q => q.id === id) : null);
+// Name einer Karte für die Anzeige, schon maskiert. m = { map, own }: Spielstand, Szene oder Einstellung
+export const mapName = m => (m.own ? esc(cleanName(m.own)) : esc(tx(MAPS[m.map]?.n || '')));
+export const ownKey = id => id + (entry(id)?.at || ''), ownOf = id => C.get(id)?.own || null;
+export async function open(id) { if (C.has(id)) return C.get(id); if (!entry(id)) return null; let own = null; try { own = await S.unpack(S.get('map.' + id, '')); } catch { return null; } const D = decode(own); if (!D) return null; const q = { own: encode(D), D }; C.set(id, q); return q; }
+// Bild fürs Menü: Gelände samt Anhöhen
+export function shot(q) { if (!q.M) { q.M = land(q.D); q.img = paintMap(q.M, q.D.look); } return q; }
+export async function store(id, D) { const own = encode(D), L = list(), old = L.find(q => q.id === id); if (!old && L.length >= MAPS_MAX) return 'mpFull'; let z; try { z = await S.pack(own); } catch { return 'mpNoRoom'; } if (!S.set('map.' + id, z)) return 'mpNoRoom'; const e = { id, n: D.n, size: D.size, look: D.look, starts: D.bases.length, ok: playable(check(D)), at: Date.now() }; if (!S.set('maps', old ? L.map(q => (q.id === id ? e : q)) : [e, ...L])) { if (!old) S.del('map.' + id); return 'mpNoRoom'; } C.set(id, { own, D: decode(own) }); return ''; }
+export async function rename(id, n) { const q = await open(id); n = cleanName(n); if (!q || !n) return; q.D.n = n; const o = entry(id).at, w = await store(id, q.D); if (!w) S.set('maps', list().map(e => (e.id === id ? { ...e, at: o } : e))); return w; }
+export function drop(id) { C.delete(id); S.del('map.' + id); S.set('maps', list().filter(q => q.id !== id)); }
+export async function exportMap(id) { const q = await open(id); if (!q) return false; const a = document.createElement('a'), u = URL.createObjectURL(new Blob([JSON.stringify(q.own)], { type: 'application/json' })); a.href = u; a.download = `${q.own.n.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'bannermark'}.bmmap.json`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); return true; }
+// Datei einlesen: erst die Größe, dann Punkt für Punkt prüfen (decode). Ergebnis { id, n } oder { why }
+export async function importMap(f) { if (!f || f.size > FILE) return { why: 'mpBig' }; let D = null; try { D = decode(JSON.parse(await f.text())); } catch { /* keine Karte */ } if (!D) return { why: 'mpBad' }; const id = newId(), why = await store(id, D); return why ? { why } : { id, n: D.n }; }
+export const draft = () => { const q = S.get('mapdraft', null); return q && typeof q.z === 'string' && Number.isFinite(q.at) ? q : null; }, noDraft = () => S.del('mapdraft');
+export async function keepDraft(id, D) { try { S.set('mapdraft', { id: id || '', z: await S.pack(encode(D)), at: Date.now() }); } catch { /* dann ohne */ } }
+export async function openDraft() { const q = draft(); if (!q) return null; try { const D = decode(await S.unpack(q.z)); return D && { id: ID.test(q.id) ? q.id : '', D }; } catch { return null; } }

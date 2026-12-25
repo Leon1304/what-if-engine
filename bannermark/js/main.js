@@ -28,6 +28,7 @@ class App {
   }
   fly(e) { const v = this.view, p = dive(e); v.tx = p.tx; v.tz = p.tz; v.zoom = p.zoom; }
   step(n, draw) {
+    if (this.menu.ed?.on) { this.last = n; return; }      // Karteneditor offen: die Welt dahinter ruht
     // Musik: ohne Partie (Hauptmenü) leise ein Aufbau-Stück, in der Partie Aufbau oder Kampf, leiser bei offenem Menü
     music(this.s ? 'play' : 'menu', !!this.s && this.menuOpen);
     const dt = Math.max(0, Math.min(.25, (n - this.last) / 1000)); this.last = n; if (this.dw) { this.dacc += dt * HZ; let k = 0; while (this.dacc >= 1 && k++ < 3) { this.dw.tick(); this.view.tick(); this.dacc--; } this.dacc = Math.min(1, this.dacc); this.dt += dt; const v = this.view, a = this.dt * .03 + .6, m = this.dw.N * C; v.tx = m / 2 + Math.cos(a) * m * .24; v.tz = m / 2 + Math.sin(a) * m * .24; v.zoom = 31; if (this.dive) { const e = (now() - this.dive) / 1000; this.dt = e; this.fly(e); if (e > DIVE) this.dive = 0; } if (draw) { v.frame(Math.min(dt, .1), this.dacc); this.ears.air(this.dw); } return; } const s = this.s; if (!s) return; const mix = s.pump(dt); if (!draw || !this.s) return; this.inp.frame(dt); try { this.view.frame(s.paused ? 0 : Math.min(dt, .1), mix); } catch (e) { this.oops(e); } this.hud.frame(); this.hud.draw(); if (!s.paused) this.ears.air(s.W); if (n > (this.mn || 0)) { this.mn = n + 120; this.mini.draw(); }
@@ -71,7 +72,7 @@ class App {
     const { W } = this.s; this.view.tick(); this.hud.events(); this.prune(); if (this.s.role === 'solo') { if (W.over) { if (!this.over) { this.over = W; const m = S.info('auto'); if (m && m.id === W.cfg.seed) S.wipe('auto'); } } else if (W.t - this.saveT >= 60 * HZ) this.autosave(); }
   }
   prune() { const W = this.s.W, s = this.view.sel; for (const i of s) { const e = W.id.get(i); if (!e || e.dead || e.in) { s.delete(i); this.hud.dirty(); } } }
-  meta() { const W = this.s.W, p = W.P[Math.max(0, this.me)]; return { v: VERSION, sp: this.hud.spots.L.map(q => Math.round(q.sum)), grp: this.inp.groups, t: W.t, f: p.f, map: W.cfg.map, size: W.cfg.size, cheats: !!W.cfg.cheats, at: Date.now(), id: W.cfg.seed }; }
+  meta() { const W = this.s.W, p = W.P[Math.max(0, this.me)]; return { v: VERSION, sp: this.hud.spots.L.map(q => Math.round(q.sum)), grp: this.inp.groups, t: W.t, f: p.f, map: W.cfg.map, ...(W.cfg.own ? { own: W.cfg.own.n } : {}), size: W.cfg.size, cheats: !!W.cfg.cheats, at: Date.now(), id: W.cfg.seed }; }
   async autosave() { const s = this.s; if (!s || s.role !== 'solo' || s.W.over || this.me < 0 || this.saving) return; this.saveT = s.W.t; this.saving = 1; try { await S.save(s.W.cfg.sand ? 'sand' : 'auto', s.W.save(), this.meta()); } catch { /* voller Speicher */ } this.saving = 0; }
   async saveSlot(k) { try { return await S.save(k, this.s.W.save(), this.meta()); } catch { return false; } }
   async loadSlot(k) { let W = null; const meta = S.info(k) || {}; try { W = meta.v === VERSION ? World.load(await S.load(k)) : null; } catch (e) { console.warn(e); } if (!W) { this.menu.msg = t('old'); if (/^(sand|sz)/.test(k)) { if (!this.s) { this.menu.do('sand'); this.menu.msg = t('old'); this.menu.tab = 3; this.menu.draw(); } else this.hud.toast(t('old'), 'bad'); return; } this.menu.show('load'); return; } await this.begin(W.cfg, W.cfg.sand?.me ?? W.P.findIndex(p => p.ai < 0), { meta }, W); }
