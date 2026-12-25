@@ -6,7 +6,7 @@
 //   W.lines   [{ kind: 'land'|'sea'|'fix', posts: [Nummer in W.marks], cells (Rundkurs), L (Weg bis dorthin), len, stops: [[Weg, Posten]], lv: 0|1, up (Takt, zu dem die Bahn fertig ist), by (Posten, der ausbaut), cars: [{ x (Weg), i (nächster Halt), w (Halt noch so viele Takte), b (steht vor einer Lücke seit … Takten) }] }]
 import { C, BUILDINGS } from './data.js'; import { noise } from './num.js';
 const HZ = 10, INF = 1e9;
-export const RAIL = { age: 3, cost: [0, 300, 200, 200], time: 45 };
+export const RAIL = { age: 3, cost: [0, 200, 350, 150], time: 45 };
 export const XPR = 4;                                         // Wahl 4: Erfahrung für die Heimat statt eines Rohstoffs
 const SPEED = [3.4, 7.2], WAIT = [30, 25], RATE = [.85, 1.5], ROUND = 65, MEND = 1800;      // Tempo, Halt in Takten, Ertrag je Posten und Sekunde (Kutsche, Bahn) · alle ROUND Sekunden eine Kutsche · MEND Takte bis die Händler eine Brücke flicken
 const XPK = .35, TAX = 1.5;
@@ -125,5 +125,9 @@ export function mix(W, m) { for (const l of W.lines) { m(l.lv * 3 + l.up); for (
 export function trade(W, p, need = [0, 0, 0, 0], calm = true) {
   const own = W.marks.filter(b => b.own === p.i); if (!own.length || (W.t + p.i * 7) % 100 > 40) return; const want = [1, .9, 1, .4], s = r => (p.res[r] - (need[r] || 0) * .6) / want[r]; let r = 0; for (let k = 1; k < 4; k++) if (s(k) < s(r)) r = k; if (W.home && s(r) > 3500) r = XPR;
   for (const b of own) { const g = good(W, b); if (g !== r && (g === XPR ? s(r) < 2500 : r === XPR || s(g) > s(r) + 350)) W.act(p.i, { c: 'route', b: b.id, r }); }
-  if (p.ai < 1 || !calm || p.age < RAIL.age) return; for (const b of own) { const l = lineOf(W, b); if (!l || railWhy(W, p.i, b)) continue; let me = 0, them = 0; for (const i of l.posts) { const o = W.marks[i].own; if (o < 0) continue; if (W.P[o].team === p.team) me++; else them++; } if (me > them && RAIL.cost.every((c, i) => p.res[i] >= c * 1.2 + (need[i] || 0) * .5)) { W.act(p.i, { c: 'rail', b: b.id }); return; } }
+  if (p.ai < 1 || !calm || p.age < RAIL.age) return; for (const b of own) { const l = lineOf(W, b), why = railWhy(W, p.i, b); if (!l || (why && why !== 'poor')) continue; let me = 0, them = 0; for (const i of l.posts) { const o = W.marks[i].own; if (o < 0) continue; if (W.P[o].team === p.team) me++; else them++; } if (me <= them) continue;
+    // Holz und Stein sind bei der KI immer knapp: Was fehlt, kauft sie wie ein Spieler am Markt gegen Gold, aber nur, wenn das Gold für alles reicht
+    const lack = r => Math.max(0, Math.ceil((RAIL.cost[r] - p.res[r]) / 60)), k = lack(1) + lack(3); if (p.res[2] < RAIL.cost[2] + k * 100 + (k ? 250 : 100)) continue;
+    for (const r of [1, 3]) for (let i = 0; i < 6 && p.res[r] < RAIL.cost[r]; i++) if (!W.act(p.i, { c: 'swap', f: 2, t: r }).ok) break;
+    if (W.act(p.i, { c: 'rail', b: b.id }).ok) return; }
 }
