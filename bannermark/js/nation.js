@@ -1,7 +1,7 @@
 // Truppen je Volk: Überlagerung der gemeinsamen Einheiten aus data.js. Ohne DOM, bitgleich. Kennungen bleiben gleich (KI, Konter, Forschung, Spielstände),
 // Name, Beschreibung, Werte, Haltung und kleine Eigenheiten kommen von hier. Texte immer [Deutsch, Englisch].
 // kit(t, f) = Einheitendaten der Art t beim Volk f · unitName/unitDesc = Anzeige · swap(t, f) = was das Volk statt t ausbildet (null = nichts) · Aussehen: Modelle u_<t>_v<f> aus blender/eigen.py in assets/v<f>.glb
-import { UNITS, TECH, FACTIONS, BUILDINGS, WORKS, LAST, cardIc } from './data.js';
+import { UNITS, TECH, FACTIONS, BUILDINGS, WORKS, LAST, cardIc } from './data.js'; import { SHIPS } from './ships.js';
 // ---------- Zwei eigene Fußtruppen für Völker ohne schwere Reiterei: run statt leichter, elit statt schwerer Reiter ----------
 const U = o => ({ rng: 0, am: 0, ap: 0, sight: 9, r: .28, bonus: {}, pop: 1, acc: 1, nat: 1, ...o });
 UNITS.run = U({ n: ['Läufer', 'Runner'], d: ['Leichtes, sehr schnelles Fußvolk. Jagt Schützen, Geschütze und Siedler wie anderswo die leichten Reiter, fürchtet aber keine Speere', 'Light, very fast infantry. Hunts marksmen, siege and settlers as light cavalry does elsewhere, but does not fear spears'], sh: 1, tags: ['inf', 'light', 'melee'], hp: 112, atk: 10, cd: 1.45, spd: 3, am: 0, ap: 2, cost: [75, 15, 0, 0], time: 17, age: 1, key: 'Q', bonus: { range: 9, siege: 14, worker: 3 }, line: 2, m: ['u_sword_0'], sight: 10, pose: 'sword' });
@@ -138,6 +138,7 @@ const SIGN = {
 };
 // ---------- Tabellen zusammenrechnen (einmal beim Laden, überall gleich) ----------
 const MUL = ['hp', 'atk', 'cd', 'spd', 'time'], ADD = ['rng', 'am', 'ap', 'sight'], r2 = v => Math.round(v * 100) / 100, K = FACTIONS.map(() => ({})), RAW = FACTIONS.map(() => ({}));
+for (const f in SHIPS) Object.assign(KIT[f], SHIPS[f]);      // eigene Schiffe je Volk
 for (const f in KIT) for (const t in KIT[f]) {
   const e = KIT[f][t]; if (!e) continue; const [de, en, m, d, D] = e, u = UNITS[t], o = { ...u, own: 1, n: [de, en], bonus: { ...u.bonus } }; RAW[f][t] = m;
   for (const k of MUL) if (m[k]) o[k] = r2(u[k] * m[k]); for (const k of ADD) if (m[k]) o[k] = k === 'am' || k === 'ap' ? Math.max(0, u[k] + m[k]) : r2(u[k] + m[k]);

@@ -6,7 +6,7 @@ import { Fx } from './fx.js'; import { Figs, J, COARSE } from './figs.js'; impor
 import { RouteView, loadRoute } from './routeview.js';
 import { gulls } from './shore.js'; import { scaffold, strike, chimney, chimneys } from './site.js'; import { Post } from './post.js'; import { life } from './life.js'; import { Nature } from './nature.js';
 import { kit, poseOf, shotOf } from './nation.js';      // Truppen je Volk
-import { heroView } from './herofx.js'; import { mercView } from './mercfx.js'; import { isPlace } from './places.js';
+import { heroView } from './herofx.js'; import { mercView } from './mercfx.js'; import { shipFiles } from './ships.js'; import { isPlace } from './places.js';
 const M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), M3 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1), YA = new THREE.Vector3(0, 1, 0), E = new THREE.Euler(), PC = [...COLORS, D.WILD_COLOR || '#8a7f70'].map(c => new THREE.Color(c)), WHITE = new THREE.Color(0xd9d2c2), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = t => t * t * (3 - 2 * t), lerp = (a, b, t) => a + (b - a) * t, one = (s = 1) => S.setScalar(s);
 const is = (t, k) => UNITS[t].tags.includes(k), CAV = t => is(t, 'cav'), SHIP = t => is(t, 'ship'), HOUSE = /^(?!u_|a_|t_|c_|p_|d_|w_|g_|k_(?!war))/, W1 = new THREE.Color(1, 1, 1), K = new THREE.Color(), PCH = [...COLORS, D.WILD_COLOR || '#8a7f70'], RING = { me: 0xffffff, ally: 0xf2d23c, foe: 0xff5a3c };
 // Wehende Fahnen je Gebäude: Anteil an halber Breite und Tiefe; bei Toren oben auf den Pfeilern
@@ -22,7 +22,7 @@ const VAR = ['', '_b', '_c'];
 // Auflösung (View.ratio): höchstens so viele Bildpunkte [Grafik hoch, niedrig], und unter Last nicht unter FLOOR Bildpunkte je Bildschirmpunkt
 const PIX = [4.5e6, 2e6], FLOOR = .55;
 // Modelle eines Volkes nachladen (fehlt die Datei noch, tragen die allgemeinen Modelle)
-export const loadNation = f => Promise.all([loadFile('n' + f), loadFile('v' + f)].map(q => q.catch(() => null))), loadLate = () => loadFile('late').catch(() => null);      // late: Truppen und Werke der Kaiser- und Dampfzeit, kommen nach dem Start dazu
+export const loadNation = f => Promise.all(['n' + f, 'v' + f, ...shipFiles(f)].map(n => loadFile(n)).map(q => q.catch(() => null))), loadLate = () => loadFile('late').catch(() => null);      // late: Truppen und Werke der Kaiser- und Dampfzeit, kommen nach dem Start dazu
 // Modellname eines Gebäudes: Volk zuerst, dann Baustil nach Zeitalter
 export const look = (b, p) => late(plain(b, p), p);
 function plain(b, p) {
