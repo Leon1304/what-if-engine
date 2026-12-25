@@ -1,7 +1,7 @@
 // Maus, Tastatur und Finger: auswählen, Befehle geben, bauen, Mauern zeichnen, Aufstellungen aufziehen, Kamera, Gruppen.
 import { C, UNITS, BUILDINGS } from './data.js'; import { wallLine } from './sim.js'; import { Plan, circles } from './plan.js'; import { cursor } from './icons.js'; import { play } from './audio.js'; import { t, tx } from './lang.js'; import { worthy } from './watch.js';
 import { unitName } from './nation.js';
-import { heroGo, heroTarget } from './heroui.js';
+import { heroGo, heroTarget } from './heroui.js'; import { mercTarget } from './mercui.js';
 // Tasten des Befehlsfelds (3 × 5). Mit „Kamera mit WASD“ rücken die Karten nach rechts: Q E R T Z / F G H J K / Y X C V B (deutsche Beschriftung), sonst die alte Belegung
 export const GRIDS = { wasd: ['KeyQ', 'KeyE', 'KeyR', 'KeyT', 'KeyY', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB'], old: ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB'] };
 export let GRID = GRIDS.wasd; export const useWasd = on => { GRID = on ? GRIDS.wasd : GRIDS.old; };
@@ -94,7 +94,7 @@ export class Input {
   }
   march(L, alt, q) { const a = this.a, S = a.units(), u = S.map(s => s.id); if (!u.length) return; this.go(u, L.at, alt ? 'amove' : 'move', q, L.o); play(alt ? 'war' : 'order'); a.hud.voice(S.every(s => a.s.W.ship(s)) ? 'sail' : 'go'); }
   target(x, y, q) {
-    if (heroTarget(this, this.mode.c, this.a.view.ground(x, y))) return;
+    if (heroTarget(this, this.mode.c, this.a.view.ground(x, y)) || mercTarget(this, this.mode.c, x, y, q)) return;
     const a = this.a, m = this.mode, W = a.s.W, v = a.view, g = v.ground(x, y), u = a.units().map(s => s.id), e = v.pick(x, y, 1.4); if (m.c === 'enter') { if (e && W.ally(a.me, e.p) && (W.holds(e) || UNITS[e.t]?.hold)) a.cmd({ c: 'enter', u, b: e.id, q }); else { play('no'); return; } } else if (m.c === 'man') { if (e?.t === 'walls' && W.ally(a.me, e.p)) a.cmd({ c: 'man', u, b: e.id, q }); else { play('no'); return; } } else if (m.c === 'guard') { let o = e; if (!o) { const k = W.deck[W.pf.cell(...g)] && W.B.find(b => b.t === 'bridge' && !b.dead && g[0] > b.x * C && g[0] < (b.x + b.w) * C && g[1] > b.y * C && g[1] < (b.y + b.h) * C); if (k) o = k; } if (o && !worthy(W, a.me, o)) o = null; this.guard(u, o, g, q); if (!q) this.cancel(); return; } else if (m.c === 'unload') a.cmd({ c: 'unload', u, x: g[0], y: g[1], q }); else if (m.c === 'amove' && e && W.foe(a.me, e.p)) a.cmd({ c: 'atk', u, t: e.id, q }); else this.go(u, g, m.c, q);
     this.flag(g, m.c === 'amove' ? 0xff9a3c : BLUE); play(m.c === 'amove' ? 'war' : 'order'); a.hud.voice(m.c === 'amove' ? (u.length >= 14 ? 'horde' : 'war') : 'go'); if (!q) this.cancel();
   }
