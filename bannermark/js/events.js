@@ -28,7 +28,7 @@ const KIND = {
 const calm = W => W.t > (W.cfg.grace || 0) * 600 + 600;
 // Rudel oder Bande sammelt sich außer Sichtweite eines Volkes auf derselben Landfläche
 function pack(W, n, far, warn, kind, last) {
-  const L = live(W), p = L[Math.floor(rnd(W) * L.length)], N = W.N, r = W.reg[W.pf.cell(p.base[0] * C, p.base[1] * C)]; let b = null, bs = 1e9; for (let i = 0; i < 120; i++) { const x = 6 + Math.floor(rnd(W) * (N - 12)), y = 6 + Math.floor(rnd(W) * (N - 12)), c = y * N + x; if (W.ter[c] || W.pf.block[c] || W.occ[c] || W.reg[c] !== r || W.P.some((q, k) => W.vis[k][c] === 2)) continue; const s = Math.abs(dist(x, y, p.base[0], p.base[1]) - far) + rnd(W) * 4; if (s < bs) { bs = s; b = [x, y]; } } if (!b || bs > 22) return null;
+  const L = live(W), p = L[Math.floor(rnd(W) * L.length)], N = W.N, r = W.reg[W.pf.cell(p.base[0] * C, p.base[1] * C)]; let b = null, bs = 1e9; for (let i = 0; i < 120; i++) { const x = 6 + Math.floor(rnd(W) * (N - 12)), y = 6 + Math.floor(rnd(W) * (N - 12)), c = y * N + x; if (W.ter[c] || W.pf.block[c] || W.occ[c] || W.reg[c] !== r || (!W.cfg.sand && W.P.some((q, k) => W.vis[k][c] === 2))) continue; const s = Math.abs(dist(x, y, p.base[0], p.base[1]) - far) + rnd(W) * 4; if (s < bs) { bs = s; b = [x, y]; } } if (!b || bs > 22) return null;
   const [x, y] = at(b); return { x, y, p: p.i, t0: W.t + sec(warn), t1: W.t + sec(warn + last), n, L: Array.from({ length: n }, (_, i) => kind(i)), u: null };
 }
 function start(W) {

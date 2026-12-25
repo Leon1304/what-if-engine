@@ -15,7 +15,7 @@ export const quick = (p, t) => (p.eff.quick?.[t] || 1) * (t === 'worker' ? 1 : p
 // ---------- Starten, Abbrechen, Fertigwerden ----------
 export const seat = (W, p) => W.B.find(b => b.p === p.i && b.done && !b.dead && (b.t === 'hall' || b.t === 'castle')) || null;      // hier läuft der Fortschritt
 export const riseWhy = (W, p) => (p.age >= LAST ? 'max' : p.rise ? 'rising' : seat(W, p) ? '' : 'needSeat');
-export const pace = (W, p) => (FACTIONS[p.f].mod.monu || 1) * (p.ch?.fast ? 15 : 1);
+export const pace = (W, p) => (FACTIONS[p.f].mod.monu || 1) * W._hurry(p);
 export const left = (W, p) => (p.rise ? Math.max(0, p.rise.W - p.rise.w) / pace(W, p) : 0);
 export function start(W, p, w) {
   const why = riseWhy(W, p), c = why ? null : W.cost(p, 'w'); if (why) return why; if (!W.can(p, c)) return 'poor'; const path = clamp(w, 0, 2); W._pay(p, c); p.rise = { s: p.age, path, w: 0, W: STEP_TIME[p.age], c };
