@@ -241,13 +241,18 @@ function threats(v, q) {
 // Ausweichen: Abstand zu jeder Einheit und zu ihrem Weg der nächsten 1,3 s mindestens Halbmesser + 0,6 m (einige Runden, damit es auch neben einer ganzen Kolonne passt).
 // Ist der eigene Platz frei, geht es dorthin zurück; sonst bleibt das Kind auf der Seite, auf der es schon steht (läuft also nicht quer durch die Kolonne, wenn sein Spiel es
 // hinüberträgt). Tempo bis 3,4 m/s, steht es schon zu nah, bis 5 m/s. a.ox/a.oz = Versatz, a.dv = Tempo, a.vx/a.vz = Richtung
-function push(X, Z, T) {
-  let mx = 0, mz = 0, top = 0; for (const [ux, uz, vx, vz, r] of T) { const sx = vx * 1.3, sz = vz * 1.3, l2 = sx * sx + sz * sz, k = l2 > 1e-4 ? clamp(((X - ux) * sx + (Z - uz) * sz) / l2, 0, 1) : 0; let dx = X - ux - sx * k, dz = Z - uz - sz * k; const d = Math.hypot(dx, dz), e = r + .6 - d; if (e <= 0) continue; top = Math.max(top, e);
+// Einer Kolonne weichen alle zur selben Seite aus (a.sd2 = 1 oder -1, gewählt nach der Mitte der Kolonne, solange sie da ist): sonst schieben zwei Reihen ein Kind
+// dazwischen hin und her, oder es läuft vor der Spitze her
+function push(X, Z, T, side = 0) {
+  let mx = 0, mz = 0, top = 0, bx = 0, bz = 0, bl = 0; for (const [ux, uz, vx, vz, r] of T) { const sx = vx * 1.3, sz = vz * 1.3, l2 = sx * sx + sz * sz, k = l2 > 1e-4 ? clamp(((X - ux) * sx + (Z - uz) * sz) / l2, 0, 1) : 0; let dx = X - ux - sx * k, dz = Z - uz - sz * k; const d = Math.hypot(dx, dz), e = r + .6 - d; if (e <= 0) continue; top = Math.max(top, e);
+    if (side && l2 > .1) { const l = Math.sqrt(l2), nx = -sz / l * side, nz = sx / l * side, w = r + .62 - (dx * nx + dz * nz); if (w > bl) { bl = w; bx = nx * w; bz = nz * w; } continue; }
     if (d > 1e-3) { dx /= d; dz /= d; } else { const l = Math.hypot(vx, vz); if (l > 1e-3) { dx = -vz / l; dz = vx / l; } else { dx = 1; dz = 0; } } mx += dx * (e + .02); mz += dz * (e + .02); }
-  return [mx, mz, top];
+  return [mx + bx, mz + bz, top];
 }
+// Seite der Kolonne, auf der (x, z) liegt: quer zu ihrer mittleren Richtung, gemessen an ihrer Mitte; 0 = niemand marschiert
+function sideOf(x, z, T) { let n = 0, cx = 0, cz = 0, vx = 0, vz = 0; for (const t of T) if (Math.hypot(t[2], t[3]) > .25) { n++; cx += t[0]; cz += t[1]; vx += t[2]; vz += t[3]; } return n ? ((z - cz / n) * vx - (x - cx / n) * vz < 0 ? -1 : 1) : 0; }
 function dodge(a, x, z, T, dt) {
-  const ox = a.ox || 0, oz = a.oz || 0; let tx = 0, tz = 0; if (T.length && push(x, z, T)[2] > 0) { tx = ox; tz = oz; for (let it = 0; it < 6; it++) { const [mx, mz, e] = push(x + tx, z + tz, T); if (!e) break; tx += mx; tz += mz; } }
+  const ox = a.ox || 0, oz = a.oz || 0; let tx = 0, tz = 0; if (T.length && push(x, z, T)[2] > 0) { a.sd2 ||= sideOf(x + ox, z + oz, T); tx = ox; tz = oz; for (let it = 0; it < 6; it++) { const [mx, mz, e] = push(x + tx, z + tz, T, a.sd2); if (!e) break; tx += mx; tz += mz; } } else if (!ox && !oz || Math.hypot(ox, oz) < .05) a.sd2 = 0;
   const l = Math.hypot(tx, tz); if (l > 5) { tx *= 5 / l; tz *= 5 / l; } const ex = tx - ox, ez = tz - oz, el = Math.hypot(ex, ez), st = Math.min(el, dt * (T.length && push(x + ox, z + oz, T)[2] > .35 ? 5 : 3.4));
   a.dv = dt > 0 ? lerp(a.dv || 0, st / dt, Math.min(1, dt * 10)) : 0; if (el > 1e-4) { a.ox = ox + ex / el * st; a.oz = oz + ez / el * st; a.vx = ex; a.vz = ez; } return [x + (a.ox || 0), z + (a.oz || 0)];
 }

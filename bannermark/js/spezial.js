@@ -1,6 +1,6 @@
 // Spezialeinheiten: je Volk zwei, ausgebildet im eigenen Gebäude (FACTIONS[f].uniq). sp<f>a kommt früh, sp<f>b spät. Ohne DOM, bitgleich, nur + − × ÷ und Wurzel.
 // Hier steht alles: Stellwerte (oben), Werte und Texte, Eigenheiten im Kampf (unten, sim.js ruft sie auf). Modelle: u_sp<f>a_v<f> aus blender/spezial.py in assets/v<f>.glb
-import { UNITS, TECH, FACTIONS, MELEE, LAST } from './data.js';
+import { UNITS, FACTIONS, MELEE, ranked } from './data.js';
 import { dist } from './num.js';
 // ---------- STELLWERTE ----------
 // Je Einheit Faktoren auf die Werte unten: [Leben, Schaden, Kosten]. Zum Nachstellen der Siegquoten nur diese Tabelle anfassen
@@ -86,7 +86,7 @@ export const SPEZ = Object.keys(L), spezOf = f => (L[`sp${f}a`] ? [`sp${f}a`, `s
 for (const k of SPEZ) {
   const f = +k.slice(2, -1), [h, a, c] = STELL[k], u = UNITS[k] = U({ ...L[k], f, key: k.at(-1) === 'a' ? 'F' : 'G', line: L[k].age + 1, m: [L[k].tags[0] === 'cav' ? (L[k].tags.includes('ele') ? 'u_f11' : 'u_rider_0') : 'u_sword_0'] });
   u.hp = Math.round(u.hp * h); u.atk = Math.round(u.atk * a * 10) / 10; u.cost = u.cost.map(v => Math.round(v * c / 5) * 5); u.art = { ...u.art, key: k }; u.art.ai *= KRAFT.ai; if (SIDE[k]) MELEE[k] = SIDE[k];
-  for (let q = u.line, i = 1; q <= LAST; q++, i++) { const r = Object.values(TECH).find(t => t.unit && t.age === q && t.rank === i); TECH[`${k}_${i}`] = { ...r, n: [0, 1].map(j => `${r.n[j].split(': ')[0]}: ${u.n[j]}`), unit: k, rank: i }; }
+  ranked(k);
 }
 FACTIONS.forEach((F, f) => { const S = spezOf(f); if (!S.length) return; F.uniq.train = [...(F.uniq.train || []), ...S]; if (F.uniq.coast) F.more = [...(F.more || []), ...S.map(k => [k, 'castle'])];      // das Bootshaus steht nur am Ufer: ohne Küste bildet die Burg aus
   F.uniq.d = F.uniq.d.map((s, i) => `${s}. ${i ? 'Trains' : 'Bildet aus'}: ${S.map(k => UNITS[k].n[i]).join(i ? ' and ' : ' und ')}${F.uniq.coast ? (i ? ', as does the castle' : ', ebenso die Burg') : ''}`); });

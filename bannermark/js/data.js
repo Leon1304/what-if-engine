@@ -287,9 +287,17 @@ export const TECH = {
   stonew: { ...T(['Steinmauern', 'Stone Walls'], ['Alle eigenen Palisaden und Holztore werden zu Steinmauern und Steintoren, auch Baustellen. Schäden bleiben im gleichen Anteil, Tormodus und Pechkessel bleiben. Danach baut „Mauer“ nur noch Stein', 'Every palisade and wooden gate you own becomes a stone wall or stone gate, building sites too. Damage stays in proportion, gate settings and pitch kettles stay. After that “Wall” builds only stone'], 1, [0, 200, 0, 300], 40, { stonew: 1 }, 'D'), ic: 'walls' },
   fort: T(['Festungsbau', 'Fortification'], ['Mauern, Tore, Türme, Burgen und Geschützbasteien halten 30 % mehr aus', 'Walls, gates, towers, castles and gun bastions take 30% more damage'], 4, [0, 400, 300, 400], 60, { fort: 1 }, 'D'),
 };
-// Truppenstufen: je Einheit ab dem Zeitalter nach ihrer Einführung. Stufe n: +18 % Leben, +15 % Schaden
-const RANK = [['', ''], ['Erfahrene', 'Veteran'], ['Elite', 'Elite'], ['Meister', 'Master'], ['Garde', 'Guard'], ['Legenden', 'Legendary']];
-for (const [k, u] of Object.entries(UNITS)) if (u.line) for (let a = u.line, i = 1; a <= LAST; a++, i++) TECH[`${k}_${i}`] = { n: [`${RANK[i][0]}: ${u.n[0]}`, `${RANK[i][1]}: ${u.n[1]}`], d: ['Leben +18 %, Schaden +15 %', 'Health +18%, damage +15%'], age: a, cost: [[100, 0, 50, 0], [250, 0, 150, 0], [500, 0, 350, 0], [750, 0, 550, 0], [1000, 0, 800, 0]][a - 1], time: [30, 45, 60, 70, 80][a - 1], eff: {}, unit: k, rank: i, key: '' };
+// Truppenstufen: höchstens RANKS je Einheit. Früher gab es eine je Zeitalter ab ihrer Einführung (bis zu fünf); die drei bringen zusammen dieselbe Stärke und kosten zusammen dasselbe.
+// lift(k, r) = wie viele der alten Schritte (je +18 % Leben, +15 % Schaden) Stufe r wert ist · rungs(line) = Zeitalter der Stufen
+export const RANKS = 3;
+const RANK = [['', ''], ['Erfahrene', 'Veteran'], ['Elite', 'Elite'], ['Meister', 'Master']], RUNG = { 1: [1, 3, 5], 2: [2, 4, 5] }, OLD = [[100, 50, 30], [250, 150, 45], [500, 350, 60], [750, 550, 70], [1000, 800, 80]];
+export const rungs = line => RUNG[line] || OLD.map((_, i) => i + 1).filter(a => a >= line), lift = (k, r) => { const n = LAST - UNITS[k].line + 1; return !r || !(n > RANKS) ? r || 0 : r * n / RANKS; };
+export function ranked(k) {
+  const u = UNITS[k], A = rungs(u.line), s = (LAST - u.line + 1) / A.length, hp = Math.round(18 * s), atk = Math.round(15 * s);
+  A.forEach((age, i) => { const c = [0, 0, 0]; for (let a = u.line; a <= LAST; a++) { const w = Math.max(0, Math.min(a - u.line + 1, (i + 1) * s) - Math.max(a - u.line, i * s)); c.forEach((_, q) => { c[q] += OLD[a - 1][q] * w; }); }
+    const r = RANK[i + 1], five = x => Math.round(x / 5) * 5; TECH[`${k}_${i + 1}`] = { n: [`${r[0]}: ${u.n[0]}`, `${r[1]}: ${u.n[1]}`], d: [`Leben +${hp} %, Schaden +${atk} %`, `Health +${hp}%, damage +${atk}%`], age, cost: [five(c[0]), 0, five(c[1]), 0], time: five(c[2]), eff: {}, unit: k, rank: i + 1, key: '' }; });
+}
+for (const k in UNITS) if (UNITS[k].line) ranked(k);
 // ---------- Heimat: Karten, die als Lieferung kommen ----------
 // cat 0 Vorräte (res), 1 Truppen (units), 2 Verbesserungen (eff, dauerhaft) · age = ab Zeitalter · max = wie oft je Partie · lvl = Heimatstufe, ab der sie wählbar ist · f = nur dieses Volk · ic = Symbol (Rohstoff, Einheit oder Gebäude)
 // pack = Truppen des eigenen Volkes, je Zeitalter mehr (World.levy) · herd = volle Herden auf allen eigenen Weiden, ohne Weide so viel Nahrung · Schiffe in units: nur mit Hafen (sea, wird unten gesetzt), sie kommen am Hafen an

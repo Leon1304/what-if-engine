@@ -1,13 +1,13 @@
 // Sichtbare Verbesserungen: legt Ausrüstung aus assets/gear.glb über die Figuren. Schmiede → Panzer (plate), Halsschutz und Schurz (mail), Klingen (melee, Farbe im Schattierer); Truppenstufe → Umhang und Fahnen (rang), Decke für Reittiere (ross).
 import * as THREE from 'three';
-import { LIB } from './assets.js'; import { UNITS } from './data.js'; import { BIT, BLADE } from './figs.js';
+import { LIB } from './assets.js'; import { UNITS, lift } from './data.js'; import { BIT, BLADE } from './figs.js';
 // Stil je Volk: a Stahl, b Bronze, l Lamellen und Lack, h Fell, Baumwolle und Perlen
 const STIL = ['a', 'b', 'a', 'a', 'h', 'h', 'h', 'a', 'b', 'b', 'l', 'b', 'a', 'h', 'a', 'l', 'h', 'h', 'b', 'a'], LEGS = BIT.leg0 | BIT.leg1 | 64, TOP = 5, NONE = [], M = new THREE.Matrix4(), T = new THREE.Matrix4();
 export const step = (p, k) => { for (let i = TOP; i; i--) if (p.tech?.[k + i]) return i; return 0; };
 const pick = (a, n) => { for (; n > 0; n--) if (LIB[a + n]) return a + n; return null; };
 // Ausrüstung einer Truppe: Modellnamen, dazu L.blade = Stufe der Waffe. Siedler, Kundschafter, Wild und Geschütze tragen keine
 export function gear(p, t) {
-  const u = UNITS[t], g = u.tags; if (!p || p.f == null || t === 'worker' || t === 'scout' || !LIB.k_ross_1) return NONE; const r = Math.min(TOP, p.up?.[t] || 0), L = [];
+  const u = UNITS[t], g = u.tags; if (!p || p.f == null || t === 'worker' || t === 'scout' || !LIB.k_ross_1) return NONE; const r = Math.min(TOP, Math.round(lift(t, p.up?.[t]))), L = [];
   if (g[0] === 'ship') { const n = t === 'war' && pick('k_war_', r); if (n) L.push(n); return L; } if (g.includes('ele')) { const n = pick('k_ele_', Math.max(r, step(p, 'plate'))); if (n) L.push(n); return L; } if (!g.includes('inf') && !g.includes('cav')) return NONE;
   const s = STIL[p.f] || 'a', add = n => n && L.push(n); add(pick(`k_mail_${s}_`, step(p, 'mail'))); add(pick(`k_plate_${s}_`, step(p, 'plate'))); add(pick(`k_rang_${s === 'h' ? 'h' : 'a'}_`, r)); if (g.includes('cav')) add(pick('k_ross_', r)); const w = u.atk && !u.heal ? step(p, u.rng ? 'shot' : 'melee') : 0; L.blade = w && u.rng ? w + 8 : w; return L;
 }

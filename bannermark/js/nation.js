@@ -1,12 +1,12 @@
 // Truppen je Volk: Überlagerung der gemeinsamen Einheiten aus data.js. Ohne DOM, bitgleich. Kennungen bleiben gleich (KI, Konter, Forschung, Spielstände),
 // Name, Beschreibung, Werte, Haltung und kleine Eigenheiten kommen von hier. Texte immer [Deutsch, Englisch].
 // kit(t, f) = Einheitendaten der Art t beim Volk f · unitName/unitDesc = Anzeige · swap(t, f) = was das Volk statt t ausbildet (null = nichts) · Aussehen: Modelle u_<t>_v<f> aus blender/eigen.py in assets/v<f>.glb
-import { UNITS, TECH, FACTIONS, BUILDINGS, WORKS, LAST, cardIc } from './data.js'; import { SHIPS } from './ships.js'; import { spezOf } from './spezial.js';
+import { UNITS, TECH, FACTIONS, BUILDINGS, WORKS, LAST, ranked, cardIc } from './data.js'; import { SHIPS } from './ships.js'; import { spezOf } from './spezial.js';
 // ---------- Zwei eigene Fußtruppen für Völker ohne schwere Reiterei: run statt leichter, elit statt schwerer Reiter ----------
 const U = o => ({ rng: 0, am: 0, ap: 0, sight: 9, r: .28, bonus: {}, pop: 1, acc: 1, nat: 1, ...o });
 UNITS.run = U({ n: ['Läufer', 'Runner'], d: ['Leichtes, sehr schnelles Fußvolk. Jagt Schützen, Geschütze und Siedler wie anderswo die leichten Reiter, fürchtet aber keine Speere', 'Light, very fast infantry. Hunts marksmen, siege and settlers as light cavalry does elsewhere, but does not fear spears'], sh: 1, tags: ['inf', 'light', 'melee'], hp: 112, atk: 10, cd: 1.45, spd: 3, am: 0, ap: 2, cost: [75, 15, 0, 0], time: 17, age: 1, key: 'Q', bonus: { range: 9, siege: 14, worker: 3 }, line: 2, m: ['u_sword_0'], sight: 10, pose: 'sword' });
 UNITS.elit = U({ n: ['Elitekrieger', 'Elite Warrior'], d: ['Schweres Fußvolk für den Sturm: Nach Anlauf trifft der erste Schlag viel härter', 'Heavy shock infantry: after a run-up the first blow hits much harder'], sh: 1, tags: ['inf', 'heavy', 'melee'], hp: 195, atk: 17, cd: 1.55, spd: 2.5, am: 2, ap: 3, cost: [110, 0, 65, 0], time: 26, age: 2, key: 'W', charge: 12, bonus: { heavy: 4, siege: 8 }, line: 3, m: ['u_sword_1'], pose: 'sword' });
-for (const k of ['run', 'elit']) { const u = UNITS[k], b = k === 'run' ? 'rider' : 'knight'; for (let a = u.line, i = 1; a <= LAST; a++, i++) TECH[`${k}_${i}`] = { ...TECH[`${b}_${i}`], unit: k }; }
+for (const k of ['run', 'elit']) ranked(k);
 // ---------- Neutrale Beschreibungen, wo ein Volk keine eigene hat ----------
 const PLAIN = {
   musk: ['Schütze der Linie mit langer Muskete: schwere Salven aus der geordneten Reihe', 'Line marksman with a long musket: heavy volleys from ordered ranks'], guard: ['Die besten Schützen des Volkes. Halten die Linie, wo andere weichen', 'The people’s finest marksmen. They hold the line where others give way'],
