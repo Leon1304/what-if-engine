@@ -34,9 +34,9 @@ export function lay(M, sm) {
   const at = (x, y) => y * N + x, deck = new Uint8Array(N * N), K = new Float64Array(N * N), land = c => (ter[c] === 0 || ter[c] === 2 || deck[c]);
   for (const [x, y, w, h] of M.bridges) for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) deck[at(i, j)] = w > h ? 1 : 2;
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const c = at(x, y); if (x < 4 || y < 4 || x > N - 5 || y > N - 5 || !land(c)) { K[c] = INF; continue; }
+    const c = at(x, y); if (x < 4 || y < 4 || x > N - 5 || y > N - 5 || !land(c) || M.land?.bed?.[c]) { K[c] = INF; continue; }
     let k = deck[c] ? 1.2 : ter[c] === 2 ? 2.4 : 1; const r = res[c]; k += r === 1 ? .7 : r && r < 5 ? 9 : 0; k += noise(x * .11, y * .11, (M.seed | 0) + 71) * 1.1;      // sanfte Bögen statt schnurgerader Striche
-    if (!deck[c]) for (const d of near4(N)) if (!land(c + d)) k += .5; for (const [bx, by] of M.bases) { const d = Math.sqrt((x - bx) * (x - bx) + (y - by) * (y - by)); if (d < 17) k += (17 - d) * 1.3; } K[c] = k;
+    if (!deck[c]) for (const d of near4(N)) if (!land(c + d)) k += .5; for (const [bx, by] of M.bases) { const d = Math.sqrt((x - bx) * (x - bx) + (y - by) * (y - by)); if (d < 17) k += (17 - d) * 1.3; } if (M.land?.fast?.[c]) k *= .45; K[c] = k;
   }
   const shut = (x, y, w, h) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (i >= 0 && j >= 0 && i < N && j < N) K[at(i, j)] = INF; }; for (const [x, y] of P) shut(x, y, 2, 2); for (const [x, y] of M.posts) shut(x - 1, y - 1, 5, 5); for (const [x, y] of M.camps) shut(x - 2, y - 2, 5, 5); for (const [x, y] of M.bases) shut(x - 5, y - 5, 11, 11);
   // Brückenköpfe: zwei Zellen weit geradeaus, außer dicht an einem Posten

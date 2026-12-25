@@ -10,7 +10,7 @@ const live = W => W.P.filter(p => p.alive), isles = W => !!W.M.apart;
 function fair(W, ok, tries = 90) {
   const N = W.N, B = live(W); let b = null, bs = 1e9; for (let i = 0; i < tries; i++) { const x = 7 + Math.floor(rnd(W) * (N - 14)), y = 7 + Math.floor(rnd(W) * (N - 14)), c = y * N + x; if (!ok(c, x, y)) continue; const D = B.map(p => dist(x, y, p.base[0], p.base[1])).sort((a, b) => a - b), s = (D.length > 1 ? D[1] - D[0] : 0) + (D[0] < 20 ? (20 - D[0]) * 5 : 0) + rnd(W) * 9; if (s < bs) { bs = s; b = [x, y, c]; } } return b;
 }
-const ground = W => { const r = W.reg[W.pf.cell(W.P[0].base[0] * C, W.P[0].base[1] * C)]; return (c, x, y) => !W.ter[c] && !W.res[c] && !W.occ[c] && !W.pf.block[c] && (isles(W) || W.reg[c] === r) && [1, -1, W.N, -W.N].every(d => !W.pf.block[c + d]); };
+const ground = W => { const r = W.reg[W.pf.cell(W.P[0].base[0] * C, W.P[0].base[1] * C)]; return (c, x, y) => !W.ter[c] && !W.res[c] && !W.occ[c] && !W.pf.block[c] && !W.land?.bed?.[c] && (isles(W) || W.reg[c] === r) && [1, -1, W.N, -W.N].every(d => !W.pf.block[c + d]); };
 const at = q => [(q[0] + .5) * C, (q[1] + .5) * C], mins = W => W.t / 600;
 const chest = (W, x, y, o) => { W.chests.push({ i: W.chests.length, x, y, r: 2, n: 0, exp: W.t + sec(260), ...o }); };
 // Art → [Gewicht, Bedingung, Start]. Start gibt das Ereignis zurück oder null, wenn es hier nicht geht
@@ -28,7 +28,7 @@ const KIND = {
 const calm = W => W.t > (W.cfg.grace || 0) * 600 + 600;
 // Rudel oder Bande sammelt sich außer Sichtweite eines Volkes auf derselben Landfläche
 function pack(W, n, far, warn, kind, last) {
-  const L = live(W), p = L[Math.floor(rnd(W) * L.length)], N = W.N, r = W.reg[W.pf.cell(p.base[0] * C, p.base[1] * C)]; let b = null, bs = 1e9; for (let i = 0; i < 120; i++) { const x = 6 + Math.floor(rnd(W) * (N - 12)), y = 6 + Math.floor(rnd(W) * (N - 12)), c = y * N + x; if (W.ter[c] || W.pf.block[c] || W.occ[c] || W.reg[c] !== r || W.P.some((q, k) => W.vis[k][c] === 2)) continue; const s = Math.abs(dist(x, y, p.base[0], p.base[1]) - far) + rnd(W) * 4; if (s < bs) { bs = s; b = [x, y]; } } if (!b || bs > 22) return null;
+  const L = live(W), p = L[Math.floor(rnd(W) * L.length)], N = W.N, r = W.reg[W.pf.cell(p.base[0] * C, p.base[1] * C)]; let b = null, bs = 1e9; for (let i = 0; i < 120; i++) { const x = 6 + Math.floor(rnd(W) * (N - 12)), y = 6 + Math.floor(rnd(W) * (N - 12)), c = y * N + x; if (W.ter[c] || W.pf.block[c] || W.land?.bed?.[c] || W.occ[c] || W.reg[c] !== r || W.P.some((q, k) => W.vis[k][c] === 2)) continue; const s = Math.abs(dist(x, y, p.base[0], p.base[1]) - far) + rnd(W) * 4; if (s < bs) { bs = s; b = [x, y]; } } if (!b || bs > 22) return null;
   const [x, y] = at(b); return { x, y, p: p.i, t0: W.t + sec(warn), t1: W.t + sec(warn + last), n, L: Array.from({ length: n }, (_, i) => kind(i)), u: null };
 }
 function start(W) {
@@ -39,7 +39,7 @@ export function trigger(W, k) { const e = KIND[k]?.[2](W); if (!e) return false;
 export const KINDS = Object.keys(KIND);
 const water = (W, on) => { W.flood = on; for (let c = 0; c < W.N * W.N; c++) if (W.ter[c] === 2 && !W.deck[c] && !W.occ[c]) W.pf.block[c] = on ? 1 : W.res[c] ? 2 : 0; W.pf.ver++; W._regions(); };
 export function events(W) {
-  const E = W.E, lv = EVENTS[W.cfg.events | 0]; if (E.burn.length && W.t % 5 === 0) burning(W, E); if (W.t % HZ) return; if (lv) { if (E.next < 0) E.next = W.t + sec(lv[0]); if (W.t >= E.next) { E.next = W.t + sec(lv[1] + rnd(W) * lv[2]); if (E.cur.filter(e => e.k !== 'treasure' && e.k !== 'merc').length < 2) start(W); } }
+  const E = W.E, lv = EVENTS[W.cfg.events | 0]; if (E.burn.length && W.t % 5 === 0) burning(W, E); if (W.t % HZ) return; if (lv) { if (E.next < 0) E.next = W.t + sec(lv[0]); if (W.t >= E.next) { E.next = W.t + sec(lv[1] + rnd(W) * lv[2]); if (E.cur.filter(e => e.k !== 'treasure' && e.k !== 'merc' && e.k !== 'lava').length < 2) start(W); } }
   if (!E.cur.length) return; const keep = []; for (const e of E.cur) {
     if (e.c != null) { const c = W.chests[e.c]; if (c.got) continue; if (W.t >= e.t1) { c.got = 1; say(W, e, 2); continue; } keep.push(e); continue; }
     if (!e.st && W.t >= e.t0) { e.st = 1; say(W, e, 1, Math.round((e.t1 - W.t) / HZ)); if (e.k === 'storm') W.rain = 1; if (e.k === 'flood') water(W, 1); if (e.L) e.u = e.L.map((t, i) => W._spawn(t, 'w', e.x + (i % 5 - 2) * .8, e.y + ((i / 5) | 0) * .8).id); }
