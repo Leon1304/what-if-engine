@@ -1,5 +1,6 @@
 // Maus, Tastatur und Finger: auswählen, Befehle geben, bauen, Mauern zeichnen, Aufstellungen aufziehen, Kamera, Gruppen.
 import { C, UNITS, BUILDINGS } from './data.js'; import { wallLine } from './sim.js'; import { Plan, circles } from './plan.js'; import { cursor } from './icons.js'; import { play } from './audio.js'; import { t, tx } from './lang.js'; import { worthy } from './watch.js';
+import { unitName } from './nation.js';
 // Tasten des Befehlsfelds (3 × 5). Mit „Kamera mit WASD“ rücken die Karten nach rechts: Q E R T Z / F G H J K / Y X C V B (deutsche Beschriftung), sonst die alte Belegung
 export const GRIDS = { wasd: ['KeyQ', 'KeyE', 'KeyR', 'KeyT', 'KeyY', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB'], old: ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB'] };
 export let GRID = GRIDS.wasd; export const useWasd = on => { GRID = on ? GRIDS.wasd : GRIDS.old; };
@@ -96,7 +97,7 @@ export class Input {
     this.flag(g, m.c === 'amove' ? 0xff9a3c : BLUE); play(m.c === 'amove' ? 'war' : 'order'); a.hud.voice(m.c === 'amove' ? (u.length >= 14 ? 'horde' : 'war') : 'go'); if (!q) this.cancel();
   }
   // Wache aufstellen: e = Brücke, Gebäude oder Truppe, sonst der Platz g
-  guard(u, e, g, q) { const a = this.a, W = a.s.W, n = e ? (e.k === 'b' ? a.hud.bName(e) : tx(UNITS[e.t].n)) : t('spotW'); a.cmd({ c: 'guard', u, t: e ? e.id : 0, x: g[0], y: g[1], f: a.form, q }); this.flag(e ? (e.k === 'b' ? [e.cx, e.cy] : [e.x, e.y]) : g, BLUE); play('order'); a.hud.voice('go'); a.hud.toast(t(e?.k === 'u' ? 'escort' : 'guarding', n)); }
+  guard(u, e, g, q) { const a = this.a, W = a.s.W, n = e ? (e.k === 'b' ? a.hud.bName(e) : tx(unitName(e.t, W.P[e.p]?.f))) : t('spotW'); a.cmd({ c: 'guard', u, t: e ? e.id : 0, x: g[0], y: g[1], f: a.form, q }); this.flag(e ? (e.k === 'b' ? [e.cx, e.cy] : [e.x, e.y]) : g, BLUE); play('order'); a.hud.voice('go'); a.hud.toast(t(e?.k === 'u' ? 'escort' : 'guarding', n)); }
   aimFor(c) { this.cancel(); this.mode = { k: 'target', c }; this.a.hud.dirty(); this.a.hud.hint(t(c === 'guard' ? 'guardT' : coarse() ? 'targetT' : 'target')); }
   // ---------- Bauen ----------
   build(kind, path, pack) {      // pack = Bauwagen, der die Halle aufschlägt, oder Jurtenkarren, der wieder ein Wohnhaus wird
