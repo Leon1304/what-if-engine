@@ -12,6 +12,7 @@ class _Art22:
     def __getitem__(s, i): return E22 if i == 22 else s.b[i]
 def licht22(k, f, p, s=1.):
     """Eiserne Laterne auf Steinfuß, Band in Spielerfarbe"""
+    if JETZT[1] == 'fhome_22_1_c': p = (-abs(p[0]), p[1], p[2])          # rechts läuft der Mühlbach
     if f != 22: return AN_licht(k, f, p, s)
     x, y, z = p; k.box(PL.STEIN, (x, y, z), (.2 * s, .14 * s, .2 * s), b=0); k.rod(IRON, (x, y + .12 * s, z), (x, y + .84 * s, z), .03 * s, 6); k.cyl(T, (x, y + .5 * s, z), .042 * s, .1 * s, 6, m='t'); k.box(IRON, (x, y + .82 * s, z), (.17 * s, .03 * s, .17 * s), b=0)
     k.box(GLOW, (x, y + .85 * s, z), (.12 * s, .15 * s, .12 * s), b=0, m='g'); [k.box(IRON, (x + a * .062 * s, y + .85 * s, z + b * .062 * s), (.018 * s, .16 * s, .018 * s), b=0) for a in (1, -1) for b in (1, -1)]; k.cone(IRON, (x, y + 1.0 * s, z), .13 * s, .11 * s, 4, ph=PI / 4); k.ball(GOLD, (x, y + 1.13 * s, z), .025 * s, 0)
@@ -32,8 +33,8 @@ def h5(k, B):
     rohr(k, [(2.57, 1.6, -2.35), (2.57, 1.95, -2.2), (1.9, 2.1, -2.0)], .06); mastdraht(k, (-2.8, 0, 2.88), (2.8, 0, 2.88), 1.6)
 def k4h(k, B):
     w = B.w; [licht22(k, 22, (x, 0, z), .8) for x, z in AN.ecken(B, 1)]; x, y, z = B.peak(); AN.spitze(k, (x, y - .04, z), .75); g = next((h for h in (.95, .8, 1.15) if B.wand(0, h, h + .35)), None)
-    if g: hang(k, (0, g + .42, B.z(0, g + .2) + .05), .34, .5, emblem=GOLD)
-    else: P = [(s * w * .5, w * .86) for s in (1, -1)]; all(AN.frei(B, *q, .08) for q in P) and ([k.rod(PL.HOLZD, (q[0], 0, q[1]), (q[0], 1.15, q[1]), .025, 5) for q in P], wimpel(k, (P[0][0], 1.1, P[0][1]), (P[1][0], 1.1, P[1][1]), 6, .12))
+    if g and JETZT[1] not in ('fhome_22_1_b', 'fhome_22_1_c', 'fhome_22_2_c'): hang(k, (0, g + .42, B.z(0, g + .2) + .05), .34, .5, emblem=GOLD)
+    elif JETZT[1] != 'fhome_22_1_b': P = [(s * w * .5, w * .86) for s in (1, -1)]; all(AN.frei(B, *q, .08) for q in P) and ([k.rod(PL.HOLZD, (q[0], 0, q[1]), (q[0], 1.15, q[1]), .025, 5) for q in P], wimpel(k, (P[0][0], 1.1, P[0][1]), (P[1][0], 1.1, P[1][1]), 6, .12))
 def dachglas22(k, p, w, d, h, n=6, ry=0, c=0x4a5058, g=GLAS):
     """Statt des aufgesetzten Glasdachs: Glasfläche in der Dachneigung (steile Schindel- und Ziegeldächer), Neigung am Grundmodell abgetastet"""
     if d < .7: return AN_glas(k, p, w, d, h, n, ry, c, g)
@@ -44,13 +45,14 @@ def dachglas22(k, p, w, d, h, n=6, ry=0, c=0x4a5058, g=GLAS):
     m = t.cross(b); m = m if m.y > 0 else -m; C = Vector((x, y, z)) + m * .09; L, W = min(1.1, w * .62), .56; P = lambda u, v, o=0: tuple(C + t * L * u + b * W * v + m * o)
     for i in range(4): u0, u1 = -.5 + i / 4, -.5 + (i + 1) / 4; two(k, [P(u0, -.5), P(u1, -.5), P(u1, .5), P(u0, .5)], [(0, 1, 2, 3)], mix(g, GLAS2, i % 2 * .5))
     [k.beam(c, P(-.5 + i / 4, -.55, .01), P(-.5 + i / 4, .55, .01), .035, .05, 0) for i in range(5)]; [k.beam(PL.WEISS, P(-.54, v, 0), P(.54, v, 0), .07, .09, 0) for v in (-.55, .55)]; [k.beam(PL.WEISS, P(u, -.55, -.05), P(u, .55, -.05), .06, .12, 0) for u in (-.52, .52)]
-JETZT = [None]
+JETZT = [None, '']                                                     # Grundmodell und sein Name
+HAUBE = ('n22_temple_1', 'n22_castle_0', 'n22_stable_1')               # tragen schon eine Kupferhaube: kein zweiter Dachreiter darauf
 def mach22(fn, n, *a):
     """wie annex.mach, mit den eigenen Einträgen für Volk 22"""
     def g(k):
-        k.ao = .9; k.aos = .6; alt = AN.ART, AN.licht, AN.esse, AN.glasdach; JETZT[0] = AN.bau(n); AN.ART, AN.licht, AN.esse, AN.glasdach = _Art22(alt[0]), licht22, esse22, dachglas22
+        k.ao = .9; k.aos = .6; alt = AN.ART, AN.licht, AN.esse, AN.glasdach, AN.kuppel, AN.lampe; JETZT[:] = AN.bau(n), n; AN.ART, AN.licht, AN.esse, AN.glasdach, AN.kuppel = _Art22(alt[0]), licht22, esse22, dachglas22, (lambda k, *a, **w: None) if n in HAUBE else alt[4]; AN.lampe = (lambda k, p, *a, **w: alt[5](k, (-abs(p[0]) if n == 'fhome_22_1_c' else p[0], *p[1:]), *a, **w))
         try: fn(k, JETZT[0], *a)
-        finally: AN.ART, AN.licht, AN.esse, AN.glasdach = alt
+        finally: AN.ART, AN.licht, AN.esse, AN.glasdach, AN.kuppel, AN.lampe = alt
     return g
 AN_licht, AN_esse, AN_glas = AN.licht, AN.esse, AN.glasdach; AN.MODS.update(PL.ALL)
 ALL = {'l4_hall_2_22': mach22(h4, 'hall_2_22'), 'l5_hall_2_22': mach22(h5, 'hall_2_22')}
