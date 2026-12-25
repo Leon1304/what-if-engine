@@ -1,6 +1,6 @@
 // Knöpfe und Anzeigen für den Kundschafter-Helden und die eroberbaren Orte: Helden-Knopf, Fähigkeiten im Befehlsfeld, Wahl beim Aufstieg, Auswahlfeld, Meldungen. Gerechnet wird in hero.js und places.js
 import { UNITS, BUILDINGS, COLORS, hero } from './data.js'; import { ABIL, PICKS, HERO, HERO_MAX, heroUnit, openPick, hasAbil, abilCd, shotAt } from './hero.js'; import { PLACE, isPlace } from './places.js';
-import { svg } from './icons.js'; import { t, tx } from './lang.js'; import { play } from './audio.js'; import { dist } from './num.js'; import { unitDesc } from './nation.js';
+import { tight } from './room.js'; import { svg } from './icons.js'; import { t, tx } from './lang.js'; import { play } from './audio.js'; import { dist } from './num.js'; import { unitDesc } from './nation.js';
 const HZ = 10, esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), secs = (W, T) => Math.max(0, Math.ceil((T - W.t) / HZ));
 const has = H => H.a.me >= 0 && H.p?.alive && H.p.hero && !H.W.over, left = (W, p, k) => secs(W, p.hero.cd[k] || 0);
 // Beschreibung mit der Abklingzeit, wie sie für diesen Spieler gilt
@@ -18,11 +18,12 @@ export function heroBtn(H) {
 export function heroGo(H) { if (!has(H)) return; const { a, W, p } = H, u = heroUnit(W, p); H.later = 0; if (!u) { H.toast(p.back ? t('heroBack', secs(W, p.back)) : t('heroGone')); return; } if (u.in) { const b = W.id.get(u.in); if (b && b.p === a.me) { a.select([b.id]); a.center(b); } play('sel'); return; } a.select([u.id]); a.center(u); play('sel'); }
 
 // ---------- Wahl beim Aufstieg ----------
+// Am Handy öffnet sie erst der Tipp auf den Heldenknopf („!“), sonst läge sie über Bedienteilen
 export function heroChoice(H) {
-  let E = H.pickEl; if (!E) { E = H.pickEl = document.createElement('div'); E.id = 'hpick'; E.className = 'pan'; E.hidden = true; document.querySelector('#dock').after(E); H.el.hpick = E; } const i = has(H) ? openPick(H.p) : -1, on = i >= 0 && !H.later; E.hidden = !on; if (!on) return;
+  let E = H.pickEl; if (!E) { E = H.pickEl = document.createElement('div'); E.id = 'hpick'; E.className = 'pan'; E.hidden = true; document.querySelector('#dock').after(E); H.el.hpick = E; } if (H.later == null) H.later = tight() ? 1 : 0; const i = has(H) ? openPick(H.p) : -1, on = i >= 0 && !H.later; E.hidden = !on; if (!on) return;
   H.put('hpick', `<h4>${t('heroLvl', PICKS[i].lv)}: ${t('heroPickT')}<button class="x" data-a="herolater:0" aria-label="${t('heroLater')}" data-t="${t('heroLater')}">×</button></h4><div>${PICKS[i].o.map((o, w) => `<button data-a="heropick:${w}" aria-label="${tx(o.n)}">${svg(o.icon)}<span><b>${tx(o.n)}</b>${tx(o.d)}</span></button>`).join('')}</div>`);
   // Unter Zeitalter und Ereignissen; auf niedrigen Bildschirmen so hoch, dass alles Platz hat
-  let y = 6; for (const q of ['#age', '#goals', '#evs', '#hint']) { const r = document.querySelector(q).getBoundingClientRect(); if (r.height) y = Math.max(y, r.bottom + 6); } E.style.top = Math.max(4, Math.min(y, innerHeight - E.offsetHeight - 6)) + 'px';
+  let y = 6; for (const q of ['#age', '#goals', '#task', '#evs', '#hint']) { const r = document.querySelector(q)?.getBoundingClientRect(); if (r?.height) y = Math.max(y, r.bottom + 6); } E.style.top = Math.max(4, Math.min(y, innerHeight - E.offsetHeight - 6)) + 'px';
 }
 // Klicks aus ui.js do(): true = erledigt
 export function heroDo(H, k, v) { if (k === 'hero') heroGo(H); else if (k === 'heropick') { H.a.cmd({ c: 'heroPick', w: +v }); play('tech'); } else if (k === 'herolater') H.later = 1; else return false; H.dirty(); return true; }
@@ -54,7 +55,7 @@ export function placeInfo(H, b) {
 // ---------- Meldungen und Klänge ----------
 export function heroNews(H) {
   const { W, a } = H, me = a.me, col = i => COLORS[W.P[i]?.color], E = a.ears; for (const e of W.ev) switch (e[0]) {
-    case 'heroLv': if (e[1] === me) { H.later = 0; const u = W.id.get(e[2]); H.alert(t('heroUp', e[3]), { i: 'star', c: 'gold', ...(u ? { x: u.x, y: u.y, ping: 0 } : {}) }); play('up'); H.dirty(); } break;
+    case 'heroLv': if (e[1] === me) { H.later = tight() ? 1 : 0; const u = W.id.get(e[2]); H.alert(t('heroUp', e[3]) + (H.later && openPick(H.p) >= 0 ? `. ${t('heroTap')}` : ''), { i: 'star', c: 'gold', ...(u ? { x: u.x, y: u.y, ping: 0 } : {}) }); play('up'); H.dirty(); } break;
     case 'heroPick': if (e[1] === me) { H.toast(t('heroGot', tx(PICKS[e[2]].o[e[3]].n))); H.dirty(); } break;
     case 'heroUse': { const [, p, , k, x, y, X, Y] = e, snd = { cry: 'horn', camp: 'place', ambush: 'volley', shot: 'musk' }[k], v = E.at(snd, k === 'ambush' ? X : x, k === 'ambush' ? Y : y, .9); if (k === 'cry' && v > .1) E.cry('yell', x, y, { v: 1 }); if (p === me) H.dirty(); break; }
     case 'place': { const [, p, id, was] = e, b = W.id.get(id); if (!b) break; const n = tx(BUILDINGS[b.t].n), o = { x: b.cx, y: b.cy, col: col(p) }; if (p === me) { H.alert(t('plGot', n), { i: b.t, c: 'ok', ...o }); play('mark'); } else if (was === me) { H.alert(t('plLost', n, W.P[p]?.name || ''), { i: b.t, c: 'bad', ...o }); play('warn'); } else if (me < 0 || W.vis[me]?.[W.pf.cell(b.cx, b.cy + 2.8)] === 2 || W.ally(me, p)) H.alert(t('plOther', W.P[p]?.name || '', n), { i: b.t, ...o, ping: 0 }); H.dirty(); break; }

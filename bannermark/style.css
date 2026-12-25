@@ -196,3 +196,25 @@ input:not([type]), input[type=number], select { width: 100%; height: 40px; paddi
 /* Handelsposten übernommen: Rohstoff gleich in der Meldung wählen (routeui.js) */
 .al.ask { padding-block: 9px 11px; font-size: 14px } .al.ask .goods { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px } .al.ask .goods button { display: flex; align-items: center; gap: 4px; min-height: 36px; padding: 4px 8px 4px 6px; border-radius: 6px; background: #4a3422; box-shadow: inset 0 0 0 1px #8d6738; font-weight: 800; font-size: 13.5px } .al.ask .goods button:hover, .al.ask .goods button:focus-visible { background: #6b4a2c; box-shadow: inset 0 0 0 1px var(--gold) } @media (pointer: coarse) { .al.ask .goods button { min-height: 44px; min-width: 52px } }
 @media (max-height: 600px), (max-width: 760px) { .al.ask { font-size: 12.5px; padding: 6px 8px 8px; width: 100% } .al.ask > span { flex: 1; min-width: 0 } .al.ask > .ic { display: none } .al.ask .goods { flex-wrap: nowrap; gap: 4px; margin-top: 5px } .al.ask .goods button { min-width: 0; flex: 1 1 0; justify-content: center; padding: 0 } .al.ask .goods b { display: none } }
+/* ---------- Handy: nichts Bedienbares verdeckt, Tippflächen ab 40 px (js/room.js, Prüfung tools/ui.mjs) ---------- */
+#res.eng small { display: none } .al.ask { order: -1 } .utr li { cursor: pointer; border-radius: 5px; padding: 3px 1px } .utr li.act { background: #0c0704aa; box-shadow: inset 0 0 0 1px var(--gold) } .utr .ud { margin: 9px 0 0 } .utr .ud:empty { display: none }
+@media (pointer: coarse) {
+  #hud .tb { width: 40px; height: 40px } #hud .rd { height: 40px; min-width: 40px; justify-content: center } #quick .rd.hero { height: 46px } #hud .pd { width: 40px; height: 40px } #hud button.al { min-height: 40px } #tc { gap: 4px }
+  #goals .chip, #task .chip, #evs .chip { min-height: 40px; border-radius: 20px } #goals .chip { gap: 0; padding: 0 5px 0 10px } #goals .chip .mk { display: grid; place-items: center; width: 40px; height: 40px; padding: 0 }
+  #steps h4 button, #hpick .x { width: 40px; height: 40px; margin: -7px -8px -7px auto; position: relative; z-index: 1 } #hud .que button { width: 40px; height: 40px } #hud .gp.add { width: 40px; height: 40px } .flagm .btn { min-height: 40px } .al.ask .goods button { min-width: 40px } .tabs button, .flagm .lg .btn { min-height: 40px; min-width: 40px } .flagm .lg a { display: flex; align-items: center; min-height: 40px }
+  body.placing #hpick { display: none }
+}
+@media (max-height: 480px), (max-width: 640px) {
+  #feed { column-gap: 100vw; flex-flow: column-reverse wrap; align-content: flex-start; overflow: hidden } .al.ask { display: flex }
+  #hud:has(#hpick:not([hidden])) :is(#info, #cards, #groups, #steps), #hud:has(.al.ask) #steps { display: none }
+}
+@media (max-height: 480px) and (min-width: 560px) {
+  #toast { padding: 3px 16px } #tc { gap: 3px } #age { flex-direction: row; gap: 6px } .clk { margin: 0 } #res.eng .rs { padding: 1px 4px; gap: 3px } #res.eng .rs b { font-size: 13px } #feed { width: 236px } #hpick { left: calc(284px + var(--s)); transform: none; width: min(540px, calc(100vw - 292px - var(--s) - var(--e))) }
+  #topz:has(#steps:not([hidden])) :is(#task, #evs) { align-self: flex-end; justify-content: flex-end } #task .chip { max-width: calc(100vw - 460px) } #task .chip span { overflow: hidden; text-overflow: ellipsis }
+}
+@media (max-width: 640px) and (orientation: portrait) {
+  #res.eng .rs { padding: 1px 3px; gap: 2px } #res.eng .rs b { font-size: 12.5px } #res.eng .rs .ic { width: 15px; height: 15px }
+  #prod { grid-row: 3; max-width: 172px } .pd:nth-child(n+5) { display: none } #goals { grid-row: 3 } #topz:has(#prod:not(:empty)) #goals { justify-self: end } #age .clk .ic { display: none } #task .chip { max-width: calc(100vw - 8px) }
+  #hud:has(#info:not([hidden])):has(.al) #steps { display: none } .uq2 { grid-template-columns: 1fr }
+}
+@media (pointer: coarse) and (max-width: 385px) { #hud .tb { width: 36px } }
