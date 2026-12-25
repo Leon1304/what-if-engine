@@ -2,6 +2,7 @@
 // ter: 0 Boden · 1 tiefes Wasser · 2 Furt · 3 Fels (unbegehbar) · 4 Brücke     res: 0 nichts · 1 Wald · 2 Gold · 3 Stein · 4 Beeren · 5 Wild · 6 Fisch (im Wasser)
 import { SPOT, BRIDGE_MAX, LOOT, RICH } from './data.js';
 import { rnd, hash, fbm, noise, sin, cos, TAU, dist, clamp, smooth } from './num.js'; import { relief as raise } from './relief.js';
+import { TRAIT_A, FORM_A, after, finish, stepped } from './maps_a.js';
 export const PAD = 3;                                         // Rand der Karte: nicht begehbar
 // Eigenschaften je Karte. amp = Höhenunterschiede · lakes, ridges = Menge je Kartengröße · len = längster Felsrücken · lim = Waldschwelle (klein = viel Wald) · form = zeichnet Wasser und Fels (FORM unten)
 // rel = was sich ändert, wenn die Karte Anhöhen und Schluchten bekommt (relief.js)
@@ -15,6 +16,7 @@ const TRAIT = {
   // bank = Startplätze auf zwei Ufern (1 punktgleich, 2 spiegelgleich) · dry = keine Furten · cut = keine Heimatinsel hängt zu Fuß an einer anderen · grove = Wäldchen näher am Startplatz
   carib: { amp: 2.2, ridges: 0, lim: .56, form: 'carib', navy: 1, apart: 1, salt: 1, cut: 1, grove: 1 }, rio: { amp: 2.2, ridges: 1, lim: .545, form: 'rio', navy: 1, bank: 1, dry: 1 }, chain: { amp: 2, ridges: 0, lim: .56, form: 'chain', navy: 1, salt: 1, grove: 1 },
   strait: { amp: 2.6, ridges: 2, lim: .63, form: 'strait', navy: 1, salt: 1, bank: 2 }, volcano: { amp: 2.4, ridges: 0, lim: .565, form: 'volcano', navy: 1, salt: 1 }, fjord: { amp: 2.8, ridges: 2, lim: .61, form: 'fjord', navy: 1, salt: 1, arc: 1.06 },
+  ...TRAIT_A,                                                 // sunken, wall, falls, ice (maps_a.js)
 };
 // Brücke über die Wasserzelle (x, y): kürzeste gerade Spanne, zwei Zellen breit, von festem Ufer zu festem Ufer. wet(c) = überbrückbar, land(c) = begehbar. Ergebnis [x, y, w, h, r] oder null
 export function span(N, x, y, wet, land, max = BRIDGE_MAX) {
@@ -23,7 +25,7 @@ export function span(N, x, y, wet, land, max = BRIDGE_MAX) {
 }
 // relief = Anhöhen und Schluchten. Fehlt es, kommt genau die Karte heraus, die ältere Spielstände erwarten (die Hochebene gibt es nur mit)
 export function generate({ seed, cells: N, map, spots, loot = 1, rich = 1, relief = 0 }) {     // spots = Startplätze in Reihenfolge der Plätze (Mitspieler eines Teams nebeneinander), loot = Menge der Schätze, rich = Größe der Vorkommen
-  for (let k = 0; k < 30; k++) { const M = attempt((seed + k * 7919) | 0, N, map, spots, loot, RICH[rich | 0] || RICH[1], k, relief || map === 'table'); if (M) return M; } throw new Error('map');
+  for (let k = 0; k < 30; k++) { const M = attempt((seed + k * 7919) | 0, N, map, spots, loot, RICH[rich | 0] || RICH[1], k, relief || stepped(map)); if (M) return M; } throw new Error('map');
 }
 // Wasser und Fels der einzelnen Karten. g = alles, was attempt() dafür bereitstellt
 const FORM = {
@@ -164,6 +166,7 @@ const FORM = {
     for (let k = 0, t = 0; k < Math.max(2, Math.round(N / 55)) && t < 80; t++) { const s = k % 2 ? 1 : -1, u = R(-.4, .4) * N, ro = R(4.5, 7), [x, y] = bank(u, s, ro + R(4, 7)); if (!room(x, y, ro + 3)) continue; k++; const a0 = R(0, TAU); for (let q = 0; q < 3.6; q += .08) g.disk(x + cos(a0 + q) * ro, y + sin(a0 + q) * ro * .8, 1.9 - Math.abs(q - 1.8) * .22, 1); }
     g.cross.push([[0, 1, -1, 2, -2, 3, -3].map(o => P(o, c(o))), null, 40, 2]);
   },
+  ...FORM_A,
 };
 function attempt(seed, N, map, n, loot, rich, tries, rel) {
   const S = { rs: seed }, R = (a = 0, b = 1) => a + (b - a) * rnd(S), at = (x, y) => y * N + x, inn = (x, y) => x >= PAD && y >= PAD && x < N - PAD && y < N - PAD, X = { amp: 3, lakes: 0, len: 10, ...(TRAIT[map] || TRAIT.plain) }; if (rel) Object.assign(X, X.rel);
@@ -213,7 +216,7 @@ function attempt(seed, N, map, n, loot, rich, tries, rel) {
   // Ufer glätten: keine einzelnen Wasserlöcher, Landkrümel oder Pfützen
   for (let k = 0; k < 2; k++) for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const c = at(x, y); let w = 0, f = 0; for (const d of [1, -1, N, -N]) { w += ter[c + d] === 1; f += ter[c + d] === 2; } if (ter[c] === 1 && w + f < 2) ter[c] = 0; else if (!ter[c] && w > 2) ter[c] = 1; } tidy(9, 22, 0);
   if (X.cut) { const lab = new Int32Array(N * N).fill(-1); for (let i = 0; i < n; i++) { const s = at(bases[i].x, bases[i].y), q = [s]; if (lab[s] >= 0) return null; lab[s] = i; for (let h = 0; h < q.length; h++) for (const d of [1, -1, N, -N]) { const j = q[h] + d; if (j >= 0 && j < N * N && lab[j] < 0 && (ter[j] === 0 || ter[j] === 2)) { lab[j] = i; q.push(j); } } } if (!g.isles?.length) return null; }      // eine Heimatinsel darf zu Fuß nie an einer anderen hängen, und wenigstens eine Insel trägt einen Handelsposten
-  const E = rel ? raise(g) : null, level = new Uint8Array(E ? N * N : 0); if (E) { for (let c = 0; c < N * N; c++) level[c] = E.lvl[c] !== 1 || E.gorge[c] || E.ramp[c] ? 1 : 0; for (const [a, b, c, d] of [...E.ramps, ...E.ditches]) for (const [x, y] of [[a, b], [c, d]]) for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) level[at(Math.floor(x) + i, Math.floor(y) + j)] = 1; }      // level = hier stehen keine Vorkommen der Startplätze
+  const E = rel ? raise(g) : null; if (g.ex && !after(g, E)) return null; const level = new Uint8Array(E ? N * N : 0); if (E) { for (let c = 0; c < N * N; c++) level[c] = E.lvl[c] !== 1 || E.gorge[c] || E.ramp[c] ? 1 : 0; for (const [a, b, c, d] of [...E.ramps, ...E.ditches]) for (const [x, y] of [[a, b], [c, d]]) for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) level[at(Math.floor(x) + i, Math.floor(y) + j)] = 1; }      // level = hier stehen keine Vorkommen der Startplätze
   // ---------- Rohstoffe ----------
   // Ufer bleibt frei: dort stehen weder Bäume noch Vorkommen
   const wetAt = (x, y, r) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const X = x + i, Y = y + j; if (X >= 0 && Y >= 0 && X < N && Y < N && (ter[at(X, Y)] === 1 || ter[at(X, Y)] === 2)) return true; } return false; }, shore = new Uint8Array(N * N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) shore[at(x, y)] = wetAt(x, y, 1) ? 1 : 0;
@@ -241,6 +244,7 @@ function attempt(seed, N, map, n, loot, rich, tries, rel) {
     const want = Math.max(1, Math.round(N / 46 * lt.camps)); for (let far = clamp(N * .21, 20, 34); far > 13.5 && camps.length < want; far -= 2) for (let t = 0; t < 8 && camps.length < want; t++) { let b = null, bs = 1e9; for (let k = 0; k < 40; k++) { const x = Math.floor(Q(8, N - 8)), y = Math.floor(Q(8, N - 8)); if (dBase(x, y) < (IR ? IR + 3 : far) || !flat(x - 2, y - 2, 5, 5, 1) || marks.some(p => dist(p[0] + .5, p[1] + .5, x, y) < (X.apart ? 7 : 9)) || posts.some(p => dist(p[0] + 1, p[1] + 1, x, y) < 8) || camps.some(p => dist(p[0], p[1], x, y) < N * .17)) continue; const D = bases.map(p => dist(x, y, p.x, p.y)).sort((a, b) => a - b), s = (D.length > 1 ? D[1] - D[0] : 0) * .7 + Q(0, 12); if (s < bs) { bs = s; b = [x, y, 0, D[0]]; } } if (b) { camps.push(b); area(b[0], b[1], 3.3); } }
     camps.sort((a, b) => b[3] - a[3] || a[0] - b[0]).forEach((c, i) => { c[2] = X.apart ? [1, 0, 0][i % 3] : [2, 1, 0, 1, 0][i % 5]; c.length = 3; }); if (camps.length === 1) camps[0][2] = 1;
   }
+  if (lt && g.gold) for (const [x, y, t, k] of g.gold) if (inn(x, y) && !ter[at(x, y)] && !res[at(x, y)]) { chests.push([x, y, t, k, 0]); area(x, y, 1.5); }      // Schätze, die zur Karte gehören
   for (const b of bases) area(b.x, b.y, 7.5, 2);
   // Vorkommen draußen: reihum für jedes Volk eines in seiner Nähe, je weiter von den Startplätzen und je näher an der Mitte, desto größer und reicher
   const own = (x, y) => { let b = 0, bd = 1e9; bases.forEach((q, i) => { const d = dist(x, y, q.x, q.y); if (d < bd) { bd = d; b = i; } }); return b; }, worth = (x, y) => (1 + .6 * smooth((dBase(x, y) - 20) / 24) + .4 * (1 - Math.min(1, dist(x, y, mid, mid) / (N * .45))));
@@ -265,6 +269,7 @@ function attempt(seed, N, map, n, loot, rich, tries, rel) {
     let b = null, bd = 1e9; for (let y = PAD; y < N - PAD; y += 2) for (let x = PAD; x < N - PAD; x += 2) if (D[at(x, y)] >= 0 && !deck[at(x, y)]) { const d = dist(x, y, g[0], g[1]); if (d < bd) { bd = d; b = [x, y]; } } if (!b) return null;
     for (let t = 0; t <= bd; t += .5) { const x = b[0] + (g[0] - b[0]) * t / bd, y = b[1] + (g[1] - b[1]) * t / bd; for (let j = -1; j <= 2; j++) for (let i = -1; i <= 2; i++) { const X = Math.floor(x) + i, Y = Math.floor(y) + j; if (!inn(X, Y)) continue; const q = at(X, Y); if (deck[q]) continue; if (ter[q] === 1) ter[q] = 2; if (ter[q] === 3) ter[q] = 0; if (res[q] === 1) { res[q] = 0; amt[q] = 0; } } }
   }
+  if (g.ex && !finish(g, res, deck, bases, marks, tries)) return null;
   if (X.dry) for (let c = 0; c < N * N; c++) if (ter[c] === 2) return null;      // keine Furt, auch keine gegrabene
   // Versteckte Kisten: in Nischen zwischen Bäumen und Felsen, die man erst findet, wenn man nahe ist
   if (lt) { const L = []; for (let y = 7; y < N - 7; y++) for (let x = 7; x < N - 7; x++) { const c = at(x, y); if (!open(c) || deck[c] || ter[c] || keep[c] || (D && D[c] < 0) || dBase(x, y) < 17) continue; let k = 0; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const q = at(x + i, y + j); k += res[q] === 1 || ter[q] === 3; } if (k > 11) L.push([x, y]); } for (let i = 0, k = 0; L.length && i < Math.round(area2 * .9 * lt.hid) && k < 80; k++) { const [x, y] = L[Math.floor(Q(0, L.length))]; if (chests.some(q => dist(q[0], q[1], x, y) < 12) || camps.some(q => dist(q[0], q[1], x, y) < 9)) continue; chests.push([x, y, Math.floor(Q(0, 4)), 120 + Math.floor(Q(0, 4)) * 30, 1]); i++; } }
@@ -275,7 +280,7 @@ function attempt(seed, N, map, n, loot, rich, tries, rel) {
   if (navy >= 0) for (const b of bases) { const near = seaL.filter(c => dist(c % N, (c / N) | 0, b.x, b.y) < (IR ? IR + 9 : 26)); for (let i = 0, k = 0; near.length && i < (IR ? 4 : 2) && k < 60; k++) if (shoal(near[Math.floor(R() * near.length)])) i++; }
   if (navy >= 0 || X.fish) for (const q of pools) { const L = q.filter(c => inn(c % N, (c / N) | 0)); if (L.length > 60 || (X.fish && L.length > 24)) for (let i = 0, k = 0; i < (X.fish ? Math.ceil(L.length / 110) : L.length / 210) && k < 300; k++) if (shoal(L[Math.floor(R() * L.length)])) i++; }
   // Ufer und Fels formen die Höhe
-  const low = new Float32Array((N + 1) * (N + 1)); for (let y = 0; y <= N; y++) for (let x = 0; x <= N; x++) { let w = 0, r = 0, f = 0; for (let j = -1; j <= 0; j++) for (let i = -1; i <= 0; i++) { const X = clamp(x + i, 0, N - 1), Y = clamp(y + j, 0, N - 1), t = ter[at(X, Y)]; w += t === 1; f += t === 2; r += t === 3 && !(E && E.edge[at(X, Y)]); } low[y * (N + 1) + x] = w * -.32 - f * .17 + r * r * .11 * (.8 + hash(x, y, seed) * .9); }
+  const low = new Float32Array((N + 1) * (N + 1)); for (let y = 0; y <= N; y++) for (let x = 0; x <= N; x++) { let w = 0, r = 0, f = 0; for (let j = -1; j <= 0; j++) for (let i = -1; i <= 0; i++) { const X = clamp(x + i, 0, N - 1), Y = clamp(y + j, 0, N - 1), t = ter[at(X, Y)]; w += t === 1; f += t === 2; r += t === 3 && !(E && E.edge[at(X, Y)]) && !(g.ex?.skin && g.ex.skin[at(X, Y)]); } low[y * (N + 1) + x] = w * -.32 - f * .17 + r * r * .11 * (.8 + hash(x, y, seed) * .9); }
   for (let i = 0; i < hgt.length; i++) { if (low[i] < 0) hgt[i] = Math.min(hgt[i], .25) * .3 + low[i]; else hgt[i] += low[i]; }
   if (g.cone) { const [cx, cy, r] = g.cone, top = 4.6 + r * .32; for (let y = 0; y <= N; y++) for (let x = 0; x <= N; x++) { const d = dist(x, y, cx, cy), q = 1 - d / (r * 1.32); if (q > 0) hgt[y * (N + 1) + x] += top * q * (2 - q) * (.92 + noise(x / 2.5, y / 2.5, seed + 77) * .16) - 2.6 * smooth((r * .42 - d) / (r * .16)); } }      // Vulkankegel mit Krater
   for (const [list, w] of [[marks, 2], [posts, 3]]) for (const [x, y] of list) { const h = H(x + w / 2, y + w / 2); for (let j = -1; j <= w + 1; j++) for (let i = -1; i <= w + 1; i++) hgt[(y + j) * (N + 1) + x + i] = h; }
@@ -283,7 +288,7 @@ function attempt(seed, N, map, n, loot, rich, tries, rel) {
   if (E) { const near = new Float32Array(N * N); for (let c = 0; c < N * N; c++) near[c] = E.lvl[c] !== 1 || E.gorge[c] ? 0 : 9; for (const s of [1, -1]) for (let k = 0; k < N * N; k++) { const c = s > 0 ? k : N * N - 1 - k, x = c % N, a = x - s >= 0 && x - s < N ? near[c - s] + 1 : 9, b = c - s * N >= 0 && c - s * N < N * N ? near[c - s * N] + 1 : 9; near[c] = Math.min(near[c], a, b); }
     E.nat = new Float32Array(hgt.length); for (let y = 0; y <= N; y++) for (let x = 0; x <= N; x++) { let d = 9, s = 0, k = 0, s1 = 0; for (let j = -1; j <= 0; j++) for (let i = -1; i <= 0; i++) { const c = at(clamp(x + i, 0, N - 1), clamp(y + j, 0, N - 1)); d = Math.min(d, near[c]); s1 += E.lift[c]; if (!E.edge[c]) { s += E.lift[c]; k++; } } const i = y * (N + 1) + x; hgt[i] *= .22 + .78 * smooth(d / 8); E.nat[i] = hgt[i]; hgt[i] += k ? s / k : s1 / 4; } }
   // navy = Schiffe lohnen sich, fish = nur Fischerei, apart = getrennte Inseln, salt = Salzwasser. camps: [x, y, Größe 0–2], chests: [x, y, Rohstoff, Menge, versteckt]
-  return { N, seed, map, ter, res, amt, hgt, bases: bases.map(b => [b.x, b.y]), marks, posts, chests, camps, bridges, navy: navy >= 0 ? 1 : 0, fish: X.fish ? 1 : 0, apart: X.apart ? 1 : 0, salt: X.salt ? 1 : 0, rel: E };
+  return { N, seed, map, ter, res, amt, hgt, bases: bases.map(b => [b.x, b.y]), marks, posts, chests, camps, bridges, navy: navy >= 0 ? 1 : 0, fish: X.fish ? 1 : 0, apart: X.apart ? 1 : 0, salt: X.salt ? 1 : 0, rel: E, ...(g.ex ? { ex: g.ex } : {}) };
 }
 // Wo Schiffe fahren dürfen: tiefes Wasser, dessen vier Nachbarn auch tief sind
 export function seaMap(N, ter) { const o = new Uint8Array(N * N); for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const c = y * N + x; if (ter[c] === 1 && ter[c - 1] === 1 && ter[c + 1] === 1 && ter[c - N] === 1 && ter[c + N] === 1) o[c] = 1; } return o; }
