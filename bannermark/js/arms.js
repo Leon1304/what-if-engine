@@ -1,4 +1,4 @@
-// Aufstellungen je Truppenart (FORMS 18–30): Fußvolk, Bogen, Pulver, Reiter, Geschütze, Schiffe und die Schlachtordnung für gemischte Heere. Dazu die eigenen Formationen der Völker 14–19 (FORMS 31–36).
+// Aufstellungen je Truppenart (FORMS 18–30): Fußvolk, Bogen, Pulver, Reiter, Geschütze, Schiffe und die Schlachtordnung für gemischte Heere. Dazu die eigenen Formationen der Völker 14–19 (FORMS 31–36), Joseon (37) und Polen-Litauen (38).
 // Läuft im Gleichschritt auf allen Rechnern: kein Math.random, sin, cos, pow. Alles rechnet mit der Welt W, gespeichert wird nur u.fm (Form) und u.rk (Reihe bei Salven).
 import { UNITS, FORMS } from './data.js';
 const HZ = 10, DT = .1, FREE = /^(worker|trader|scout|keg|boat|cog|troop|fire)$/, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -37,6 +37,8 @@ export function ranks(S, f, w) {
   if (f === 34) { rows(S, w || clamp(Math.ceil(n / 2), 4, 30), 1.3, 1.6, 0, 'f', 1); return mid(); }      // Sturmwelle: zwei lockere Linien
   if (f === 35) { rows(S, w || clamp(Math.ceil(n / (n > 24 ? 3 : 2)), 3, 20), 1.6, 1.5, 0, 'f', 1); return mid(); }      // Wagenreihe: breit mit Lücken
   if (f === 36) { rows(S, w || clamp(Math.ceil(n / (n > 30 ? 3 : 2)), 3, 24), .95, 1.05, 0, 'f'); return mid(); }      // Lanzenreihe: Knie an Knie
+  if (f === 37) { rows(S, w || clamp(Math.ceil(n / 2), 3, 24), 1, 1, 0, 'f', 1); return mid(); }      // Festungslinie: zwei versetzte Reihen
+  if (f === 38) { rows(S, w || clamp(Math.ceil(n / (n > 30 ? 3 : 2)), 3, 22), 1.05, 1.5, 0, 'f', 1); return mid(); }      // Husarensturm: breite Front, tiefe Lücke zum zweiten Glied
   const hull = L => L.reduce((m, u) => Math.max(m, UNITS[u.t].hull || 1), 0);
   if (f === 27) { const h = hull(S), k = w ? clamp(w, 1, 6) : n > 18 ? 3 : n > 7 ? 2 : 1; rows(S, k, h * 2.4, h * 2.25, 0, 'f'); return mid(); }
   if (f === 28) { const h = hull(S); rows(S, w || clamp(n, 1, 9), h * 1.55, h * 2.5, 0, 'f'); return mid(); }
@@ -65,6 +67,8 @@ export function guard(W, e, a, c, siege) {
     case 34: return (a.tags?.[0] === 'cav' && !a.rng ? 1.15 : 1) * (shot && !at ? .85 : 1);
     case 35: return (a.bonus?.cav || 0) > 10 && !a.rng ? 1.25 : 1;
     case 36: return shot ? 1.1 : 1;
+    case 37: return (shot && at ? .85 : 1) * (c < .2 ? 1.25 : 1);
+    case 38: return at ? 1.2 : shot ? .85 : 1;
   } return 1;
 }
 // Schaden von u gegen e
@@ -79,11 +83,12 @@ export function edge(W, u, e, d, at) {
     case 32: if (d.rng && e.k === 'u' && !still(W, e)) at.atk *= 1.12; return;
     case 33: if (W._hill(u.x, u.y)) at.atk *= 1.12; return;
     case 35: if (e.k === 'u' && UNITS[e.t].tags.includes('inf')) at.atk *= 1.15; return;
+    case 37: if (d.rng && still(W, u)) at.atk *= 1.1; return;
   }
 }
 // Ansturm aus dem Anlauf (u.run > 5 m): Sturmkeil verstärkt ihn, ein stehender Speerwall fängt ihn ab
 export function rush(W, u, e, d, at) {
-  const cav = d.tags[0] === 'cav' && !d.rng, v = u.fm === 22 && cav, n = (d.charge || 0) + (v ? 12 : 0) + (u.fm === 36 && cav ? 8 : 0); if (!n || (u.run || 0) <= 5) return; if (cav && e.k === 'u' && e.fm === 18 && !e.on && pike(e.t) && still(W, e)) { W._harm(u, 10, e.p); W.ev.push(['block', e.id, u.x, u.y]); return; }
+  const cav = d.tags[0] === 'cav' && !d.rng, v = u.fm === 22 && cav, n = (d.charge || 0) + (v ? 12 : 0) + (u.fm === 36 && cav ? 8 : u.fm === 38 && cav ? 10 : 0); if (!n || (u.run || 0) <= 5) return; if (cav && e.k === 'u' && e.fm === 18 && !e.on && pike(e.t) && still(W, e)) { W._harm(u, 10, e.p); W.ev.push(['block', e.id, u.x, u.y]); return; }
   at.atk += n; W.ev.push(['charge', u.id]); if (v && e.k === 'u' && !e.on && !e.fp && UNITS[e.t].r < .6) { const x = e.x - u.x, y = e.y - u.y, D = Math.sqrt(x * x + y * y) || 1; W._shift(e, x / D * .7, y / D * .7, W.pt(e)); e.slow = W.t + 12; e.cd = Math.max(e.cd, 0) + .5; }
 }
 export const reach = (W, u) => (u.fm === 19 && still(W, u) ? 1 : 0);
