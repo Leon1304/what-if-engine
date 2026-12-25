@@ -25,8 +25,8 @@ export function span(N, x, y, wet, land, max = BRIDGE_MAX) {
   return best;
 }
 // relief = Anhöhen und Schluchten. Fehlt es, kommt genau die Karte heraus, die ältere Spielstände erwarten (die Hochebene gibt es nur mit)
-export function generate({ seed, cells: N, map, spots, loot = 1, rich = 1, relief = 0 }) {     // spots = Startplätze in Reihenfolge der Plätze (Mitspieler eines Teams nebeneinander), loot = Menge der Schätze, rich = Größe der Vorkommen
-  for (let k = 0; k < 30; k++) { const M = attempt((seed + k * 7919) | 0, N, map, spots, loot, RICH[rich | 0] || RICH[1], k, relief || stepped(map)); if (M) return M; } throw new Error('map');
+export function generate({ seed, cells: N, map, spots, loot = 1, rich = 1, relief = 0, stone = 0 }) {     // spots = Startplätze in Reihenfolge der Plätze (Mitspieler eines Teams nebeneinander), loot = Menge der Schätze, rich = Größe der Vorkommen, stone 1 = mehr Steinbrüche draußen (fehlt bei alten Partien)
+  for (let k = 0; k < 30; k++) { const M = attempt((seed + k * 7919) | 0, N, map, spots, loot, RICH[rich | 0] || RICH[1], k, relief || stepped(map), stone); if (M) return M; } throw new Error('map');
 }
 // Wasser und Fels der einzelnen Karten. g = alles, was attempt() dafür bereitstellt
 const FORM = {
@@ -170,7 +170,7 @@ const FORM = {
   ...FORM_A,
   ...FORM_B,
 };
-function attempt(seed, N, map, n, loot, rich, tries, rel) {
+function attempt(seed, N, map, n, loot, rich, tries, rel, stone = 0) {
   const S = { rs: seed }, R = (a = 0, b = 1) => a + (b - a) * rnd(S), at = (x, y) => y * N + x, inn = (x, y) => x >= PAD && y >= PAD && x < N - PAD && y < N - PAD, X = { amp: 3, lakes: 0, len: 10, ...(TRAIT[map] || TRAIT.plain) }; if (rel) Object.assign(X, X.rel);
   const ter = new Uint8Array(N * N), res = new Uint8Array(N * N), amt = new Uint16Array(N * N), hgt = new Float32Array((N + 1) * (N + 1)), keep = new Uint8Array(N * N);
   // ---------- Startplätze auf einem Kreis, etwas verwackelt. arc lässt die Seite zum Meer frei ----------
@@ -252,7 +252,7 @@ function attempt(seed, N, map, n, loot, rich, tries, rel) {
   const own = (x, y) => { let b = 0, bd = 1e9; bases.forEach((q, i) => { const d = dist(x, y, q.x, q.y); if (d < bd) { bd = d; b = i; } }); return b; }, worth = (x, y) => (1 + .6 * smooth((dBase(x, y) - 20) / 24) + .4 * (1 - Math.min(1, dist(x, y, mid, mid) / (N * .45))));
   const scat = (t, m, c, d0, dm) => { if (X.skip?.[t]) return; const want = new Array(n).fill(0); for (let i = 0, k = 0; i < c && k < 600; k++) { const a = R(0, TAU), r = R(5, dm || 1), x = dm ? Math.floor(mid + cos(a) * r) : Math.floor(R(9, N - 9)), y = dm ? Math.floor(mid + sin(a) * r) : Math.floor(R(9, N - 9)); if (dBase(x, y) < d0 || !free(x, y)) continue; const o = own(x, y), v = worth(x, y); if (k < 450 && want[o] > i / n) continue; let ok = true; for (let j = -3; j <= 3 && ok; j++) for (let q = -3; q <= 3; q++) if (res[at(x + q, y + j)]) { ok = false; break; } if (ok && clump(x, y, t, Math.round(m * (.7 + v * .35)), v * rich.far[t]) > 2) { i++; want[o]++; } } }, beside = (x, y, r0, t, m, v) => { for (let k = 0; k < 40; k++) { const a = R(0, TAU), r = r0 + R(0, 3), X = Math.round(x + cos(a) * r), Y = Math.round(y + sin(a) * r); if (free(X, Y) && free(X + 1, Y) && free(X, Y + 1) && dBase(X, Y) > 17 && clump(X, Y, t, m, v * rich.far[t]) > 2) return; } };
   for (const [x, y, lv] of camps) beside(x, y, 5, 2, 6 + lv * 2, 1.8); marks.slice(1).forEach(([x, y], i) => beside(x + .5, y + .5, 7, i & 1 ? 3 : 2, 7, 1.5)); scat(2, 8, Math.round(Math.max(n * 1.7, area2 * 1.6)), 23); scat(3, 7, Math.round(Math.max(n * 1.4, area2 * 1.3)), 23); scat(4, 7, Math.round(Math.max(n * 1.2, area2 * 1.1)), 21); scat(5, 5, Math.round(Math.max(n * 1.3, area2 * 1.6)), 19); if (X.rich) { scat(2, 9, Math.round(area2 * .8), 20, N * .2); scat(5, 6, Math.round(area2 * .8), 18, N * .2); scat(3, 6, Math.round(area2 * .4), 20, N * .2); }
-  for (const q of g.after || []) beside(...q); if (lt) for (const [x, y] of g.loot || []) if (inn(x, y) && !ter[at(x, y)] && !res[at(x, y)]) { chests.push([x, y, 2, 80, 0]); keep[at(x, y)] = 1; }
+  for (const q of g.after || []) beside(...q); if (stone) scat(3, 7, Math.round(Math.max(n * 1.3, area2 * 1.2)), X.apart ? 11 : 20); if (lt) for (const [x, y] of g.loot || []) if (inn(x, y) && !ter[at(x, y)] && !res[at(x, y)]) { chests.push([x, y, 2, 80, 0]); keep[at(x, y)] = 1; }
   if (lt) for (let i = 0, k = 0; i < Math.round(area2 * [1.5, 2.3][lt.camps - 1]) && k < 400; k++) { const x = Math.floor(Q(8, N - 8)), y = Math.floor(Q(8, N - 8)); if (free(x, y) && dBase(x, y) > 16) { chests.push([x, y, Math.floor(Q(0, 4)), 60 + Math.floor(Q(0, 3)) * 20, 0]); keep[at(x, y)] = 1; i++; } }
   // ---------- Wald ----------
   for (let y = PAD; y < N - PAD; y++) for (let x = PAD; x < N - PAD; x++) { if (!free(x, y)) continue; const d = dBase(x, y); if (d < 13) continue; const e = Math.min(x, y, N - 1 - x, N - 1 - y), v = fbm(x / 11, y / 11, seed + 101, 3) + (e < 7 && !X.apart ? .1 : 0) - smooth((24 - d) / 11) * .12 - (X.rich ? (1 - smooth((dist(x, y, mid, mid) / N - .17) / .08)) * .4 : 0) + (g.wood ? g.wood(x, y) : 0); if (v > X.lim + (E && E.lvl[at(x, y)] === 2 ? .06 : 0) && hash(x, y, seed + 5) < .93) { let near = false; for (let j = -1; j <= 1 && !near; j++) for (let i = -1; i <= 1; i++) if (res[at(x + i, y + j)] > 1) { near = true; break; } if (!near) put(x, y, 1); } }
