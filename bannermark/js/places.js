@@ -32,9 +32,12 @@ export function choose(W) {
 function kinds(seed) { const L = PLACES.map((k, i) => [k, hash(i, 5, seed + 77)]).sort((a, b) => a[1] - b[1]).map(q => q[0]), i = L.findIndex(k => PLACE[k].pay); L.unshift(L.splice(i, 1)[0]); return L; }
 export function placesInit(W) {
   W.places = []; if (W.cfg.places === 0) return; const S = choose(W), K = kinds(W.cfg.seed | 0), guard = (W.cfg.loot ?? 1) > 0, odd = hash(3, 9, W.cfg.seed | 0) < .5 ? 1 : 0;
+  // Eigener Nummernkreis für Orte und ihre Wächter: Alle übrigen Nummern (und was daraus gewürfelt wird) bleiben wie ohne Orte
+  const nid = W.nid, rs = W.rs; W.nid = 1e6;
   S.forEach(([x, y], i) => { const b = W._put(K[i], -1, x, y, 0, true); Object.assign(b, { own: -1, cap: -1, pr: 0, cd: 0 }); if (K[i] === 'pmerc') { b.off = []; b.offT = 0; } W.places.push(b); });
   // Jeder zweite Ort ist bewacht: ein kleines Räuberlager direkt daneben, auf der Seite, die für alle gleich weit ist
   if (guard) W.places.forEach((b, i) => { if (i % 2 !== odd) return; const N = W.N, q = [[0, 4], [4, 0], [0, -4], [-4, 0], [3, 3], [-3, 3], [3, -3], [-3, -3]], k = Math.floor(hash(b.x, b.y, 12) * q.length); for (let j = 0; j < q.length; j++) { const [u, v] = q[(j + k) % q.length], X = b.x + 1 + u, Y = b.y + 1 + v; let free = true; for (let m = -1; m <= 1 && free; m++) for (let n = -1; n <= 1; n++) { const c = (Y + m) * N + X + n; if (W.pf.block[c] || W.occ[c] || W.ter[c] || W.res[c]) { free = false; break; } } if (free) { W._camp([X, Y, 0]); W.chests.at(-1).pl = b.id; return; } } });
+  W.nid = nid; W.rs = rs;
 }
 // Abgerissen wird ein Ort nie; nur Prüfungen räumen sie weg
 const live = W => (W.places || []).filter(b => !b.dead);
