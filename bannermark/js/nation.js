@@ -145,7 +145,7 @@ for (const f in KIT) for (const t in KIT[f]) {
   for (const k in m) if (!MUL.includes(k) && !ADD.includes(k) && k !== 'bonus' && k !== 'cost' && k !== 'price') o[k] = m[k]; o.d = d ? [d, D] : PLAIN[t] || u.d; K[f][t] = o;
 }
 export const kit = (t, f) => K[f]?.[t] || UNITS[t];
-export const poseOf = (t, f) => K[f]?.[t]?.pose || UNITS[t]?.pose || t, shotOf = (t, f) => K[f]?.[t]?.shot || null;      // Bild und Ton: Haltung, Geschoss
+export const poseOf = (t, f) => K[f]?.[t]?.pose || UNITS[t]?.pose || t, shotOf = (t, f) => K[f]?.[t]?.shot || UNITS[t]?.shot || null;      // Bild und Ton: Haltung, Geschoss
 export const swap = (t, f) => { const s = SWAP[f]; return s && t in s ? s[t] : t; };
 // Was in einer Lieferung oder im Wirtshaus statt t kommt: immer eine Truppe
 export const instead = (t, f) => { const s = swap(t, f); if (s) return s; const q = LATER[f]?.[t] || STAND[t]; return q ? instead(q, f) : t; };
