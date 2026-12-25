@@ -31,7 +31,7 @@ const ring = (N, x, y) => { const o = []; for (let i = -1; i < 2; i++) o.push([x
 // Aus der frisch erzeugten Karte M: Strecken legen und Bäume wie Vorkommen auf ihnen entfernen (M.res, M.amt). sm = tiefes Wasser
 export function lay(M, sm) {
   const { N, ter, res, amt } = M, P = M.marks, way = new Uint8Array(N * N), route = [], lines = []; if (!P.length) return { way, route, lines };
-  const at = (x, y) => y * N + x, deck = new Uint8Array(N * N), K = new Float64Array(N * N), land = c => (ter[c] === 0 || ter[c] === 2 || deck[c]);
+  const at = (x, y) => y * N + x, deck = new Uint8Array(N * N), K = new Float64Array(N * N), land = c => (ter[c] === 0 || (ter[c] === 2 && !M.ex?.ice) || deck[c]);      // auf Eis fährt niemand: es bricht
   for (const [x, y, w, h] of M.bridges) for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) deck[at(i, j)] = w > h ? 1 : 2;
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const c = at(x, y); if (x < 4 || y < 4 || x > N - 5 || y > N - 5 || !land(c)) { K[c] = INF; continue; }

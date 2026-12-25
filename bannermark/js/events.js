@@ -1,6 +1,6 @@
 // Ereignisse auf der Karte: Schatz, Söldner, Wildherde, reiche Ernte, Unwetter, Hochwasser, Waldbrand, Wölfe, Plünderer. Läuft im Takt der Simulation, also überall gleich.
 // W.E = { next, cur: laufende Ereignisse, burn: brennende Waldzellen }. Meldungen: ['event', art, 0 Warnung | 1 beginnt | 2 vorbei, x, y, spieler, sekunden]
-import { C, UNITS, BUILDINGS, EVENTS, COLORS, SPOT } from './data.js';
+import { C, UNITS, BUILDINGS, EVENTS, COLORS, SPOT, baseLook } from './data.js';
 import { rnd, dist, clamp } from './num.js';
 const HZ = 10, sec = s => Math.round(s * HZ);
 export const wild = () => ({ i: 'w', name: '', f: 0, team: 15, color: COLORS.length, ai: -1, res: [0, 0, 0, 0], age: 3, tech: {}, pop: 0, cap: 0, up: {}, alive: true, wild: 1, st: {}, eff: {}, hurt: null, ad: null, sum: { got: [0, 0, 0, 0], kill: 0, lost: 0, razed: 0, made: 0, ages: [], xp: 0 }, rate: [0, 0, 0, 0] });
@@ -20,8 +20,8 @@ const KIND = {
   herd: [2, () => true, W => { const sea = W.M.navy && rnd(W) < .5, N = W.N, q = fair(W, sea ? c => W.sm[c] && !W.res[c] : ground(W)); if (!q) return null; const [x, y] = at(q); let n = 0; for (let k = 0; k < 90 && n < (sea ? 6 : 9); k++) { const c = q[2] + Math.floor(rnd(W) * 7 - 3) * N + Math.floor(rnd(W) * 7 - 3); if (sea) { if (W.sm[c] && !W.res[c]) { W.res[c] = 6; W.amt[c] = W.amt0[c] = SPOT[6].amt; W.ev.push(['grow', c, 6]); n++; } } else if (c >= 0 && c < N * N && (c % N > 4) && W._grow(c, 5, 260)) n++; } return n > 2 ? { x, y, t1: W.t + 1, sea: sea ? 1 : 0, k2: sea ? 'shoal' : 'herd' } : null; }],
   feast: [2, W => mins(W) > 4, W => { const p = live(W)[0]; W.feast = 1; return { x: p.base[0] * C, y: p.base[1] * C, t1: W.t + sec(75), all: 1 }; }],
   storm: [2, W => mins(W) > 5, W => ({ x: W.N * C / 2, y: W.N * C / 2, t0: W.t + sec(20), t1: W.t + sec(95), all: 1 })],
-  flood: [2.5, W => mins(W) > 5 && W.ter.some(t => t === 2), W => { const L = []; for (let c = 0; c < W.N * W.N; c++) if (W.ter[c] === 2) L.push(c); const c = L[Math.floor(rnd(W) * L.length)]; return { x: (c % W.N + .5) * C, y: (((c / W.N) | 0) + .5) * C, t0: W.t + sec(25), t1: W.t + sec(105) }; }],
-  fire: [1.6, W => mins(W) > 5 && [0, 1, 3].includes(W.cfg.look | 0), W => { const N = W.N, q = fair(W, (c, x, y) => { if (W.res[c] !== 1) return false; let n = 0; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) n += W.res[c + j * N + i] === 1; return n > 18; }, 400); if (!q) return null; const [x, y] = at(q); W.E.burn.push([q[2], W.t + sec(14)]); return { x, y, t1: W.t + sec(70) }; }],
+  flood: [2.5, W => mins(W) > 5 && W.ter.some(t => t === 2) && !W.M.ex, W => { const L = []; for (let c = 0; c < W.N * W.N; c++) if (W.ter[c] === 2) L.push(c); const c = L[Math.floor(rnd(W) * L.length)]; return { x: (c % W.N + .5) * C, y: (((c / W.N) | 0) + .5) * C, t0: W.t + sec(25), t1: W.t + sec(105) }; }],
+  fire: [1.6, W => mins(W) > 5 && [0, 1, 3].includes(baseLook(W.cfg.look)), W => { const N = W.N, q = fair(W, (c, x, y) => { if (W.res[c] !== 1) return false; let n = 0; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) n += W.res[c + j * N + i] === 1; return n > 18; }, 400); if (!q) return null; const [x, y] = at(q); W.E.burn.push([q[2], W.t + sec(14)]); return { x, y, t1: W.t + sec(70) }; }],
   wolves: [1.5, W => mins(W) > 5 && calm(W), W => pack(W, Math.min(9, 3 + Math.floor(mins(W) / 5)), 24, 20, () => 'wolf', 110)],
   raid: [1.1, W => mins(W) > 10 && calm(W), W => { const m = mins(W); return pack(W, Math.round(Math.min(16, 5 + Math.floor(m / 3)) * (1 + (W.host.b[W.P[0].age] - 1) * .5)), 34, 45, i => (!i && m > 14 ? 'chief' : m > 22 ? ['bandit', 'bandbow', 'rider', 'bandit', 'gunner'][i % 5] : m > 14 ? ['bandit', 'bandbow', 'rider', 'bandit'][i % 4] : ['bandit', 'bandbow', 'bandit'][i % 3]), 170); }],
 };

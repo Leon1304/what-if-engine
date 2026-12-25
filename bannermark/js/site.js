@@ -3,7 +3,7 @@
 // in gut 2,5 s von oben nach unten abgebaut (Geländer, Bohlen, Riegel, dann die Stangen, die Leiter zuletzt), der Kran wird umgelegt; kaum Staub.
 // Schornsteine: dünner Rauch aus Wohnhäusern und Werkstätten, nicht überall zugleich, abends und im Winter etwas mehr. Harte Obergrenze je Bild, reine Funktion der Zeit.
 import * as THREE from 'three';
-import { C, BUILDINGS } from './data.js'; import { LIB } from './assets.js'; import { hash } from './num.js'; import { J } from './figs.js'; import { deck } from './pose.js';
+import { C, BUILDINGS, baseLook } from './data.js'; import { LIB } from './assets.js'; import { hash } from './num.js'; import { J } from './figs.js'; import { deck } from './pose.js';
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), X1 = new THREE.Vector3(1, 0, 0), M1 = new THREE.Matrix4(), WHITE = new THREE.Color(1, 1, 1), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = t => t * t * (3 - 2 * t);
 const BARK = 0x6b4a2e, WOOD = 0x8d6239, WOOD2 = 0xa87a48, CUT = 0xc9a06a, CUT2 = 0xb38b58, ROPE = 0xd9c79a, IRON = 0x4a4a4e, STONE = 0xb3aa9c, STONE2 = 0x9a938a;
 // ---------- Bauteile als Netze (Holz bekommt die Fotolage 8 wie die Modelle aus Blender) ----------
@@ -124,7 +124,7 @@ export function chimney(v, b, s, e) { const k = KIND[b.t] ?? (e.smoke?.length &&
 function want(k, h, cold) { const morn = h > .2 && h < .34, day = h >= .34 && h < .7, eve = h >= .7 && h < .88; const p = k === 0 ? (morn ? .55 : day ? .18 : eve ? .75 : .32) : k === 1 ? (morn ? .5 : day ? .72 : eve ? .5 : .12) : (morn ? .45 : day ? .45 : eve ? .85 : .55); return Math.min(.95, p + cold * (k === 1 ? .1 : .25)); }
 const GC = new THREE.Color(0xdcd8d0), GREY = [GC.r, GC.g, GC.b], GW = new THREE.Color(0x9c9fa6), GREYW = [GW.r, GW.g, GW.b];     // im Schnee etwas dunkler, sonst verschwindet der Rauch vor Weiß
 export function chimneys(v) {
-  const L = v._chim; if (!L?.length) return; v._chim = []; const fx = v.fx, t = fx.t, h = v.light?.hour ?? .45, cold = (v.W.cfg.look | 0) === 2 ? 1 : 0, eve = h >= .7 && h < .9 ? 1 : 0, cap = v.o.low ? 8 : 24, n = v.o.low ? 3 : 6, P = 9, [wx, wz] = fx.wind, rain = v.light?.gloom || 0;
+  const L = v._chim; if (!L?.length) return; v._chim = []; const fx = v.fx, t = fx.t, h = v.light?.hour ?? .45, cold = baseLook(v.W.cfg.look) === 2 ? 1 : 0, eve = h >= .7 && h < .9 ? 1 : 0, cap = v.o.low ? 8 : 24, n = v.o.low ? 3 : 6, P = 9, [wx, wz] = fx.wind, rain = v.light?.gloom || 0;
   L.sort((a, b) => a.d - b.d); let shown = 0;
   for (const q of L) {
     if (shown >= cap) break; const p = want(q.k, h, cold), sd = hash(q.id, 41), win = 38 + sd * 24, base = (q.k === 1 ? .7 : .6) * (1 + cold * .25 + eve * .15) * (1 - rain * .3), sz = (q.k === 1 ? 1.15 : 1) * (1 + cold * .12 + eve * .1); let any = 0;
