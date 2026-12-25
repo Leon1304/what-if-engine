@@ -1,6 +1,6 @@
 // Felswände der Anhöhen und Schluchten (relief.js) zum Anschauen. Das Geländenetz hat je Punkt nur eine Höhe; deshalb gehört jeder Punkt zu genau einer Ebene, Kacheln dazwischen werden an der Kante aufgeschnitten,
 // und davor steht eine eigene Wand aus kantigen Absätzen. Alles liegt im Netz des jeweiligen Geländestücks (gleiches Material, kein zusätzlicher Zeichenaufruf).
-import { C } from './data.js'; import { hash, noise } from './num.js';
+import { C } from './data.js'; import { hash, noise } from './num.js'; import { like } from './looks_b.js';
 const S = 2, G = C / S, DROP = .5, lim = (v, a, b) => (v < a ? a : v > b ? b : v);
 export class Cliffs {
   // T = Terrain mit H (Höhen ohne Ebenen), E = W.M.rel

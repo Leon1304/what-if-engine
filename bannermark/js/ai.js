@@ -67,7 +67,7 @@ function economy(X) {
   if (!A.camp || W.t - A.camp[3] > 100) for (const r of [0, 1, 2, 3]) { if (cnt[r] < 2) continue; const q = bestSpot(X, r); if (q && q.d > (r === 1 ? 9 : 8)) { A.camp = [r, q.x, q.y, W.t]; break; } } X.cnt = cnt;
 }
 const raise1 = (X, u, t, pos) => X.W.act(X.me, { c: 'build', t, x: pos[0], y: pos[1], u: [u.id] }).ok;
-function farmAt(X) { const S = [...(X.by.uniq && X.p.f === 0 ? X.by.uniq : []), ...(X.by.mill || []), ...X.halls]; for (const s of S) { const n = (X.by.farm || []).filter(f => dist(f.cx, f.cy, s.cx, s.cy) < 8.5).length; if (n >= (s.t === 'hall' ? 8 : 7)) continue; const m = FACTIONS[X.p.f].mod, b = place(X, 'farm', s.cx, s.cy, 2, s.t === 'hall' ? 5 : 4, 0, m.wet || m.chinampa || m.terrace ? (x, y) => -40 * X.W.fieldAt(X.me, x, y).bon : undefined); if (b) return b; } return null; }      // Völker mit Feldbonus (Wasser, Hang) suchen die besten Plätze
+function farmAt(X) { const S = [...(X.by.uniq && X.p.f === 0 ? X.by.uniq : []), ...(X.by.mill || []), ...X.halls]; for (const s of S) { const n = (X.by.farm || []).filter(f => dist(f.cx, f.cy, s.cx, s.cy) < 8.5).length; if (n >= (s.t === 'hall' ? 8 : 7)) continue; const m = FACTIONS[X.p.f].mod, b = place(X, 'farm', s.cx, s.cy, 2, s.t === 'hall' ? 5 : 4, 0, m.wet || m.chinampa || m.terrace || X.W.land?.soil ? (x, y) => -40 * X.W.fieldAt(X.me, x, y).bon : undefined); if (b) return b; } return null; }      // Völker mit Feldbonus (Wasser, Hang) suchen die besten Plätze
 
 // ---------- Ausgeben nach Wichtigkeit ----------
 function spend(X) {
