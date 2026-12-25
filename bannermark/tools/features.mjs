@@ -360,9 +360,9 @@ if (!only || only === 'stege') {
   // 1) Hauspaare je Volk
   const pg = await open('f=0,1'); await pg.evaluate(`(${tools})()`);
   const R = await pg.evaluate(async NF => {
-    const A = await import('/bannermark/js/assets.js'), { pairs } = await import('/bannermark/js/links.js'), { STYLE } = await import('/bannermark/js/data.js'); for (let f = 0; f < NF; f++) await A.loadFile('n' + f).catch(() => null);
+    const A = await import('/bannermark/js/assets.js'), { pairs } = await import('/bannermark/js/links.js'), { LINKS } = await import('/bannermark/js/data.js'); for (let f = 0; f < NF; f++) await A.loadFile('n' + f).catch(() => null);
     const v = __v, W = __W, L = v.links, { check, bad, ST, RAISED } = __chk, cnt = {}, by = {}; let seed = 7, paare = 0; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, N = W.N, X0 = (N / 2 | 0) - 6, Y0 = (N / 2 | 0) - 6;
-    for (let f = 0; f < NF; f++) { W.P[0].f = f; const st = STYLE[f], sh = by[st] ||= { eng: 0, hoch: 0 };
+    for (let f = 0; f < NF; f++) { W.P[0].f = f; const st = LINKS[f], sh = by[st] ||= { eng: 0, hoch: 0 };
       for (let k = 0; k < 160; k++) {
         const ax = k & 1, gap = (rnd() * 4) | 0, sx = ((rnd() * 3) | 0) - 1; let x0 = X0, y0 = Y0;
         // jedes zweite Paar irgendwo auf der Karte, auch am Hang (kein Wasser, kein Fels): die Häuser stehen wie im Spiel auf eingeebnetem Grund
@@ -596,8 +596,8 @@ if (!only || only === 'dorf') {
   // Modelle aller Völker auf einer Seite: Marktstände (stalls) und Fensterlicht (holes in figs.js, porch in life.js)
   await pg.goto(S.url + 'tools/stage.html?min=0&f=0,1&lv=-1&hour=.5'); await pg.waitForFunction(() => window.__ready, null, { timeout: 90000 });
   const MD = await pg.evaluate(async () => {
-    const A = await import('/bannermark/js/assets.js'), F = await import('/bannermark/js/figs.js'), Lf = await import('/bannermark/js/life.js'), Lt = await import('/bannermark/js/late.js'); window.__go = 0;
-    await Promise.all(['common', 'b0', 'b1', 'b2', 'extra', 'late', ...Array.from({ length: 20 }, (_, i) => 'n' + i), ...Array.from({ length: 20 }, (_, i) => 'l' + i)].map(f => A.loadFile(f).catch(() => null)));
+    const A = await import('/bannermark/js/assets.js'), F = await import('/bannermark/js/figs.js'), Lf = await import('/bannermark/js/life.js'), Lt = await import('/bannermark/js/late.js'), { NATS } = await import('/bannermark/js/data.js'); window.__go = 0;
+    await Promise.all(['common', 'b0', 'b1', 'b2', 'extra', 'late', ...NATS.map(i => 'n' + i), ...NATS.map(i => 'l' + i)].map(f => A.loadFile(f).catch(() => null)));
     const late = (n, f) => [n, ...[4, 5].map(age => Lt.late(n, { age, f }))].filter((k, i, a) => A.LIB[k] && a.indexOf(k) === i);
     // Märkte: Händler weiter von der Platzmitte als die Theke, über die er schaut, und mit Blick darauf; Kunden davor, ebenfalls mit Blick auf die Theke;
     // niemand steckt in Wand, Fass oder Theke (nächste Fläche in Körperhöhe 0,14–0,62 m mindestens 8 cm entfernt, unabhängig vom Raster in stalls nachgerechnet)

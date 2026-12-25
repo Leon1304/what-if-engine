@@ -88,7 +88,7 @@ const L = {
   sp22b: { n: ['Lisowczyk', 'Lisowczyk'], d: ['Leichter Reiter mit Bogen und Säbel, der vom Plündern lebt. Schneller als jede andere Truppe, schießt im Galopp, und jeder besiegte Feind bringt 6 Gold', 'Light rider with bow and sabre who lives off plunder. Faster than any other troop, shoots at full gallop, and every defeated foe brings 6 gold'], tags: ['cav', 'light', 'range'], hp: 165, atk: 13, cd: 1.6, spd: 4.3, rng: 6, am: 1, ap: 1, cost: [90, 35, 20, 0], time: 24, age: 3, bonus: { range: 4, worker: 4, siege: 8 }, gallop: 1, r: .45, sight: 13, pose: 'f15', shot: 'p_arrow', art: { loot: 6, ai: 1.2 } },
 };
 // Seitenwaffe der Schützen im Nahkampf, passend zur Haltung
-const SIDE = { sp0b: [.88, 'bay'], sp1b: null, sp4b: [.7, 'butt'], sp5b: [.6, 'knife'], sp6a: [.8, 'sword'], sp7a: [.75, 'knife'], sp7b: [.6, 'sword'], sp9a: [.75, 'knife'], sp10b: [.4, 'bay'], sp14a: [.6, 'knife'], sp16a: [.8, 'knife'], sp16b: [.6, 'sword'], sp18a: [.75, 'knife'], sp19b: [.65, 'sword'], sp22a: [1.6, 'berdysh'], sp22b: [.7, 'sword'] };
+const SIDE = { sp0b: [.88, 'bay'], sp1b: null, sp4b: [.7, 'butt'], sp5b: [.6, 'knife'], sp6a: [.8, 'sword'], sp7a: [.75, 'knife'], sp7b: [.6, 'sword'], sp9a: [.75, 'knife'], sp10b: [.4, 'bay'], sp14a: [.6, 'knife'], sp16a: [.8, 'knife'], sp16b: [.6, 'sword'], sp18a: [.75, 'knife'], sp19b: [.65, 'sword'], sp22a: [1.6, 'sword'], sp22b: [.7, 'sword'] };
 export const SPEZ = Object.keys(L), spezOf = f => (L[`sp${f}a`] ? [`sp${f}a`, `sp${f}b`] : []);
 for (const k of SPEZ) {
   const f = +k.slice(2, -1), [h, a, c] = STELL[k], u = UNITS[k] = U({ ...L[k], f, key: k.at(-1) === 'a' ? 'F' : 'G', line: L[k].age + 1, m: [L[k].tags[0] === 'cav' ? (L[k].tags.includes('ele') ? 'u_f11' : 'u_rider_0') : 'u_sword_0'] });
