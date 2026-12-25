@@ -83,7 +83,7 @@ input:not([type]), input[type=number], select { width: 100%; height: 40px; paddi
 .sheet.opts, .sheet.help { width: min(940px, 100%) } .sheet.help { height: min(640px, calc(100dvh - 28px)) } .bad { color: var(--bad) }
 .mside .seg button { font-size: 12.5px; padding: 4px 3px }
 .sheet > footer .btn.big { margin-left: auto } @media (max-height: 480px) { .sheet > header { padding: 8px 16px 6px 22px } .sheet > header h2 { font-size: 22px } .sheet > footer { padding: 6px 18px 10px 22px } .btn.big { min-height: 42px; font-size: 17px; min-width: 190px } .body { padding-top: 10px } .hright .city { height: 130px } }
-#ptag .fb { display: inline-flex; align-items: center; gap: 4px; color: #b9ec8f } #ptag .fb svg { width: 15px; height: 15px }
+#ptag .fb { display: inline-flex; align-items: center; gap: 4px; color: #b9ec8f } #ptag .fb.low { color: #ffbf8a } #ptag .fb svg { width: 15px; height: 15px }
 .inn span { position: relative } .inn span b { position: absolute; right: 2px; bottom: 0; font-size: 11px; text-shadow: 0 1px 2px #000, 0 0 3px #000 }
 @media (max-width: 1080px) and (min-width: 641px), (max-width: 1080px) and (orientation: landscape) { #topz { grid-template-columns: auto minmax(0, 1fr) auto } #tl, #tr { min-width: max-content } }
 @media (max-width: 1080px), (max-height: 600px) { #steps { width: 204px; padding: 6px 11px 8px } #steps h4 { font-size: 15px } #steps p { font-size: 12.5px } #steps p:nth-of-type(n+2) { display: none } }

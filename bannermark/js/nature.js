@@ -3,7 +3,7 @@
 // nach der Schlacht zerbrochene Schilde, Speere und Pfeile, darüber Krähen; kleine Fischerboote vor eigenen Häfen, ab und zu segelt eine Kogge aus der Nebelbank am Kartenrand vorbei. Liest nur aus W und der Ansicht und ändert dort nichts; Zufall nur aus fx.rnd() und hash(). Nichts davon ist anwählbar oder steht im Weg.
 // view.js ruft tick() nach jedem Takt und frame(dt, on) in jedem Bild. Obergrenzen in CAP ([normal, low]); calm (weniger Bewegung) ohne Blitzlicht.
 import * as THREE from 'three';
-import { C, UNITS } from './data.js'; import { LIB, FOG, FOGS, SUN, SUND, AMB, HAZEC, TIME } from './assets.js'; import { hash, noise } from './num.js'; import { J, Quads } from './figs.js'; import { WATER } from './terrain.js'; import { tris } from './shore.js'; import { craft } from './gore.js'; import { T } from './fx.js'; import { play } from './audio.js';
+import { C, UNITS } from './data.js'; import { LIB, FOG, FOGS, SUN, SUND, AMB, HAZEC, TIME } from './assets.js'; import { hash, noise } from './num.js'; import { like } from './looks_b.js'; import { J, Quads } from './figs.js'; import { WATER } from './terrain.js'; import { tris } from './shore.js'; import { craft } from './gore.js'; import { T } from './fx.js'; import { play } from './audio.js';
 const M = new THREE.Matrix4(), V = new THREE.Vector3(), V2 = new THREE.Vector3(), V3 = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), YA = new THREE.Vector3(0, 1, 0), WHITE = new THREE.Color(1, 1, 1);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, has = (t, k) => !!UNITS[t]?.tags.includes(k), turn = (a, b, k) => { let d = b - a; d -= Math.round(d / 6.2832) * 6.2832; return a + d * k; };
 // Obergrenzen [normal, low]: gleichzeitige Schwärme und Vögel je Schwarm, Spuren, Pfützen, Fische in der Luft, Schmetterlinge, Reste, Krähen, Fischerboote, Talnebel, Regenbogen, Handelsschiffe
@@ -203,7 +203,7 @@ export class Nature {
   // ---------- Schmetterlinge: tagsüber, ohne Regen, nicht im Winter, über Blumen (im Regenwald über Farn) ----------
   // Beim üblichen Abstand (Zoom 34) gut 20 Bildpunkte Spannweite: dreifach vergrößert, Flügel meist offen (kurze Schläge, längeres Gleiten), damit sie von oben als Farbtupfer lesbar sind
   _flies(on) {
-    const v = this.v, W = this.W, L = v.light, t = v.fx.t, look = W.cfg.look | 0, n = this.cap('flies'); if (!n || look === 2 || look === 3 || v.zoom > 50 || L.night > .04 || L.gloom > .15 || L.hour < .26 || L.hour > .74) return;
+    const v = this.v, W = this.W, L = v.light, t = v.fx.t, look = like(W.cfg.look), n = this.cap('flies'); if (!n || look === 2 || look === 3 || v.zoom > 50 || L.night > .04 || L.gloom > .15 || L.hour < .26 || L.hour > .74) return;
     if (!this.meadows || t > this.mT) { this.mT = t + 60; const B = new Map(), want = look === 4 ? /^f_fern/ : /^f_flower/; for (const [, A] of v.ter.at) for (const e of A) if (want.test(e.name)) { const k = ((e.q[1] / 6) | 0) * 4096 + ((e.q[0] / 6) | 0), b = B.get(k); if (b) { b[0] += e.q[0]; b[1] += e.q[1]; b[2]++; } else B.set(k, [e.q[0], e.q[1], 1, k]); } this.meadows = [...B.values()].filter(b => b[2] >= 2).map(b => ({ x: b[0] / b[2], z: b[1] / b[2], id: b[3] })); }
     const S2 = this.meadows.filter(m => on(m.x, m.z) && v.sees(m.x, m.z)).sort((a, b) => Math.hypot(a.x - v.tx, a.z - v.tz) - Math.hypot(b.x - v.tx, b.z - v.tz)); let k = 0;
     for (const m of S2) for (let i = 0; i < (look === 1 ? 2 : 3) && k < n; i++, k++) {
@@ -294,7 +294,7 @@ export class Nature {
     this.later.push([t + .35 + d / 28, far ? .25 : .45]);
   }
   _pools(moved) {
-    const v = this.v, W = this.W, t = v.fx.t, L = v.light, P = this.pools, U = P.m.material.uniforms, look = W.cfg.look | 0; if (W.rain) { this.pud = Math.min(1, this.pud + v.dt / 35); this.wasRain = 1; } else this.pud = Math.max(0, this.pud - v.dt / 160); this.rk += ((W.rain ? 1 : 0) - this.rk) * Math.min(1, v.dt * .8); U.uPud.value = this.pud; U.uRain.value = this.rk * Math.min(1, L.gloom * 1.5);
+    const v = this.v, W = this.W, t = v.fx.t, L = v.light, P = this.pools, U = P.m.material.uniforms, look = like(W.cfg.look); if (W.rain) { this.pud = Math.min(1, this.pud + v.dt / 35); this.wasRain = 1; } else this.pud = Math.max(0, this.pud - v.dt / 160); this.rk += ((W.rain ? 1 : 0) - this.rk) * Math.min(1, v.dt * .8); U.uPud.value = this.pud; U.uRain.value = this.rk * Math.min(1, L.gloom * 1.5);
     if (this.pud < .01 || look === 2) { if (P.n) { P.begin(); P.end(); } return; } if (!moved && t < this.poolT) return; this.poolT = t + 1.5;
     const N = W.N, T = v.ter, R = v.roads || T.roads, reach = v.span * 1.1 + 4, up = v.zoom * 1.25 + 4, x0 = Math.max(1, ((v.tx - reach) / C) | 0), x1 = Math.min(N - 2, ((v.tx + reach) / C) | 0), y0 = Math.max(1, ((v.tz - up) / C) | 0), y1 = Math.min(N - 2, ((v.tz + up * .62) / C) | 0), cap = this.cap('pools'), seed = W.cfg.seed | 0, gy = v.fx.gy; P.begin();
     for (let y = y0; y <= y1 && P.n < cap; y++) for (let x = x0; x <= x1 && P.n < cap; x++) {

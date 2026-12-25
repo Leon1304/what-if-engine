@@ -1,6 +1,6 @@
 // Felswände der Anhöhen und Schluchten (relief.js) zum Anschauen. Das Geländenetz hat je Punkt nur eine Höhe; deshalb gehört jeder Punkt zu genau einer Ebene, Kacheln dazwischen werden an der Kante aufgeschnitten,
 // und davor steht eine eigene Wand aus kantigen Absätzen. Alles liegt im Netz des jeweiligen Geländestücks (gleiches Material, kein zusätzlicher Zeichenaufruf).
-import { C } from './data.js'; import { hash, noise } from './num.js';
+import { C } from './data.js'; import { hash, noise } from './num.js'; import { like } from './looks_b.js';
 const S = 2, G = C / S, DROP = .5, lim = (v, a, b) => (v < a ? a : v > b ? b : v);
 export class Cliffs {
   // T = Terrain mit H (Höhen ohne Ebenen), E = W.M.rel
@@ -46,7 +46,7 @@ export class Cliffs {
   }
   // Wand entlang der Kante: ein Felsblock neben dem anderen, jeder mit eigenem Vorsprung, eigener Höhe des Absatzes und eigenem Deckstein, dazwischen eine Fuge
   _walls(seg, bin, seed, H, mv) {
-    const look = this.T.look, into = new Set(); for (const s of seg.values()) if (s.to >= 0) into.add(s.to); const left = new Set(seg.keys()), runs = [], walk = id => { const P = []; let c = id, ring = false; while (left.has(c)) { left.delete(c); const s = seg.get(c); P.push(s.p); if (s.to < 0) break; c = s.to; if (c === id) ring = true; } if (P.length > 1) runs.push([P, ring]); }; for (const id of seg.keys()) if (!into.has(id)) walk(id); for (const id of seg.keys()) if (left.has(id)) walk(id);
+    const look = like(this.T.look), into = new Set(); for (const s of seg.values()) if (s.to >= 0) into.add(s.to); const left = new Set(seg.keys()), runs = [], walk = id => { const P = []; let c = id, ring = false; while (left.has(c)) { left.delete(c); const s = seg.get(c); P.push(s.p); if (s.to < 0) break; c = s.to; if (c === id) ring = true; } if (P.length > 1) runs.push([P, ring]); }; for (const id of seg.keys()) if (!into.has(id)) walk(id); for (const id of seg.keys()) if (left.has(id)) walk(id);
     let no = 0; for (const [P, ring] of runs) {
       const n = P.length; let Q = P; for (let r = 0; r < 3; r++) Q = Q.map((p, i) => { if (!ring && (!i || i === n - 1)) return p; const a = Q[(i + n - 1) % n], b = Q[(i + 1) % n]; return { x: p.x * .5 + (a.x + b.x) * .25, z: p.z * .5 + (a.z + b.z) * .25, A: p.A, B: p.B }; });
       Q.forEach((q, i) => { for (const v of mv.get(P[i].id)) { v[0] = q.x; v[1] = q.z; } }); if (ring) Q.push(Q[0]); else this.ends.push(Q[0], Q[n - 1]); this.runs = runs;      // die Geländekante rückt mit auf die geglättete Linie

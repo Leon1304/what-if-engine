@@ -7,6 +7,8 @@ const HZ = 10;
 export function landInit(W) { const L = W.land = W.M.land || null; if (!L) return; if (L.fast) { W.pf.fast = L.fast; W.pf.cheap = 1 / LAND.road; } if (L.bed) W.shut = new Uint8Array(W.N * W.N); }
 // Nach dem Laden: Sperren aus den laufenden Ausbrüchen wiederherstellen (vor W._regions())
 export function landLoad(W) { if (W.shut) apply(W, true); }
+// Fürs Anzeigen: das Bett eines Ausbruchs, das der Haupthalle von Volk p am nächsten liegt
+export function nearBed(W, ring, p) { const L = W.land, h = W.B.find(b => b.p === p && !b.dead && b.t === 'hall') || W.B.find(b => b.p === p && !b.dead) || W.U.find(u => u.p === p && !u.dead); let o = null, bd = 1e9; for (const i of L.rings[ring]) { const x = L.beds[i][0] * C, y = L.beds[i][1] * C, d = h ? (x - (h.cx ?? h.x)) ** 2 + (y - (h.cy ?? h.y)) ** 2 : 0; if (d < bd) { bd = d; o = [x, y]; } } return o; }
 export const bedAt = (W, c) => !!W.land?.bed?.[c];
 // Tempo auf der Zelle unter (x, y)
 export const pace = (W, x, y) => (W.land?.fast?.[W.pf.cell(x, y)] ? LAND.road : 1);
