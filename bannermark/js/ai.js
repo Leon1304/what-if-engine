@@ -3,6 +3,7 @@
 // Stufen stehen in data.js (LEVELS): wie oft sie nachdenkt, wie viele Siedler sie will, wann und wie groß sie angreift, ob sie kontert, ausweicht und stört.
 import { C, UNITS, BUILDINGS, FACTIONS, LEVELS, TECH, STEP_COST, SPOT, CARDS, UPS, RUMOR, LAST, hero } from './data.js';
 import { rnd, dist, clamp } from './num.js'; import { arm, pike } from './arms.js';
+import { trade } from './route.js';
 const D8 = [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]];      // Blickrichtung der Fallen, wie in sim.js
 const HZ = 10, isArmy = u => { const d = UNITS[u.t]; return d.atk > 0 && u.t !== 'worker' && u.t !== 'scout' && !hero(u.t) || u.t === 'healer'; };
 const worth = t => { const d = UNITS[t]; return (d.cost[0] + d.cost[1] + d.cost[2] * 1.3) / 100 * (t === 'worker' ? .25 : 1); };
@@ -16,7 +17,7 @@ export function think(W, p) {
   { const g = p.pack && W.id.get(p.pack); if (g && !g.o) { const b = p.base, w = X.work.slice(0, 3).map(u => u.id); if (!W.act(p.i, { c: 'pitch', u: g.id, x: b[0] - 2, y: b[1] - 2, r: 0, w }).ok) { const q = place(X, 'hall', b[0] * C, b[1] * C, 0, 14, 1); if (q) W.act(p.i, { c: 'pitch', u: g.id, x: q[0], y: q[1], r: 0, w }); } } }      // Bauwagen: die Halle auf dem Startplatz aufschlagen
   if (heart(X)) return;
   look(X); economy(X); spend(X); if (W.home) shipments(X); if (W.M.navy || W.M.fish) navy(X); military(X); explore(X);
-  tell(X);
+  trade(W, p, A.need, !X.threat); tell(X);
 }
 // ---------- Was sehe ich? ----------
 function look(X) {
