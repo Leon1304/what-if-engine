@@ -2,12 +2,12 @@
 #   Blender -b --factory-startup --python bannermark/blender/build_all.py [-- nur=common,b0]
 import sys, os, re, bpy, zlib, importlib, math; HERE = os.path.dirname(os.path.abspath(__file__)); EON = os.path.join(HERE, '..', '..', 'eonvale', 'blender'); sys.path.insert(0, EON); sys.path.insert(0, HERE)
 from kit import Kit, export
-M = {}; SEA, TRACHT = set(), set(); LATE = set(); LIFE = set()
-for m in ('halls', 'war', 'works', 'walls', 'neutral', 'units', 'tribes', 'tribes2', 'nations', 'empires', 'east', 'south', 'civic', 'sea', 'props', 'late', 'annex', 'volk_a', 'volk_b', 'volk_c', 'spaet', 'ruestung', 'merc', 'nord', 'steppe', 'nil', 'volk_d', 'annex_d', 'inka', 'mexica', 'mali', 'volk_imm', 'annex_imm', 'dorf', 'wehr', 'eigen', 'route'):
+M = {}; SEA, TRACHT = set(), set(); LATE = set(); LIFE = set(); NEU2 = set()
+for m in ('halls', 'war', 'works', 'walls', 'neutral', 'units', 'tribes', 'tribes2', 'nations', 'empires', 'east', 'south', 'civic', 'sea', 'props', 'late', 'annex', 'volk_a', 'volk_b', 'volk_c', 'spaet', 'ruestung', 'merc', 'nord', 'steppe', 'nil', 'volk_d', 'annex_d', 'inka', 'mexica', 'mali', 'volk_imm', 'annex_imm', 'dorf', 'wehr', 'eigen', 'route', 'merc2', 'schiffe'):
     if not os.path.exists(os.path.join(HERE, m + '.py')): continue
     try: q = importlib.import_module(m).ALL
     except Exception as e: print('FEHLER in', m + '.py:', repr(e), flush=True); continue
-    M |= q; SEA |= set(q) if m in ('sea', 'props', 'merc') else set(); LATE |= set(q) if m == 'late' else set(); LIFE |= set(q) if m == 'dorf' else set(); TRACHT |= set(q) if m.startswith('volk') else set()
+    M |= q; SEA |= set(q) if m in ('sea', 'props', 'merc') else set(); LATE |= set(q) if m == 'late' else set(); LIFE |= set(q) if m == 'dorf' else set(); NEU2 |= set(q) if m == 'merc2' else set(); TRACHT |= set(q) if m.startswith('volk') else set()
 if os.path.exists(os.path.join(HERE, 'reuse.py')): M |= importlib.import_module('reuse').ALL
 import orte; ORTE = set(orte.ALL); M |= orte.ALL      # eroberbare Orte in der Kartenmitte und Feldlager des Helden (places.glb)
 for m in sorted(f[:-3] for f in os.listdir(HERE) if re.match(r'(wohn_\w+|stege)\.py$', f)): M |= importlib.import_module(m).ALL      # Wohnhaus-Varianten _b/_c je Volk, Verbindungen zwischen Häusern
@@ -23,6 +23,9 @@ def solo(k):
 def make(n, coll):
     k = Kit(zlib.crc32(n.encode()) % 9973); M[n](k); solo(k); return k, k.build(n, coll)
 def group(n):
+    if n in NEU2: return 'soeldner'                              # Söldner mit Fähigkeit und ihr Zubehör (merc2.py, js/mercs.js)
+    v = re.match(r'u_(?:war|gun|cog|troop|boat|fire)_v(\d+)$', n)
+    if v: return 'm' + v[1]                                      # eigene Schiffe eines Volkes (schiffe.py, js/ships.js)
     if n in ORTE: return 'places'
     if n in LATE: return 'late'                                  # Kaiser- und Dampfzeit: Truppen und Große Werke
     if n.startswith('rt_'): return 'route'                       # Handelsroute: Posten, Kutsche, Bahn, Handelsschiffe
