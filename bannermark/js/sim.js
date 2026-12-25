@@ -8,7 +8,7 @@ import { start, stop, finish, rising, merits, boost, quick, fresh, digest, adopt
 import { heroInit, heroStats, heroKill, heroTick, heroSecond, heroSum, heroCast, heroPick } from './hero.js'; import { placesInit, placesLoad, placesTick, placesSecond, placesSum, placesFree, placeSight, placeHire } from './places.js';
 import * as route from './route.js'; import { sand, open, beat } from './sandbox.js'; import { build } from './custom.js';
 // RULES: bei jeder Änderung an Logik, Karten oder Werten erhöhen. Im Netzspiel müssen alle dieselbe Fassung haben, sonst rechnen sie verschiedene Welten; alte Spielstände laden davon unabhängig (dafür VERSION)
-export const RULES = 3; import { pick, mercCast, castStep, pinned, mercWard, mercFell, mercSight, mercTick, mercSum, mercLoad } from './mercs.js'; import { iceInit, iceLoad, iceSum, iceTick } from './ice.js'; import { SLOW } from './maps_a.js'; import { pace, mettle, strike, plate, soak, after, artSecond, artSum, FIELDS } from './spezial.js';
+export const RULES = 5; import { pick, mercCast, castStep, pinned, mercWard, mercFell, mercSight, mercTick, mercSum, mercLoad } from './mercs.js'; import { iceInit, iceLoad, iceSum, iceTick } from './ice.js'; import { SLOW } from './maps_a.js'; import { pace, mettle, strike, plate, soak, after, artSecond, artSum, FIELDS } from './spezial.js';
 const HELP_R = 18;      // Meter bis zum Rand der Baustelle (12 Felder)
 export const HZ = 10, DT = 1 / HZ, VERSION = 2, HIST = 30 * HZ; const NOARMY = /^(worker|trader|wagon|boat|cog|troop)$/;
 // Wilde Tiere und Plünderer gehören einem eigenen Spieler unter dem Schlüssel 'w': W.P.w. Schleifen über W.P sehen ihn nicht.
