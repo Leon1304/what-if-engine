@@ -4,7 +4,7 @@
 // bei geringer Grafik LOW, Glühwürmchen und Funken dann aus). Wer kommt oder geht, läuft von der Tür des nächsten Hauses los, wenn der Weg frei ist. Kinder machen Truppen
 // (und allen anderen, die vorbeikommen) Platz; kommen Feinde ins Dorf, rennen sie ins nächste Haus oder in die Halle und bleiben drinnen, bis die Feinde fort sind.
 // Modelle: assets/life.glb (blender/dorf.py), Erwachsene sind die Arbeiter des jeweiligen Volkes. Aufruf je Bild aus view.js: life(view, dt, on).
-import * as THREE from 'three'; import { LIB, loadFile } from './assets.js'; import { J, fuse } from './figs.js'; import { T as TILE } from './fx.js'; import { C, UNITS } from './data.js'; import { hash } from './num.js'; import { HZ } from './sim.js';
+import * as THREE from 'three'; import { LIB, loadFile } from './assets.js'; import { J, fuse } from './figs.js'; import { T as TILE } from './fx.js'; import { C, UNITS, baseLook } from './data.js'; import { hash } from './num.js'; import { HZ } from './sim.js';
 const M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), M3 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), V2 = new THREE.Vector3(), S = new THREE.Vector3(), E = new THREE.Euler(), UP = new THREE.Vector3(0, 1, 0);
 const FS = 1.18, PI = Math.PI, TAU = PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = t => t * t * (3 - 2 * t), lerp = (a, b, t) => a + (b - a) * t, sm = (a, b, x) => ease(clamp((x - a) / (b - a), 0, 1));
 const yaw = b => (b.dir != null ? b.dir * PI / 4 : (b.r || 0) * PI / 2), turn = (a, b, k) => { let d = (b - a) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; return a + d * Math.min(1, k); };
@@ -276,7 +276,7 @@ function hoop(v, M0, x, z, face, u, col) {
 }
 // Glühwürmchen: nachts, nur nah an der Kamera, über freiem Land, blinken einzeln auf
 function flies(v, L, on, cap) {
-  const W = v.W, N = v.light.night, fx = v.fx, t = fx.t; if (N < .55 || v.zoom > 26 || W.cfg.look === 2 || W.rain) return; const k0 = sm(.55, .78, N), cx = v.tx, cz = v.tz;
+  const W = v.W, N = v.light.night, fx = v.fx, t = fx.t; if (N < .55 || v.zoom > 26 || baseLook(W.cfg.look) === 2 || W.rain) return; const k0 = sm(.55, .78, N), cx = v.tx, cz = v.tz;
   if (!L.fc || Math.hypot(L.fc[0] - cx, L.fc[1] - cz) > 6) { L.fc = [cx, cz]; L.ff = []; const r = Math.min(16, v.zoom * .75); for (let i = 0; i < 90 && L.ff.length < cap.fly; i++) { const x = cx + fx.r(-r, r), z = cz + fx.r(-r, r), c = W.pf.cell(x, z); if (W.ter[c] || W.occ[c] || (W.res[c] && W.res[c] !== 1)) continue; L.ff.push({ x, z, h: fx.r(.25, 1.1), p: fx.r(0, TAU), s: fx.r(.7, 1.3) }); } }
   const calm = v.o.calm; for (const f of L.ff) {
     const m = calm ? .3 : 1, x = f.x + Math.sin(t * .31 * f.s * m + f.p) * .9 + Math.sin(t * .83 * f.s * m + f.p * 2) * .25, z = f.z + Math.cos(t * .27 * f.s * m + f.p * 1.3) * .9 + Math.cos(t * .71 * f.s * m + f.p) * .25; if (!on(x, z) || !v.sees(x, z)) continue;

@@ -1,6 +1,6 @@
 // Handelsroute im Bild (Regeln in route.js): Straße im Wegenetz, Gleise, Kutschen, Züge und Handelsschiffe. Die Modelle liegen in assets/route.glb (blender/route.py).
 // Die Strecke besteht aus Zellen; gezeichnet wird eine geglättete Linie darüber. Alles hier folgt nur dem Fahrplan der Simulation und ändert ihn nie.
-import * as THREE from 'three'; import { C } from './data.js'; import { RAIL } from './route.js'; import { LIB, loadFile } from './assets.js'; import { J } from './figs.js'; import { WATER } from './terrain.js';
+import * as THREE from 'three'; import { C, baseLook } from './data.js'; import { RAIL } from './route.js'; import { LIB, loadFile } from './assets.js'; import { J } from './figs.js'; import { WATER } from './terrain.js';
 const STEP = .3, SOFT = 6, LANE = .3, BED = .13, PIECE = .75, HZ = 10, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1), E = new THREE.Euler(0, 0, 0, 'YXZ'), WHITE = new THREE.Color(1, 1, 1), wrap = (x, n) => ((x % n) + n) % n, turn = a => a - Math.round(a / 6.2832) * 6.2832;
 const TRAIN = [['rt_loco', 0], ['rt_tender', -1.45], ['rt_box', -2.74], ['rt_flat', -4.1], ['rt_box', -5.46]];
 export const loadRoute = () => loadFile('route').catch(() => null);
@@ -45,10 +45,10 @@ export class RouteView {
   }
   _rails(l, on) { const v = this.v, W = v.W, L = this._track(l, l.by), k = l.lv ? 2 : 1 - (l.up - W.t - v.mix) / (RAIL.time * HZ); J.fill(0); let end = null; for (const r of L) { if (r.w > k || !on(r.x, r.z) || !v.knows(r.x, r.z)) { if (!l.lv && r.w > k && r.w < k + .012) end = r; continue; } M.compose(V.set(r.x, r.y - .01, r.z), Q.setFromEuler(E.set(r.t, r.a, 0)), S.set(1, 1, r.s)); v.put('rt_rail', M, WHITE); } S.set(1, 1, 1); if (end && on(end.x, end.z) && v.sees(end.x, end.z) && v.fx.rnd() < v.dt * 5) v.fx.dust(end.x, end.y, end.z, .3, 3, 0xb3a68c, .6); }
   _coach(q, s, id, mv, dt, N, o) {
-    const v = this.v, fx = v.fx, W = v.W, wet = W.ter[W.pf.cell(...this.o)] === 2; s.ph += dt * s.sp * 2.7; J.fill(0); const k = mv ? Math.min(1, s.sp / 2.4) * .62 : 0; J[2] = Math.sin(s.ph) * k; J[3] = Math.sin(s.ph + 2.9) * k; J[4] = Math.sin(s.ph + 3.4) * k; J[5] = Math.sin(s.ph + .4) * k;
+    const v = this.v, fx = v.fx, W = v.W, wet = W.ter[W.pf.cell(...this.o)] === 2 && !W.M.ex?.ice; s.ph += dt * s.sp * 2.7; J.fill(0); const k = mv ? Math.min(1, s.sp / 2.4) * .62 : 0; J[2] = Math.sin(s.ph) * k; J[3] = Math.sin(s.ph + 2.9) * k; J[4] = Math.sin(s.ph + 3.4) * k; J[5] = Math.sin(s.ph + .4) * k;
     this._place(q, s.x + 1.22, .3, LANE, mv ? Math.abs(Math.sin(s.ph)) * .025 : 0, o); this._put('rt_team', o, id); J.fill(0); J[2] = s.roll / .185; this._place(q, s.x, .4, LANE, 0, o); this._put('rt_coach', o, id, mv ? Math.sin(s.roll * 2.3) * .018 : 0);
     const S1 = Math.sin(o.a), C1 = Math.cos(o.a); if (N > .05) { v.light.put(o.x + S1 * .3, o.y + .7, o.z + C1 * .3, 3.6, .6 * N); }
-    if (mv && v.zoom < 60) { if (wet) { if (fx.rnd() < dt * 7) fx.foam(o.x, WATER + .02, o.z, .1, .4, .9, .6); } else if (!W.rain && !W.deck[W.pf.cell(o.x, o.z)] && fx.rnd() < dt * (v.o.low ? 3 : 8)) fx.p(o.x - S1 * .5, o.y + .08, o.z - C1 * .5, fx.r(-.3, .3), .35, fx.r(-.3, .3), fx.r(.9, 1.6), .14, .62, 0, W.cfg.look === 2 ? 0xe4ebf2 : 0xbba884, .32, { drag: 2, wind: .7, spin: .2 }); }
+    if (mv && v.zoom < 60) { if (wet) { if (fx.rnd() < dt * 7) fx.foam(o.x, WATER + .02, o.z, .1, .4, .9, .6); } else if (!W.rain && !W.deck[W.pf.cell(o.x, o.z)] && fx.rnd() < dt * (v.o.low ? 3 : 8)) fx.p(o.x - S1 * .5, o.y + .08, o.z - C1 * .5, fx.r(-.3, .3), .35, fx.r(-.3, .3), fx.r(.9, 1.6), .14, .62, 0, baseLook(W.cfg.look) === 2 ? 0xe4ebf2 : 0xbba884, .32, { drag: 2, wind: .7, spin: .2 }); }
   }
   _train(q, s, id, mv, dt, on, N, o) {
     const v = this.v, fx = v.fx; J.fill(0); J[2] = s.roll / .16; TRAIN.forEach(([n, d], i) => { this._place(q, s.x + d, .42, 0, BED, o); if (!on(o.x, o.z)) return; this._put(n, o, id + i, mv ? Math.sin(s.roll * 1.7 + i) * .008 : 0); if (i) return;

@@ -9,6 +9,7 @@ for m in ('halls', 'war', 'works', 'walls', 'neutral', 'units', 'tribes', 'tribe
     except Exception as e: print('FEHLER in', m + '.py:', repr(e), flush=True); continue
     M |= q; SEA |= set(q) if m in ('sea', 'props', 'merc') else set(); LATE |= set(q) if m == 'late' else set(); LIFE |= set(q) if m == 'dorf' else set(); TRACHT |= set(q) if m.startswith('volk') else set()
 if os.path.exists(os.path.join(HERE, 'reuse.py')): M |= importlib.import_module('reuse').ALL
+import karten1; KARTEN1 = set(karten1.ALL); M |= karten1.ALL      # Bauwerke und Tiere der Karten aus maps_a.js (karten1.glb)
 import orte; ORTE = set(orte.ALL); M |= orte.ALL      # eroberbare Orte in der Kartenmitte und Feldlager des Helden (places.glb)
 for m in sorted(f[:-3] for f in os.listdir(HERE) if re.match(r'(wohn_\w+|stege)\.py$', f)): M |= importlib.import_module(m).ALL      # Wohnhaus-Varianten _b/_c je Volk, Verbindungen zwischen Häusern
 def names(): return list(M)
@@ -24,6 +25,7 @@ def make(n, coll):
     k = Kit(zlib.crc32(n.encode()) % 9973); M[n](k); solo(k); return k, k.build(n, coll)
 def group(n):
     if n in ORTE: return 'places'
+    if n in KARTEN1: return 'karten1'
     if n in LATE: return 'late'                                  # Kaiser- und Dampfzeit: Truppen und Große Werke
     if n.startswith('rt_'): return 'route'                       # Handelsroute: Posten, Kutsche, Bahn, Handelsschiffe
     if n in LIFE: return 'life'                                  # Dorfleben: Kinder, Ball, Reifen, Feuerstelle (js/life.js)

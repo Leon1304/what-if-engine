@@ -2,7 +2,7 @@
 // ter: 0 Boden · 1 tiefes Wasser · 2 Furt · 3 Fels (unbegehbar) · 4 Brücke     res: 0 nichts · 1 Wald · 2 Gold · 3 Stein · 4 Beeren · 5 Wild · 6 Fisch (im Wasser)
 import { SPOT, BRIDGE_MAX, LOOT, RICH } from './data.js';
 import { rnd, hash, fbm, noise, sin, cos, TAU, dist, clamp, smooth } from './num.js'; import { relief as raise } from './relief.js';
-import { TRAIT_A, FORM_A, after, finish, stepped } from './maps_a.js';
+import { TRAIT_A, FORM_A, after, finish, clearing, stepped } from './maps_a.js';
 export const PAD = 3;                                         // Rand der Karte: nicht begehbar
 // Eigenschaften je Karte. amp = Höhenunterschiede · lakes, ridges = Menge je Kartengröße · len = längster Felsrücken · lim = Waldschwelle (klein = viel Wald) · form = zeichnet Wasser und Fels (FORM unten)
 // rel = was sich ändert, wenn die Karte Anhöhen und Schluchten bekommt (relief.js)
@@ -288,6 +288,7 @@ function attempt(seed, N, map, n, loot, rich, tries, rel) {
   if (E) { const near = new Float32Array(N * N); for (let c = 0; c < N * N; c++) near[c] = E.lvl[c] !== 1 || E.gorge[c] ? 0 : 9; for (const s of [1, -1]) for (let k = 0; k < N * N; k++) { const c = s > 0 ? k : N * N - 1 - k, x = c % N, a = x - s >= 0 && x - s < N ? near[c - s] + 1 : 9, b = c - s * N >= 0 && c - s * N < N * N ? near[c - s * N] + 1 : 9; near[c] = Math.min(near[c], a, b); }
     E.nat = new Float32Array(hgt.length); for (let y = 0; y <= N; y++) for (let x = 0; x <= N; x++) { let d = 9, s = 0, k = 0, s1 = 0; for (let j = -1; j <= 0; j++) for (let i = -1; i <= 0; i++) { const c = at(clamp(x + i, 0, N - 1), clamp(y + j, 0, N - 1)); d = Math.min(d, near[c]); s1 += E.lift[c]; if (!E.edge[c]) { s += E.lift[c]; k++; } } const i = y * (N + 1) + x; hgt[i] *= .22 + .78 * smooth(d / 8); E.nat[i] = hgt[i]; hgt[i] += k ? s / k : s1 / 4; } }
   // navy = Schiffe lohnen sich, fish = nur Fischerei, apart = getrennte Inseln, salt = Salzwasser. camps: [x, y, Größe 0–2], chests: [x, y, Rohstoff, Menge, versteckt]
+  if (g.ex) clearing(g, res, amt, deck, bases, chests);
   return { N, seed, map, ter, res, amt, hgt, bases: bases.map(b => [b.x, b.y]), marks, posts, chests, camps, bridges, navy: navy >= 0 ? 1 : 0, fish: X.fish ? 1 : 0, apart: X.apart ? 1 : 0, salt: X.salt ? 1 : 0, rel: E, ...(g.ex ? { ex: g.ex } : {}) };
 }
 // Wo Schiffe fahren dürfen: tiefes Wasser, dessen vier Nachbarn auch tief sind

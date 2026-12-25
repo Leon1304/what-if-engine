@@ -80,7 +80,7 @@ function track(g, L, cuts, ends) {
   for (const [x, y, , , t] of L) if (!inC(t)) each(g, x, y, 1.45, (c, X, Y) => { if (dist(X, Y, x, y) < 1.45 && !ex.lane[c]) { ter[c] = 3; ex.skin[c] = 4; } });
   for (const [x, y, dx, dy, t] of L) { const q = inC(t); if (!q || off(t, q[0]) > q[1] - .3) continue; each(g, x, y, 6.2, (c, X, Y) => { const u = (X - x) * dx + (Y - y) * dy, v = Math.abs((Y - y) * dx - (X - x) * dy); if (Math.abs(u) > .5 || v > 6) return; if (ter[c] === 1 || (ter[c] === 3 && (v < 2 || !ex.skin[c]))) { ter[c] = 0; ex.skin[c] = 0; } if (v < 3) { ex.lane[c] = 1; if (q[2] === 2 && v < 1.9) ex.slow[c] = 2; } }); }
   const put = (p, k) => { if (g.inn(Math.floor(p[0]), Math.floor(p[1]))) ex.wall.push([p[0], p[1], p[2], p[3], k]); }, at = t => L[Math.min(L.length - 1, Math.max(0, Math.round(t / len * (L.length - 1))))];
-  for (let t = .75; t < len; t += 1.5) if (!inC(t, .55)) put(at(t), 0); for (const c of cuts) { put(at(c[0]), c[2]); if (c[2] === 2) for (const s of [-1, 1]) { const p = at(c[0] + s * (c[1] + .4)); put(s < 0 ? p : [p[0], p[1], -p[2], -p[3]], 4); } }
+  for (let t = .75; t < len; t += 1.5) { const q = inC(t, 1.4); if (!q || (q[2] !== 2 && off(t, q[0]) >= q[1] + .55)) put(at(t), 0); } for (const c of cuts) { put(at(c[0]), c[2]); if (c[2] === 2) for (const s of [-1, 1]) { const p = at(c[0] + s * (c[1] + .4)); put(s < 0 ? p : [p[0], p[1], -p[2], -p[3]], 4); if (!inC(c[0] + s * (c[1] + 1.7))) put(at((c[0] + s * (c[1] + 1.7) + len) % len), 0); } }
   for (const t of ends || Array.from({ length: Math.floor(len / 11) }, (_, i) => 11 * (i + 1) - 2)) if (!inC(t, 3)) { const p = at(t); put(p, 3); each(g, p[0], p[1], 2.1, (c, X, Y) => { if (dist(X, Y, p[0], p[1]) < 2.05 && !ex.lane[c]) { ter[c] = 3; ex.skin[c] = 4; } }); }
 }
 // Nach Glätten und Anhöhen: Wasserfälle an der Felskante suchen. false = Karte taugt nichts, neuer Versuch
@@ -102,4 +102,9 @@ export function finish(g, res, deck, bases, marks, tries) {
     for (const f of ex.falls) each(g, f[5], f[6], 5.6, (c, X, Y) => { if ((ter[c] !== 1 || deck[c]) && dist(X, Y, f[5], f[6]) < 5.6) ex.mist[c] = 1; });
   }
   return true;
+}
+// Kein offener Schatz liegt eingeschlossen im Wald: Wo kein Weg hinführt, fällt die kürzeste Reihe Bäume weg
+export function clearing(g, res, amt, deck, bases, chests) {
+  const { N, ter } = g, go = c => deck[c] || ter[c] === 0 || ter[c] === 2, D4 = [1, -1, N, -N], on = new Uint8Array(N * N), flood = q => { for (const c of q) on[c] = 1; for (let h = 0; h < q.length; h++) for (const d of D4) { const e = q[h] + d; if (e >= 0 && e < N * N && !on[e] && go(e) && (!res[e] || res[e] === 5)) { on[e] = 1; q.push(e); } } }; flood([bases[0].y * N + bases[0].x]);
+  for (const q of chests) { if (q[4]) continue; const s = q[1] * N + q[0]; if (on[s]) continue; const from = new Int32Array(N * N).fill(-1), Q = [s]; from[s] = s; let hit = -1; for (let h = 0; h < Q.length && hit < 0; h++) for (const d of D4) { const e = Q[h] + d; if (e < 0 || e >= N * N || from[e] >= 0 || !go(e) || res[e] > 1 && res[e] !== 5) continue; from[e] = Q[h]; if (on[e]) { hit = e; break; } Q.push(e); } if (hit < 0) continue; const way = []; for (let c = hit; ; c = from[c]) { if (res[c] === 1) res[c] = amt[c] = 0; way.push(c); if (c === s) break; } flood(way); }
 }
