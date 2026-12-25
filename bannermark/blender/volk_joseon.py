@@ -35,7 +35,7 @@ def weste(k, c=T, w=1., saum=None, gurt=ROT, unter=WEI, lang=True):
     torso(k, c, mt(c), c, mt(c), gurt, w, lang); z = .078 * w; two(k, [(-.022, .425, z - .012), (.022, .425, z - .012), (.014, .25, z + .002), (-.014, .25, z + .002)], [(0, 1, 2, 3)], unter); saum and lat(k, [(.151 * w if lang else .13 * w, .052 if lang else .117), (.149 * w if lang else .129 * w, .075 if lang else .135)], saum, 8, s=(1, 1, .82), cap=False)
 def nietenmantel(k, c=T, w=1.06, saum=SCH, niet=GELB, voll=True):
     """Nietenmantel (Dujeonggap): langer Stoffmantel mit eingenieteten Platten, Pelzsaum und Schulterdrachen"""
-    torso(k, c, mt(c), c, mt(c), saum, w, True); lat(k, [(.155 * w, .05), (.152 * w, .08)], saum, 8, s=(1, 1, .82), cap=False); [k.box(niet, (x * w, y, .079 * w + (.05 if y < .2 else 0) * .55), (.014, .014, .012), b=0) for x, y in (((-.05, .37), (.05, .37), (-.05, .3), (.05, .3)) if voll else ())]; [k.box(niet, (q * .1 * w, .418, 0), (.05, .018, .05), (0, 0, -q * .45), b=0) for q in (1, -1)]
+    torso(k, c, mt(c), c, mt(c), saum, w, True); lat(k, [(.155 * w, .05), (.152 * w, .08)], saum, 8, s=(1, 1, .82), cap=False); [k.box(niet, (x * w, y, .079 * w + (.05 if y < .2 else 0) * .55), (.014, .014, .012), b=0) for x, y in (((-.05, .37), (.05, .37), (-.05, .3), (.05, .3)) if voll else ())]; [k.box(niet, (q * .1 * w, .418, 0), (.05, .018, .05), (0, 0, -q * .45), b=0) for q in ((1, -1) if voll else ())]
 def schuppen(k, w=1.05, c=EIS, c2=EIS2): ringe(k, c, c2, 3, w); lappen(k, c2, 7, w, .1, .004, .225)
 # ---------- Waffen ----------
 def quast(k, b, c=ROT): k.cone(c, (b[0], b[1] - .075, b[2] - .007), .034, .07, 5)
@@ -51,7 +51,7 @@ def saebel21(k, H, L=.4): swordw(k, H, L, .036, 0xe2e7eb, GELB, .55, True)
 def paengbae(k, p, ry, r=.15): fratze(k, p, r, ry, 0); rund_hinten(k, p, ry, r)
 def rund_hinten(k, p, ry, r):
     with k.at(p, ry): k.add([(math.sin(i / 10 * TAU) * r * 1.03, math.cos(i / 10 * TAU) * r * 1.03, -.024) for i in range(10)], [tuple(range(10))], HOL)
-def schild21(k, p, ry, r=.12, C=(T, WEI)): rund(k, p, ry, r, C, HOL, GELB, 10, .02, 1.1)
+def schild21(k, p, ry, r=.12, C=(T, WEI), n=10): rund(k, p, ry, r, C, HOL, GELB, n, .02, 1.1)
 def rattan(k, p, ry, r=.135):
     """Geflochtener Rundschild (Deungpae)"""
     with k.at(p, ry): lat(k, [(r, 0), (r * .7, .022), (r * .35, .038), (0, .05)], [STRAW2, T, STRAW2], 9, rx=PI / 2); k.add([(math.sin(i / 9 * TAU) * r, math.cos(i / 9 * TAU) * r, 0) for i in range(9)], [tuple(range(9))], tint(STRAW2, .7))
@@ -76,7 +76,7 @@ V21 = Volk(21, H21,
           'archer': lambda k: dutt(k, T), 'archer_1': lambda k: filzhut(k, FILZ, .16, ROT, T, GELB), 'xbow': lambda k: tuchmuetze(k), 'healer': lambda k: gat(k, SCH, .17), 'banner': lambda k: filzhut(k, 0xa8322a, .17, GELB, 0x3f9a8a, GELB), 'knight': lambda k: helm21(k, GELB, ROT, T, True, False), 'rider': lambda k: filzhut(k, FILZ, .15, ROT, None, ROT), 'rider_1': lambda k: helm21(k, EIS, GELB, T, True, False),
           'gunner': lambda k: tuchmuetze(k, SCH), 'musk': lambda k: filzhut(k, FILZ, .16, ROT), 'skirm': lambda k: gat(k, 0x4a3a2c, .15, .075, None), 'gren': lambda k: helm21(k, EIS2, EIS, SCH, False, False), 'drag': lambda k: filzhut(k, FILZ, .15, ROT, T, BLAU), 'keg': lambda k: dutt(k, ROT)},
     ruecken={'*': lambda k: None, 'worker_1': lambda k: ruecklast(k, HOL, (.15, .18, .06), .24), 'archer': lambda k: kocher(k, 3), 'archer_1': lambda k: kocher(k, 4), 'xbow': lambda k: kocher(k, 3), 'knight': lambda k: cape(k, ROT, 'v', .26, .13, flare=1.5), 'banner': lambda k: cape(k, BLAU, 'v', .26, .12), 'sword_1': lambda k: cape(k, ROT, 'v', .28, .12)},
-    schild={'*': lambda k, p, ry: schild21(k, p, ry, .1), 'spear': lambda k, p, ry: rattan(k, p, -.35, .13), 'spear_1': lambda k, p, ry: schild21(k, p, -.35, .14, (T, WEI, T, ROT)), 'sword': lambda k, p, ry: rattan(k, p, -.35, .13), 'sword_1': lambda k, p, ry: paengbae(k, p, -.35, .14), 'knight': lambda k, p, ry: schild21(k, p, ry, .115, (T, GELB))},
+    schild={'*': lambda k, p, ry: schild21(k, p, ry, .1), 'spear': lambda k, p, ry: rattan(k, p, -.35, .13), 'spear_1': lambda k, p, ry: schild21(k, p, -.35, .14, (T, WEI, T, ROT)), 'sword': lambda k, p, ry: rattan(k, p, -.35, .13), 'sword_1': lambda k, p, ry: paengbae(k, p, -.35, .14), 'knight': lambda k, p, ry: schild21(k, p, ry, .115, (T, GELB), 8)},
     speer={'*': speer21, 'spear_1': dreizack, 'rider_1': lambda k, H: dreizack(k, H, 1.05)}, klinge={'*': saebel21, 'sword_1': lambda k, H: saebel21(k, H, .46)}, lanze=mondsichel,
     bogen=dict(L=.31, wood=0x8a5a2a, tip=T, rec=True), armbrust=xbow, signal=langhorn, stab=stab21, linke={'healer': kuerbis, '*': lambda k, H: None}, fahne=fahne21, bombe=bombe21,
     gewehr={'gunner': dict(L=.5, r=.024, lunte=True, stock=HOL, metal=0x8a6a3a), 'musk': dict(L=.7, r=.015, lunte=True, stock=HOL), 'skirm': dict(L=.82, r=.012, stock=HOL), 'drag': dict(L=.44, r=.016, stock=HOL)},
