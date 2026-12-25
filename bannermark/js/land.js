@@ -4,7 +4,7 @@
 // W.shut = 1 auf gerade gesperrten Bettzellen. Bauen lässt sich in Betten nie, Vorkommen gibt es dort nicht. Der Generator stellt sicher, dass auch bei allen Ausbrüchen alles erreichbar bleibt.
 import { C, LAND } from './data.js'; import { hash } from './num.js';
 const HZ = 10;
-export function landInit(W) { const L = W.land = W.M.land || null; if (!L) return; if (L.fast) { W.pf.fast = L.fast; W.pf.cheap = 1 / LAND.road; } if (L.bed) W.shut = new Uint8Array(W.N * W.N); }
+export function landInit(W) { const L = W.land = W.M.land || null; if (!L) return; W.pf.wide = 1; if (L.fast) { W.pf.fast = L.fast; W.pf.cheap = 1 / LAND.road; } if (L.bed) W.shut = new Uint8Array(W.N * W.N); }
 // Nach dem Laden: Sperren aus den laufenden Ausbrüchen wiederherstellen (vor W._regions())
 export function landLoad(W, t) { if (W.shut) apply(W, true, t); }
 // Fürs Anzeigen: das Bett eines Ausbruchs, das der Haupthalle von Volk p am nächsten liegt
