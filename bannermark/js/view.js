@@ -33,6 +33,8 @@ function plain(b, p) {
 export const unitModel = (t, rank, id = 0, f = -1) => { const m = UNITS[t].m, g = t === 'worker' ? 'u_worker_' + (id % 2) : m[Math.min(m.length - 1, rank)]; const n = `u_${t}_f${f}`; return /_1$/.test(g) && LIB[n + '_1'] ? n + '_1' : LIB[n] ? n : has(g, { cav: 'u_rider_0', ship: 'ship_war', wagon: 'u_wagon' }[UNITS[t].tags[0]] || 'u_sword_0'); };      // fehlt das Modell eines neuen Volkes: Reiter, Kriegsschiff, Bauwagen oder Fußvolk
 // Stellen am Dachrand, an denen es brennen kann: [x, Höhe, z] im Modell
 const ROOF = new Map(); function roof(n, w, h) { let o = ROOF.get(n); if (o) return o; o = []; for (let i = 0; i < 40 && o.length < 18; i++) { const a = i * 2.4, r = .34 + hash(i, 3) * .58, x = Math.cos(a) * r * w * .5, z = Math.sin(a) * r * h * .5, y = deck(n, x, z); if (y > Math.max(.55, Math.min(5, LIB[n].top) * .27)) o.push([x, y, z]); } ROOF.set(n, o); return o; }
+// Punkt der Strecke a–b, der v am nächsten liegt: Lange Brücken und große Gebäude bleiben stehen, solange noch ein Stück im Bild ist
+const near = (v, a, b) => (v < a ? a : v > b ? b : v);
 export class View {
   constructor(canvas, o = {}) {
     this.o = o; this.W = null; this.grs = new Map(); this.blood = 2; this.bars2 = 1; const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: !o.low, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.localClippingEnabled = true; this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(0x1b2433); this.cam = new THREE.PerspectiveCamera(30, 1, .5, 420); this.tx = this.tz = 40; this.zoom = 34; this.sel = new Set(); this.size();
@@ -53,6 +55,8 @@ export class View {
   all() { return this.me < 0 || this.W.over || !this.W.P[this.me].alive; }
   sees(x, y) { return this.all() || this.W.vis[this.me][this.W.pf.cell(x, y)] === 2; }
   knows(x, y) { return this.all() || this.W.vis[this.me][this.W.pf.cell(x, y)] > 0; }
+  // Brücken der Karte gehören zum Gelände: Sie stehen, sobald ein Feld davon erkundet ist, auch wenn gerade niemand hinsieht (und nach dem Laden)
+  known(b) { if (b.t !== 'bridge' || b.p !== -1) return false; const v = this.W.vis[this.me], N = this.W.N; for (let j = b.y; j < b.y + b.h; j++) for (let i = b.x; i < b.x + b.w; i++) if (v[j * N + i]) return true; return false; }
   seesB(b) { if (this.all() || (b.p >= 0 && this.W.ally(this.me, b.p))) return true; if (BUILDINGS[b.t].trap === 2 && this.W.seen && !this.W.seen(this.me, b)) return false; const v = this.W.vis[this.me], N = this.W.N; for (let j = b.y; j < b.y + b.h; j++) for (let i = b.x; i < b.x + b.w; i++) if (v[j * N + i] === 2) return true; return false; }
   _fog(k) { const a = this.fogA, t = this.fogT, v = this.me >= 0 && !this.all() ? this.W.vis[this.me] : null; for (let i = 0; i < a.length; i++) { const w = v ? v[i] * 127.5 : 255; if (a[i] !== w) { a[i] += (w - a[i]) * k; if (Math.abs(a[i] - w) < 2) a[i] = w; } t[i] = a[i]; } this.fogX.needsUpdate = true; }
   col(p) { const q = p === 'w' ? COLORS.length : this.W.P[p]?.color; return p == null || p === -1 || q == null ? WHITE : PC[q] || WHITE; }
@@ -68,7 +72,7 @@ export class View {
   tick(first) {
     const W = this.W; if (!W) return; const now = W.t, fx = this.fx, T = fx.t; this.mix = 0; for (const u of W.U) { let v = this.us.get(u.id); if (!v) { v = { x: u.x, y: u.y, px: u.x, py: u.y, a: Math.atan2(u.vx || hash(u.id, 5) - .5, u.vy || hash(u.id, 7) - .5), ph: hash(u.id, 6) * 9, h: -99, lag: 1, n: 0 }; this.us.set(u.id, v); } else { v.px = v.x; v.py = v.y; v.x = u.x; v.y = u.y; if (u.in || v.in) { v.px = u.x; v.py = u.y; } } v.in = u.in; v.u = u; v.seen = now; if (v.wc > .7) v.wu = now; else if (now - (v.wu || 0) > 8) v.wu = 0; if (u.mvd === now && now % 4 === 0 && !SHIP(u.t) && is(u.t, 'worker')) this.ter.tread(W.pf.cell(u.x, u.y)); }
     if (now % 20 === 0) for (const [i, v] of this.us) if (v.seen < now) this.us.delete(i);
-    for (const b of W.B) if (!this.bs.has(b.id) && this.seesB(b)) { const y = this.ter.flat(b); this.ter.clear(b); this.bs.set(b.id, { b, y, n: '', lag: 1, born: first ? -9 : T, lv: b.lv }); if (!first && !BUILDINGS[b.t].over) this.gore.clear(b.x * C, b.y * C, (b.x + b.w) * C, (b.y + b.h) * C); }
+    for (const b of W.B) if (!this.bs.has(b.id) && (this.seesB(b) || this.known(b))) { const y = this.ter.flat(b); this.ter.clear(b); this.bs.set(b.id, { b, y, n: '', lag: 1, born: first ? -9 : T, lv: b.lv }); if (!first && !BUILDINGS[b.t].over) this.gore.clear(b.x * C, b.y * C, (b.x + b.w) * C, (b.y + b.h) * C); }
     if (first) { if (now % 2 === 0 || first) this._fog(1); return; } for (const e of W.ev) this['$' + e[0]]?.(e, T, fx, W); this.nature.tick(); if (now % 2 === 0) this._fog(.35);
   }
   shake(id) { const b = this.bs.get(id); if (b) b.shake = this.fx.t; }
@@ -200,7 +204,7 @@ export class View {
   _rot(b, x, z, o = V) { const a = yaw(b), c = Math.cos(a), s = Math.sin(a); o.x = b.cx + x * c + z * s; o.z = b.cy - x * s + z * c; return o; }
   _buildings(dt, on) {
     const W = this.W, fx = this.fx, t = fx.t, me = this.me, B = this.bars, N = this.light.night; for (const [id, s] of this.bs) {
-      const b = s.b, d = BUILDINGS[b.t]; if (b.dead || s.gone) { if (this.seesB(b)) { this._unsite(s); this.bs.delete(id); } else if (b.p !== -1 && !d.wall && on(b.cx, b.cy)) this._house(b, s, t, dt, false); continue; } const sel = this.sel.has(id), vis = on(b.cx, b.cy), P = W.P[b.p], ally = b.p === me || (P && W.ally(me, b.p));
+      const b = s.b, d = BUILDINGS[b.t]; if (b.dead || s.gone) { if (this.seesB(b)) { this._unsite(s); this.bs.delete(id); } else if ((b.p !== -1 || d.over) && !d.wall && on(near(this.tx, b.x * C, (b.x + b.w) * C), near(this.tz, b.y * C, (b.y + b.h) * C))) this._house(b, s, t, dt, false); continue; } const sel = this.sel.has(id), vis = on(near(this.tx, b.x * C, (b.x + b.w) * C), near(this.tz, b.y * C, (b.y + b.h) * C)), P = W.P[b.p], ally = b.p === me || (P && W.ally(me, b.p));
       // Sammelfahne: steht immer, solange das Gebäude dir gehört
       if (b.rx != null && b.p === me && b.done && on(b.rx, b.ry)) { const y = fx.gy(b.rx, b.ry); J.fill(0); M.compose(V.set(b.rx, y, b.ry), Q.setFromAxisAngle(YA, .25), one(.72)); this.put(LIB.d_rally ? 'd_rally' : 'd_flag', M, this.col(me), 0, 0, id % 7); B.ring(b.rx, y, b.ry, .42, sel ? 0xffffff : PCH[P.color], sel ? .95 : .5, 1); }
       if (!vis) { if (s.site) s.site.visible = false; continue; } const hp = b.hp / W.maxHp(b); s.lag = s.lag > hp ? Math.max(hp, s.lag - dt * .35) : hp; const hot = sel || this.hov === id, Z = b.cy + b.h * C * .5 + .12, line = (f, lag, st) => { if (hot && this.bars2) fx.bar('house', b.cx, fx.gy(b.cx, Z), Z, f, lag, b.w, st); }; if (hot) { const c = b.p === me ? RING.me : !P || ally ? RING.ally : RING.foe; B.frame(b.cx, s.y + .06, b.cy, b.w * C, b.h * C, c, sel ? 1 : .65); if (sel && b.done && b.p === me && (d.arrows || b.t === 'gtower')) B.range(b.cx, b.cy, d.rng + b.w * .7, 0xffffff, fx.gy, .4); }
