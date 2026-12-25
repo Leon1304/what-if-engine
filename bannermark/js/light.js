@@ -28,7 +28,7 @@ export class Light {
     const px = this.px = this.low ? 160 : 384; this.rt = new THREE.WebGLRenderTarget(px, px, { type: THREE.HalfFloatType, depthBuffer: false, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter }); this.gs = new THREE.Scene(); this.gc = new THREE.Camera(); const mk = (n, m, to, ...k) => { const q = new THREE.Mesh(quad(n, ...k), m); q.frustumCulled = false; to.add(q); return q; }; this.spot = mk(this.cap, SPOT, this.gs, 'aP', 'aC'); this.halo = mk(this.cap, halo(), scene, 'aP', 'aC'); this.halo.renderOrder = 7; this.fire = mk(this.cap, FLAME(), scene, 'aP', 'aC'); this.fire.renderOrder = 6;
     this.hour = this._clock(); this._sky(); this._dir(this.hour);
   }
-  _clock() { const d = this.W.cfg.day ?? 1; return this.fixed ?? (d ? (this.W.t / DAY + START) % 1 : .43); }
+  _clock() { const d = this.W.cfg.day ?? 1; return this.fixed ?? this.W.sb?.hour ?? (d ? (this.W.t / DAY + START) % 1 : .43); }
   fix(h) { this.fixed = h; this.hour = this._clock(); } flash(k = 1) { this.fl = Math.max(this.fl, k); }
   begin() { this.n = this.nf = 0; }
   // Lichtquelle; seed lässt Feuer ungleich flackern (0 = ruhiges Licht)

@@ -11,7 +11,7 @@
   "color": "#c9452f",
   "emoji": "⚔️",
   "cover": "cover.jpg",
-  "files": ["index.html", "style.css", "js", "assets"],
+  "files": ["index.html", "style.css", "sandbox.css", "js", "assets"],
   "save": "bannermark.",
   "coverShot": {
     "wait": 3000,
