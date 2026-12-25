@@ -87,13 +87,13 @@ def schurz_(k, c): schuerze(k, c, .15, .22, .15, .108)
 # ====================================================================== 2 Frostgard
 v = A.V2
 neu(v, 'sword', 'sword', {'*': 'sword_1'}, klinge=bartaxt, schild=lambda k, p, ry: A.bohlen(k, p, -.4, .125))
-neu(v, 'skirm', 'skirm', None, kopf=lambda k: wolfskopf(k, 0x9a8a72, SK, 0xc98a3a), ruecken=lambda k: (fell_ruecken(k, 0x9a8a72), [k.tube(0xd8c49a, [(.03 + i * .04, .27, -.14), (.05 + i * .04, .2, -.16), (.03 + i * .04, .13, -.14)], .012, 4) for i in range(2)]), rumpf_plus=lambda k: (horn_(k), guertelaxt(k)))
+neu(v, 'skirm', 'skirm', None, kopf=lambda k: wolfskopf(k, 0x9a8a72, SK, 0xc98a3a), ruecken=lambda k: fell_ruecken(k, 0x9a8a72), rumpf_plus=lambda k: (horn_(k), guertelaxt(k)))
 neu(v, 'gren', 'gren', None, bombe=lambda k, H: brandkrug(k, H, 0x3a3430, T), rumpf_plus=lambda k: A.pelzkragen(k))
 neu(v, 'guard', 'musk', {'rumpf': 'sword_1', 'arm': 'sword_1', 'bein': 'sword_1'}, kopf=lambda k: (SP.kopfhaar(k, SK, 0xc98a3a), bart(k, 0xc98a3a, .09, .06), k.ball(0xf0f3f5, (0, .575, -.015), (.12, .1, .12), 1, .04, (0, 0, 0)), k.rod(0xf0f3f5, (0, .6, .06), (0, .575, .17), .052, 5, .7), k.box(0x2a2422, (0, .59, .178), (.036, .026, .016), b=0), [k.ball(0xf0f3f5, (q * .078, .655, -.02), .032, 0) for q in (1, -1)]), ruecken=lambda k: fell_ruecken(k, 0xeef1f3, .36), rumpf_plus=lambda k: guertelaxt(k))
 # ====================================================================== 3 Glutmoor
 v = A.V3_
 neu(v, 'sword', 'spear', {'*': 'sword_1', 'ruecken': 'worker'}, speer=hammer, schild=NIX, rumpf_plus=lambda k: schurz_(k, 0x6a3a24))
-neu(v, 'gunner', 'gunner', {'rumpf': 'spear_1'}, gewehr=dict(L=.6, r=.03, lunte=True, stock=0x3a2a1e, metal=0x4a4650), kopf=lambda k: A.schirmhelm(k), ruecken=lambda k: (cask(k, (0, .28, -.15), .8), None)[1])
+neu(v, 'gunner', 'gunner', {'rumpf': 'spear_1'}, gewehr=dict(L=.6, r=.03, lunte=True, stock=0x3a2a1e, metal=0x4a4650), kopf=lambda k: A.schirmhelm(k), ruecken=lambda k: (k.cyl(0x6a4a2c, (0, .28, -.145), .06, .15, 7), k.cyl(0x4a4650, (0, .28, -.145), .064, .03, 7)))
 neu(v, 'gren', 'gren', {'kopf': 'xbow'}, bombe=lambda k, H: (k.rod(ROPE, H, (H[0], H[1] - .06, H[2]), .01, 3), k.ball(0x3a3640, (H[0], H[1] - .12, H[2] + .01), .075, 1), k.cyl(0xd07a3c, (H[0], H[1] - .12, H[2] + .01), .078, .025, 8), k.ball(0xffb04a, (H[0], H[1] - .04, H[2] + .01), .024, 0, m='g')), rumpf_plus=lambda k: schurz_(k, 0x4a3426), ruecken=lambda k: [k.ball(0x3a3640, (q * .06, .27, -.14), .055, 0) for q in (1, -1)])
 neu(v, 'guard', 'musk', {'rumpf': 'knight', 'arm': 'knight', 'bein': 'sword_1'}, kopf=SP.g3, gewehr=dict(L=.62, r=.02, bay=True, stock=0x3a2a1e), rumpf_plus=lambda k: SP.panzer(k, 0x4a4650, 1.07))
 # ====================================================================== 4 Weitgras
@@ -184,7 +184,7 @@ def langaxt_ruecken(k): k.rod(WOOD2, (-.12, .12, -.19), (.13, .62, -.17), .014, 
 v = D.V15
 neu(v, 'archer', 'archer', {'*': 'archer_1'}, bogen=dict(L=.29, wood=0x3a2418, rec=True, tip=BEIN), kopf=lambda k: D.pelzhut(k))
 neu(v, 'musk', 'musk', {'rumpf': 'archer', 'arm': 'archer', 'bein': 'archer'}, kopf=lambda k: D.pelzhut(k, T, 0x5a3f2c), gewehr=dict(L=.78, r=.015, lunte=True, stock=0x5a3a24), flinte=lambda k, p, **kw: (flinte(T)(k, p, **kw), [k.rod(HOLZ, (p[0], p[1] - .01, p[2] + .5), (p[0] + q * .06, p[1] - .16, p[2] + .44), .008, 3) for q in (1, -1)]), rumpf_plus=lambda k: (horn_(k), beutel(k), saber(k)))
-neu(v, 'guard', 'musk', {'rumpf': 'knight', 'arm': 'knight', 'bein': 'sword_1'}, kopf=lambda k: D.helm15(k), gewehr=dict(L=.72, r=.017, stock=0x3a2a1e), flinte=flinte(GOLD, None, True), ruecken=lambda k: cape(k, 0x2f4a7a, 'v', .34, .14), rumpf_plus=lambda k: saber(k))
+neu(v, 'guard', 'musk', {'rumpf': 'knight', 'arm': 'knight', 'bein': 'sword_1'}, kopf=lambda k: D.helm15(k), gewehr=dict(L=.72, r=.017, stock=0x3a2a1e), flinte=flinte(GOLD, None, True), ruecken=lambda k: cape(k, 0x2f4a7a, 'v', .34, .14), rumpf_plus=lambda k: guertelaxt(k))
 neu(v, 'drag', 'drag', {'rumpf': 'rider', 'arm': 'rider', 'kopf': 'rider'}, kopf=lambda k: D.pelzhut(k, T), gewehr=dict(L=.52, r=.015, stock=0x5a3a24), flinte=flinte(T), rumpf_plus=lambda k: beutel(k), ruecken=lambda k: k.cyl(LEA, (.06, .26, -.12), .04, .24, 6, 1.1, (0, 0, -.4)))
 neu(v, 'cuir', 'knight', {'*': 'knight'}, lanze=lambda k, H: D.speer15(k, H, 1.35, 1.3, True), kopf=lambda k: (D.helm15(k, IRN, None), k.rod(IRN, (0, .66, 0), (0, .8, 0), .01, 4), busch(k, (0, .74, -.01), .13, .045, T)), rumpf=lambda k: D.lamellen15(k, 0x8a2f28, 1.07))
 # ====================================================================== 16 Inka
