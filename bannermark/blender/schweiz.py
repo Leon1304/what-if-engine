@@ -5,7 +5,7 @@
 from polen import *
 HZ, HZ2, HZ3, HZD = 0x7d4b2b, 0x5d3a22, 0x9a6438, 0x38241a               # sonnenverbranntes Holz
 PUTZ, PUTZ2, BRU, BRU2, SAND, SAND2 = 0xf1e8d6, 0xddd0b8, 0xaaa396, 0x8c867b, 0xc3bd9c, 0xa8a280   # Kalkputz, Bruchstein, grünlicher Sandstein
-WIESE, GASSE, OCK, KARM, GEIST = 0x7f9450, 0x978a6c, 0xd9a441, 0xa8402f, 0xd23a3f
+WIESE, GASSE, OCK, KARM, GEIST = 0x7f9450, 0x948c7c, 0xd9a441, 0xa8402f, 0xd23a3f
 SCHW = (0x8f8778, 0x756c5f, 0xa79f8e, .3, .045, .1)                     # verwitterte Schindeln, silbergrau
 ZGB = (0x8f4a36, 0x7a3d2d, 0xa65b42, .3, .045, .02)                     # Biberschwanzziegel, dunkelrot
 RAND = lambda u, i: u < .09 or u > .91                                  # Ortgang in Spielerfarbe
