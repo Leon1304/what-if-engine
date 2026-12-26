@@ -89,7 +89,13 @@ class App {
   units(any) { const o = []; if (!this.s) return o; for (const i of this.view.sel) { const e = this.s.W.id.get(i); if (e?.k === 'u' && !e.dead && (any || e.p === this.me)) o.push(e); } return o; } blds(any) { const o = []; for (const i of this.view.sel) { const e = this.s.W.id.get(i); if (e?.k === 'b' && !e.dead && (any || e.p === this.me)) o.push(e); } return o; }
   select(L) { this.view.sel = new Set(L); this.cell = -1; this.chest = null; this.hud.page = ''; if (this.inp.mode) this.inp.cancel(); this.hud.dirty(); }
   cmd(a) { if (this.me < 0 || !this.s) return; return this.s.send(a); } 
-  nearWorkers(x, y, n) { const L = this.s.W.U.filter(u => u.p === this.me && u.t === 'worker' && !u.dead && !u.in && u.o?.k !== 'build').map(u => [Math.hypot(u.x - x, u.y - y) + (u.o ? 12 : 0), u.id]).sort((a, b) => a[0] - b[0]); return L.slice(0, n).map(q => q[1]); }
+  // Wer baut hier? Freie Siedler, die nächsten zuerst. Bauen gerade alle, hängen die nächsten Bauleute den Auftrag hinten an (busy → Befehl mit q), sonst bliebe eine entfernte Baustelle liegen.
+  // Wer an einer Mauer baut, kommt zuletzt und nur allein: Mit einem wartenden Auftrag zieht der Siedler nach dem laufenden Mauerstück weiter
+  nearWorkers(x, y, n) {
+    const W = this.s.W, all = W.U.filter(u => u.p === this.me && u.t === 'worker' && !u.dead && !u.in), far = u => Math.hypot(u.x - x, u.y - y), pick = (L, k, n) => L.map(u => [k(u), u.id]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, n).map(q => q[1]);
+    const free = all.filter(u => u.o?.k !== 'build'); this.busy = !free.length && all.length > 0; if (free.length) return pick(free, u => far(u) + (u.o ? 12 : 0), n);
+    const line = u => { const d = BUILDINGS[W.id.get(u.o.id)?.t]; return !!(d?.wall || d?.drag); }, at = all.filter(u => !line(u)); return at.length ? pick(at, far, n) : pick(all, far, 1);
+  }
   // Die Leiste unten deckt einen Streifen ab: das Ziel in die Mitte des freien Bildes rücken
   look(x, y) { const v = this.view, b = document.getElementById('frame')?.offsetHeight || 0; v.tx = x; v.tz = y + (b && v.hh ? b * .5 * v.zoom * 1.35 * .54 / v.hh : 0); } center(e) { this.look(e.k === 'b' ? e.cx : e.x, e.k === 'b' ? e.cy : e.y); }
   goHall() { const L = this.s.W.B.filter(b => b.p === this.me && b.t === 'hall' && !b.dead); if (!L.length) return; this.hi = ((this.hi ?? -1) + 1) % L.length; this.select([L[this.hi].id]); this.center(L[this.hi]); }
