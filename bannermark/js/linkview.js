@@ -10,7 +10,7 @@
 // Ist der Boden ungleich hoch, darf der Steg leicht steigen (höchstens 0,2). Passt das alles nicht, kommt eine Laube auf Säulen oder eine Leine zwischen Wand und Pfahl.
 // Die Hausform kommt aus dem Modell selbst: waagrechte Schnitte alle 0,05 (cuts), darauf Strahlen von außen zur Mitte (face, Side.r).
 import * as THREE from 'three';
-import { C, STYLE } from './data.js'; import { LIB } from './assets.js'; import { fuse } from './figs.js'; import { pairs } from './links.js';
+import { C, LINKS } from './data.js'; import { LIB } from './assets.js'; import { fuse } from './figs.js'; import { pairs } from './links.js';
 // kind: steg (Gang auf Stützen), bogen (gemauert, auf Pfeilern), bruecke (Hängebrücke zwischen Pfosten), laube (am Boden auf Säulen), ohne: nur Leinen
 // seg: Länge eines Stücks · F: Formen [Modell, Art, Querschnitt], die erste zuerst (überdachter Gang, sonst offener Steg); Querschnitt = [Höhe über dem Stegboden, halbe Breite]
 // von unten nach oben (aus blender/stege.py, mit etwas Luft) · w: halbe Breite · ladder: Leiter, wenn ein Ende vor einem Haus ohne passende Wand auf Stützen steht
@@ -134,13 +134,13 @@ export class Links {
     // Ergebnis je Paar merken: hängt nur an den beiden Häusern (Modell, Lage, Drehung, Boden) und am Paar, also rechnet ein neues Haus nur seine eigenen Verbindungen
     if (this.memo.size > 4000) this.memo.clear();
     for (const q of pairs(H, (p, r) => p === r || W.ally(p, r), busy)) {
-      const A = by.get(q.a), B = by.get(q.b), st = STYLE[W.P[A.p]?.f] ?? 0, k = [A.id, B.id, A.p, A.s.n, B.s.n, A.b.x, A.b.y, B.b.x, B.b.y, A.b.r | 0, B.b.r | 0, A.s.y.toFixed(3), B.s.y.toFixed(3), q.ax, q.m, q.w, st, LIB[`s${st}_steg`] ? 1 : 0, LIB[`s${st}_bohle`] ? 1 : 0, LIB[`s${st}_leiter`] ? 1 : 0, LIB[`s${st}_leine`] ? 1 : 0].join('|');
+      const A = by.get(q.a), B = by.get(q.b), st = LINKS[W.P[A.p]?.f] ?? 0, k = [A.id, B.id, A.p, A.s.n, B.s.n, A.b.x, A.b.y, B.b.x, B.b.y, A.b.r | 0, B.b.r | 0, A.s.y.toFixed(3), B.s.y.toFixed(3), q.ax, q.m, q.w, st, LIB[`s${st}_steg`] ? 1 : 0, LIB[`s${st}_bohle`] ? 1 : 0, LIB[`s${st}_leiter`] ? 1 : 0, LIB[`s${st}_leine`] ? 1 : 0].join('|');
       let o = this.memo.get(k); if (o === undefined) { o = this._link(A, B, q); this.memo.set(k, o); } if (o) this.L.push(o);
     }
   }
   // Teile einer Verbindung: A links bzw. oben, B rechts bzw. unten. Erst ein erhöhter Steg, sonst die Laube, sonst eine Leine
   _link(A, B, q) {
-    const v = this.v, W = v.W, st = STYLE[W.P[A.p]?.f] ?? 0, lk = LOOK[st] || {}, mp = q.m * C, D = [0, -.3, .3, -.6, .6, -.9, .9].filter(d => Math.abs(d) <= (q.w || 1) * C / 2 - .35), I = [], ry = q.ax ? -Math.PI / 2 : 0;
+    const v = this.v, W = v.W, st = LINKS[W.P[A.p]?.f] ?? 0, lk = LOOK[st] || {}, mp = q.m * C, D = [0, -.3, .3, -.6, .6, -.9, .9].filter(d => Math.abs(d) <= (q.w || 1) * C / 2 - .35), I = [], ry = q.ax ? -Math.PI / 2 : 0;
     const sides = d => [new Side(A, q.ax, 1, mp + d), new Side(B, q.ax, -1, mp + d)], gy = (x, z) => v.ter.h(x, z);
     // Stück von (X0, H0, Z0) nach (X1, H1, Z1), Modell entlang +x; Stütze bei (X, Z) vom Boden bis top
     const piece = (n, X0, H0, Z0, X1, H1, Z1) => { const d = Math.sqrt((X1 - X0) ** 2 + (Z1 - Z0) ** 2); E.set(0, ry, Math.atan2(H1 - H0, d), 'YXZ'); M.compose(P.set(X0, H0, Z0), Q.setFromEuler(E), S.set(Math.sqrt(d * d + (H1 - H0) ** 2), 1, 1)); I.push([n, M.clone()]); };

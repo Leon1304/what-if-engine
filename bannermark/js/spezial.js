@@ -9,6 +9,7 @@ export const STELL = {
   sp5a: [1, 1, 1], sp5b: [1, 1, 1], sp6a: [1, 1, 1], sp6b: [1, 1, 1], sp7a: [1, 1, 1], sp7b: [1, 1, 1], sp8a: [1, 1, 1], sp8b: [1, 1, 1], sp9a: [1, 1, 1], sp9b: [1, 1, 1],
   sp10a: [1, 1, 1], sp10b: [1, 1, 1], sp11a: [1, 1, 1], sp11b: [1, 1, 1], sp12a: [1, 1, 1], sp12b: [1, 1, 1], sp13a: [1, 1, 1], sp13b: [1, 1, 1], sp14a: [1, 1, 1], sp14b: [1, 1, 1],
   sp15a: [1, 1, 1], sp15b: [1, 1, 1], sp16a: [1, 1, 1], sp16b: [1, 1, 1], sp17a: [1, 1, 1], sp17b: [1, 1, 1], sp18a: [1, 1, 1], sp18b: [1, 1, 1], sp19a: [1, 1, 1], sp19b: [1, 1, 1],
+  sp21a: [1, 1, 1], sp21b: [1, 1, 1], sp22a: [1, 1, 1], sp22b: [1, 1, 1],
 };
 // Stärke der Zustände, gleich für alle Völker. Rufe und Trommeln: mu Schaden, nq Schlagfolge der Reiter, ms Tempo zu Fuß, wd weniger einstecken, dr Gegner schaden weniger, dg Schutz gegen Geschosse.
 // Am Gegner: mk angestrahlt (steckt mehr ein), dz benommen (schlägt langsamer), nt im Netz oder in der Schlinge (kommt kaum vom Fleck). AI = Grundgewicht für den Computer (Faktor auf alle)
@@ -17,7 +18,7 @@ export const KRAFT = { mu: 1.12, nq: 1.15, ms: 1.12, wd: .86, dr: .86, dg: 3, mk
 const U = o => ({ rng: 0, am: 0, ap: 0, sight: 9, r: .28, bonus: {}, pop: 1, acc: 1, ...o }), pc = v => Math.round(Math.abs(v - 1) * 100), INF = ['inf', 'light', 'melee'], HVY = ['inf', 'heavy', 'melee'], BOW = ['inf', 'light', 'range'], GUN = ['inf', 'range'], SUP = ['inf', 'light', 'support'], K = KRAFT;
 // art = Eigenheit: pen übergeht Schutz · dig gräbt sich im Stand ein und deckt Nachbarn · dash wirft in Bewegung härter · kneel muss erst stehen · slow, net, daze, mark, shred = Zustand am Getroffenen (Takte) · aura [Zustand, Umkreis, wer, Merkmal]
 // mend setzt Geschütze instand · stand Schutz im Stand · shore, hill, near, brave = stärker am Wasser, auf Anhöhen, bei bestimmten Freunden, umringt · ambush erster Wurf aus dem Stand · hook zieht heran · agile in Bewegung schwer zu treffen · flurry schneller mit jedem Treffer
-// kick stößt zurück · bulwark weniger Schaden von Türmen · loot Gold je besiegtem Feind · bounce trifft einen zweiten · finish gegen Verwundete · song macht Veteranen · brand zündet Gebäude an · reach längere Waffe · ai = Gewicht für den Computer
+// kick stößt zurück · bulwark weniger Schaden von Türmen · loot Gold je besiegtem Feind · bounce trifft einen zweiten · finish gegen Verwundete · song macht Veteranen · brand zündet Gebäude an · reach längere Waffe · storm nach dem Schuss so viele Takte lang in den Nahkampf · ai = Gewicht für den Computer
 const L = {
   // 0 Aldermark
   sp0a: { n: ['Dreschflegler', 'Flail Fighter'], d: ['Knecht vom Gutshof mit beschlagenem Kriegsflegel. Der Schlag kommt über den Schildrand: Vier Punkte Rüstung zählen gegen ihn nicht', 'Farmhand with an iron-shod war flail. The blow comes over the shield rim: four points of armour do not count against him'], tags: HVY, hp: 118, atk: 11.5, cd: 1.75, spd: 2.05, am: 1, ap: 1, cost: [85, 30, 0, 0], time: 19, age: 1, bonus: { heavy: 3 }, pose: 'lands', art: { pen: 4, ai: 1.1 } },
@@ -79,9 +80,15 @@ const L = {
   // 19 Mali
   sp19a: { n: ['Jeli', 'Jeli'], d: ['Sänger und Hüter der Geschichte. Zur Kora besingt er die Taten der Vorfahren: Wer in 8 m Umkreis 12 Sekunden lang kämpft, wird Veteran und macht dauerhaft 12 % mehr Schaden. Höchstens vier je Volk', 'Singer and keeper of history. To the kora he sings of the deeds of the ancestors: whoever fights within 8 m for 12 seconds becomes a veteran and deals 12% more damage for good. At most four per people'], tags: SUP, hp: 105, atk: 6, cd: 1.6, spd: 2.05, ap: 1, cost: [50, 0, 50, 0], time: 24, age: 1, limit: 4, pose: 'banner', art: { song: [8, 12], ai: .6 } },
   sp19b: { n: ['Feuerpfeilbogner', 'Fire-Arrow Archer'], d: ['Umwickelt die Pfeilspitzen mit ölgetränkter Baumwolle. Brennende Pfeile setzen Gebäude in Flammen, Getroffene leiden noch sechs Sekunden an der Glut', 'Wraps his arrowheads in oil-soaked cotton. Burning arrows set buildings on fire, and victims suffer from the embers for six seconds'], tags: BOW, hp: 125, atk: 20, cd: 2, spd: 2.15, ap: 2, rng: 9, tox: 2.2, cost: [80, 65, 30, 0], time: 24, age: 3, bonus: { light: 3 }, sight: 11, pose: 'archer', shot: 'p_flame', art: { brand: .07, ai: 1.3 } },
+  // 21 Joseon
+  sp21a: { n: ['Paengbae', 'Paengbae'], d: [`Trägt einen runden, mit einer Fratze bemalten Schild. Er fängt Pfeile ab: Fußtruppen in 3 m Umkreis haben +${K.dg} Schutz gegen Geschosse, er selbst im Stand ebenso`, `Carries a round shield painted with a grimacing face. He catches arrows: infantry within 3 m get +${K.dg} armour against missiles, and so does he while standing`], tags: HVY, sh: 1, hp: 148, atk: 8, cd: 1.6, spd: 1.95, am: 2, ap: 3, cost: [85, 25, 10, 0], time: 20, age: 1, bonus: { light: 3 }, pose: 'sword', art: { aura: ['dg', 3, 'ally', 'inf'], stand: K.dg, ai: 1.1 } },
+  sp21b: { n: ['Kriegermönch', 'Warrior Monk'], d: [`Mönch der Seungbyeong mit langem Stab. Seine Ruhe gibt den Nachbarn Kraft: Truppen in 5 m Umkreis machen ${pc(K.mu)} % mehr Schaden und erholen sich langsam. Höchstens fünf je Volk`, `Monk of the Seungbyeong with a long staff. His calm lends strength to those around him: troops within 5 m deal ${pc(K.mu)}% more damage and slowly recover. At most five per people`], tags: INF, hp: 185, atk: 13, cd: 1.35, spd: 2.35, am: 1, ap: 1, cost: [85, 0, 60, 0], time: 25, age: 3, limit: 5, bonus: { heavy: 4 }, pose: 'spear', art: { aura: ['mu', 5, 'ally'], heal: .9, ai: .9 } },
+  // 22 Polen-Litauen
+  sp22a: { n: ['Haiduk', 'Haiduk'], d: ['Schießt einmal mit der Muskete, dann greift er zur Berdysch und stürmt: Im Nahkampf schlägt die lange Axt härter zu als der Schuss', 'Fires his musket once, then takes up the berdysh and storms in: in melee the long axe hits harder than the shot'], tags: GUN, hp: 128, atk: 17, cd: 3.4, spd: 2.15, am: 1, ap: 1, rng: 6.5, cost: [80, 0, 40, 0], time: 21, age: 1, bonus: { cav: 6 }, pow: 1, pose: 'musk', sight: 10, art: { storm: 60, ai: 1.1 } },
+  sp22b: { n: ['Lisowczyk', 'Lisowczyk'], d: ['Leichter Reiter mit Bogen und Säbel, der vom Plündern lebt. Schneller als jede andere Truppe, schießt im Galopp, und jeder besiegte Feind bringt 6 Gold', 'Light rider with bow and sabre who lives off plunder. Faster than any other troop, shoots at full gallop, and every defeated foe brings 6 gold'], tags: ['cav', 'light', 'range'], hp: 165, atk: 13, cd: 1.6, spd: 4.3, rng: 6, am: 1, ap: 1, cost: [90, 35, 20, 0], time: 24, age: 3, bonus: { range: 4, worker: 4, siege: 8 }, gallop: 1, r: .45, sight: 13, pose: 'f15', shot: 'p_arrow', art: { loot: 6, ai: 1.2 } },
 };
 // Seitenwaffe der Schützen im Nahkampf, passend zur Haltung
-const SIDE = { sp0b: [.88, 'bay'], sp1b: null, sp4b: [.7, 'butt'], sp5b: [.6, 'knife'], sp6a: [.8, 'sword'], sp7a: [.75, 'knife'], sp7b: [.6, 'sword'], sp9a: [.75, 'knife'], sp10b: [.4, 'bay'], sp14a: [.6, 'knife'], sp16a: [.8, 'knife'], sp16b: [.6, 'sword'], sp18a: [.75, 'knife'], sp19b: [.65, 'sword'] };
+const SIDE = { sp0b: [.88, 'bay'], sp1b: null, sp4b: [.7, 'butt'], sp5b: [.6, 'knife'], sp6a: [.8, 'sword'], sp7a: [.75, 'knife'], sp7b: [.6, 'sword'], sp9a: [.75, 'knife'], sp10b: [.4, 'bay'], sp14a: [.6, 'knife'], sp16a: [.8, 'knife'], sp16b: [.6, 'sword'], sp18a: [.75, 'knife'], sp19b: [.65, 'sword'], sp22a: [1.6, 'sword'], sp22b: [.7, 'sword'] };
 export const SPEZ = Object.keys(L), spezOf = f => (L[`sp${f}a`] ? [`sp${f}a`, `sp${f}b`] : []);
 for (const k of SPEZ) {
   const f = +k.slice(2, -1), [h, a, c] = STELL[k], u = UNITS[k] = U({ ...L[k], f, key: k.at(-1) === 'a' ? 'F' : 'G', line: L[k].age + 1, m: [L[k].tags[0] === 'cav' ? (L[k].tags.includes('ele') ? 'u_f11' : 'u_rider_0') : 'u_sword_0'] });
@@ -129,6 +136,9 @@ export function after(W, a, pi, e, at) {
   }
   if (q.bounce && !at.bn && !a.mel) { let b = null, bd = q.bounce[0] * q.bounce[0]; W.near(e.x, e.y, q.bounce[0], (v, D) => { if (v !== e && D < bd && !v.dead && W.foe(pi, v.p) && !W.ship(v)) { bd = D; b = v; } }); if (b) W.shots.push({ id: W.nid++, a: q.key, p: pi, x: e.x, y: e.y, X: b.x, Y: b.y, e: b.id, b: 0, tb: 0, t, T: t + 3, atk: at.atk * q.bounce[1], k: (at.k || 1) * q.bounce[1], sc: 1, h: null, bn: 1 }); }
 }
+const QUIET = new Set(['sp21a', 'sp21b']);      // Umkreis ohne Ruf: Schild und stille Andacht
+// Nach dem Schuss in den Nahkampf (Haiduk): solange der letzte Angriff frisch ist, sucht er die Tuchfühlung. Nicht gegen Gebäude, von der Mauer oder auf Posten
+export const storms = (u, e, d, chase) => !!d.art?.storm && chase && e.k === 'u' && !e.on && !u.on && u.fm < 18;
 // Einmal je Sekunde: Rufe, Trommeln, Schanzen, Feldschmiede, Sänger. Feste Reihenfolge der Figuren, also überall gleich
 export function artSecond(W) {
   for (const u of W.U) {
@@ -137,7 +147,7 @@ export function artSecond(W) {
     if (a.dig && still(W, u, 30)) { give(u, 'dg', t + 13); W.near(u.x, u.y, a.dig, v => { if (W.ally(u.p, v.p)) give(v, 'dg', t + 13); }); }
     if (a.mend) W.near(u.x, u.y, a.mend[0], v => { if (W.ally(u.p, v.p) && UNITS[v.t].tags.includes('siege') && UNITS[v.t].tags[0] !== 'ship') v.hp = Math.min(W.P[v.p].st[v.t].hp, v.hp + a.mend[1]); });
     if (a.song) W.near(u.x, u.y, a.song[0], v => { if (v.p !== u.p || v.vet || v.act !== 2 || !UNITS[v.t].atk || v.t === 'worker') return; hot = 1; v.sx = 1; v.jl = (v.jl || 0) + 1; if (v.jl >= a.song[1]) { v.vet = 1; W.ev.push(['praise', v.id, v.p]); } });
-    if (hot && (u.id + t / 10) % 4 < 1) W.ev.push(['tune', u.id, a.tune || 'song']);
+    if (hot && (a.tune || a.song || !QUIET.has(a.key)) && (u.id + t / 10) % 4 < 1) W.ev.push(['tune', u.id, a.tune || 'song']);
   }
 }
 // Prüfsumme: nur Figuren, die etwas davon tragen

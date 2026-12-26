@@ -12,11 +12,12 @@ export const CREW = {
   bomb: [['fire', [.64, -.46, -.5], [.2, -1]], ['lay', [-.66, -.2, .2], [-.2, -1], [-.12, 1.0, PI], 'p_stone'], ['post', [-.95, -.85, 0], [.7, -.2], 0, 0, 'gunner']],
   how: [['fire', [-.56, -.34, .3], [.18, -1.06]], ['lay', [.5, -.62, -.4], [-.18, -1.06], [.2, .86, PI + .2], 'p_ball'], ['post', [-.95, -.95, 0], [-.7, -.2], 0, 0, 'gunner']],
   gat: [['turn', [.42, -.32, -.35], [.17, -1.06]], ['feed', [-.42, -.42, .35], [-.17, -1.06]]],
+  f21: [['fire', [.44, -.42, -.35], [.17, -1]], ['lay', [-.52, -.5, .3], [-.17, -1], [-.44, .3, 2.2], 'p_arrow']],      // Hwacha: einer zündet, einer steckt neue Raketenpfeile in den Kasten
   trader: [['lead', [.42, .6, -.9], [.36, .74]]],
   wagon: [['pack', [.44, .8, -.9], [.38, .94], [.42, 1.4, 0]], ['pack', [-.42, -1.4, .3], [-.3, -1.4], [-.44, 1.34, .1]]],      // Bauwagen: einer führt den Esel, einer geht hinterher; beim Aufschlagen hämmern beide vorn
   yurt: [['pack', [.42, .7, -.9], [.36, .84], [.42, 1.3, 0]]]      // Jurtenkarren: einer führt das Zugtier und baut die Jurte wieder auf
 };
-const SHOT = { can: ['c_shot', .42, .5], bomb: ['c_stones', .72, .3], how: ['c_shells', .68, -.16], gat: ['c_ammo', -.76, .1], cat: ['c_stones', .86, .3], treb: ['c_stones', .98, .25], bal: ['c_bolts', .62, .32] };
+const SHOT = { can: ['c_shot', .42, .5], bomb: ['c_stones', .72, .3], how: ['c_shells', .68, -.16], gat: ['c_ammo', -.76, .1], cat: ['c_stones', .86, .3], treb: ['c_stones', .98, .25], bal: ['c_bolts', .62, .32], f21: ['c_bolts', -.7, .1] };
 export const men = (t, hp) => { const n = CREW[t]?.length || 0; return n && Math.max(1, Math.ceil(n * Math.min(1, hp * 1.25))); };
 const unit = q => q[5] || 'worker', spot = (x, z, a, X, Z) => [x + Math.cos(a) * X + Math.sin(a) * Z, z - Math.sin(a) * X + Math.cos(a) * Z];
 // Ein Mann fällt: aus dem Stand oder mit dem Geschütz
