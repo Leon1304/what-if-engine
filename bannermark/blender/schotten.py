@@ -12,7 +12,7 @@ SST, SST2 = 0xcbb592, 0xb59d7c                                                  
 HARL, HARL2, HARL3 = 0xece2cc, 0xeabfa2, 0xd9c193                                            # Kalkputz: hell, rosig, ocker
 HO, HO2, HOH, DUNK = 0x5a4432, 0x7a5c40, 0xa98a60, 0x231d1a
 GRU, BLA25, KREM, HEID, HEID2 = 0x2f5f48, 0x2c4470, 0xf0e7d0, 0xa65f93, 0xc386ae
-KUP, KUP2, TORF, MOOR, GRAS, GRAS2 = 0xb9683a, 0xd58a52, 0x4a3728, 0x8c8b62, 0x7d8a48, 0x98a058
+KUP, KUP2, TORF, MOOR, GRAS, GRAS2 = 0xb9683a, 0xd58a52, 0x4a3728, 0x868c60, 0x7d8a48, 0x98a058
 HAUT25 = 0xf0c4a0
 SCHI = dict(c=0x5d6470, c2=0x767d88, g=0x4a505a, u=0x4a3c30)                                 # Schiefer
 REET = dict(c=0xa08852, c2=0xbda468, g=0x86703f, u=0x5e4a30)                                 # Reet, wettergrau bis gelb
