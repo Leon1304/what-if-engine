@@ -5,6 +5,7 @@
 from units import *
 from nations import lat, disc, mt
 from sea import feather
+import east, sea
 W_, S1, S2, S3, S4, GO, GO2 = 0x7a5232, 0x8d949c, 0xbfc6cd, 0xe6eaee, 0x39445a, 0xe0b24a, 0xf2cf6e
 BR1, BR2, BR3 = 0x9a6a34, 0xc98a3a, 0xe3a84e; RO, SW, LA = 0xb5342a, 0x2a2630, 0x8c2a22; HI, HI2, KN, TU, KO = 0xa97a4c, 0x7d5535, 0xf0e6cf, 0x2fa7a0, 0xc46a34
 # Grundton, Zweitton, Kante je Stufe
@@ -70,14 +71,21 @@ def rang(stil, n):
         if n == 1: ring(k, [(.15, .345), (.128, .4), (.07, .44)], [T, T], 9, .92); ring(k, [(.153, .338), (.15, .352)], g, 9, .92); return
         tuch(k, [0, .3, .34, .37, .4][n - 1], .115 + .006 * n, T, g, h or n > 3); ring(k, [(.158, .35), (.135, .405), (.07, .445)], [pelz if n > 2 else T, pelz if n > 2 else T], 9, .92)
         [k.ball(g, (s * .062, .405, .084), (.018, .018, .012), 0, 0, (0, 0, 0)) for s in (1, -1)]
-        if h:                                                               # Perlenbänder und gefiederte Stäbe statt Fahnen
+        if h:                                                               # Perlenbänder
             if n > 2: [k.rod((RO, TU, KN)[i], (-.1 - .014 * i, .31 - i * .06, -.118 - i * .018), (.1 + .014 * i, .31 - i * .06, -.118 - i * .018), .012, 4) for i in range(3)]
-            if n > 3: [(k.rod(WOOD2, (s * .06, .24, -.12), (s * .13, .72 + .06 * (n - 4), -.16), .01, 4), [feather(k, (s * (.13 - .012 * j), .7 - j * .07 + .06 * (n - 4), -.16), .12, KN, SW, .03, (0, 0, -s * (1.1 + .2 * j))) for j in range(3)], k.ball(TU, (s * .13, .73 + .06 * (n - 4), -.16), .018, 0)) for s in ((1, -1) if n > 4 else (1,))]
             if n > 4: disc(k, KO, (0, .4, .108), .03, 8)
             return
-        if n == 3: fahne(k, -.07, .84, .16, .2, GO, GO)
-        if n == 4: fahne(k, -.07, .94, .2, .26, GO2, GO2); [k.box(GO, (s * .15, .385, 0), (.03, .07, .11), (0, 0, s * .3), b=0) for s in (1, -1)]
-        if n == 5: [fahne(k, s * .085, 1.0, s * .19, .3, GO2, GO2) for s in (1, -1)]; [k.box(GO, (s * .155, .38, 0), (.034, .08, .12), (0, 0, s * .3), b=0) for s in (1, -1)]; [k.cone(GO2, (math.sin(a) * .07, .47 + math.cos(a) * .05, -.13), .016, .16, 4, (0, 0, -a)) for a in (-1.1, -.55, 0, .55, 1.1)]
+        if n == 4: [k.box(GO, (s * .15, .385, 0), (.03, .07, .11), (0, 0, s * .3), b=0) for s in (1, -1)]
+        if n == 5: [k.box(GO, (s * .155, .38, 0), (.034, .08, .12), (0, 0, s * .3), b=0) for s in (1, -1)]; [k.cone(GO2, (math.sin(a) * .07, .47 + math.cos(a) * .05, -.13), .016, .16, 4, (0, 0, -a)) for a in (-1.1, -.55, 0, .55, 1.1)]
+    return f
+def rfahne(stil, n):
+    """Rückenfahne zum Rang: trägt nur vereinzelt ein Soldat (js/gear.js), darum eigenes Stück. h = gefiederte Stäbe statt Fahnen"""
+    def f(k):
+        if stil == 'h':
+            [(k.rod(WOOD2, (s * .06, .24, -.12), (s * .13, .72 + .06 * (n - 4), -.16), .01, 4), [feather(k, (s * (.13 - .012 * j), .7 - j * .07 + .06 * (n - 4), -.16), .12, KN, SW, .03, (0, 0, -s * (1.1 + .2 * j))) for j in range(3)], k.ball(TU, (s * .13, .73 + .06 * (n - 4), -.16), .018, 0)) for s in ((1, -1) if n > 4 else (1,))]
+        elif n == 3: fahne(k, -.07, .84, .16, .2, GO, GO)
+        elif n == 4: fahne(k, -.07, .94, .2, .26, GO2, GO2)
+        else: [fahne(k, s * .085, 1.0, s * .19, .3, GO2, GO2) for s in (1, -1)]
     return f
 def ross(n):
     """Nullpunkt wie beim Reiter: Füße des Reiters auf Höhe 0, Pferderücken bei y .21 (Sattel), Rumpf z −.3 … +.29"""
@@ -110,4 +118,4 @@ def war(n):
         if n > 2: k.rod(WOOD2, (0, .6, -1.95), (0, 2.0 + .1 * n, -2.1), .028, 5); k.cone(g, (0, 2.0 + .1 * n, -2.1), .05, .14, 5); y = 1.96 + .1 * n; two(k, [(0, y, -2.1), (0, y - .62, -2.05), (.05, y - .5, -2.5), (-.04, y - .56, -2.86), (.03, y - .06, -2.9), (0, y - .02, -2.5)], [(0, 1, 2, 5), (5, 2, 3, 4)], T, 't'); two(k, [(0, y + .01, -2.1), (0, y - .06, -2.1), (.03, y - .12, -2.9), (.03, y - .05, -2.9)], [(0, 1, 2, 3)], g)
         if n > 3: k.ball(0xffc060, (0, 1.16, -2.0), .07, 0, m='g'); [k.rod(g, (s * .05, 1.05, -2.0), (s * .05, 1.27, -2.0), .012, 4) for s in (1, -1)]
     return f
-ALL = {**{f'k_{t}_{s}_{n}': U(g(s, n)) for t, g in (('plate', plate), ('mail', mail)) for s in 'ablh' for n in range(1, 6)}, **{f'k_rang_{s}_{n}': U(rang(s, n)) for s in 'ah' for n in range(1, 6)}, **{f'k_{t}_{n}': U(g(n)) for t, g in (('ross', ross), ('ele', ele), ('war', war)) for n in range(1, 6)}}
+ALL = {**{f'k_{t}_{s}_{n}': U(g(s, n)) for t, g in (('plate', plate), ('mail', mail)) for s in 'ablh' for n in range(1, 6)}, **{f'k_rang_{s}_{n}': U(rang(s, n)) for s in 'ah' for n in range(1, 6)}, **{f'k_rf_{s}_{n}': U(rfahne(s, n)) for s, a in (('a', 3), ('h', 4)) for n in range(a, 6)}, 'k_rf_10': U(east.sashi10), 'k_rf_6': U(sea.banner6), **{f'k_{t}_{n}': U(g(n)) for t, g in (('ross', ross), ('ele', ele), ('war', war)) for n in range(1, 6)}}
