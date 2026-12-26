@@ -19,7 +19,7 @@ export const NAMES = [
   ['Saran', 'Bolor', 'Tuya', 'Altan', 'Ganbaatar', 'Arslan'], ['Killa', 'Chaska', 'Illa', 'Kusi', 'Waman', 'Kuntur'], ['Citlali', 'Xochitl', 'Yaretzi', 'Cuauhtli', 'Itzli', 'Mazatl'],
   ['Neferet', 'Meryt', 'Henut', 'Sabu', 'Ankhu', 'Hori'], ['Fanta', 'Awa', 'Kadiatou', 'Seydou', 'Bakary', 'Sekou'],
   ['Greta', 'Hanna', 'Ilse', 'Konrad', 'Egon', 'Gustav'],                         // Test-Volk 20: spielt nie der Computer, Namen nur der Vollständigkeit halber
-  ['Seoyeon', 'Mirae', 'Eunji', 'Jihun', 'Taeyang', 'Dohyun'], ['Agnieszka', 'Danuta', 'Rūta', 'Zbyszek', 'Wojtek', 'Mindaugas'], ['Roxane', 'Anahita', 'Parisa', 'Dareios', 'Kambiz', 'Bahram'], ['Meilin', 'Xiulan', 'Yuehua', 'Weiming', 'Guofeng', 'Zhiyuan'], ['Ailsa', 'Morag', 'Isobel', 'Hamish', 'Alasdair', 'Lachlan'],
+  ['Seoyeon', 'Mirae', 'Eunji', 'Jihun', 'Taeyang', 'Dohyun'], ['Agnieszka', 'Danuta', 'Rūta', 'Zbyszek', 'Wojtek', 'Mindaugas'], ['Roxane', 'Anahita', 'Parisa', 'Dareios', 'Kambiz', 'Bahram'], ['Meilin', 'Xiulan', 'Yuehua', 'Weiming', 'Guofeng', 'Zhiyuan'], ['Ailsa', 'Morag', 'Isobel', 'Hamish', 'Alasdair', 'Lachlan'], ['Theodora', 'Zoe', 'Eudokia', 'Nikephoros', 'Alexios', 'Konstantin'],
 ];
 // Art aus Kartennummer und Platz (Platz = Nummer im Menü bzw. Spielernummer in der Welt)
 export const traitOf = (seed, i) => Math.floor(hash(seed | 0, i | 0, 4111) * TRAITS.length) % TRAITS.length;
