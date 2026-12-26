@@ -8,7 +8,7 @@ from neuvolk import sparsam
 Vector = __import__('mathutils').Vector
 ALL = {}
 def n25(einheit, rolle, von=None, **feld): ALL[f'u_{einheit}_v25'] = U(sparsam(figur(Neu(v, von, **feld), rolle), [G25, globals()]))
-n25('xbow', 'xbow', None, armbrust=lambda k, H: (S25.xbow(k, H), k.box(T, (H[0] - .02, H[1] + .015, H[2] + .06), (.05, .05, .1), b=0, m='t')), rumpf=lambda k: (torso(k, T, 't', T, 't', LED2, 1.05), ketten(k, 1.05), strap(k, 1, LED2, .03, f=1.1)), arm=a_(EIS2, zier=stulpe(LED25)), kopf=lambda k: eisenhut(k, EIS, T, EIS2, HAR2, True), bein=lambda k: hose(k, T, LED2, 1., LED25))
+n25('xbow', 'xbow', None, armbrust=S25.xbow, rumpf=lambda k: (torso(k, T, 't', T, 't', LED2, 1.05), ketten(k, 1.05), strap(k, 1, LED2, .03, f=1.1)), arm=a_(EIS2, zier=stulpe(LED25)), kopf=lambda k: eisenhut(k, EIS, T, EIS2, HAR2, True), bein=lambda k: hose(k, T, LED2, 1., LED25))
 n25('musk', 'musk', None, rumpf=lambda k: (kilt(k, BLA, 1.03, KREM), strap(k, -1, KREM, .03), horn_(k)), arm=a_(BLA, zier=stulpe(T)), kopf=lambda k: bonnet(k, BLA, T, KREM, ROT25, HAR, True), bein=lambda k: knie(k, KREM, ROT25), gewehr=dict(L=.84, r=.014, lunte=True, stock=0x7a4a2a), ruecken=lambda k: deckenrolle(k, T))
 def garderock(k): torso(k, ROT25, 'v', T, 't', KREM, 1.05); falten(k, 1.05); [k.box(GOLD, (x, .3 + y, .077), (.05, .012, .008), b=0) for x in (0,) for y in (-.03, .01, .05, .09)]; schulter(k, GOLD, (.058, .03, .062), 1.05); plaid(k, -1, .32, 1.06)
 n25('guard', 'musk', None, rumpf=garderock, kopf=S25.g25, arm=a_(ROT25, None, 1.05, stulpe(KREM, 1.05)), bein=lambda k: knie(k, KREM, T, SCHW, 1.05), gewehr=dict(L=.74, r=.017, bay=True, stock=0x3a2a1e), ruecken=lambda k: None)
