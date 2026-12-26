@@ -99,6 +99,7 @@ export class Side {
     const F = this.f(w), kw = lv(y + .4); if (!F.v[kw] || F.t[kw] < .2) return -1;      // dahinter steht eine Wand: Galerie oder Laube, kein Flachdach
     let tp = -1; for (let t = 1.65; t >= F.t[kw] + .1; t -= .05) if (this.hgt(t, 0, y + .12) > y - .08) { tp = t; break; } if (tp < 0) return -1;
     for (const [t, dl] of [[tp - .15, 0], [tp - .3, 0], [tp - .1, -w * .7], [tp - .1, w * .7]]) if (Math.abs(this.hgt(t, dl, y + .12) - y) > .1) return -1;
+    if (this.hgt(tp - .15, 0, y + .7) > y + .12) return -1;      // verdeckte Mauerkrone unter Dach oder Giebel: dort steht niemand
     for (let k = lv(y + .15); k <= lv(y + fit); k++) if (F.o[k] > tp - .05) return -1; return tp;
   }
   // äußerster Teil des Hauses zwischen den Höhen a und b (quer ± w)
