@@ -32,7 +32,7 @@ def wimpel(k, a, b, n=7, sag=.2, C=(T, 0xf2ead6)):
     for i in range(n): c = C[i % len(C)]; m = (P[i] + P[i + 1]) / 2; k.add([tuple(P[i]), tuple(P[i + 1]), (m.x, m.y - .13, m.z)], [(0, 1, 2), (2, 1, 0)], c, mt(c), jit=.02)
 def leute(k, p, ry=0, c=T, haut=0x9a6a44, s=1.):
     """Stehende kleine Figur als Zier (Händler, Wache am Stand)"""
-    with k.at(p, ry, s): lat(k, [(.07, 0), (.09, .2), (.06, .34)], [c], 6, m=mt(c)); k.ball(haut, (0, .4, 0), .055, 0)
+    with k.at(p, ry, s): lat(k, [(.07, 0), (.09, .2), (.06, .34)], c, 6, m=mt(c)); k.ball(haut, (0, .4, 0), .055, 0)
 def topf(k, p, s=1., c=TERRA, c2=None, art=0):
     """Tonware: 0 bauchig, 1 Krug mit Hals, 2 flache Schale"""
     P = ([(.06, 0), (.12, .08), (.1, .18), (.05, .22), (.06, .25)], [(.05, 0), (.1, .1), (.08, .2), (.03, .26), (.045, .32)], [(.05, 0), (.13, .05), (.15, .08)])[art]

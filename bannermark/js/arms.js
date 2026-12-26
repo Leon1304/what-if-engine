@@ -41,6 +41,8 @@ export function ranks(S, f, w) {
   if (f === 38) { rows(S, w || clamp(Math.ceil(n / (n > 30 ? 3 : 2)), 3, 22), 1.05, 1.5, 0, 'f', 1); return mid(); }      // Husarensturm: breite Front, tiefe Lücke zum zweiten Glied
   if (f === 39) { rows(S, w || clamp(Math.ceil(Math.sqrt(n * 1.4)), 4, 16), .92, .95, 0, 'f'); return mid(); }      // Zehntausendschaft: tiefer Block
   if (f === 40) { const m = Math.ceil(n / 10), k = clamp(w ? Math.max(1, Math.round(w / 3)) : Math.ceil(Math.sqrt(m * 2.2)), 1, 9); S.forEach((u, i) => { const t = i % m, j = (i / m) | 0, r = (t / k) | 0, R = Math.min(k, m - r * k); put(u, (t % k - (R - 1) / 2) * 3 + (j & 1 ? .45 : -.45), r * 6.2 + (j >> 1) * .95, 't' + t); }); return mid(); }      // Mandarin-Enten: Trupps zu zehn, je zwei Mann breit
+  if (f === 41) { const m = Math.max(2, Math.round(n / 9)), k = clamp(w ? Math.max(1, Math.round(w / 4)) : Math.ceil(Math.sqrt(m * 2.4)), 1, 8); S.forEach((u, i) => { const t = i % m, j = (i / m) | 0, r = (t / k) | 0, R = Math.min(k, m - r * k); put(u, (t % k - (R - 1) / 2) * 4 + (j % 3 - 1) * 1.05 + (j / 3 & 1 ? .3 : 0), r * 4.4 + ((j / 3) | 0) * 1.1 + (t & 1) * .7, 't' + t); }); return mid(); }      // Hochlandansturm: Haufen zu neun, versetzt
+  if (f === 42) { rows(S, w || clamp(Math.ceil(Math.sqrt(n * 2.6)), 4, 20), .86, .9, 0, 'f'); return mid(); }      // Foulkon: Schild an Schild
   const hull = L => L.reduce((m, u) => Math.max(m, UNITS[u.t].hull || 1), 0);
   if (f === 27) { const h = hull(S), k = w ? clamp(w, 1, 6) : n > 18 ? 3 : n > 7 ? 2 : 1; rows(S, k, h * 2.4, h * 2.25, 0, 'f'); return mid(); }
   if (f === 28) { const h = hull(S); rows(S, w || clamp(n, 1, 9), h * 1.55, h * 2.5, 0, 'f'); return mid(); }
@@ -73,6 +75,8 @@ export function guard(W, e, a, c, siege) {
     case 38: return at ? 1.2 : shot ? .85 : 1;
     case 39: return c < .2 ? 1.2 : .88;
     case 40: return siege ? .7 : a.rng ? 1 : a.tags?.[0] === 'cav' ? 1.2 : .9;
+    case 41: return at ? 1.15 : shot ? .9 : 1;
+    case 42: return c < .2 ? 1.2 : !at ? 1 : shot ? .75 : a.tags?.[0] === 'cav' && !a.rng ? .8 : 1;
   } return 1;
 }
 // Schaden von u gegen e
@@ -88,6 +92,7 @@ export function edge(W, u, e, d, at) {
     case 33: if (W._hill(u.x, u.y)) at.atk *= 1.12; return;
     case 35: if (e.k === 'u' && UNITS[e.t].tags.includes('inf')) at.atk *= 1.15; return;
     case 37: if (d.rng && still(W, u)) at.atk *= 1.1; return;
+    case 41: if (!d.rng && e.k === 'u' && (u.run || 0) > 4) { at.atk += 8 * at.k; W.ev.push(['charge', u.id]); } return;      // Hochlandansturm
   }
 }
 // Ansturm aus dem Anlauf (u.run > 5 m): Sturmkeil verstärkt ihn, ein stehender Speerwall fängt ihn ab
