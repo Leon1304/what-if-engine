@@ -1,4 +1,4 @@
-// Aufstellungen je Truppenart (FORMS 18–30): Fußvolk, Bogen, Pulver, Reiter, Geschütze, Schiffe und die Schlachtordnung für gemischte Heere. Dazu die eigenen Formationen der Völker 14–19 (FORMS 31–36), Joseon (37) Polen-Litauen (38) und Perser (39).
+// Aufstellungen je Truppenart (FORMS 18–30): Fußvolk, Bogen, Pulver, Reiter, Geschütze, Schiffe und die Schlachtordnung für gemischte Heere. Dazu die eigenen Formationen der Völker 14–19 (FORMS 31–36), Joseon (37) Polen-Litauen (38), Perser (39) und Ming (40).
 // Läuft im Gleichschritt auf allen Rechnern: kein Math.random, sin, cos, pow. Alles rechnet mit der Welt W, gespeichert wird nur u.fm (Form) und u.rk (Reihe bei Salven).
 import { UNITS, FORMS } from './data.js';
 const HZ = 10, DT = .1, FREE = /^(worker|trader|scout|keg|boat|cog|troop|fire)$/, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -40,6 +40,7 @@ export function ranks(S, f, w) {
   if (f === 37) { rows(S, w || clamp(Math.ceil(n / 2), 3, 24), 1, 1, 0, 'f', 1); return mid(); }      // Festungslinie: zwei versetzte Reihen
   if (f === 38) { rows(S, w || clamp(Math.ceil(n / (n > 30 ? 3 : 2)), 3, 22), 1.05, 1.5, 0, 'f', 1); return mid(); }      // Husarensturm: breite Front, tiefe Lücke zum zweiten Glied
   if (f === 39) { rows(S, w || clamp(Math.ceil(Math.sqrt(n * 1.4)), 4, 16), .92, .95, 0, 'f'); return mid(); }      // Zehntausendschaft: tiefer Block
+  if (f === 40) { const m = Math.ceil(n / 10), k = clamp(w ? Math.max(1, Math.round(w / 3)) : Math.ceil(Math.sqrt(m * 2.2)), 1, 9); S.forEach((u, i) => { const t = i % m, j = (i / m) | 0, r = (t / k) | 0, R = Math.min(k, m - r * k); put(u, (t % k - (R - 1) / 2) * 3 + (j & 1 ? .45 : -.45), r * 6.2 + (j >> 1) * .95, 't' + t); }); return mid(); }      // Mandarin-Enten: Trupps zu zehn, je zwei Mann breit
   const hull = L => L.reduce((m, u) => Math.max(m, UNITS[u.t].hull || 1), 0);
   if (f === 27) { const h = hull(S), k = w ? clamp(w, 1, 6) : n > 18 ? 3 : n > 7 ? 2 : 1; rows(S, k, h * 2.4, h * 2.25, 0, 'f'); return mid(); }
   if (f === 28) { const h = hull(S); rows(S, w || clamp(n, 1, 9), h * 1.55, h * 2.5, 0, 'f'); return mid(); }
@@ -71,6 +72,7 @@ export function guard(W, e, a, c, siege) {
     case 37: return (shot && at ? .85 : 1) * (c < .2 ? 1.25 : 1);
     case 38: return at ? 1.2 : shot ? .85 : 1;
     case 39: return c < .2 ? 1.2 : .88;
+    case 40: return siege ? .7 : a.rng ? 1 : a.tags?.[0] === 'cav' ? 1.2 : .9;
   } return 1;
 }
 // Schaden von u gegen e

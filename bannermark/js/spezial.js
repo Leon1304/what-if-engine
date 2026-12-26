@@ -9,7 +9,7 @@ export const STELL = {
   sp5a: [1, 1, 1], sp5b: [1, 1, 1], sp6a: [1, 1, 1], sp6b: [1, 1, 1], sp7a: [1, 1, 1], sp7b: [1, 1, 1], sp8a: [1, 1, 1], sp8b: [1, 1, 1], sp9a: [1, 1, 1], sp9b: [1, 1, 1],
   sp10a: [1, 1, 1], sp10b: [1, 1, 1], sp11a: [1, 1, 1], sp11b: [1, 1, 1], sp12a: [1, 1, 1], sp12b: [1, 1, 1], sp13a: [1, 1, 1], sp13b: [1, 1, 1], sp14a: [1, 1, 1], sp14b: [1, 1, 1],
   sp15a: [1, 1, 1], sp15b: [1, 1, 1], sp16a: [1, 1, 1], sp16b: [1, 1, 1], sp17a: [1, 1, 1], sp17b: [1, 1, 1], sp18a: [1, 1, 1], sp18b: [1, 1, 1], sp19a: [1, 1, 1], sp19b: [1, 1, 1],
-  sp21a: [1, 1, 1], sp21b: [1, 1, 1], sp22a: [1, 1, 1], sp22b: [1, 1, 1], sp23a: [1, 1, 1], sp23b: [1, 1, 1],
+  sp21a: [1, 1, 1], sp21b: [1, 1, 1], sp22a: [1, 1, 1], sp22b: [1, 1, 1], sp23a: [1, 1, 1], sp23b: [1, 1, 1], sp24a: [1, 1, 1], sp24b: [1, 1, 1],
 };
 // Stärke der Zustände, gleich für alle Völker. Rufe und Trommeln: mu Schaden, nq Schlagfolge der Reiter, ms Tempo zu Fuß, wd weniger einstecken, dr Gegner schaden weniger, dg Schutz gegen Geschosse.
 // Am Gegner: mk angestrahlt (steckt mehr ein), dz benommen (schlägt langsamer), nt im Netz oder in der Schlinge (kommt kaum vom Fleck). AI = Grundgewicht für den Computer (Faktor auf alle)
@@ -89,6 +89,9 @@ const L = {
   // 23 Perser
   sp23a: { n: ['Sichelwagen', 'Scythed Chariot'], d: ['Streitwagen mit Klingen an den Naben. Mäht beim Ansturm durch dichtes Fußvolk. Wer getroffen wird, humpelt eine Sekunde lang nur noch halb so schnell', 'Chariot with blades on its hubs. Mows through dense infantry on the charge. Whoever is hit limps at half speed for one second'], tags: ['cav', 'heavy', 'melee'], hp: 175, atk: 11, cd: 2, spd: 3.5, am: 1, ap: 2, cost: [90, 60, 30, 0], time: 28, age: 1, bonus: { inf: 4 }, charge: 22, sweep: 1.6, r: .62, pose: 'knight', art: { slow: 10, ai: .8 } },
   sp23b: { n: ['Kamelspeerreiter', 'Camel Lancer'], d: ['Pferde scheuen vor dem Geruch der Kamele: sehr stark gegen Reiter, langsam gegen alles andere', 'Horses shy at the smell of camels: very strong against cavalry, slow against everything else'], tags: ['cav', 'melee'], hp: 190, atk: 11, cd: 1.7, spd: 3.3, am: 1, ap: 2, cost: [90, 0, 30, 0], time: 24, age: 3, bonus: { cav: 16 }, r: .5, pose: 'camel', art: { daze: 12, ai: 1 } },
+  // 24 Chinesen (Ming)
+  sp24a: { n: ['Feuerlanzenträger', 'Fire Lance Bearer'], d: ['Speer mit einem Rohr voll Schwarzpulver unter der Klinge. Der erste Stoß speit Feuer: 14 Schaden mehr und die Hälfte davon für alle, die daneben stehen. Neu gestopft ist das Rohr nach zwölf Sekunden. Zündet Gebäude an', 'Spear with a tube of black powder below the blade. The first thrust spits fire: 14 extra damage and half of that to everyone standing alongside. The tube is packed again after twelve seconds. Sets buildings alight'], tags: INF, hp: 112, atk: 8.5, cd: 1.6, spd: 2.1, am: 1, ap: 1, cost: [70, 25, 15, 0], time: 19, age: 1, bonus: { cav: 11 }, pose: 'spear', art: { jet: [120, 14, 1.5], brand: .3, ai: 1.1 } },
+  sp24b: { n: ['Wolfsbürstenträger', 'Wolf-Brush Bearer'], d: [`Hält eine lange Bambusstange, an der noch alle Äste und Eisendornen sitzen. Klingen verfangen sich darin: Feinde in 3 m Umkreis machen ${pc(K.dr)} % weniger Schaden, Getroffene kommen nur langsam weg`, `Holds a long bamboo pole with all its branches and iron barbs left on. Blades get caught in it: foes within 3 m deal ${pc(K.dr)}% less damage, and whoever is hit gets away only slowly`], tags: HVY, hp: 285, atk: 15.5, cd: 1.7, spd: 1.95, am: 2, ap: 2, cost: [110, 55, 25, 0], time: 26, age: 3, bonus: { cav: 13, light: 3 }, pose: 'spear', art: { reach: .5, slow: 12, aura: ['dr', 3, 'foe'], ai: 1.2 } },
 };
 // Seitenwaffe der Schützen im Nahkampf, passend zur Haltung
 const SIDE = { sp0b: [.88, 'bay'], sp1b: null, sp4b: [.7, 'butt'], sp5b: [.6, 'knife'], sp6a: [.8, 'sword'], sp7a: [.75, 'knife'], sp7b: [.6, 'sword'], sp9a: [.75, 'knife'], sp10b: [.4, 'bay'], sp14a: [.6, 'knife'], sp16a: [.8, 'knife'], sp16b: [.6, 'sword'], sp18a: [.75, 'knife'], sp19b: [.65, 'sword'], sp22a: [1.6, 'sword'], sp22b: [.7, 'sword'] };
@@ -121,7 +124,9 @@ export function mettle(W, u, d) {
 // Der einzelne Schlag oder Schuss auf ein bestimmtes Ziel
 export function strike(W, u, e, d, at) {
   const a = d.art, t = W.t; let k = 1; if (a.ambush && still(W, u, 30) && t - (u.la ?? -99) > 50) k = a.ambush; if (a.finish && e.k === 'u' && e.hp < W.P[e.p].st[e.t].hp * .5) k *= a.finish;
-  if (a.flurry) { u.fl = u.fe === e.id ? Math.min(a.flurry[1], (u.fl || 0) + 1) : 0; u.fe = e.id; } u.la = t; if (k !== 1) { at.atk *= k; at.k *= k; }
+  if (a.flurry) { u.fl = u.fe === e.id ? Math.min(a.flurry[1], (u.fl || 0) + 1) : 0; u.fe = e.id; } u.la = t;
+  if (a.jet && !(u.jt > t)) { const [cd, m, r] = a.jet, L = []; u.jt = t + cd; u.sx = 1; if (e.k === 'u') { W.near(e.x, e.y, r, v => { if (v !== e && !v.dead && W.foe(u.p, v.p)) L.push(v); }); for (const v of L) W._harm(v, m * .5 * at.k, u.p); } at.atk += m * at.k; W.ev.push(['jet', u.id, e.id]); }      // Feuerlanze: ein Stoß Flammen, dann muss das Rohr neu gestopft werden
+  if (k !== 1) { at.atk *= k; at.k *= k; }
 }
 // Schutz des Getroffenen: eingegraben, im Stand, Rüstung abgeschlagen, durchschlagende Waffe
 export function plate(W, e, D, a, ar) {
@@ -139,7 +144,7 @@ export function after(W, a, pi, e, at) {
   }
   if (q.bounce && !at.bn && !a.mel) { let b = null, bd = q.bounce[0] * q.bounce[0]; W.near(e.x, e.y, q.bounce[0], (v, D) => { if (v !== e && D < bd && !v.dead && W.foe(pi, v.p) && !W.ship(v)) { bd = D; b = v; } }); if (b) W.shots.push({ id: W.nid++, a: q.key, p: pi, x: e.x, y: e.y, X: b.x, Y: b.y, e: b.id, b: 0, tb: 0, t, T: t + 3, atk: at.atk * q.bounce[1], k: (at.k || 1) * q.bounce[1], sc: 1, h: null, bn: 1 }); }
 }
-const QUIET = new Set(['sp21a', 'sp21b']);      // Umkreis ohne Ruf: Schild und stille Andacht
+const QUIET = new Set(['sp21a', 'sp21b', 'sp24b']);      // Umkreis ohne Ruf: Schild und stille Andacht
 // Nach dem Schuss in den Nahkampf (Haiduk): solange der letzte Angriff frisch ist, sucht er die Tuchfühlung. Nicht gegen Gebäude, von der Mauer oder auf Posten
 export const storms = (u, e, d, chase) => !!d.art?.storm && chase && e.k === 'u' && !e.on && !u.on && u.fm < 18;
 // Einmal je Sekunde: Rufe, Trommeln, Schanzen, Feldschmiede, Sänger. Feste Reihenfolge der Figuren, also überall gleich
@@ -154,5 +159,5 @@ export function artSecond(W) {
   }
 }
 // Prüfsumme: nur Figuren, die etwas davon tragen
-export const artSum = (u, m) => { if (u.sx) m((u.mk || 0) + (u.nt || 0) * 3 + (u.dz || 0) * 5 + (u.sr || 0) * 7 + (u.jl || 0) * 11 + (u.vet || 0) * 13); };
-export const FIELDS = { mu: undefined, nq: undefined, ms: undefined, wd: undefined, dr: undefined, dg: undefined, mk: undefined, dz: undefined, nt: undefined, nx: undefined, sr: undefined, srT: undefined, fl: undefined, fe: undefined, la: undefined, jl: undefined, sx: undefined };
+export const artSum = (u, m) => { if (u.sx) m((u.mk || 0) + (u.nt || 0) * 3 + (u.dz || 0) * 5 + (u.sr || 0) * 7 + (u.jl || 0) * 11 + (u.vet || 0) * 13 + (u.jt || 0) * 17); };
+export const FIELDS = { mu: undefined, nq: undefined, ms: undefined, wd: undefined, dr: undefined, dg: undefined, mk: undefined, dz: undefined, nt: undefined, nx: undefined, sr: undefined, srT: undefined, fl: undefined, fe: undefined, la: undefined, jl: undefined, jt: undefined, sx: undefined };

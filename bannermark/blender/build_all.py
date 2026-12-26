@@ -14,6 +14,10 @@ import orte; ORTE = set(orte.ALL); M |= orte.ALL      # eroberbare Orte in der K
 import lands_b; LANDS_B = set(lands_b.ALL); M |= lands_b.ALL      # Bauwerke und Tiere der Karten aus js/maps_b.js (lands_b.glb)
 for m in ('polen', 'volk_polen', 'annex_polen', 'eigen_polen', 'schiffe_polen'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 22 Polen-Litauen
 for m in ('perser', 'volk_perser', 'annex_perser', 'eigen_perser', 'schiffe_perser'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 23 Perser
+for m in ('ming', 'volk_ming', 'annex_ming', 'eigen_ming', 'schiffe_ming'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 24 Chinesen (Ming)
+for m in ('schotten', 'volk_schotten', 'annex_schotten', 'eigen_schotten', 'schiffe_schotten'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 25 Schotten
+for m in ('byzanz', 'volk_byzanz', 'annex_byzanz', 'eigen_byzanz', 'schiffe_byzanz'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 26 Byzantiner
+for m in ('schweiz', 'volk_schweiz', 'annex_schweiz', 'eigen_schweiz', 'schiffe_schweiz'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 27 Schweizer
 for m in sorted(f[:-3] for f in os.listdir(HERE) if re.match(r'(wohn_\w+|stege)\.py$', f)): M |= importlib.import_module(m).ALL      # Wohnhaus-Varianten _b/_c je Volk, Verbindungen zwischen Häusern
 def names(): return list(M)
 def match(p): return [n for n in names() if n == p or (p.endswith('*') and n.startswith(p[:-1]))]

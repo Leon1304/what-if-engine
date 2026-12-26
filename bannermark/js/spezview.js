@@ -21,6 +21,7 @@ export function marks(w, u, x, y, z, sel) {
 // Ereignisse aus spezial.js; view.js ruft sie als $net, $praise, $tune
 export const EVENTS = {
   $net([, id], T, fx) { const u = this.W.id.get(id); if (!u || this.zoom > 60 || !this.sees(u.x, u.y)) return; const y = fx.gy(u.x, u.y); fx.dust(u.x, y, u.y, .2, 5, 0xb5a080, .6); },
+  $jet([, id, e], T, fx) { const u = this.W.id.get(id), q = this.W.id.get(e); if (!u || !this.sees(u.x, u.y)) return; const X = q?.cx ?? q?.x ?? u.x, Y = q?.cy ?? q?.y ?? u.y, D = Math.hypot(X - u.x, Y - u.y) || 1, a = (X - u.x) / D, b = (Y - u.y) / D, x = u.x + a * .95, z = u.y + b * .95, y = fx.gy(u.x, u.y) + .55; fx.glow(x, y, z, 2.2, .8, .25, 0xff9a40); if (this.zoom > 60) return; for (let i = 0; i < 9; i++) { const v = fx.r(2.5, 5.5); fx.puff(x, y, z, a * v + fx.r(-.6, .6), fx.r(-.1, .9), b * v + fx.r(-.6, .6), i % 3 ? (i % 2 ? 0xffb040 : 0xff6a1e) : 0x5a5048, fx.r(.18, .34), fx.r(.25, .5), .85); } fx.burst(x, y, z, 0xffc060, 8, 4.5, .035, .5); },
   $praise([, id], T, fx) { const u = this.W.id.get(id); if (!u || !this.sees(u.x, u.y)) return; const y = fx.gy(u.x, u.y); for (let i = 0; i < 5; i++) fx.gleam(u.x + fx.r(-.3, .3), y + fx.r(.6, 1.3), u.y + fx.r(-.3, .3), .24, 0xffd76a); },
   $tune([, id, k], T, fx) { const u = this.W.id.get(id); if (!u || this.zoom > 60 || !this.sees(u.x, u.y)) return; const y = fx.gy(u.x, u.y), c = k === 'song' ? 0xffd76a : k === 'horn' ? 0xf4e2b8 : 0xffb070; for (let i = 0; i < 4; i++) fx.gleam(u.x + fx.r(-.35, .35), y + 1.1 + i * .13, u.y + fx.r(-.35, .35), .16, c); },
 };
