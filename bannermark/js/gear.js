@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { LIB } from './assets.js'; import { UNITS, lift } from './data.js'; import { BIT, BLADE } from './figs.js';
 // Stil je Volk: a Stahl, b Bronze, l Lamellen und Lack, h Fell, Baumwolle und Perlen
-const STIL = ['a', 'b', 'a', 'a', 'h', 'h', 'h', 'a', 'b', 'b', 'l', 'b', 'a', 'h', 'a', 'l', 'h', 'h', 'b', 'a', 'a', 'l', 'a'], LEGS = BIT.leg0 | BIT.leg1 | 64, TOP = 5, NONE = [], M = new THREE.Matrix4(), T = new THREE.Matrix4();
+const STIL = ['a', 'b', 'a', 'a', 'h', 'h', 'h', 'a', 'b', 'b', 'l', 'b', 'a', 'h', 'a', 'l', 'h', 'h', 'b', 'a', 'a', 'l', 'a', 'b'], LEGS = BIT.leg0 | BIT.leg1 | 64, TOP = 5, NONE = [], M = new THREE.Matrix4(), T = new THREE.Matrix4();
 export const step = (p, k) => { for (let i = TOP; i; i--) if (p.tech?.[k + i]) return i; return 0; };
 const pick = (a, n) => { for (; n > 0; n--) if (LIB[a + n]) return a + n; return null; };
 // Ausrüstung einer Truppe: Modellnamen, dazu L.blade = Stufe der Waffe. Siedler, Kundschafter, Wild und Geschütze tragen keine

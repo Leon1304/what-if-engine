@@ -9,7 +9,7 @@ export const STELL = {
   sp5a: [1, 1, 1], sp5b: [1, 1, 1], sp6a: [1, 1, 1], sp6b: [1, 1, 1], sp7a: [1, 1, 1], sp7b: [1, 1, 1], sp8a: [1, 1, 1], sp8b: [1, 1, 1], sp9a: [1, 1, 1], sp9b: [1, 1, 1],
   sp10a: [1, 1, 1], sp10b: [1, 1, 1], sp11a: [1, 1, 1], sp11b: [1, 1, 1], sp12a: [1, 1, 1], sp12b: [1, 1, 1], sp13a: [1, 1, 1], sp13b: [1, 1, 1], sp14a: [1, 1, 1], sp14b: [1, 1, 1],
   sp15a: [1, 1, 1], sp15b: [1, 1, 1], sp16a: [1, 1, 1], sp16b: [1, 1, 1], sp17a: [1, 1, 1], sp17b: [1, 1, 1], sp18a: [1, 1, 1], sp18b: [1, 1, 1], sp19a: [1, 1, 1], sp19b: [1, 1, 1],
-  sp21a: [1, 1, 1], sp21b: [1, 1, 1], sp22a: [1, 1, 1], sp22b: [1, 1, 1],
+  sp21a: [1, 1, 1], sp21b: [1, 1, 1], sp22a: [1, 1, 1], sp22b: [1, 1, 1], sp23a: [1, 1, 1], sp23b: [1, 1, 1],
 };
 // Stärke der Zustände, gleich für alle Völker. Rufe und Trommeln: mu Schaden, nq Schlagfolge der Reiter, ms Tempo zu Fuß, wd weniger einstecken, dr Gegner schaden weniger, dg Schutz gegen Geschosse.
 // Am Gegner: mk angestrahlt (steckt mehr ein), dz benommen (schlägt langsamer), nt im Netz oder in der Schlinge (kommt kaum vom Fleck). AI = Grundgewicht für den Computer (Faktor auf alle)
@@ -86,6 +86,9 @@ const L = {
   // 22 Polen-Litauen
   sp22a: { n: ['Haiduk', 'Haiduk'], d: ['Schießt einmal mit der Muskete, dann greift er zur Berdysch und stürmt: Im Nahkampf schlägt die lange Axt härter zu als der Schuss', 'Fires his musket once, then takes up the berdysh and storms in: in melee the long axe hits harder than the shot'], tags: GUN, hp: 128, atk: 17, cd: 3.4, spd: 2.15, am: 1, ap: 1, rng: 6.5, cost: [80, 0, 40, 0], time: 21, age: 1, bonus: { cav: 6 }, pow: 1, pose: 'musk', sight: 10, art: { storm: 60, ai: 1.1 } },
   sp22b: { n: ['Lisowczyk', 'Lisowczyk'], d: ['Leichter Reiter mit Bogen und Säbel, der vom Plündern lebt. Schneller als jede andere Truppe, schießt im Galopp, und jeder besiegte Feind bringt 6 Gold', 'Light rider with bow and sabre who lives off plunder. Faster than any other troop, shoots at full gallop, and every defeated foe brings 6 gold'], tags: ['cav', 'light', 'range'], hp: 165, atk: 13, cd: 1.6, spd: 4.3, rng: 6, am: 1, ap: 1, cost: [90, 35, 20, 0], time: 24, age: 3, bonus: { range: 4, worker: 4, siege: 8 }, gallop: 1, r: .45, sight: 13, pose: 'f15', shot: 'p_arrow', art: { loot: 6, ai: 1.2 } },
+  // 23 Perser
+  sp23a: { n: ['Sichelwagen', 'Scythed Chariot'], d: ['Vierspänner mit Klingen an den Naben. Mäht beim Ansturm durch dichtes Fußvolk, ist danach aber leicht zu stellen', 'Four-horse chariot with blades on its hubs. Mows through dense infantry on the charge but is easily caught afterwards'], tags: ['cav', 'heavy', 'melee'], hp: 205, atk: 14, cd: 2, spd: 3.5, am: 1, ap: 2, cost: [90, 60, 30, 0], time: 28, age: 2, bonus: { inf: 4 }, charge: 22, sweep: .5, r: .62, pose: 'f18', art: { ai: .8 } },
+  sp23b: { n: ['Kamelreiter', 'Camel Rider'], d: ['Pferde scheuen vor dem Geruch der Kamele: sehr stark gegen Reiter, langsam gegen alles andere', 'Horses shy at the smell of camels: very strong against cavalry, slow against everything else'], tags: ['cav', 'melee'], hp: 190, atk: 11, cd: 1.7, spd: 3.3, am: 1, ap: 2, cost: [90, 0, 30, 0], time: 24, age: 3, bonus: { cav: 16 }, r: .5, pose: 'camel', art: { daze: 12, ai: 1 } },
 };
 // Seitenwaffe der Schützen im Nahkampf, passend zur Haltung
 const SIDE = { sp0b: [.88, 'bay'], sp1b: null, sp4b: [.7, 'butt'], sp5b: [.6, 'knife'], sp6a: [.8, 'sword'], sp7a: [.75, 'knife'], sp7b: [.6, 'sword'], sp9a: [.75, 'knife'], sp10b: [.4, 'bay'], sp14a: [.6, 'knife'], sp16a: [.8, 'knife'], sp16b: [.6, 'sword'], sp18a: [.75, 'knife'], sp19b: [.65, 'sword'], sp22a: [1.6, 'sword'], sp22b: [.7, 'sword'] };

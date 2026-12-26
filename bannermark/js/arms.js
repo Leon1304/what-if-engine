@@ -1,4 +1,4 @@
-// Aufstellungen je Truppenart (FORMS 18–30): Fußvolk, Bogen, Pulver, Reiter, Geschütze, Schiffe und die Schlachtordnung für gemischte Heere. Dazu die eigenen Formationen der Völker 14–19 (FORMS 31–36), Joseon (37) und Polen-Litauen (38).
+// Aufstellungen je Truppenart (FORMS 18–30): Fußvolk, Bogen, Pulver, Reiter, Geschütze, Schiffe und die Schlachtordnung für gemischte Heere. Dazu die eigenen Formationen der Völker 14–19 (FORMS 31–36), Joseon (37) Polen-Litauen (38) und Perser (39).
 // Läuft im Gleichschritt auf allen Rechnern: kein Math.random, sin, cos, pow. Alles rechnet mit der Welt W, gespeichert wird nur u.fm (Form) und u.rk (Reihe bei Salven).
 import { UNITS, FORMS } from './data.js';
 const HZ = 10, DT = .1, FREE = /^(worker|trader|scout|keg|boat|cog|troop|fire)$/, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -39,6 +39,7 @@ export function ranks(S, f, w) {
   if (f === 36) { rows(S, w || clamp(Math.ceil(n / (n > 30 ? 3 : 2)), 3, 24), .95, 1.05, 0, 'f'); return mid(); }      // Lanzenreihe: Knie an Knie
   if (f === 37) { rows(S, w || clamp(Math.ceil(n / 2), 3, 24), 1, 1, 0, 'f', 1); return mid(); }      // Festungslinie: zwei versetzte Reihen
   if (f === 38) { rows(S, w || clamp(Math.ceil(n / (n > 30 ? 3 : 2)), 3, 22), 1.05, 1.5, 0, 'f', 1); return mid(); }      // Husarensturm: breite Front, tiefe Lücke zum zweiten Glied
+  if (f === 39) { rows(S, w || clamp(Math.ceil(Math.sqrt(n * 1.4)), 4, 16), .92, .95, 0, 'f'); return mid(); }      // Zehntausendschaft: tiefer Block
   const hull = L => L.reduce((m, u) => Math.max(m, UNITS[u.t].hull || 1), 0);
   if (f === 27) { const h = hull(S), k = w ? clamp(w, 1, 6) : n > 18 ? 3 : n > 7 ? 2 : 1; rows(S, k, h * 2.4, h * 2.25, 0, 'f'); return mid(); }
   if (f === 28) { const h = hull(S); rows(S, w || clamp(n, 1, 9), h * 1.55, h * 2.5, 0, 'f'); return mid(); }
@@ -69,6 +70,7 @@ export function guard(W, e, a, c, siege) {
     case 36: return shot ? 1.1 : 1;
     case 37: return (shot && at ? .85 : 1) * (c < .2 ? 1.25 : 1);
     case 38: return at ? 1.2 : shot ? .85 : 1;
+    case 39: return c < .2 ? 1.2 : .88;
   } return 1;
 }
 // Schaden von u gegen e
