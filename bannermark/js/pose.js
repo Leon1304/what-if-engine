@@ -23,6 +23,7 @@ const PJ = new Float32Array(9), pins = (w, n, v, B, col, roof) => { if (w.zoom >
 export function figure(w, n, t, p, id, x, y, z, v, mv, sp, act, u, col, stain = 0) {
   const t0 = t; t = poseOf(t, w.W?.P[p]?.f);      // Haltung der Truppe beim Volk: Bogen statt Armbrust, Schleuder, Zweihänder …
   if (t0 === 'sp22a' && u && w.W.t - (u.ml ?? -99) < 20 && LIB[n + '_1']) { n += '_1'; t = 'chief'; }      // Haiduk im Nahkampf: Muskete auf dem Rücken, Berdysch in den Händen
+  if (t0 === 'f23' && u && w.W.t - (u.ml ?? -99) < 20 && LIB[n + '_1']) { n += '_1'; t = 'spear'; }      // Unsterblicher im Nahkampf: Bogen auf dem Rücken, Speer und Schild in den Händen
   const f = w.fig(n); if (!f) return; const T = w.fx.t, d = UNITS[t], tg = d.tags, cav = tg.includes('cav'), ele = tg.includes('ele'), siege = tg.includes('siege'), beast = tg.includes('beast'), cart = t === 'trader' || t === 'wagon' || t === 'yurt', four = cav || beast || cart, hit = T - v.h, fight = act === 2 || hit < .6, cd = act === 2 && u ? u.cd - w.mix * DT : 9; J.fill(0);
   let side = '', lean = 0, roll = 0, bob = 0, sx = 0, sz = 0, gal = mv && four && sp > 2.5 && !ele, load = '', fire = 0, work = t === 'worker' && act === 1; const a = v.a, ph = v.ph, sw = mv ? Math.sin(ph) : 0, fwd = k => { sx += Math.sin(a) * k; sz += Math.cos(a) * k; };
   // Beine
