@@ -32,7 +32,7 @@ def zd(k, p, w, d, h, over=.3, ry=0, S=GRAU, gi=.5, lift=None, tb=(), s=.4, n=No
     with k.at(p, ry):
         if S is SCHILF: k.rod(S['g'], (-L, h + .03, 0), (L, h + .03, 0), .07, 6); m = max(2, round(L * 2 / .4)); [k.beam(BAMB, (-L + 2 * L * (i + .5) / m, h + .09, 0), (-L + 2 * L * (i + .5) / m, h - .14, e * .24), .03, .03, 0) for i in range(m) for e in (1, -1)]
         elif L > .1: first24(k, L, h, S, fest, fs)
-        else: lat(k, [(.1, h - .04), (.06, h + .06), (.1, h + .14), (.05, h + .24), (0, h + .36)], [S['g'], GOL, GOL], 7)
+        else: lat(k, [(.1, h - .04), (.06, h + .06), (.1, h + .14), (.05, h + .24), (0, h + .36)], [S['g'], GOL, GOL, GOL], 7)
         if fest:                                                        # Reiterfiguren auf den Graten
             Y = E._Y(h, .52, over / B)
             for x in (1, -1):
@@ -116,7 +116,7 @@ def mondtor(k, p, w=1.1, h=1.1, r=.4, ry=0, c=KALK24, S=GRAU):
         with k.at((0, h - .02, 0)): zd(k, (0, 0, 0), w, .16, .2, .12, 0, S, 0, .08, n=1, fs=.6)
 # ====================================================================== Hof und Garten
 def lampion(k, p, s=1., c=T):
-    with k.at(p, 0, s): lat(k, [(.035, .25), (.1, .2), (.115, .13), (.1, .06), (.035, .01)], [c], 8, cap=False, m=mt(c)); [k.cyl(GOL, (0, y, 0), .042, .03, 6) for y in (-.01, .245)]; k.cone(LACK if c is T else GOL, (0, -.01, 0), .022, -.14, 4)
+    with k.at(p, 0, s): lat(k, [(.035, .01), (.1, .06), (.115, .13), (.1, .2), (.035, .25)], c, 8, cap=False, m=mt(c)); [k.cyl(GOL, (0, y, 0), .042, .03, 6) for y in (-.01, .245)]; k.cone(LACK if c is T else GOL, (0, -.01, 0), .022, -.14, 4)
 def lampenpfahl(k, p, h=1.0, r=1, c=T): x, y, z = p; k.rod(HO, p, (x, y + h, z), .028, 5); k.tube(HO, [(x, y + h - .03, z), (x + r * .12, y + h + .06, z), (x + r * .24, y + h, z)], .018, 4); lampion(k, (x + r * .23, y + h - .32, z), 1.1, c)
 def loewe(k, p, s=1., ry=0, c=MARM2):
     """Sitzender Wächterlöwe auf Sockel, Pfote auf der Kugel"""
@@ -304,9 +304,9 @@ def n24_stable_1(k):                                                    # Marsta
 def n24_market_0(k):                                                    # Markttag: Stände unter Tuch, Porzellan, Seide, Tee, Laternen
     bod(k, 4.45, 4.45, ERD)
     for x, c in ((-1.15, T), (1.15, 0xf0d9a0)):
-        with k.at((x, 0, -1.2)): [k.rod(BAMB2, (q * .72, 0, z), (q * .72, .98 - .16 * (z > 0), z), .032, 5) for q in (1, -1) for z in (-.45, .45)]; n = 6; [E.zwei(k, [(-.86 + i * 1.72 / n, .8, .64), (-.86 + (i + 1) * 1.72 / n, .8, .64), (-.86 + (i + 1) * 1.72 / n, 1.06, -.55), (-.86 + i * 1.72 / n, 1.06, -.55)], (c, KALK if c == T else T)[i % 2]) for i in range(n)]; bx(k, HO2, (0, 0, .1), (1.3, .26, .5)); [lampion(k, (q * .72, .5, .5), .8, LACK if x < 0 else T) for q in (1, -1)]
+        with k.at((x, 0, -1.2)): [k.rod(BAMB2, (q * .72, 0, z), (q * .72, 1.1 - .13 * (z > 0), z), .032, 5) for q in (1, -1) for z in (-.45, .32)]; n = 6; [E.zwei(k, [(-.86 + i * 1.72 / n, .92, .64), (-.86 + (i + 1) * 1.72 / n, .92, .64), (-.86 + (i + 1) * 1.72 / n, 1.16, -.55), (-.86 + i * 1.72 / n, 1.16, -.55)], (c, KALK if c == T else T)[i % 2]) for i in range(n)]; bx(k, HO2, (0, 0, .1), (1.3, .26, .5)); [lampion(k, (q * .8, .74, .5), .7, LACK if x < 0 else T) for q in (1, -1)]
     [k.rod(c, (-1.65 + i * .17, .31, -1.28), (-1.65 + i * .17, .31, -.95), .045, 7, m='t' if c is T else 'v') for i, c in enumerate((LACK, T, 0xf0d9a0, KALK, 0x7fb6a0, 0xd67a9a, T))]; [vase24(k, (.65 + i * .25, .26, -1.1), .75, i % 3) for i in range(5)]
-    [vase24(k, (x, 0, z), s) for x, z, s in ((-1.75, .35, 1.25), (-1.42, .3, 1.05), (-1.6, .68, .9))]; seide(k, (1.4, 0, .65), 1.1, -.3); [korb(k, (-.15 + i * .3, 0, .3), 1.0, c) for i, c in enumerate((0x5f7a3a, 0xe8702a, 0xf0e6c8))]; teetisch(k, (-.45, 0, 1.3), .3); [leute(k, (x, 0, z), r, c, 0xe6bd92) for x, z, r, c in ((-1.1, -.45, PI, T), (1.1, -.45, PI, 0x7fb6a0), (.2, .85, PI, 0xd67a9a))]
+    [vase24(k, (x, 0, z), s) for x, z, s in ((-1.75, .35, 1.25), (-1.42, .3, 1.05), (-1.6, .68, .9))]; seide(k, (1.4, 0, .65), 1.1, -.3); [korb(k, (-.15 + i * .3, 0, .3), 1.0, c) for i, c in enumerate((0x5f7a3a, 0xe8702a, 0xf0e6c8))]; teetisch(k, (-.45, 0, 1.3), .3); [leute(k, (x, 0, z), r, c, 0xe6bd92) for x, z, r, c in ((-.35, -.3, 2.4, T), (.75, .75, -2.2, 0x7fb6a0), (.15, .85, PI, 0xd67a9a))]
     [lampenpfahl(k, (e * 1.95, 0, 1.35), 1.1, -e) for e in (1, -1)]; [banner24(k, (e * 2.05, 0, -.35), 1.75, .66, .48) for e in (1, -1)]; k.mark('spots', (0, 0, 1.75), PI)
 def n24_market_1(k):                                                    # Seidenstraßenhof: zweigeschossiges Handelshaus, Balkone, Laternenschnüre, Kamel mit Ballen
     bod(k, 4.45, 4.45, ERD); bx(k, ZG2, (0, 0, -1.35), (4.1, .15, 1.4)); bau(k, (0, .15, -1.45), 3.7, 1.05, .84, 'lvlvlvl', 'zz', None, ROT24, 0, False, LACK); zk(k, (0, 1.0, -1.45), 3.7, 1.05, 2.7, .75, .28, .28, GRAU, .2); bau(k, (0, 1.24, -1.45), 2.6, .72, .55, 'FgFgF', 'F', None, ROT24, 0, True, sockel=False); zd(k, (0, 1.96, -1.45), 2.6, .74, .66, .3, 0, GRUND)
