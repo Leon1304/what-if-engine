@@ -11,7 +11,7 @@ const yaw = b => (b.dir != null ? b.dir * PI / 4 : (b.r || 0) * PI / 2), turn = 
 // Obergrenzen je Dorf: Kinder, Leute am Brunnen, am Feuer, Händler je Markt, Kunden je Markt; Glühwürmchen gesamt
 export const CAP = { kid: 8, well: 4, fire: 5, sell: 3, buy: 2, fly: 22 }, LOW = { kid: 3, well: 2, fire: 2, sell: 1, buy: 0, fly: 0 };
 // Hautton der Kinder je Volk (0 hell, 1 mittel, 2 dunkel), passend zu den Trachten in blender/volk_*.py
-const TONE = [[0], [1], [0], [1], [1], [1], [1], [0], [0], [0], [0], [1], [1], [1, 2], [0], [0], [1, 2], [1, 2], [1], [2], [0], [0, 1], [0], [1], [0]];
+const TONE = [[0], [1], [0], [1], [1], [1], [1], [0], [0], [0], [0], [1], [1], [1, 2], [0], [0], [1, 2], [1, 2], [1], [2], [0], [0, 1], [0], [1], [0], [0]];
 // Spiele der Kindergruppen in dieser Reihenfolge, Größe je Gruppe
 const GAMES = [['ball', 2], ['chase', 3], ['hoop', 1], ['ball', 2]];
 // Arm der Kinder (blender/dorf.py): Schulter rechts, Armlänge
