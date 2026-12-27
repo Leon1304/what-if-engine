@@ -1,12 +1,18 @@
 // Dorfwege: Jedes fertige Haus bekommt einen Weg zum nächsten vorhandenen, um die Haupthalle liegt ein Platz. Am Rand stehen Fackeln, Laternen und Dinge des Alltags. Nur Bild, die Simulation weiß davon nichts.
 // Wegekarte (4 Bildpunkte je Zelle): r = zertretener Boden · g = Pflaster ab der Bannerzeit, ganz voll (255) = mit Gehsteig der Dampfzeit · b = Schatten am Haus, ganz voll = bewässertes Feld · a = Weg als Abstand zur Mittellinie (1 = Mitte), daraus macht der Bodenshader Rand, Fahrspuren und Grasnarbe
 import * as THREE from 'three';
-import { C, BUILDINGS } from './data.js'; import { LIB, MAT, Inst, ROAD } from './assets.js'; import { hash, noise } from './num.js';
+import { C, BUILDINGS } from './data.js'; import { LIB, MAT, Inst, ROAD } from './assets.js'; import { hash, noise } from './num.js'; import { fuse } from './figs.js';
 import { beds } from './routeview.js';
-const ROUTE = .4, PX = 4, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), WIDE = [.23, .25, .29, .32, .34, .4], SKIP = new Set(['farm', 'mark', 'bridge', 'spikes', 'caltrop', 'pit', 'harbor', 'lighthouse']);
+const WHITE = new THREE.Color(1, 1, 1), ROUTE = .4, PX = 4, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), WIDE = [.23, .25, .29, .32, .34, .4], SKIP = new Set(['farm', 'mark', 'bridge', 'spikes', 'caltrop', 'pit', 'harbor', 'lighthouse']);
 // Was zu welchem Haus passt
 const BY = { house: ['d_bench', 'd_washing', 'd_barrel', 'd_pots', 'd_flowers', 'd_logs', 'd_crates'], hall: ['d_flowers', 'd_bench', 'd_barrel', 'd_crates'], mill: ['d_hay', 'd_crates', 'd_cart', 'd_pots'], windmill: ['d_hay', 'd_crates', 'd_cart'], lumber: ['d_logs', 'd_logs', 'd_cart'], mine: ['d_cart', 'd_crates'], barracks: ['d_rack', 'd_rack', 'd_barrel', 'd_hay'], range: ['d_rack', 'd_hay', 'd_crates'], stable: ['d_hay', 'd_hay', 'd_cart', 'd_fence'], pasture: ['d_hay', 'd_fence'], smithy: ['d_anvil', 'd_barrel', 'd_logs'], market: ['d_stall', 'd_crates', 'd_pots', 'd_barrel', 'd_cart'], tavern: ['d_barrel', 'd_bench', 'd_barrel', 'd_sign'], temple: ['d_flowers', 'd_bench', 'd_pots'], know: ['d_bench', 'd_flowers'], siege: ['d_logs', 'd_rack', 'd_cart'], castle: ['d_rack', 'd_barrel', 'd_brazier'], uniq: ['d_flowers', 'd_pots', 'd_bench'], work: ['d_flowers', 'd_bench'], post: ['d_crates', 'd_sign', 'd_barrel'], outpost: ['d_barrel', 'd_rack', 'd_crates'], powdermill: ['d_barrel', 'd_crates'] };
 const SIZE = { d_stall: .75, d_cart: .65, d_well: .75, d_washing: .7, d_fence: .75, d_logs: .55, d_statue: .5, d_hay: .5 }, SLICE = 2.5, GAP = [5.8, 5.2, 4.2, 3.7, 3.1, 2.9];
+// Wo steht das Modell wirklich auf dem Boden? Je Seite (0 vorn +z, 1 rechts +x, 2 hinten, 3 links) in Streifen von STR m, wie weit die Wand dort reicht (null = keine Wand)
+const STR = .3, FOOT = new Map();
+function foot(n) {
+  const f = fuse(n); let o = FOOT.get(n); if (o?.f === f) return o; o = { f, s: [new Map(), new Map(), new Map(), new Map()] }; const P = f.pos, set = (m, u, v) => { const k = Math.round(u / STR); if (!(m.get(k) >= v)) m.set(k, v); }, at = (x, z) => { set(o.s[0], x, z); set(o.s[2], x, -z); set(o.s[1], z, x); set(o.s[3], z, -x); };
+  for (let i = 0; i < f.ix.length; i += 3) for (let k = 0; k < 3; k++) { const a = f.ix[i + k] * 3, b = f.ix[i + (k + 1) % 3] * 3; if (P[a + 1] > .22 || P[b + 1] > .22) continue; const m = Math.max(1, Math.ceil(Math.hypot(P[b] - P[a], P[b + 2] - P[a + 2]) / STR)); for (let q = 0; q <= m; q++) at(P[a] + (P[b] - P[a]) * q / m, P[a + 2] + (P[b + 2] - P[a + 2]) * q / m); } FOOT.set(n, o); return o;
+}
 export class Roads {
   constructor(ter, W) { this.ter = ter; this.W = W; const N = this.N = W.N, n = this.n = N * PX; this.tr = new Uint8Array(N * N); this.base = new Uint8Array(n * n * 4); this.px = new Uint8Array(n * n * 4); this.tx = new THREE.DataTexture(this.px, n, n); this.tx.magFilter = this.tx.minFilter = THREE.LinearFilter; this.tx.needsUpdate = true; ROAD.value = this.tx; this.links = []; this.on = new Map(); this.items = []; this.inst = new Map(); this.lights = []; this.G = new Float32Array(N * N); this.F = new Int32Array(N * N); this.Z = new Int32Array(N * N); this.zn = 0; this.burnt = []; this.ages = new Map(); this.grow = new Map(); this.dirty = true; this.next = 0; this.ms = 0; }
   // quiet: zählt nur mit und wartet auf das nächste Neuzeichnen (Truppen auf dem Marsch)
@@ -55,7 +61,7 @@ export class Roads {
     this.ter.lb?.pave?.(A, n, PX); yield;      // Kaiserstraße (looks_b.js)
     for (const l of beds(W)) { for (const L of l.L) for (let i = 0; i < L.length - 1; i++) this._seg(A, L[i][0], L[i][1], L[i + 1][0], L[i + 1][1], ROUTE, -1); yield; }      // Handelsstraße (routeview.js)
     for (const b of W.B) { if (b.dead || b.p === 'w' || !this._shown(b)) continue; const d = BUILDINGS[b.t]; if (!d || d.over) continue; const age = b.p >= 0 ? W.P[b.p].age : 0, cx = b.x + b.w / 2, cy = b.y + b.h / 2; if (b.t === 'hall' && b.done) { this._blob(A, cx, cy, b.w / 2 + 2.1, 0, 118, .5); if (age > 2) { this._blob(A, cx, cy, b.w / 2 + 1.7, 3, 245, .12); this._blob(A, cx, cy, b.w / 2 + 2, 1, 600, .12, b.p, age > 4 ? 255 : 205); const q = (b.r || 0) * Math.PI / 2, d = b.w / 2 + 1.4, X = cx + Math.sin(q) * d, Z = cy + Math.cos(q) * d; this._blob(A, X, Z, 3.4, 1, 600, .25, b.p, age > 4 ? 255 : 205); } }
-      if (d.wall && b.w * b.h === 1) { this._box(A, b, .05, .45, 2, 85); continue; } if (d.flat || b.t === 'pit') { this._box(A, b, 0, .4, 0, 80, .5); if (b.wet) this._box(A, b, .02, .16, 2, 255); continue; } if (SKIP.has(b.t) || d.neutral && b.t !== 'post') continue; this._box(A, b, -.1, .75, 0, b.done ? 112 : 92, .8); this._box(A, b, -.1, .5, 2, 130); }
+      if (d.wall && b.w * b.h === 1) { this._box(A, b, .05, .45, 2, 85); continue; } if (d.flat || b.t === 'pit') { this._box(A, b, 0, .4, 0, 80, .5); if (b.wet) this._box(A, b, .02, .16, 2, 255); continue; } if (SKIP.has(b.t) || d.neutral && b.t !== 'post') continue; this._box(A, b, -.05, .95, 0, b.done ? 178 : 120, 1); this._box(A, b, -.1, .6, 2, 130, .35); }
     for (const c of this.burnt) { this._blob(A, c % N + .5, ((c / N) | 0) + .5, 1.2, 2, 180, .7); } yield;
     // Wächst das Pflaster gerade, liegen die Bildpunkte eines Volks nach Abstand zur Halle bereit
     // Kam ein Volk erst während dieses Laufs dazu, malt es der nächste Lauf (dirty)
@@ -89,8 +95,19 @@ export class Roads {
   }
   // Liegt hier schon Pflaster? Dann stehen Laternen statt Fackeln
   _paved(p, x, y) { if (!(this.W.P[p]?.age > 2)) return false; const g = this.grow.get(p); return !g || Math.hypot(x / C - g.x, y / C - g.y) < g.r; }
-  *_all() { yield* this._net(); yield* this._paint(); yield* this._place(); }
+  *_all() { yield* this._net(); yield* this._paint(); yield* this._place(); yield* this._saum(); }
   // Umbau läuft in kleinen Häppchen über mehrere Bilder
   update(t, all) { this._age(t); this._fade(t); if (!this.job) { if (!this.dirty || (t < this.next && !all)) return; this.dirty = false; this.next = t + 1.2; this.job = this._all(); } const a = performance.now(); do { if (this.job.next().done) { this.job = null; break; } } while (all || performance.now() - a < SLICE); this.ms = Math.max(this.ms, performance.now() - a); }
-  drop() { for (const e of this.inst.values()) for (const i of e.i) i.drop(); this.tx.dispose(); }
+  // Saum am Haus: Halme, Kräuter und Steinchen wachsen dicht an der Wand und verdecken die Kante zum Boden. Nicht vor Türen, auf Wegen und Pflaster
+  *_saum() {
+    const { W, ter } = this, U = ter.U, v = ter.view, Z = new Map(); if (!U || ter.low) return; const add = (n, x, z, s, a, tint) => { if (!LIB[n]) return; if (!Z.has(n)) Z.set(n, []); Z.get(n).push([x, z, s, a, tint]); };
+    for (const b of W.B) { const d = BUILDINGS[b.t], s = v?.bs.get(b.id); if (!s?.n || b.dead || !b.done || !d || d.flat || d.over || d.wall && !d.gate || d.shore || SKIP.has(b.t) || !LIB[s.n]) continue; const F = foot(s.n), yw = b.dir != null ? b.dir * Math.PI / 4 : (b.r || 0) * Math.PI / 2, cs = Math.cos(yw), sn = Math.sin(yw); yield;
+      for (let q = 0; q < 4; q++) for (const [k, r] of F.s[q]) { if (r < .3) continue; const h = i => hash(b.id * 4 + q, k, 50 + i); if (h(0) < .2 || !q && Math.abs(k * STR) < .95 || d.gate && q % 2 === 0) continue; const u = k * STR + (h(1) - .5) * STR, e = r + .02 + h(2) * h(2) * .3, lx = q === 0 || q === 2 ? u : q === 1 ? e : -e, lz = q === 0 ? e : q === 2 ? -e : u, x = b.cx + lx * cs + lz * sn, z = b.cy - lx * sn + lz * cs, c = W.pf.cell(x, z); if (W.ter[c] || W.occ[c] && W.occ[c] !== b.id || W.res[c] && W.res[c] !== 5) continue; const i = (Math.floor(z / C * PX) * this.n + Math.floor(x / C * PX)) * 4; if (this.px[i + 3] > 95 || this.px[i + 1] > 60) continue;
+        const g = h(3); if (g < .24) add(g < .12 ? 'f_peb' : 'f_peb2', x, z, .32 + h(4) * .4, h(5) * 6.28); else { const n = 'f_' + (g < .32 ? U.f : U.g[Math.floor(h(6) * U.g.length)]), t = /^f_(tall|grass|dry)/.test(n) ? ter.turf(Math.round(z / C * 2) * ter.nx + Math.round(x / C * 2), n) : null; add(n, x, z, .42 + h(4) * .38, (h(5) - .5) * .9, t); } } }
+    const I = this.sm ||= new Map(); for (const [n, L] of Z) if (!I.has(n)) I.set(n, ['v', 't', 'l'].filter(m => LIB[n][m]).map(m => new Inst(ter.root, LIB[n][m], m === 'l' ? LIB[n].lm : MAT[m], 200, { color: m === 'l', cast: false }))); let k = 0;
+    for (const [n, e] of I) { for (const i of e) i.begin(); for (const q of Z.get(n) || []) { M.compose(V.set(q[0], ter.h(q[0], q[1]) - .03, q[1]), Q.setFromAxisAngle(Y, q[3]), S.setScalar(q[2])); for (const i of e) i.put(M, q[4] || WHITE); k++; } for (const i of e) i.end(); } this.nsaum = k; this.saum(ter.hid);
+  }
+  // Von Weitem ausgeblendet wie die Wiese
+  saum(off) { for (const e of this.sm?.values() || []) for (const i of e) i.m.visible = !off && i.n > 0; }
+  drop() { for (const e of this.sm?.values() || []) for (const i of e) i.drop(); for (const e of this.inst.values()) for (const i of e.i) i.drop(); this.tx.dispose(); }
 }
