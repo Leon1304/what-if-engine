@@ -119,4 +119,4 @@ class App {
   }
   saveOpt() { delete this.opt.form; this.opt.forms = this.forms; const { calm, ...o } = this.opt; S.set('opt', o); this.apply(); } relang() { this.sound(); if (this.s) this.hud.relang(); }
 }
-const app = window.__app = new App(); app.boot();
+const app = window.__app = new App(); app.boot(); if (new URLSearchParams(location.search).has('probe')) import('./probe.js').then(m => m.probe(app));
