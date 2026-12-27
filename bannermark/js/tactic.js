@@ -12,10 +12,10 @@ export const BIAS = TAK.wund;
 export function bias(W, u, d, s, e) { let k = e.hp < W.P[e.p].st[e.t].hp * .5 ? -TAK.wund : 0; if (d.rng && !d.area && e.nd - (u.tgt === e.id && u.o?.k !== 'atk' ? s.atk : 0) > e.hp * 1.3) k += TAK.fern; return k; }
 // Alarm: In der Nähe wird Eigenes angegriffen. Dann sehen Untätige weiter und ziehen weiter mit, bis eine Weile Ruhe ist
 export function alarm(W, u) { const h = W.P[u.p].hurt; if (u.st < 2 && h && W.t - h.t < 12 && (W.t - (u.ht ?? -99) < 12 || dist(u.x, u.y, h.x, h.y) < TAK.ruf[u.st])) u.al = W.t + TAK.dauer; return u.al > W.t ? TAK.weit[u.st] || 0 : 0; }
-// „Stellung halten“: höchstens STEP Meter vortreten, um jemanden zu treffen, dann zurück auf den Platz. Fußvolk, das drei Sekunden steht (u.fe = seit wann), ist von vorn und von der Seite schwerer zu treffen
+// „Stellung halten“: höchstens STEP Meter vortreten, um jemanden zu treffen, dann zurück auf den Platz. Der Speerwall (18) rührt sich nicht: Seine Spieße fangen Reiter nur im Stehen ab. Fußvolk, das drei Sekunden steht (u.fe = seit wann), ist von vorn und von der Seite schwerer zu treffen
 export const STEP = 2.6;
 export function holdOn(W, u, e, s, d, spd) {
-  u.fe ||= W.t; if (e) { const ex = e.k === 'b' ? e.cx : e.x, ey = e.k === 'b' ? e.cy : e.y, near = e.k === 'u' && !u.on && !W.ship(u) && !UNITS[u.t].tags.includes('siege') && dist(ex, ey, u.hx, u.hy) < Math.max(s.rng || 0, d.r + .8) + STEP && dist(u.x, u.y, u.hx, u.hy) < STEP; if (W._fight(u, e, s, near)) return; }
+  u.fe ||= W.t; if (e) { const ex = e.k === 'b' ? e.cx : e.x, ey = e.k === 'b' ? e.cy : e.y, near = u.fm !== 18 && e.k === 'u' && !u.on && !W.ship(u) && !UNITS[u.t].tags.includes('siege') && dist(ex, ey, u.hx, u.hy) < Math.max(s.rng || 0, d.r + .8) + STEP && dist(u.x, u.y, u.hx, u.hy) < STEP; if (W._fight(u, e, s, near)) return; }
   if (dist(u.x, u.y, u.hx, u.hy) > .5) W.go(u, u.hx, u.hy, .3, null, spd); else if (u.mv) u.mv = null;
 }
 // c = Richtung des Angriffs (1 von vorn, −1 von hinten)
