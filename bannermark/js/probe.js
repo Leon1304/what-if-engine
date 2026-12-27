@@ -1,9 +1,9 @@
-// Probe (?probe): Schalter für neue Oberflächen (Material Maker) und Einsturz mit Jolt, dazu ein Schauplatz zum Ausprobieren. Nur in der eigenen Partie, nicht im Netzspiel
-import { C } from './data.js'; import { loadRelief, REL, RELK } from './assets.js'; import { Physik } from './physik.js';
+// Probe (?probe): Schalter zum Vergleichen von Oberflächen und Einsturz, dazu ein Schauplatz zum Ausprobieren. Nur in der eigenen Partie, nicht im Netzspiel
+import { C } from './data.js'; import { RELK } from './assets.js';
 export async function probe(app) {
-  while (!app.view?.r) await new Promise(r => setTimeout(r, 100)); const v = app.view, K = new Physik(v), box = document.createElement('div'), B = {}; box.id = 'probe'; box.style.cssText = 'position:fixed;left:50%;bottom:210px;transform:translateX(-50%);z-index:50;display:flex;gap:6px;font:600 13px system-ui'; document.body.append(box);
+  while (!app.extra) await new Promise(r => setTimeout(r, 100)); await app.extra; const v = app.view, K = v.phys, box = document.createElement('div'), B = {}; box.id = 'probe'; box.style.cssText = 'position:fixed;left:50%;bottom:210px;transform:translateX(-50%);z-index:50;display:flex;gap:6px;font:600 13px system-ui'; document.body.append(box);
   const but = (k, f, on) => { const b = B[k] = document.createElement('button'); b.style.cssText = 'padding:7px 12px;border-radius:8px;border:1px solid #a98c5c;background:#241a12;color:#f0e2c4;cursor:pointer'; b.onclick = e => { e.stopPropagation(); f(); lab(); }; box.append(b); return b; }, lab = () => { B.mat.textContent = 'Oberflächen: ' + (RELK.value ? 'neu' : 'alt'); B.phy.textContent = 'Einsturz: ' + (K.on ? 'Jolt' : 'alt'); B.set.textContent = 'Burg angreifen'; B.bum.textContent = 'Explosionen'; };
-  but('mat', () => { RELK.value = RELK.value ? 0 : 1; }); but('phy', () => { K.on = !K.on; }); but('set', () => stage(app)); but('bum', () => stage(app, 1)); RELK.value = 1; lab(); v.phys = K; app.probe = { K, stage: b => stage(app, b) }; await Promise.all([loadRelief(), K.load()]); app.probe.ok = 1; for (const e of ['pointerdown', 'pointerup', 'mousedown']) box.addEventListener(e, q => q.stopPropagation());
+  but('mat', () => { RELK.value = RELK.value ? 0 : 1; }); but('phy', () => { K.on = !K.on; }); but('set', () => stage(app)); but('bum', () => stage(app, 1)); lab(); app.probe = { K, stage: b => stage(app, b), ok: 1 }; for (const e of ['pointerdown', 'pointerup', 'mousedown']) box.addEventListener(e, q => q.stopPropagation());
 }
 // bum: Pulvermühle mit Häusern statt der Burg, davor Bombarden, Haubitzen und Sprengmeister. Sonst: Feindliche Burg mit Mauerring neben dem eigenen Dorf, davor eigene Katapulte, die sofort angreifen
 function stage(app, bum) {
