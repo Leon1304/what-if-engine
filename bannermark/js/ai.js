@@ -3,7 +3,7 @@
 // Stufen stehen in data.js (LEVELS): wie oft sie nachdenkt, wie viele Siedler sie will, wann und wie groß sie angreift, ob sie kontert, ausweicht und stört.
 import { C, UNITS, BUILDINGS, FACTIONS, LEVELS, TECH, STEP_COST, SPOT, CARDS, UPS, RUMOR, LAST, lift, hero } from './data.js';
 import { rnd, dist, clamp } from './num.js'; import { arm, pike } from './arms.js';
-import { kit } from './nation.js';      // Truppen je Volk
+import { kit, shield } from './nation.js';      // Truppen je Volk
 import { heroAi } from './hero.js'; import { placesAi, placesBuy } from './places.js'; import { mercAi, wanted, spare } from './mercs.js';
 import { trade, railAt, RAIL } from './route.js';
 const D8 = [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]];      // Blickrichtung der Fallen, wie in sim.js
@@ -177,7 +177,7 @@ function snares(X) {
 function drill(X, army, c, F) {
   const { W, p, A, L, me } = X; if (!L.micro || (p.f !== 8 && p.f !== 9)) return false; const end = () => { A.dr = null; A.drT = W.t + 200; const S = army.filter(u => u.gr); if (S.length) W.act(me, { c: 'amove', u: S.map(u => u.id), x: A.st === 'attack' ? A.tgt.x : c[0], y: A.st === 'attack' ? A.tgt.y : c[1] }); return false; }, M = F.filter(f => UNITS[f.t].atk && f.t !== 'worker'), w = fn => M.reduce((n, f) => n + (fn(f) ? worth(f.t) : 0), 0), cav = w(f => UNITS[f.t].tags[0] === 'cav' && !UNITS[f.t].rng), shot = w(f => UNITS[f.t].rng) + W.B.filter(b => !b.dead && b.done && W.foe(me, b.p) && BUILDINGS[b.t].arrows && dist(b.cx, b.cy, ...c) < 17).length * 3, all = w(() => 1), close = M.filter(f => !UNITS[f.t].rng && dist(f.x, f.y, ...c) < 7).length;
   if (A.dr) { const t = W.t - A.dr[1]; if (!army.some(u => u.gr) || t > 450) return end(); if (p.f === 8 && (close > army.length * .25 || (A.tgt && dist(...c, A.tgt.x, A.tgt.y) < 8) || !shot)) return end(); if (p.f === 9 && t > 80 && cav < 2) return end(); return true; } if (W.t < (A.drT || 0)) return false;
-  const S = army.filter(u => !u.in && dist(u.x, u.y, ...c) < 14 && UNITS[u.t].tags[0] === 'inf' && !UNITS[u.t].boom), n = S.filter(u => UNITS[u.t].sh).length; if (n < 7 || n < S.length * .35) return false;
+  const S = army.filter(u => !u.in && dist(u.x, u.y, ...c) < 14 && UNITS[u.t].tags[0] === 'inf' && !UNITS[u.t].boom), n = S.filter(u => shield(u.t, p.f)).length; if (n < 7 || n < S.length * .35) return false;
   if (p.f === 8 && A.st === 'attack' && shot > 3 && all - w(f => UNITS[f.t].rng) < shot * .9 && !close && dist(...c, A.tgt.x, A.tgt.y) > 10 && S.some(u => W.t - (u.ht || -99) < 40)) { A.dr = [11, W.t]; W.act(me, { c: 'amove', u: S.map(u => u.id), x: A.tgt.x, y: A.tgt.y, f: 11 }); return true; }
   if (p.f === 9 && cav > 3 && cav > all * .35) { const q = M.filter(f => UNITS[f.t].tags[0] === 'cav'), x = q.reduce((s, u) => s + u.x, 0) / q.length, y = q.reduce((s, u) => s + u.y, 0) / q.length; if (dist(x, y, ...c) > 18) return false; A.dr = [15, W.t]; W.act(me, { c: 'amove', u: S.map(u => u.id), x: c[0], y: c[1], f: 15, dx: x - c[0], dy: y - c[1] }); return true; } return false;
 }

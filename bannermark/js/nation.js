@@ -190,6 +190,9 @@ for (const f in KIT) for (const t in KIT[f]) {
   for (const k in m) if (!MUL.includes(k) && !ADD.includes(k) && k !== 'bonus' && k !== 'cost' && k !== 'price') o[k] = m[k]; o.d = d ? [d, D] : PLAIN[t] || u.d; K[f][t] = o;
 }
 export const kit = (t, f) => K[f]?.[t] || UNITS[t];
+// Trägt die Truppe t beim Volk f einen Schild? Wer ihn beim Volk nicht in der Hand hat (Hellebarde, Hammer, Naginata), kann keine Schildformation
+const BARE = { 0: ['sword'], 3: ['sword'], 10: ['spear', 'sword'], 20: ['spear', 'sword'] };
+export const shield = (t, f) => !!UNITS[t].sh && !BARE[f]?.includes(t);
 export const poseOf = (t, f) => K[f]?.[t]?.pose || UNITS[t]?.pose || t, shotOf = (t, f) => K[f]?.[t]?.shot || UNITS[t]?.shot || null;      // Bild und Ton: Haltung, Geschoss
 export const swap = (t, f) => { const s = SWAP[f]; return s && t in s ? s[t] : t; };
 // Was in einer Lieferung oder im Wirtshaus statt t kommt: immer eine Truppe
