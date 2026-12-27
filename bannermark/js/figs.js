@@ -50,7 +50,7 @@ const GEO = new Map(); export function fuse(name) {
 // Flächen einer Ebene, die zusammen ein ziemlich volles Rechteck in Fenster- oder Türgröße bilden und 1–140 mm vor einer gleich gerichteten Wand liegen. Dunkle Balken, Kessel,
 // Sockel und Schatten fallen durch Form oder fehlende Wand dahinter heraus. Findet sich so nichts und hat das Modell auch keine Scheiben, gilt auch ein schräger Eingang
 // (Zelt, Hütte) vor einer ungefähr gleich gerichteten Fläche oder eine vertiefte Öffnung, aus der man frei nach draußen sieht (dann nur bis Türgröße). Treffer bekommen aFl.y = 2 (WIN)
-const BLD = /^(?!u_|a_|t_|c_|p_|d_|w_|g_|k_(?!war)|l[45]_)/;
+const BLD = /^(?!u_|hi_|a_|t_|c_|p_|d_|w_|g_|k_(?!war)|l[45]_)/;
 function holes(o) {
   const P = o.pos, c = o.col, I = o.ix, n = I.length / 3, N = new Float32Array(n * 3), hit = new Uint8Array(n);
   for (let t = 0; t < n; t++) { const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, d = I[t * 3 + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[d] - P[a], vy = P[d + 1] - P[a + 1], vz = P[d + 2] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.hypot(x, y, z); if (l > 1e-7) { N[t * 3] = x / l; N[t * 3 + 1] = y / l; N[t * 3 + 2] = z / l; } }
@@ -75,7 +75,10 @@ function holes(o) {
 }
 // Grobe Fassung eines Modells: dieselben Ecken, nur eine kürzere Dreiecksliste. Ecken gleicher Farbe (für Schatten: jeder Farbe) und gleichen Teils in einem Würfel (cell) fallen zusammen, was dabei verschwindet, wird nicht gezeichnet.
 // Lange schmale Dreiecke (Speere, Stangen, Säume) bleiben, wie sie sind. Für Schatten immer, für Truppen auch weit weg (COARSE.on, setzt view.js nach dem Zoom)
-export const COARSE = { on: false }; const SMALL = /^(u_|w_|a_|t_|g_|s_(?!hip))/;
+export const COARSE = { on: false };
+// Nah dran zeigt jede Figur ihr Nahmodell hi_<name>, sobald dessen Datei da ist (blender/fein.py); gleiche Gelenke, nur das Netz wechselt. Setzt view.js nach dem Zoom
+export const FINE = { on: false };
+ const SMALL = /^(u_|hi_|w_|a_|t_|g_|s_(?!hip))/;
 function thin(o, cell, col) {
   const { pos: P, col: K, pv, fl, ix: I } = o, n = P.length / 3, C = new Map(), rep = new Uint32Array(n); for (let i = 0; i < n; i++) { const k = [Math.round(P[i * 3] / cell), Math.round(P[i * 3 + 1] / cell), Math.round(P[i * 3 + 2] / cell), pv[i * 4 + 3], pv[i * 4], pv[i * 4 + 2], col && [K[i * 4] >> 5, K[i * 4 + 1] >> 5, K[i * 4 + 2] >> 5, fl[i * 2] * 4 + fl[i * 2 + 1]]].join(); const L = C.get(k); if (L) L.push(i); else C.set(k, [i]); }
   for (const L of C.values()) { let x = 0, y = 0, z = 0, b = L[0], bd = 1e9; for (const i of L) { x += P[i * 3]; y += P[i * 3 + 1]; z += P[i * 3 + 2]; } x /= L.length; y /= L.length; z /= L.length; for (const i of L) { const d = Math.hypot(P[i * 3] - x, P[i * 3 + 1] - y, P[i * 3 + 2] - z); if (d < bd) { bd = d; b = i; } } for (const i of L) rep[i] = b; }
@@ -86,7 +89,8 @@ const both = (q, name) => { if (q.all) return q; const I = q.ix, n = I.length, s
 export function fresh(g) { const q = new g.constructor(), C = a => new THREE.BufferAttribute(a.array, a.itemSize, a.normalized); for (const n in g.attributes) if (!g.attributes[n].isInterleavedBufferAttribute) q.setAttribute(n, C(g.attributes[n])); if (g.index) q.setIndex(C(g.index)); g.dispose(); return q; }
 // Gleiche Modelle in einem Aufruf: begin(), put(…), end(). Wer nur ab und zu neu füllt (Leichen, Mauertürme), lässt die Aufrufe dazwischen einfach weg
 export class Figs {
-  constructor(scene, name, o = {}) { this.s = scene; this.name = name; this.o = o; this.e = LIB[name]; const q = both(fuse(name), name), g = this.g = new THREE.BufferGeometry(), A = (n, a, k, w) => g.setAttribute(n, new THREE.BufferAttribute(a, k, w)); A('position', q.pos, 3); A('color', q.col, 4, true); A('aPv', q.pv, 4); A('aAx', q.ax, 4); A('aFl', q.fl, 2); g.setIndex(new THREE.BufferAttribute(q.all, 1)); this.run = q.run; if (o.ruin) this.run = [q.run[0], q.run[0], q.run[0]]; this.n = 0; this._make(o.cap || 8); }
+  constructor(scene, name, o = {}) { this.s = scene; this.name = name; this.o = o; this.e = LIB[name]; this.fine = false; this._net(name); this.n = 0; this._make(o.cap || 8); }
+  _net(name) { const o = this.o, q = both(fuse(name), name), g = this.g = new THREE.BufferGeometry(), A = (n, a, k, w) => g.setAttribute(n, new THREE.BufferAttribute(a, k, w)); A('position', q.pos, 3); A('color', q.col, 4, true); A('aPv', q.pv, 4); A('aAx', q.ax, 4); A('aFl', q.fl, 2); g.setIndex(new THREE.BufferAttribute(q.all, 1)); this.run = q.run; if (o.ruin) this.run = [q.run[0], q.run[0], q.run[0]]; }
   _make(cap) {
     const old = this.m, x = this.x, g = old ? (this.g = fresh(this.g)) : this.g; this.x = new Float32Array(cap * 16); const ib = this.ib = new THREE.InstancedInterleavedBuffer(this.x, 16).setUsage(THREE.DynamicDrawUsage); ['iJ', 'iK', 'iC', 'iX'].forEach((n, i) => g.setAttribute(n, new THREE.InterleavedBufferAttribute(ib, 4, i * 4)));
     const m = this.m = new THREE.InstancedMesh(g, this.o.ruin ? (ruin(), RUINM) : this.o.house ? HOUSEM : BODYM, cap); m.customDepthMaterial = this.o.ruin ? RUIND : DEPTH; m.frustumCulled = false; m.castShadow = this.o.cast ?? true; m.receiveShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.im = m.instanceMatrix.array; if (old) { this.x.set(x); this.im.set(old.instanceMatrix.array); old.removeFromParent(); old.dispose(); } this.cap = cap; m.count = this.n; this.s.add(m); g.setDrawRange(...this.run[+COARSE.on]); m.onBeforeShadow = () => m.geometry.setDrawRange(...this.run[2]); m.onAfterShadow = () => m.geometry.setDrawRange(...this.run[+COARSE.on]);
@@ -96,7 +100,7 @@ export class Figs {
   set(i, M, c, stain, hide, seed, grey) { const k = i * 16, x = this.x, m = this.im, e = M.elements; for (let q = 0; q < 16; q++) m[k + q] = e[q]; for (let q = 0; q < 8; q++) x[k + q] = J[q]; x[k + 8] = c.r; x[k + 9] = c.g; x[k + 10] = c.b; x[k + 11] = stain; x[k + 12] = hide; x[k + 13] = seed; x[k + 14] = grey; x[k + 15] = J[8]; }
   // Fertige Werte einer liegenden Figur (32 Zahlen: Matrix, Gelenke, Farbe, Blut) erneut einsetzen
   lay(a) { if (this.n >= this.cap) this._make(this.cap * 2); const k = this.n++ * 16; for (let q = 0; q < 16; q++) { this.im[k + q] = a[q]; this.x[k + q] = a[16 + q]; } }
-  end() { const m = this.m, n = this.n; m.count = n; m.visible = n > 0; if (!n) return; this.g.setDrawRange(...this.run[+COARSE.on]); for (const b of [m.instanceMatrix, this.ib]) { b.clearUpdateRanges(); b.addUpdateRange(0, n * 16); b.needsUpdate = true; } }
+  end() { const want = FINE.on && !!LIB['hi_' + this.name]; if (this.n && want !== this.fine) { this.fine = want; const g = this.g; this._net(want ? 'hi_' + this.name : this.name); this._make(this.cap); g.dispose(); } const m = this.m, n = this.n; m.count = n; m.visible = n > 0; if (!n) return; this.g.setDrawRange(...this.run[+COARSE.on]); for (const b of [m.instanceMatrix, this.ib]) { b.clearUpdateRanges(); b.addUpdateRange(0, n * 16); b.needsUpdate = true; } }
   drop() { this.m.removeFromParent(); this.m.dispose(); this.g.dispose(); }
 }
 // Schmales Netz aus Vierecken je Exemplar mit frei wählbaren Feldern: Grundlage für Rauch, Balken, Kreise und Flecken

@@ -19,6 +19,7 @@ for m in ('schotten', 'volk_schotten', 'annex_schotten', 'eigen_schotten', 'schi
 for m in ('byzanz', 'volk_byzanz', 'annex_byzanz', 'eigen_byzanz', 'schiffe_byzanz'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 26 Byzantiner
 for m in ('schweiz', 'volk_schweiz', 'annex_schweiz', 'eigen_schweiz', 'schiffe_schweiz'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 27 Schweizer
 for m in sorted(f[:-3] for f in os.listdir(HERE) if re.match(r'(wohn_\w+|stege)\.py$', f)): M |= importlib.import_module(m).ALL      # Wohnhaus-Varianten _b/_c je Volk, Verbindungen zwischen Häusern
+import fein; M |= fein.alle_fein(M)      # Nahmodelle hi_<figur> (assets/hi<volk>.glb)
 def names(): return list(M)
 def match(p): return [n for n in names() if n == p or (p.endswith('*') and n.startswith(p[:-1]))]
 def solo(k):
@@ -31,6 +32,7 @@ def solo(k):
 def make(n, coll):
     k = Kit(zlib.crc32(n.encode()) % 9973); M[n](k); solo(k); return k, k.build(n, coll)
 def group(n):
+    if n.startswith('hi_'): return 'hi' + re.search(r'_[fv](\d+)(?:_1)?$', n)[1]      # Nahmodelle (fein.py)
     if n in NEU2: return 'soeldner'                              # Söldner mit Fähigkeit und ihr Zubehör (merc2.py, js/mercs.js)
     v = re.match(r'u_(?:war|gun|cog|troop|boat|fire)_v(\d+)$', n)
     if v: return 'm' + v[1]                                      # eigene Schiffe eines Volkes (schiffe.py, js/ships.js)
