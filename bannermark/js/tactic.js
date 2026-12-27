@@ -1,0 +1,23 @@
+// Taktik im Gefecht: Wer greift wen an, wer eilt zu Hilfe, was bringt es, eine Stellung zu halten. Läuft im Gleichschritt auf allen Rechnern (kein Math.random, sin, cos, pow).
+// Gemessen (neue gegen alte Zielwahl, gleiche Heere): Schützen verteilen sich auf mehrere Ziele, sobald die nächsten Schüsse für eines reichen, und alle nehmen lieber Angeschlagene.
+// Nahkämpfer bewusst nicht aufteilen: Das verzettelt ihren Schaden und verliert klar gegen „alle auf den Nächsten“
+import { UNITS } from './data.js'; import { dist } from './num.js';
+export const TAK = { fern: 2.5, wund: 1, ruf: [16, 10], weit: [9, 5], dauer: 80, fest: .85, ruhe: 30 };      // fern = Zuschlag für schon genug beschossene Ziele, wund = Abzug unter halbem Leben, ruf = so weit hört man Angriffe [angriffslustig, verteidigen], weit = so viel weiter ziehen Alarmierte, dauer/ruhe in Takten
+// e.nd = Schaden der nächsten Schüsse auf e, jeden Takt neu aus den Zielen der Schützen
+const add = (W, u, e, n) => { if (e?.k === 'u' && UNITS[u.t].rng) e.nd += n * W.P[u.p].st[u.t].atk; };
+export function count(W) { for (const u of W.U) u.nd = 0; for (const u of W.U) { if (u.dead || u.in) continue; const i = u.o?.k === 'atk' ? u.o.id : u.tgt; if (i) add(W, u, W.id.get(i), 1); } }
+export const retarget = (W, u, a, b) => { add(W, u, a, -1); add(W, u, b, 1); };
+// Zuschlag auf den Abstand bei der Zielwahl (kleiner = lieber). BIAS = so viel kann er höchstens abziehen
+export const BIAS = TAK.wund;
+export function bias(W, u, d, s, e) { let k = e.hp < W.P[e.p].st[e.t].hp * .5 ? -TAK.wund : 0; if (d.rng && !d.area && e.nd - (u.tgt === e.id && u.o?.k !== 'atk' ? s.atk : 0) > e.hp * 1.3) k += TAK.fern; return k; }
+// Alarm: In der Nähe wird Eigenes angegriffen. Dann sehen Untätige weiter und ziehen weiter mit, bis eine Weile Ruhe ist
+export function alarm(W, u) { const h = W.P[u.p].hurt; if (u.st < 2 && h && W.t - h.t < 12 && (W.t - (u.ht ?? -99) < 12 || dist(u.x, u.y, h.x, h.y) < TAK.ruf[u.st])) u.al = W.t + TAK.dauer; return u.al > W.t ? TAK.weit[u.st] || 0 : 0; }
+// „Stellung halten“: höchstens STEP Meter vortreten, um jemanden zu treffen, dann zurück auf den Platz. Fußvolk, das drei Sekunden steht (u.fe = seit wann), ist von vorn und von der Seite schwerer zu treffen
+export const STEP = 2.6;
+export function holdOn(W, u, e, s, d, spd) {
+  u.fe ||= W.t; if (e) { const ex = e.k === 'b' ? e.cx : e.x, ey = e.k === 'b' ? e.cy : e.y, near = e.k === 'u' && !u.on && !W.ship(u) && !UNITS[u.t].tags.includes('siege') && dist(ex, ey, u.hx, u.hy) < Math.max(s.rng || 0, d.r + .8) + STEP && dist(u.x, u.y, u.hx, u.hy) < STEP; if (W._fight(u, e, s, near)) return; }
+  if (dist(u.x, u.y, u.hx, u.hy) > .5) W.go(u, u.hx, u.hy, .3, null, spd); else if (u.mv) u.mv = null;
+}
+// c = Richtung des Angriffs (1 von vorn, −1 von hinten)
+export const braced = (W, e) => e.st === 2 && !e.o && e.fe > 0 && W.t - e.fe > TAK.ruhe && !e.on && e.t !== 'worker' && UNITS[e.t].tags.includes('inf');
+export const brace = (W, e, c, siege) => (!siege && c > -.35 && braced(W, e) ? TAK.fest : 1);
