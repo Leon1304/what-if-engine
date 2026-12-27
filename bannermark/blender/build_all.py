@@ -32,7 +32,7 @@ def solo(k):
 def make(n, coll):
     k = Kit(zlib.crc32(n.encode()) % 9973); M[n](k); solo(k); return k, k.build(n, coll)
 def group(n):
-    if n.startswith('hi_'): return 'hi' + re.search(r'_[fv](\d+)(?:_1)?$', n)[1]      # Nahmodelle (fein.py)
+    if n.startswith('hi_'): return 'hi' + (re.search(r'_[fv](\d+)(?:_1)?$', n) or ('', 'held'))[1]      # Nahmodelle (fein.py)
     if n in NEU2: return 'soeldner'                              # Söldner mit Fähigkeit und ihr Zubehör (merc2.py, js/mercs.js)
     v = re.match(r'u_(?:war|gun|cog|troop|boat|fire)_v(\d+)$', n)
     if v: return 'm' + v[1]                                      # eigene Schiffe eines Volkes (schiffe.py, js/ships.js)

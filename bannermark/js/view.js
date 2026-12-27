@@ -22,8 +22,8 @@ const VAR = ['', '_b', '_c'];
 // Auflösung (View.ratio): höchstens so viele Bildpunkte [Grafik hoch, niedrig], und unter Last nicht unter FLOOR Bildpunkte je Bildschirmpunkt
 const PIX = [4.5e6, 2e6], FLOOR = .55;
 // Modelle eines Volkes nachladen (fehlt die Datei noch, tragen die allgemeinen Modelle)
-// Nahmodelle (blender/fein.py) kommen erst, wenn jemand nah heranzoomt; Völker ohne Datei behalten die einfachen Figuren
-const HI = new Set([0]), loadFine = W => { for (const p of W.P) if (HI.delete(p.f)) loadFile('hi' + p.f).catch(() => null); };
+// Nahmodelle (blender/fein.py) kommen erst, wenn jemand nah heranzoomt: je Volk eine Datei, dazu der Kundschafter; fehlt eine, bleiben die einfachen Figuren
+const HI = new Set(), loadFine = W => { for (const n of ['held', ...W.P.map(p => p.f)]) if (!HI.has(n)) { HI.add(n); loadFile('hi' + n).catch(() => null); } };
 export const loadNation = f => Promise.all(['n' + f, 'v' + f, ...(f === 21 ? ['v19'] : []) /* Feuerpfeile p_flame für Hwacha und Schildkrötenschiff */, ...shipFiles(f)].map(n => loadFile(n)).map(q => q.catch(() => null))), loadLate = () => loadFile('late').catch(() => null);      // late: Truppen und Werke der Kaiser- und Dampfzeit, kommen nach dem Start dazu
 // Modellname eines Gebäudes: Volk zuerst, dann Baustil nach Zeitalter
 export const look = (b, p) => late(plain(b, p), p);
