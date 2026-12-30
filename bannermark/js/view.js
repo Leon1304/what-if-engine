@@ -199,8 +199,10 @@ export class View {
   _beat(d) { const L = this.pl ||= []; L.push(d); if (L.length < 60) return; L.sort((a, b) => a - b); const H = this.ph ||= []; H.push(L[15]); if (H.length > 8) H.shift(); L.length = 0; const b = Math.min(...H); this.hz = b > 12.4 && b < 16.2 ? b : 16.7; }
   _pace() {
     const n = performance.now(), d = n - (this.pt || n); this.pt = n; if (d > 250 || d <= 0) return; this._beat(d); this.pa = (this.pa || 16) * .96 + Math.min(d, 40) * .04; const T = this.hz || 16.7, slow = T * 1.11, fine = T * 1.02; if (n < (this.pn || 0)) return; this.pn = n + 1200; const s = this.sc || 1, low = this.r.getPixelRatio() <= FLOOR + .01;
-    // Zuerst gehen die Effekte aus (post.js: Umgebungsschatten, dann Leuchten; bei großer Last beide), das kostet keine Umstellung. Zurück kommen sie als Letztes, mit derselben wachsenden Pause
-    const fx = this.post; if (this.pa > slow && fx.spare) { fx.less(this.pa > 26); this.pw = n + (this.pb = Math.min(120000, (this.pb || 10000) * 2)); this.pn = n + 2000; return; } if (s >= 1 && fx.cut && this.pa < fine && n > this.pw) { fx.more(); this.pn = n + 2500; this.pw = n + 8000; return; }
+    // Zuerst gehen die Effekte aus (post.js: Umgebungsschatten, dann Leuchten; bei großer Last beide), das kostet keine Umstellung. Zurück kommen sie als Letztes, nach den Schatten, mit derselben wachsenden Pause
+    const fx = this.post; if (this.pa > slow && fx.spare) { fx.less(this.pa > 26); this.pw = n + (this.pb = Math.min(120000, (this.pb || 10000) * 2)); this.pn = n + 2000; return; } if (s >= 1 && (this.light?.sh.cut || fx.cut) && this.pa < fine && n > this.pw) { (this.light?.sh.cut ? this.light.sh : fx).more(); this.pn = n + 2500; this.pw = n + 8000; return; }
+    // Dann die Schatten (schatten.js: seltener erneuert), erst zuletzt die Auflösung. Zurück in umgekehrter Folge: Auflösung, Schatten, Effekte
+    const sh = this.light?.sh; if (this.pa > slow && sh?.spare) { sh.less(); this.pw = n + (this.pb = Math.min(120000, (this.pb || 10000) * 2)); this.pn = n + 2000; return; }
     if (this.pa > slow && !low) { this.sc = s * (this.pa > 26 ? .65 : .8); this.pw = n + (this.pb = Math.min(120000, (this.pb || 10000) * 2)); this.size(); this.pn = n + 2500; } else if (s < 1 && this.pa < fine && n > this.pw) { this.sc = Math.min(1, s / .8); this.size(); this.pn = n + 2500; this.pw = n + 8000; }
   }
   frame(dt, mix) { this._pace();
