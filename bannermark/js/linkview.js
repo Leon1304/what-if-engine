@@ -10,7 +10,7 @@
 // Ist der Boden ungleich hoch, darf der Steg leicht steigen (höchstens 0,2). Passt das alles nicht, kommt eine Laube auf Säulen oder eine Leine zwischen Wand und Pfahl.
 // Die Hausform kommt aus dem Modell selbst: waagrechte Schnitte alle 0,05 (cuts), darauf Strahlen von außen zur Mitte (face, Side.r).
 import * as THREE from 'three';
-import { C, LINKS } from './data.js'; import { LIB } from './assets.js'; import { fuse } from './figs.js'; import { pairs } from './links.js';
+import { C, LINKS } from './data.js'; import { LIB, SOFT } from './assets.js'; import { fuse } from './figs.js'; import { pairs } from './links.js';
 // kind: steg (Gang auf Stützen), bogen (gemauert, auf Pfeilern), bruecke (Hängebrücke zwischen Pfosten), laube (am Boden auf Säulen), ohne: nur Leinen
 // seg: Länge eines Stücks · F: Formen [Modell, Art, Querschnitt], die erste zuerst (überdachter Gang, sonst offener Steg); Querschnitt = [Höhe über dem Stegboden, halbe Breite]
 // von unten nach oben (aus blender/stege.py, mit etwas Luft) · w: halbe Breite · ladder: Leiter, wenn ein Ende vor einem Haus ohne passende Wand auf Stützen steht
@@ -115,7 +115,7 @@ export class Links {
   reset() { this.sig = -1; this.t = -1; }
   // je Bild: bei neuem Takt prüfen, ob sich etwas geändert hat; dann alle sichtbaren Teile setzen
   update(on) {
-    const v = this.v, W = v.W; if (!W) return; if (W.t !== this.t) { this.t = W.t; const s = this._sig(); if (s !== this.sig) { this.sig = s; this._plan(); } }
+    const v = this.v, W = v.W; if (!W) return; if (W.t !== this.t) { this.t = W.t; const s = this._sig(); if (s !== this.sig) { this.sig = s; this._plan(); } } if (this.more) this._plan();
     // Wäsche, Wimpel und Laternen an Leinen schwingen leicht im Wind (nur Bild; bei ruhiger Darstellung kaum)
     const t = v.fx.t, amp = v.o.calm ? .04 : .15;
     for (const q of this.L) if (on(q.x, q.z)) { let i = 0; for (const [n, m] of q.I) { if (q.kind === 'leine' && n.endsWith('_leine')) { const ph = q.seed * 1.37 + i++ * .83; v.put(n, MW.copy(m).multiply(RW.makeRotationX(amp * (.35 + Math.sin(t * 1.9 + ph) * .55 + Math.sin(t * 3.4 + ph * 1.7) * .3))), q.col, 0, 0, q.seed); } else v.put(n, m, q.col, 0, 0, q.seed); } }
@@ -129,14 +129,14 @@ export class Links {
     return h;
   }
   _plan() {
-    const v = this.v, W = v.W, N = W.N, H = []; this.L = [];
+    const v = this.v, W = v.W, N = W.N, H = [], t0 = performance.now(); this.L = []; this.more = false;
     for (const b of W.B) { if (b.t !== 'house') continue; const s = v.bs.get(b.id); if (!s?.lk) continue; H.push({ id: b.id, x: b.x, y: b.y, w: b.w, h: b.h, p: b.p, b, s }); }
     const by = new Map(H.map(h => [h.id, h])), busy = (i, j) => { if (i < 0 || j < 0 || i >= N || j >= N) return true; const c = j * N + i; return W.occ[c] !== 0 || (W.res[c] > 0 && W.res[c] < 5); };
     // Ergebnis je Paar merken: hängt nur an den beiden Häusern (Modell, Lage, Drehung, Boden) und am Paar, also rechnet ein neues Haus nur seine eigenen Verbindungen
     if (this.memo.size > 4000) this.memo.clear();
     for (const q of pairs(H, (p, r) => p === r || W.ally(p, r), busy)) {
       const A = by.get(q.a), B = by.get(q.b), st = LINKS[W.P[A.p]?.f] ?? 0, k = [A.id, B.id, A.p, A.s.n, B.s.n, A.b.x, A.b.y, B.b.x, B.b.y, A.b.r | 0, B.b.r | 0, A.s.y.toFixed(3), B.s.y.toFixed(3), q.ax, q.m, q.w, st, LIB[`s${st}_steg`] ? 1 : 0, LIB[`s${st}_bohle`] ? 1 : 0, LIB[`s${st}_leiter`] ? 1 : 0, LIB[`s${st}_leine`] ? 1 : 0].join('|');
-      let o = this.memo.get(k); if (o === undefined) { o = this._link(A, B, q); this.memo.set(k, o); } if (o) this.L.push(o);
+      let o = this.memo.get(k); if (o === undefined) { if (SOFT.on && performance.now() - t0 > 3) { this.more = true; continue; } /* der Rest im nächsten Bild, damit keins hängt */ o = this._link(A, B, q); this.memo.set(k, o); } if (o) this.L.push(o);
     }
   }
   // Teile einer Verbindung: A links bzw. oben, B rechts bzw. unten. Erst ein erhöhter Steg, sonst die Laube, sonst eine Leine

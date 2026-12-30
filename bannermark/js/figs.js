@@ -1,6 +1,6 @@
 // Figuren, Schiffe, Geschütze und Häuser als Instanzen: ein Zeichenaufruf je Modell. Die Gelenke rechnet die Grafikkarte, dazu Spielerfarbe, Blut oder Ruß und fehlende Glieder je Exemplar.
 import * as THREE from 'three';
-import { LIB, TIME, solid } from './assets.js';
+import { LIB, TIME, solid, work } from './assets.js';
 // J = Gelenkwerte der nächsten Figur: 0 Arm rechts / Kopf / Wurfarm / Rohr / Tor / Mühlenflügel, 1 Arm links / Riemenhub, 2–5 Beine (2 Räder), 6 Arm rechts quer / Kopf quer / Mast, 7 Arm links quer / Schwanz (Elefant: 6 Kopf, 7 Rüssel), 8 Formation: Schild (Arm links) um so viel größer und höher getragen, + 10 je zwanzigstel längerer Speer (Arm rechts, nach vorn)
 // CUT(Art, Höhe, breit) kommt zu den ausgeblendeten Teilen (hide) dazu: Art 1 = Rumpf nur unter der Höhe (Kopf ab), 2 = nur darüber (der Kopf allein); breit = ganze Figur statt nur um den Hals (durchtrennter Leib)
 // BLADE × Stufe (1–5) färbt das Metall der Waffe in der rechten Hand: poliert, blauer Stahl, Gold, weiß, glühend; + 8 = Fernwaffe, dann auch das Holz und die linke Hand
@@ -80,11 +80,17 @@ export const COARSE = { on: false };
 export const FINE = { on: false };
  const SMALL = /^(u_|hi_|w_|a_|t_|g_|s_(?!hip))/;
 function thin(o, cell, col) {
-  const { pos: P, col: K, pv, fl, ix: I } = o, n = P.length / 3, C = new Map(), rep = new Uint32Array(n); for (let i = 0; i < n; i++) { const k = [Math.round(P[i * 3] / cell), Math.round(P[i * 3 + 1] / cell), Math.round(P[i * 3 + 2] / cell), pv[i * 4 + 3], pv[i * 4], pv[i * 4 + 2], col && [K[i * 4] >> 5, K[i * 4 + 1] >> 5, K[i * 4 + 2] >> 5, fl[i * 2] * 4 + fl[i * 2 + 1]]].join(); const L = C.get(k); if (L) L.push(i); else C.set(k, [i]); }
-  for (const L of C.values()) { let x = 0, y = 0, z = 0, b = L[0], bd = 1e9; for (const i of L) { x += P[i * 3]; y += P[i * 3 + 1]; z += P[i * 3 + 2]; } x /= L.length; y /= L.length; z /= L.length; for (const i of L) { const d = Math.hypot(P[i * 3] - x, P[i * 3 + 1] - y, P[i * 3 + 2] - z); if (d < bd) { bd = d; b = i; } } for (const i of L) rep[i] = b; }
+  const { pos: P, col: K, pv, fl, ix: I } = o, n = P.length / 3, C = new Map(), PV = new Map(), rep = new Uint32Array(n), G = []; let u = NaN, w = NaN, d = NaN, id = 0;
+  // Zahlen statt Zeichenketten als Schlüssel: erst Teil und Farbe, dann der Würfel
+  for (let i = 0; i < n; i++) { const j = i * 4; if (pv[j] !== u || pv[j + 2] !== w || pv[j + 3] !== d) { u = pv[j]; w = pv[j + 2]; d = pv[j + 3]; const k = d + ',' + u + ',' + w; id = PV.get(k); if (id == null) PV.set(k, id = PV.size); } const k = id * 16384 + (col ? (K[j] >> 5) * 2048 + (K[j + 1] >> 5) * 256 + (K[j + 2] >> 5) * 32 + fl[i * 2] * 4 + fl[i * 2 + 1] : 0), q = ((Math.round(P[i * 3] / cell) + 8192) * 16384 + Math.round(P[i * 3 + 1] / cell) + 8192) * 16384 + Math.round(P[i * 3 + 2] / cell) + 8192; let M = C.get(k); if (!M) C.set(k, M = new Map()); const L = M.get(q); if (L) L.push(i); else { const N = [i]; M.set(q, N); G.push(N); } }
+  for (const L of G) { let x = 0, y = 0, z = 0, b = L[0], bd = 1e9; for (const i of L) { x += P[i * 3]; y += P[i * 3 + 1]; z += P[i * 3 + 2]; } x /= L.length; y /= L.length; z /= L.length; for (const i of L) { const d = Math.hypot(P[i * 3] - x, P[i * 3 + 1] - y, P[i * 3 + 2] - z); if (d < bd) { bd = d; b = i; } } for (const i of L) rep[i] = b; }
   const out = [], len = (a, b) => Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]); for (let t = 0; t < I.length; t += 3) { const a = I[t], b = I[t + 1], c = I[t + 2], p = rep[a], q = rep[b], r = rep[c]; if (p !== q && q !== r && p !== r) out.push(p, q, r); else if (Math.max(len(a, b), len(b, c), len(a, c)) > cell * 3.2) out.push(a, b, c); } return out;
 }
 const both = (q, name) => { if (q.all) return q; const I = q.ix, n = I.length, s = SMALL.test(name), far = n > 300 && s ? thin(q, .1, 1) : I, sh = n > 300 ? thin(q, s ? .11 : .18, 0) : I; q.all = new I.constructor(n + far.length + sh.length); q.all.set(I); q.all.set(far, n); q.all.set(sh, n + far.length); q.run = [[0, n], [n, far.length], [n + far.length, sh.length]]; return q; };
+// Netze auf Vorrat: ist eines fertig, kostet der Wechsel darauf fast nichts. SWAP.n = Wechsel, die in diesem Bild noch erlaubt sind (setzt view.js)
+export const SWAP = { n: 0 }; const asked = new Map(), ready = n => { const o = GEO.get(n); return !!o?.all && o.e === LIB[n]; };
+const ask = n => { if (asked.get(n) === LIB[n]) return; asked.set(n, LIB[n]); work(function* () { fuse(n); yield; both(fuse(n), n); }()).catch(() => null); };
+export function* stock(on) { for (const n of Object.keys(LIB)) { if (!on()) return; if (/^hi_/.test(n) || ready(n)) continue; const q = fuse(n); yield; if (!on()) return; both(q, n); yield; } }
 // Wächst ein Netz, braucht es eine neue Geometrie: Eine freigegebene lädt three im selben Bild nicht neu hoch, dann bliebe alles darin unsichtbar. Felder je Exemplar setzt der Aufrufer danach neu
 export function fresh(g) { const q = new g.constructor(), C = a => new THREE.BufferAttribute(a.array, a.itemSize, a.normalized); for (const n in g.attributes) if (!g.attributes[n].isInterleavedBufferAttribute) q.setAttribute(n, C(g.attributes[n])); if (g.index) q.setIndex(C(g.index)); g.dispose(); return q; }
 // Gleiche Modelle in einem Aufruf: begin(), put(…), end(). Wer nur ab und zu neu füllt (Leichen, Mauertürme), lässt die Aufrufe dazwischen einfach weg
@@ -100,7 +106,7 @@ export class Figs {
   set(i, M, c, stain, hide, seed, grey) { const k = i * 16, x = this.x, m = this.im, e = M.elements; for (let q = 0; q < 16; q++) m[k + q] = e[q]; for (let q = 0; q < 8; q++) x[k + q] = J[q]; x[k + 8] = c.r; x[k + 9] = c.g; x[k + 10] = c.b; x[k + 11] = stain; x[k + 12] = hide; x[k + 13] = seed; x[k + 14] = grey; x[k + 15] = J[8]; }
   // Fertige Werte einer liegenden Figur (32 Zahlen: Matrix, Gelenke, Farbe, Blut) erneut einsetzen
   lay(a) { if (this.n >= this.cap) this._make(this.cap * 2); const k = this.n++ * 16; for (let q = 0; q < 16; q++) { this.im[k + q] = a[q]; this.x[k + q] = a[16 + q]; } }
-  end() { const want = FINE.on && !!LIB['hi_' + this.name]; if (this.n && want !== this.fine) { this.fine = want; const g = this.g; this._net(want ? 'hi_' + this.name : this.name); this._make(this.cap); g.dispose(); } const m = this.m, n = this.n; m.count = n; m.visible = n > 0; if (!n) return; this.g.setDrawRange(...this.run[+COARSE.on]); for (const b of [m.instanceMatrix, this.ib]) { b.clearUpdateRanges(); b.addUpdateRange(0, n * 16); b.needsUpdate = true; } }
+  end() { const hi = 'hi_' + this.name; let want = FINE.on && !!LIB[hi]; if (want && !this.fine && this.n && !ready(hi)) { ask(hi); want = false; } if (this.n && want !== this.fine && SWAP.n > 0) { SWAP.n--; this.fine = want; const g = this.g; this._net(want ? 'hi_' + this.name : this.name); this._make(this.cap); g.dispose(); } const m = this.m, n = this.n; m.count = n; m.visible = n > 0; if (!n) return; this.g.setDrawRange(...this.run[+COARSE.on]); for (const b of [m.instanceMatrix, this.ib]) { b.clearUpdateRanges(); b.addUpdateRange(0, n * 16); b.needsUpdate = true; } }
   drop() { this.m.removeFromParent(); this.m.dispose(); this.g.dispose(); }
 }
 // Schmales Netz aus Vierecken je Exemplar mit frei wählbaren Feldern: Grundlage für Rauch, Balken, Kreise und Flecken

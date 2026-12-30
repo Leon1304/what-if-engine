@@ -6,6 +6,7 @@ import { rnd, dist, clamp } from './num.js'; import { arm, pike } from './arms.j
 import { kit, shield } from './nation.js';      // Truppen je Volk
 import { heroAi } from './hero.js'; import { placesAi, placesBuy } from './places.js'; import { mercAi, wanted, spare } from './mercs.js';
 import { trade, railAt, RAIL } from './route.js';
+import { wallPath } from './sim.js';
 const D8 = [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]];      // Blickrichtung der Fallen, wie in sim.js
 const HZ = 10, isArmy = u => { const d = UNITS[u.t]; return d.atk > 0 && u.t !== 'worker' && u.t !== 'scout' && !hero(u.t) || !!d.heal; };
 const worth = t => { const d = UNITS[t]; return (d.cost[0] + d.cost[1] + d.cost[2] * 1.3) / 100 * (t === 'worker' ? .25 : 1); };
@@ -55,7 +56,7 @@ function economy(X) {
   if (!p.bell) for (const b of W.B) { if (b.p !== me || b.dead || !b.inn.length) continue; let ok = true; for (const i of b.inn) { const u = W.id.get(i); if (!u || u.p !== me || u.t !== 'worker' || u.hp < p.st[u.t].hp * .9 || W.t - (u.ht || 0) < 600) { ok = false; break; } } if (ok && !foesNear(X, b.cx, b.cy, 14).length) W.act(me, { c: 'leave', b: b.id }); }
   const cnt = [0, 0, 0, 0], idle = [], farms = X.by.farm || []; for (const u of work) { const o = u.o; if (u.in) continue; if (!o) idle.push(u); else if (o.k === 'gather') cnt[SPOT[o.r].r]++; else if (o.k === 'farm') cnt[0]++; }
   // Baustellen ohne Arbeiter wieder besetzen, Beschädigtes flicken
-  const busy = new Set(work.filter(u => u.o?.k === 'build').map(u => u.o.id)); for (const b of X.found) if (!busy.has(b.id) && W.t - (b.bt || 0) > 20) { const u = builders(X, b.t === 'castle' || b.t === 'hall' ? 4 : 1, b.cx, b.cy); if (u.length && !(X.threat && dist(X.threat.x, X.threat.y, b.cx, b.cy) < 12)) { W.act(me, { c: 'help', b: b.id, u }); busy.add(b.id); } }
+  const busy = new Set(work.filter(u => u.o?.k === 'build').map(u => u.o.id)); for (const b of X.found) if (!busy.has(b.id) && !(BUILDINGS[b.t].wall && !BUILDINGS[b.t].gate) && W.t - (b.bt || 0) > 20) { const u = builders(X, b.t === 'castle' || b.t === 'hall' ? 4 : 1, b.cx, b.cy); if (u.length && !(X.threat && dist(X.threat.x, X.threat.y, b.cx, b.cy) < 12)) { W.act(me, { c: 'help', b: b.id, u }); busy.add(b.id); } }
   if (!X.threat && L.micro) for (const b of W.B) if (b.p === me && b.done && b.hp < W.maxHp(b) * .8 && !busy.has(b.id) && b.t !== 'farm' && !BUILDINGS[b.t].trap) { const u = builders(X, 2, b.cx, b.cy); W.act(me, { c: 'help', b: b.id, u }); break; }
   if (p.bell && (!X.threat || W.t > A.bt + 200)) { W.act(me, { c: 'bell', on: 0 }); A.bt = W.t + 900; }
   // Wunschverteilung, verschoben zu dem, was gerade fehlt
@@ -104,7 +105,8 @@ function spend(X) {
   if (p.ai > 0 && p.age >= 1 && all('tower') < Math.min(p.ai + p.age - 1, 5) + (mood(p).tow | 0) && !fcnt('tower') && n > 28) put('tower', t => place(X, t, at.cx + (X.front[0] - at.cx) * (1 + rnd(W) * .3) + (rnd(W) - .5) * 14, at.cy + (X.front[1] - at.cy) * (1 + rnd(W) * .3) + (rnd(W) - .5) * 14, 0, 6, 1, hill), 2, .1);
   if (p.ai > 0 && p.age >= 1 && !danger) { rise('tower', '', 160); for (const t of ['gatew', 'gates']) rise(t, 'oil', 120); }
   if (p.age >= 1 && p.ai > 1 && n > 40 && X.halls.length < (p.ai > 2 && n > 75 ? 3 : 2) && !fcnt('hall')) item(cost('b', 'hall'), () => { const o = spots(X)[2].concat(spots(X)[0]).map(c => [(c % W.N) * C, ((c / W.N) | 0) * C]).filter(q => X.halls.every(h => dist(q[0], q[1], h.cx, h.cy) > 21) && !foesNear(X, q[0], q[1], 15).length); if (!o.length) return false; const q = o[Math.floor(rnd(W) * o.length)]; return raise(X, 'hall', place(X, 'hall', q[0], q[1], 2, 7, 1), 5); }, .25);
-  // 7. Forschung. Steinmauern nur mit eigenen Palisaden (die KI baut selbst keine Mauern, sie hat sie nur, wenn sie einen Platz im Netzspiel übernimmt) und genug Stein
+  if (!danger) ramparts(X, free, cost);
+  // 7. Forschung. Steinmauern nur mit genug eigenen Palisaden und genug Stein
   const want = []; for (const t of ['lumber', 'mill', 'mine', 'hall', 'smithy', 'temple', 'know', 'barracks', 'range', 'stable', 'castle', 'siege', 'harbor', 'uniq']) for (const b of by[t] || []) if (b.done && !b.q.some(q => q.t)) for (const k of W.techs(b)) if (TECH[k].age <= p.age) want.push([b, k]); const val = k => { const q = TECH[k]; if (q.unit) { const c = X.army.filter(u => u.t === q.unit).length; return c > 4 ? 40 - c : 999; } return ({ wood1: 4, farm1: 6, mine1: 8, basket: 10, powder: p.ai > 1 ? 14 : 34, net1: X.boats.length > 2 ? 9 : 60, net2: X.boats.length > 3 ? 14 : 70, net3: X.boats.length > 4 ? 18 : 80, hull: X.fleet.length > 2 ? 20 : 90, stonew: (by.wallw || []).length + (by.gatew || []).length * 3 >= 10 && p.res[3] > 500 ? 16 : 999 }[k] ?? (/melee|shot|plate|mail/.test(k) ? (p.ai > 1 ? 22 : 60) : 30)) + q.age * 3; }; want.sort((a, b) => val(a[1]) - val(b[1])); let c = 0; for (const [b, k] of want) { if (val(k) > 900 || c >= (p.ai > 2 ? 3 : 1) || (p.ai < 1 && W.t % 3)) break; if (n > 16) item(cost('t', k), () => { const r = W.act(me, { c: 'tech', b: b.id, t: k }); if (r.ok) c++; return r.ok; }, 0); }
   // 8. Truppen
   { const b = n > 28 && !danger && railAt(W, p, 2); if (b) item(RAIL.cost, () => W.act(me, { c: 'rail', b: b.id }).ok, .4); }      // Eisenbahn: lohnt sich ab zwei eigenen Posten auf der Strecke, dafür wird gespart
@@ -115,6 +117,31 @@ function spend(X) {
   // 10. Wirtshaus: Söldner, wenn Gold übrig ist, ab und zu ein Gerücht
   const inn = (by.tavern || []).find(b => b.done); if (inn && W.t % (danger ? 150 : 300) < 12) { const mn = X.army.filter(u => UNITS[u.t].merc).length, q = (inn.off || []).findIndex(o => wanted(X, o[0]) && p.pop + UNITS[o[0]].pop * W.squad(p, o[0]) <= p.cap && (danger ? p.res[2] > o[1] + 60 : p.res[2] > o[1] + spare(o[0]) && p.pop < p.cap * .8) && (!UNITS[o[0]].merc || mn < Math.max(3, X.army.length * (mood(p).merc || .25)))); if (q >= 0) { W.act(me, { c: 'hire', b: inn.id, i: q }); if (inn.rx == null) W.act(me, { c: 'rally', b: inn.id, x: X.front[0], y: X.front[1] }); } else if (p.res[2] > 900 && W.t > (A.rum || 0)) { A.rum = W.t + 1800; if (p.res[2] > RUMOR) W.act(me, { c: 'rumor', b: inn.id }); } }
   if (p.age > 2 && p.ai > 2 && !all('wonder') && p.res.every((v, i) => v > BUILDINGS.wonder.cost[i] * 1.3)) raise(X, 'wonder', behind(0, 16)('wonder'), 12);
+}
+// ---------- Mauern ----------
+// Ab „Mittel“ zieht sie ab dem zweiten Zeitalter ein Achteck aus Palisaden um die Haupthalle, die Seite zum Feind zuerst; Bäume, Wasser, Felsen und Gebäude in der Linie zählen als Mauer, fällt etwas davon weg, schließt sie die Lücke.
+// Erst steht das Tor einer Seite, dann ihre Mauer: So sperrt sie sich nie ein. Bezahlt wird in kleinen Stücken, ein Rest bleibt immer im Lager (KEEP), und nur wenige Siedler bauen daran. Zu Stein macht sie die Forschung „Steinmauern“.
+// „Mittel“ befestigt nur die Seite zum Feind (mehr machte die Stufe zu stark), Angriffslustige zwei Seiten, Vorsichtige fangen früher an. A.wl = { h Halle, x, y Mitte in Zellen, g je Seite das Tor [x, y, r] oder 0, S Seiten nach Wichtigkeit }
+const RING = 17, EDGE = 9, KEEP = 160;      // Abstand der Seiten von der Halle und ihre halbe Länge, in Zellen · so viel Holz bzw. Stein bleibt immer übrig
+const SIDE = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+function sideCells(w, i) { const [a, b] = SIDE[i], at = (o, v) => [w.x + a * o - b * v, w.y + b * o + a * v], [c, d] = SIDE[(i + 1) % 4]; return wallPath([at(RING, -EDGE), at(RING, EDGE), [w.x + c * RING + d * EDGE, w.y + d * RING - c * EDGE]]); }      // eine Seite und die Schräge zur nächsten
+function ramparts(X, free, cost) {
+  const { W, p, A, me, by, home } = X, wary = p.trait === 2; if (p.ai < 1 || p.age < 1 || home.t !== 'hall' || X.work.length < (wary ? 24 : 30) || W.t < (A.wt || 0)) return; A.wt = W.t + 40;
+  if (A.wl?.h !== home.id) { const fx = X.front[0] - home.cx, fy = X.front[1] - home.cy; A.wl = { h: home.id, x: Math.floor(home.cx / C), y: Math.floor(home.cy / C), g: [0, 0, 0, 0], S: [0, 1, 2, 3].sort((i, j) => (SIDE[j][0] * fx + SIDE[j][1] * fy) - (SIDE[i][0] * fx + SIDE[i][1] * fy) || i - j) }; }
+  const w = A.wl, N = W.N, open = X.found.filter(b => BUILDINGS[b.t].wall && !BUILDINGS[b.t].gate), men = p.ai > 1 ? 3 : 2;
+  // Offene Mauerstücke: höchstens men Siedler, wer fertig ist, nimmt von selbst das nächste Stück
+  if (open.length) { const ids = new Set(open.map(b => b.id)); let k = 0; for (const u of X.work) if (u.o?.k === 'build' && ids.has(u.o.id)) k++; if (k < men) { const b = open[0], u = builders(X, men - k, b.cx, b.cy); if (u.length) W.act(me, { c: 'help', b: b.id, u }); } if (open.length > 4) return; }
+  const gt = W.wallOf(p, 'gatew'), wt = W.wallOf(p, 'wallw'), gc = cost('b', gt), c = cost('b', wt), spare = q => q.every((v, i) => !v || p.res[i] >= v + KEEP), pay = (q, fn) => { if (fn()) for (let i = 0; i < 4; i++) free[i] -= q[i]; }; if (X.found.some(b => BUILDINGS[b.t].gate)) return;
+  const ground = (x, y) => x > 0 && y > 0 && x < N - 1 && y < N - 1 && W.reg[y * N + x] === X.reg;
+  for (const i of w.S.slice(0, p.ai < 2 ? 1 : p.trait === 1 ? 2 : 4)) {
+    const [a, b] = SIDE[i], r = a ? 1 : 0, gate = g => (by.gatew || []).concat(by.gates || []).some(q => q.x === g[0] && q.y === g[1]); let g = w.g[i];
+    if (!g || !gate(g)) {      // Tor möglichst in der Mitte der Seite; ohne Platz dafür bleibt die ganze Seite offen
+      g = 0; for (let k = 0; k < 2 * EDGE - 3 && !g; k++) { const v = (k & 1 ? 1 : -1) * ((k + 1) >> 1), x = w.x + a * RING - b * v - (r ? 0 : 1), y = w.y + b * RING + a * v - (r ? 1 : 0); if (!ground(x, y) || W.check(me, gt, x, y, r)) continue; const inn = [x + (r ? 0 : 1) - a, y + (r ? 1 : 0) - b], out = [inn[0] + 2 * a, inn[1] + 2 * b]; if (ground(...inn) && ground(...out) && !W.pf.block[inn[1] * N + inn[0]] && !W.pf.block[out[1] * N + out[0]]) g = [x, y, r]; }
+      w.g[i] = g; if (!g) continue; if (spare(gc)) pay(gc, () => raise(X, 'gatew', g, 2, { r })); return;
+    }
+    const L = []; for (const [x, y] of sideCells(w, i)) { if (L.length >= 10) break; if (ground(x, y) && !W.occ[y * N + x] && !W.check(me, wt, x, y)) L.push([x, y]); } if (!L.length) continue;
+    const all = c.map(v => v * L.length); if (!spare(all)) return; const u = open.length ? [] : builders(X, men, (L[0][0] + .5) * C, (L[0][1] + .5) * C); if (!open.length && !u.length) return; pay(all, () => W.act(me, { c: 'wall', t: 'wallw', L, u }).ok); return;
+  }
 }
 // Lieferung aus der Heimat wählen: Truppen in Not und vor dem Angriff, Vorräte für das, was fehlt, sonst Verbesserungen
 // Maßvoll: nie in die Warteschlange, bis „Schwer“ höchstens 2 zugleich unterwegs (wie früher), ab „Sehr schwer“ 3, auch wenn ihre Heimatstufe mehr erlaubt

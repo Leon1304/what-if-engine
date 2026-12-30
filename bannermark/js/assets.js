@@ -137,26 +137,34 @@ function skinny(r, g, b, M, l, s) { if (s < .14 && l > .3 && l < .86) return 14;
 function stuff(r, g, b, kind) { if (kind === 'd') { const q = stuff(r, g, b); return q > 7 && q !== 9 ? 6 : q; } if (kind === 'e' && Math.min(r, g, b) > Math.max(r, g, b) * .72) return 9; if (kind === 'x') return 0; const M = Math.max(r, g, b), m = Math.min(r, g, b), l = (M + m) / 510, s = M ? (M - m) / M : 0; if (kind === 'c') return 13; const st = kind === 's' && l > .26 && s < .5; if (kind === 'a') return 19; if (kind === 'u') return skinny(r, g, b, M, l, s); let h = M === m ? 0 : M === r ? ((g - b) / (M - m)) * 60 : M === g ? 120 + ((b - r) / (M - m)) * 60 : 240 + ((r - g) / (M - m)) * 60; if (h < 0) h += 360; if (st && h >= 21 && h < 62) return 9; if (kind === 'w') { if (s < .2) return 0; if (h >= 21 && h < 62 && s < .3) return 9; if (h >= 62 && h < 200 && s < .34) return 8; } if (h > 62 && h < 200 && s > .2) return 1; if (s < .2) return l > .74 ? 12 : l < .16 ? 0 : 9; if (h < 21 && s > .42) return l < .2 ? 8 : 11; if (h >= 21 && h < 62) { if (l > .72 && s < .42) return 12; if (l > .46 && h > 33 && s > .3) return 10; return l < .62 ? 8 : 12; } return 0; }
 
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder); const jobs = new Map(), P = new THREE.Vector3(), I = new THREE.Matrix4();
-function bake(list, off, kind = '') {                                   // mehrere Netze gleichen Materials → eine Geometrie
+// Rechenarbeit, die mitten in der Partie anfällt (nachgeladene Modelle, Netze auf Vorrat), läuft in Häppchen von wenigen Millisekunden, damit kein Bild hängt; vor der Partie (SOFT.on aus) am Stück.
+// Alle Arbeiten teilen sich eine Schlange, sonst nähme sich jede ihr eigenes Häppchen. low = Vorrat, kommt erst dran, wenn sonst nichts wartet
+export const SOFT = { on: false }; const JOBS = []; let busy = false;
+export const work = (gen, low = false) => new Promise((ok, no) => { JOBS.push({ gen, ok, no, low }); if (!busy) { busy = true; chew(); } });
+function chew() {
+  const end = performance.now() + 3; while (JOBS.length && (!SOFT.on || performance.now() < end)) { const j = JOBS.find(q => !q.low) || JOBS[0], out = () => JOBS.splice(JOBS.indexOf(j), 1); try { const r = j.gen.next(); if (r.done) { out(); j.ok(r.value); } } catch (e) { out(); j.no(e); } }
+  if (JOBS.length) setTimeout(chew, 12); else busy = false;
+}
+function* bake(list, off, kind = '') {                                   // mehrere Netze gleichen Materials → eine Geometrie
   let n = 0, k = 0; for (const { mesh: m } of list) { n += m.geometry.attributes.position.count; k += m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count; }
   const pos = new Float32Array(n * 3), col = new Uint8Array(n * 4), ix = n > 65535 ? new Uint32Array(k) : new Uint16Array(k); let a = 0, b = 0;
-  for (const { mesh: m, mat } of list) { const g = m.geometry, p = g.attributes.position, c = g.attributes.color, q = g.index; for (let i = 0; i < p.count; i++) { P.fromBufferAttribute(p, i).applyMatrix4(mat); pos[(a + i) * 3] = P.x - off[0]; pos[(a + i) * 3 + 1] = P.y - off[1]; pos[(a + i) * 3 + 2] = P.z - off[2]; col[(a + i) * 4] = c.getX(i) * 255 + .5; col[(a + i) * 4 + 1] = c.getY(i) * 255 + .5; col[(a + i) * 4 + 2] = c.getZ(i) * 255 + .5; col[(a + i) * 4 + 3] = stuff(col[(a + i) * 4], col[(a + i) * 4 + 1], col[(a + i) * 4 + 2], kind); } const l = q ? q.count : p.count; for (let i = 0; i < l; i++) ix[b + i] = a + (q ? q.getX(i) : i); a += p.count; b += l; g.dispose(); }
+  for (const { mesh: m, mat } of list) { const g = m.geometry, p = g.attributes.position, c = g.attributes.color, q = g.index; for (let i = 0; i < p.count; i++) { P.fromBufferAttribute(p, i).applyMatrix4(mat); pos[(a + i) * 3] = P.x - off[0]; pos[(a + i) * 3 + 1] = P.y - off[1]; pos[(a + i) * 3 + 2] = P.z - off[2]; col[(a + i) * 4] = c.getX(i) * 255 + .5; col[(a + i) * 4 + 1] = c.getY(i) * 255 + .5; col[(a + i) * 4 + 2] = c.getZ(i) * 255 + .5; col[(a + i) * 4 + 3] = stuff(col[(a + i) * 4], col[(a + i) * 4 + 1], col[(a + i) * 4 + 2], kind); } const l = q ? q.count : p.count; for (let i = 0; i < l; i++) ix[b + i] = a + (q ? q.getX(i) : i); a += p.count; b += l; g.dispose(); yield; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 4, true)); g.setIndex(new THREE.BufferAttribute(ix, 1)); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
 }
 // Reittier: Beine, Rumpf und Hals (unter dem Reiter, davor und dahinter) sind Fell, nicht Leder oder Haut
 function coat(e) { for (const g of [e, ...e.parts.filter(p => /^leg/.test(p.name))]) if (g.v) { const c = g.v.attributes.color.array, p = g.v.attributes.position.array; for (let i = 0; i < c.length / 4; i++) { const k = c[i * 4 + 3]; if ((k === 17 || k === 18 || k === 13) && (g !== e || Math.abs(p[i * 3 + 2]) > .2 || p[i * 3 + 1] < .52)) c[i * 4 + 3] = 19; } } }
 export const LOADS = { n: 0, d: 0, on: null };      // begonnene und fertige Dateien, für das Startbild
 export function loadFile(f) {
-  if (!jobs.has(f)) LOADS.n++, jobs.set(f, loader.loadAsync(new URL(`../assets/${f}.glb`, import.meta.url).href).then(G => {
-    G.scene.updateMatrixWorld(true); for (const root of [...G.scene.children]) {
+  if (!jobs.has(f)) LOADS.n++, jobs.set(f, loader.loadAsync(new URL(`../assets/${f}.glb`, import.meta.url).href).then(G => work(function* () {
+    const NEW = {}; G.scene.updateMatrixWorld(true); for (const root of [...G.scene.children]) {
       const u = root.userData, e = { name: u.m || root.name, parts: [], smoke: JSON.parse(u.smoke || '[]'), fire: JSON.parse(u.fire || '[]') }, by = new Map(); I.copy(root.parent.matrixWorld).invert();
       root.traverse(o => { if (!o.isMesh) return; let q = o; while (q && q !== root && !q.userData.part) q = q.parent; const part = q?.userData.part ? q : null, key = part?.userData.part || ''; if (!by.has(key)) by.set(key, { node: part, mats: {} }); (by.get(key).mats[o.material.name[0]] ||= []).push({ mesh: o, mat: new THREE.Matrix4().multiplyMatrices(I, o.matrixWorld) }); });
-      for (const [key, { node, mats }] of by) { const off = node ? node.userData.p : [0, 0, 0], t = key ? { name: key, p: off, spin: node.userData.spin?.some(Boolean) ? node.userData.spin : null } : e; for (const m in mats) t[m] = bake(mats[m], off, m !== 'v' ? (m === 't' ? 'c' : 'x') : /^a_/.test(e.name) ? 'a' : /^(hi_|u_|t_|c_|p_)/.test(e.name) ? 'u' : /^k[rw]_/.test(e.name) ? 's' : MODERN.test(e.name) ? 'w' : /^[ol]b_/.test(e.name) ? 'd' : /^eb_/.test(e.name) ? 'e' : ''); if (key) e.parts.push(t); }
+      for (const [key, { node, mats }] of by) { const off = node ? node.userData.p : [0, 0, 0], t = key ? { name: key, p: off, spin: node.userData.spin?.some(Boolean) ? node.userData.spin : null } : e; for (const m in mats) t[m] = yield* bake(mats[m], off, m !== 'v' ? (m === 't' ? 'c' : 'x') : /^a_/.test(e.name) ? 'a' : /^(hi_|u_|t_|c_|p_)/.test(e.name) ? 'u' : /^k[rw]_/.test(e.name) ? 's' : MODERN.test(e.name) ? 'w' : /^[ol]b_/.test(e.name) ? 'd' : /^eb_/.test(e.name) ? 'e' : ''); if (key) e.parts.push(t); }
       if (/^(hi_)?u_/.test(e.name) && e.parts.some(p => p.name === 'leg2')) coat(e);
-      e.parts.sort((a, b) => a.name < b.name ? -1 : 1); e.top = Math.max(.1, ...[e.v, e.t, e.g].filter(Boolean).map(g => g.boundingBox.max.y)); LIB[e.name] = e;
+      e.parts.sort((a, b) => a.name < b.name ? -1 : 1); e.top = Math.max(.1, ...[e.v, e.t, e.g].filter(Boolean).map(g => g.boundingBox.max.y)); NEW[e.name] = e; yield;
     }
-    LOADS.d++; LOADS.on?.();
-  }).catch(e => { jobs.delete(f); throw e; })); return jobs.get(f);
+    Object.assign(LIB, NEW); LOADS.d++; LOADS.on?.();      // erst alles zusammen zeigen, nie eine halbe Datei
+  }())).catch(e => { jobs.delete(f); throw e; })); return jobs.get(f);
 }
 // Viele gleiche Körper in einem Zeichenaufruf; jedes Bild: begin(), put(…), end(). Wächst bei Bedarf mit
 export class Inst {
