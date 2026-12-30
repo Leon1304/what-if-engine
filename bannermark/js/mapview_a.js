@@ -1,7 +1,7 @@
 // Bild zu den Karten aus maps_a.js: Ruinen und geflutete Straßen, Große Mauer, Wasserfälle mit oberem Wasserlauf und Hängebrücken, Eisfläche samt Rissen. Liest nur W.M.ex, W.ice und W.thin, ändert nichts an der Simulation.
 // terrain.js legt MapView an (this.mx), sobald eine Karte M.ex hat, und fragt: off[c] = hier keine gewöhnlichen Felsen · sea(c) = unter dieser Zelle ist Wasser · dust[n] = trockener Boden · gy, sag, flow. Modelle: karten1.glb (blender/karten1.py)
 import * as THREE from 'three';
-import { C } from './data.js'; import { LIB, MAT, lam, TIME, FOG, FOGS, DARK, SUN, SUND, AMB, HAZE, HAZEC, EDGE, BANK, NOISET, WORLD } from './assets.js'; import { hash, noise } from './num.js'; import { WATER } from './terrain.js'; import { THAW } from './ice.js';
+import { C } from './data.js'; import { LIB, MAT, lam, TIME, FOG, FOGS, DARK, SUN, SUND, AMB, HAZE, HAZEC, EDGE, BANK, NOISET, WORLD } from './assets.js'; import { Feld } from './streu.js'; import { hash, noise } from './num.js'; import { WATER } from './terrain.js'; import { THAW } from './ice.js';
 /* ICE = WATER + .05, als Zahl, weil terrain.js und diese Datei sich gegenseitig laden */ const ICE = -.29, KNEE = .19, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), Z = new THREE.Vector3(), CH = 24;
 const BEAST = { sunken: 'a_tapir', wall: 'a_ibex', falls: 'a_buffalo', ice: 'a_muskox' };
 // Fallendes Wasser: Strähnen laufen am Band hinab (uv.y = Weg in Einheiten, uv.x = quer), unten und am Rand löst es sich in Schaum auf
@@ -63,8 +63,8 @@ export class MapView {
   flow() { if (this.map !== 'falls') return null; const { N, W } = this, ter = W.M.ter, D = new Int32Array(N * N).fill(-1), q = [], wat = c => ter[c] === 1 || ter[c] === 4; for (let c = 0; c < N * N; c++) { const x = c % N, y = (c / N) | 0; if (wat(c) && (!x || !y || x === N - 1 || y === N - 1)) { D[c] = 0; q.push(c); } } const nb = c => { const x = c % N, L = []; if (x) L.push(c - 1); if (x < N - 1) L.push(c + 1); if (c >= N) L.push(c - N); if (c < N * N - N) L.push(c + N); return L; }; for (let h = 0; h < q.length; h++) for (const e of nb(q[h])) if (wat(e) && D[e] < 0) { D[e] = D[q[h]] + 1; q.push(e); }
     let U = new Float32Array(N * N), V = new Float32Array(N * N); for (const c of q) { const g = (a, b) => (D[a] >= 0 && D[b] >= 0 && Math.abs(a % N - b % N) < 3 ? (D[a] - D[b]) / 2 : 0); U[c] = g(c - 1, c + 1); V[c] = g(c - N, c + N); } for (let r = 0; r < 4; r++) { const u = U.slice(), v = V.slice(); for (let c = 0; c < N * N; c++) { let a = u[c], b = v[c], k = D[c] >= 0 ? 1 : 0; for (const e of nb(c)) if (D[e] >= 0) { a += u[e]; b += v[e]; k++; } if (k) { U[c] = a / k; V[c] = b / k; } } }
     const out = new Uint8Array(N * N * 2).fill(128); for (let c = 0; c < N * N; c++) { const l = Math.hypot(U[c], V[c]); if (l > .02) { out[c * 2] = 128 + U[c] / l * 86; out[c * 2 + 1] = 128 + V[c] / l * 86; } } return out; }
-  put(n, x, z, y, ry = 0, s = 1, sx = 1, rz = 0) { if (!LIB[n]) return; const k = ((z / C / CH) | 0) * 32 + ((x / C / CH) | 0) + '|' + n; if (!this.L.has(k)) this.L.set(k, []); this.L.get(k).push(new THREE.Matrix4().compose(P.set(x, y, z), Q.setFromEuler(E.set(0, ry, rz, 'YXZ')), Z.set(s * sx, s, s))); }
-  _flush(cast = true) { for (const [k, L] of this.L) { const e = LIB[k.split('|')[1]], flat = /pave|breach/.test(k); for (const g of ['v', 't', 'g']) { if (!e[g]) continue; const m = new THREE.InstancedMesh(e[g], MAT[g], L.length); L.forEach((q, i) => m.setMatrixAt(i, q)); m.castShadow = cast && !flat; m.receiveShadow = true; m.computeBoundingSphere(); m.matrixAutoUpdate = false; this.T.root.add(m); this.ms.push(m); } } this.L.clear(); }
+  put(n, x, z, y, ry = 0, s = 1, sx = 1, rz = 0) { if (!LIB[n]) return; if (!this.L.has(n)) this.L.set(n, []); this.L.get(n).push(new THREE.Matrix4().compose(P.set(x, y, z), Q.setFromEuler(E.set(0, ry, rz, 'YXZ')), Z.set(s * sx, s, s))); }
+  _flush(cast = true) { for (const [n, L] of this.L) { const e = LIB[n], flat = /pave|breach/.test(n); for (const g of ['v', 't', 'g']) { if (!e[g]) continue; const m = new Feld(this.T.streu, e[g], MAT[g], L.length, { cast: cast && !flat }); for (const q of L) m.put(q); m.end(); this.ms.push(m); } } this.L.clear(); }
   build() { if (this.done || !LIB.kr_wall0) return; this.done = 1; const { T, ex } = this; for (const g of this.lump) if (g.n) { const x = g.x * C, z = g.y * C, s = g.n === 'ki_rock' ? .92 + this.rand(g.c, 4) * .14 : 1; this.put(g.n, x, z, g.ice ? ICE - .02 : T.h(x, z) - .04, this.rand(g.c, 3) * 6.28, s); } if (ex.lots) this._city(); if (ex.wall) this._wall(); if (ex.falls) this._falls(); this._flush(); }
   // ---------- Versunkene Stadt ----------
   _city() {
@@ -131,5 +131,5 @@ export class MapView {
   }
   // Wild dieser Karte
   beast(k) { const n = BEAST[this.map]; return k < .72 && LIB[n] ? n : null; }
-  drop() { for (const m of this.ms) m.dispose(); for (const [m, mat] of this.parts) { m.geometry.dispose(); if (mat) m.material.dispose(); } this.tex?.dispose(); }
+  drop() { for (const m of this.ms) m.drop(); for (const [m, mat] of this.parts) { m.geometry.dispose(); if (mat) m.material.dispose(); } this.tex?.dispose(); }
 }
