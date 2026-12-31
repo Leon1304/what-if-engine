@@ -1,7 +1,7 @@
 // Prüft die Karten Oasen, Kirschblütental, Alte Kaiserstraße und Vulkanebene:  node tools/karten2.mjs [schnell]   → KARTEN2 OK
 // Viele Kartennummern je Größe und Spielerzahl (Erreichbarkeit auch bei allen Ausbrüchen zugleich, Rohstoffe und Boden je Startplatz), die Regeln einzeln (Ausbruch, Straße, Schrein, Boden), Partien der
 // Computergegner bis zur Entscheidung mit Speichern und Laden unterwegs, und dass die älteren Karten bitgleich geblieben sind (Prüfsummen vom Stand be1fe12; mit BASIS=<ordner bannermark> zusätzlich ganze Partien im Vergleich)
-import { execFile } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { availableParallelism } from 'node:os';
+import './ohnedom.mjs'; import { execFile } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { availableParallelism } from 'node:os';
 import { World, HZ } from '../js/sim.js'; import { MAPS, SIZES, LOOKS, C, LAND, lookOf } from '../js/data.js'; import { generate } from '../js/mapgen.js'; import { nearBed, ringAt } from '../js/land.js'; import { LOOK_B } from '../js/looks_b.js';
 const NEW = ['oasis', 'blossom', 'emperor', 'lavaplain'], CAP = [4, 6, 8, 8], self = fileURLToPath(import.meta.url), idx = k => MAPS.findIndex(m => m.k === k), fast = process.argv[2] === 'schnell';
 const mk = (k, o = {}) => new World({ seed: 5, map: idx(k), size: 0, look: 0, start: 2, age: 2, reveal: true, events: 0, loot: 0, players: Array.from({ length: o.n || 2 }, (_, i) => ({ name: 'P' + i, f: i, team: i, color: i, ai: -1 })), ...o });
