@@ -67,7 +67,8 @@ def kahn(big):
         tank(k, (-.24 * s, D, zb), .15 * s, .5 * s); [cask(k, (x * s, D, zb + zz), .66) for x, zz in ((.2, .16), (.24, -.16))[:2 if big else 1]]; k.rod(HO, (.02, D + .62, zb - .2), (.12, -.15, -L / 2 - .4), .03, 4); two_(k, [(.12, .02, -L / 2 - .24), (.12, -.3, -L / 2 - .28), (.13, -.4, -L / 2 - .58), (.13, -.06, -L / 2 - .6)], T)
         with k.part('mast', (0, D, .3)):
             fluegelsegel(k, 1.0 * s, .72, H - .12, .02, .26, g=3 if big else 2); windsack(k, (0, H - .05, 0), .5, .1, .05, (T, SEI, T), 6, (-.4, -.1, -.85), MES)
-            if big: fluegelsegel(k, .8, .62, 1.75, 1.35, .2)
+        if big:
+            with k.part('schlot', (0, D, 1.65)): fluegelsegel(k, .8, .62, 1.75, 0, .2)      # Fockmast mit eigenem Drehpunkt
         Z = (-.5, .1, .7, 1.3) if big else (-.4, .15, .7); [oars(k, q, (W, D + .26, 0), Z, (-.24, .1), (.66, -D - .24), .022, bl=.22, bw=.08) for q in (1, -1)]
         zl = 2.2 if big else 1.5; crate(k, (-.3 * s, D, zl), .28, .22); saecke(k, (.2 * s, D, zl), 5 if big else 3, .85 * s ** .5, .5); schraube_(k, (0, D + .02, h.z(1, D + .28 * s) + .07), .25 * s, 0, 0, 3, MES)
         [lat(k, [(.03, 0), (.03, .24), (.06, .27), (.06, .36), (0, .43)], [HO2, MES, GLOW_, KU], 6, (q * W * .52, h.top(.93) - .02, h.L * .97), m=None, cap=False) for q in (1, -1)]
