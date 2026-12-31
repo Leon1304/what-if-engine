@@ -63,6 +63,6 @@ def kahn(big):
         k.rod(EIH, (.02, D + .62, zb - .1), (.12, -.2, -L / 2 - .45), .03, 4); two(k, [(.12, .02, -L / 2 - .33), (.12, -.3, -L / 2 - .37), (.13, -.42, -L / 2 - .67), (.13, -.08, -L / 2 - .69)], [(0, 1, 2, 3)], T, 't')
         with k.part('mast', (0, D, .3)): rigg(k, H, 1.72 * s, 1.62 * s, H * .78, .84, .42, .058, .02)
         Z = (-.6, 0, .6, 1.2) if big else (-.45, .1, .65); [oars(k, q, (W, D + .3, 0), Z, (-.24, .1), (.66, -D - .24), .022, bl=.22, bw=.08) for q in (1, -1)]
-        zl = -.3 if not big else -.6; [cask(k, (x * s, D, zl + z), .72) for x, z in ((-.42, 0), (.42, -.04))]; balliste(k, (0, D, L / 2 * .66), 0, .7) if big else k.cyl(ROPE, (0, D, L / 2 * .66), .1, .06, 8)
+        zl = -.3 if not big else -.6; [cask(k, (x * s, D, zl + z), .72) for x, z in ((-.42, 0), (.42, -.04))]; balliste(k, (0, D, L / 2 * .73), 0, .56) if big else k.cyl(ROPE, (0, D, L / 2 * .66), .1, .06, 8)
     return g
 ALL = {'u_war_v50': lift(u_war_v50), 'u_cog_v50': lift(kahn(False)), 'u_troop_v50': lift(kahn(True))}
