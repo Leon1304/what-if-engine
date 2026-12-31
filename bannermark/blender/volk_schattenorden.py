@@ -142,7 +142,10 @@ def ross47(k, c=0x453f52, mane=0x231f2e, lang=False, haube=SCHW, saum=SAUM, **kw
         k.rod(haube, (0, .742, .325), (0, .678, .485), .0705, 6, .74)
         for s in (1, -1): two(k, [(s * .03, .77, .345), (s * .062, .775, .315), (s * .05, .865, .3)], [(0, 1, 2)], haube); k.add([(s * .069, .73, .37), (s * .0665, .75, .4), (s * .064, .728, .425)], [(0, 1, 2) if s < 0 else (2, 1, 0)], VIO2, 'g', jit=0)
         two(k, [(-.012, .812, .335), (.012, .812, .335), (.01, .738, .49), (-.01, .738, .49)], [(0, 1, 2, 3)], saum)
-    zaum(k, SIL2 if lang else LED2); gurt(k, saum, SIL if lang else None, 3); return SY
+    zaum(k, SIL2 if lang else LED2); 
+    if lang: two(k, [(-.133, .235, .334), (.133, .235, .334), (.131, .275, .334), (-.131, .275, .334)], [(0, 1, 2, 3)], saum, mt(saum)); [k.cone(SIL, (x, .245, .334), .018, -.07, 4, m=mt(SIL)) for x in (-.09, 0, .09)]
+    else: gurt(k, saum, None, 3)
+    return SY
 # ---------- Tracht ----------
 bn = lambda c=SCHW, s=LED2, w=.92, wd=None: lambda k: hose(k, c, s, w, wd)
 AR = lambda c=T, f=LED2, st=None, w=1.: a_(c, f, w, stulpe(st, 1.12, .25, .8) if st else None)
