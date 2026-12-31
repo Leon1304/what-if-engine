@@ -126,8 +126,8 @@ def tewha(k, H, L=.56, s=1., c=HO, fed=(WEI, ROT)):
         stange(k, c, (0, -.17, 0), (0, L, 0), .0145, 5, anfang=True, ende=True); k.cone(c, (0, -.17, 0), .0145, -.07, 5); plate(k, [(.014, L + .055), (-.012, L + .055), (-.075, L + .03), (-.115, L - .03), (-.125, L - .1), (-.02, L - .075), (.014, L - .1)], .022, c)
         ein(k, [(.0125, L + .035, -.02), (.0125, L - .05, -.03), (.0125, L - .07, -.1), (.0125, L + .0, -.08)], ROT); ein(k, [(-.0125, L + .035, -.02), (-.0125, L + .0, -.08), (-.0125, L - .07, -.1), (-.0125, L - .05, -.03)], ROT)
         [fl(k, [(0, L - .09, -.045 - i * .035), (.012 * (1 - 2 * (i % 2)), L - .24, -.065 - i * .035), (0, L - .27, -.04 - i * .035)], f) for i, f in enumerate((*fed, fed[0]))]; stange(k, T, (0, .06, 0), (0, .115, 0), .0195, 5, m='t')
-def patu(k, H, c=GST, L=.25, s=1., ang=.5):
-    """Patu: kurze flache Keule in Tropfenform, Griffknauf und Handschlaufe"""
+def patu(k, H, c=GST, L=.25, s=1., ang=1.2):
+    """Patu: kurze flache Keule in Tropfenform, Griffknauf und Handschlaufe. Flach nach vorn gehalten, damit das Gesicht frei bleibt"""
     with k.at(H, .0, s, ang):
         P = [(-.016, -.05), (.016, -.05), (.015, .03), (.045, L * .55), (.056, L * .8), (.036, L), (0, L * 1.06), (-.036, L), (-.056, L * .8), (-.045, L * .55), (-.015, .03)]; plate(k, P, .024, c); plate(k, [(x * .72, L * .8 + (y - L * .8) * .6) for x, y in P[3:10]], .031, tint(c, 1.25)); kiste(k, tint(c, .8), (0, -.068, 0), (.036, .022, .042), ohne=()); fl(k, [(0, -.05, .012), (0, -.13, .035), (0, -.13, .05), (0, -.045, .02)], T, 't')
 def wurfspeer(k, H, L=.82, spitze=HO2, quaste=T, c=HO):

@@ -34,3 +34,4 @@ def u_sp59b(k):
     def R(k): H = arm(k, 1, HC59, 'v', HC59, w=1.08); oberarm(T, 1.05)(k, 1, (.03, -.095, 0), H); P.taiaha1(k, H, 1.2)
     arms(k, R, frei, w=1.07)
 ALL['u_sp59b_v59'] = U(sparsam(u_sp59b, [G59, globals()]))
+for s in ('', '_1'): ALL[f'u_archer_v59{s}'] = U(sparsam(P.WERFER['archer' + s], [G59, globals()]))      # Kōtaha-Werfer: beide Ausbaustufen mit der Wurfhaltung
