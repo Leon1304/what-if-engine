@@ -173,6 +173,19 @@ def sk_vogel(k):                                                        # Weiße
     k.ao = 0; k.cull = False; k.blob(0xf6f6f2, (0, 0, 0), (.09, .08, .28), 1, .03); k.ball(0xf6f6f2, (0, .05, .3), .07, 1); k.cone(0xe8a040, (0, .045, .35), .025, .12, 5, (PI / 2, 0, 0)); k.tri(0xd9dadb, [(-.03, .01, -.2), (.03, .01, -.2), (.1, .02, -.5), (-.1, .02, -.5)])
     for s in (1, -1): k.tri(0xf6f6f2, [(s * .05, .03, .14), (s * .05, .03, -.12), (s * .5, .05, -.1), (s * .5, .05, .16)]); k.tri(0xe3e6e8, [(s * .5, .05, .16), (s * .5, .05, -.1), (s * .95, .04, -.12), (s * 1.0, .04, .02)]); k.tri(0x4a5058, [(s * .95, .04, -.12), (s * 1.0, .04, .02), (s * 1.16, .035, -.12)])
 # ---------- Windtempel ----------
+def sk_platz(k):                                                        # Vorplatz des Windtempels, Radius 5,4: flaches Pflaster in Ringen, Windrose aus Bronze, darüber schwebende Kristalle
+    k.ao = .5
+    for j, (r, n) in enumerate(((2.75, 22), (3.35, 27), (3.95, 32), (4.55, 36), (5.1, 40))):
+        for i in range(n):
+            a = (i + .5 * (j % 2)) / n * TAU
+            if k.R() < (0, .03, .08, .2, .45)[j]: continue
+            k.box(pal(k, MARM) if (i + j) % 5 else 0x8fb9b6, (math.sin(a) * r, -.06, math.cos(a) * r), (TAU * r / n - .035, .1 + k.R(0, .015), .56), (k.R(-.012, .012), a, k.R(-.012, .012)), b=.015)
+    for i in range(8):
+        a = i / 8 * TAU; l = 4.9 if i % 2 == 0 else 4.0
+        with k.at((math.sin(a) * 2.45, .045, math.cos(a) * 2.45), a): k.add([(-.16, 0, 0), (.16, 0, 0), (0, .012, l - 2.45), (0, .02, .0)], [(0, 2, 3), (3, 2, 1)], 0xe3b548 if i % 2 == 0 else BRONZ)
+    for i in range(6):
+        a = (i + .5) / 6 * TAU; y = 2.7 + .5 * (i % 2); p = (math.sin(a) * 4.0, y, math.cos(a) * 4.0); kristall(k, p, .85, .17, .12 * math.cos(a), -.12 * math.sin(a)); k.cone(BLAU2, p, .14, .45, 6, (PI, 0, 0)); [k.box(0xe3b548, (p[0] + math.sin(b) * .32, y + .22, p[2] + math.cos(b) * .32), (.2, .035, .04), (0, b, 0), b=0) for b in [q / 6 * TAU for q in range(6)]]
+    gruen(k, [(math.sin(a) * 5.2, 0, math.cos(a) * 5.2) for a in [i / 14 * TAU + .1 for i in range(14)]])
 def pwind(k):                                                           # Windtempel in der Mitte, 4,5 × 4,5, eroberbar: Rundtempel, schwebender Kristall, Windrad auf der Kuppel, Banner in Spielerfarbe
     k.ao = 1.3; GO = 0xe3b548
     for j in range(3): r = 2.3 - j * .3; k.cyl(MARM[(1, 0, 1)[j]], (0, j * .2 - .06, 0), r, .22, 28, .985, b=.03); [k.box(MARM[2], (math.sin(a) * (r - .03), j * .2 + .0, math.cos(a) * (r - .03)), (.03, .15, .04), (0, a, 0), b=0) for a in [i / 20 * TAU + j * .15 for i in range(20)]]
@@ -187,4 +200,4 @@ def pwind(k):                                                           # Windte
     with k.part('kern', (0, 1.75, 0), [0, .7, 0]): kristall(k, (0, -.1, 0), .85, .24); k.cone(BLAU2, (0, -.1, 0), .24, .42, 6, (PI, 0, 0)); [k.box(GO, (math.sin(a) * .5, .1, math.cos(a) * .5), (.3, .04, .05), (0, a, .3), b=0) for a in [i / 8 * TAU for i in range(8)]]
     steps(k, (0, 0, 2.05), 1.1, 3, MARM[1], 0, .16, .19); [k.box(MARM[2], (s * .7, 0, 2.2), (.22, .62, .5), b=.03) for s in (1, -1)]; [(k.cyl(GO, (s * .7, .62, 2.2), .1, .1, 10, 1.7), k.ball(HELL, (s * .7, .78, 2.2), .1, 1, m='g')) for s in (1, -1)]
     [hang(k, (math.sin(a) * 1.93, 3.1, math.cos(a) * 1.93), .52, 1.5, a, GO, 3) for a in (0, PI / 2, PI, -PI / 2)]; [standard(k, (s * 1.95, .1, 1.15), 2.6, .5, 1.0) for s in (1, -1)]; [vine(k, (math.sin(a) * 1.72, 2.6, math.cos(a) * 1.72), 1.5, a, 8) for a in (2.0, 3.5, 5.1)]; moss(k, [((1.9, .15, -.9), .22), ((-1.8, .16, -1.0), .24), ((-1.6, .35, 1.0), .18)]); gruen(k, [(math.sin(a) * 2.3, 0, math.cos(a) * 2.3) for a in (.6, 1.3, 2.3, 3.4, 4.2, 5.4)])
-ALL = {'sk_ruin': sk_ruin, 'sk_arch': sk_arch, 'sk_col': sk_col, 'sk_statue': sk_statue, 'sk_kris': sk_kris, 'sk_hof': sk_hof, **{f'sk_fels{i}': sk_fels(i) for i in range(4)}, 'sk_wurz0': sk_wurz(0), 'sk_wurz1': sk_wurz(1), 'sk_krist0': sk_krist(0), 'sk_krist1': sk_krist(1), 'sk_rand0': sk_rand(0), 'sk_rand1': sk_rand(1), 'sk_steg': sk_steg, 'sk_kopf': sk_kopf, **{f'sk_treib{i}': sk_treib(i) for i in range(3)}, **{f'sk_fern{i}': sk_fern(i) for i in range(3)}, 'sk_vogel': sk_vogel, 'pwind': pwind}
+ALL = {'sk_ruin': sk_ruin, 'sk_arch': sk_arch, 'sk_col': sk_col, 'sk_statue': sk_statue, 'sk_kris': sk_kris, 'sk_hof': sk_hof, **{f'sk_fels{i}': sk_fels(i) for i in range(4)}, 'sk_wurz0': sk_wurz(0), 'sk_wurz1': sk_wurz(1), 'sk_krist0': sk_krist(0), 'sk_krist1': sk_krist(1), 'sk_rand0': sk_rand(0), 'sk_rand1': sk_rand(1), 'sk_steg': sk_steg, 'sk_kopf': sk_kopf, **{f'sk_treib{i}': sk_treib(i) for i in range(3)}, **{f'sk_fern{i}': sk_fern(i) for i in range(3)}, 'sk_vogel': sk_vogel, 'sk_platz': sk_platz, 'pwind': pwind}
