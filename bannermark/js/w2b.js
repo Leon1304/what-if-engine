@@ -8,7 +8,7 @@ const HZ = 10, tags = u => UNITS[u.t].tags, walks = T => T[0] === 'inf' || T[0] 
 export const isW2b = f => f > 49 && f < 54;
 export const HORST = { r: 14, rest: 30, k: .025 }, FEST = .15, BRAND = { last: 40, dmg: 3 }, SCHIRM = { fall: 25, drift: .05 };
 // WERK: r Umkreis der Uhren, frisch bis fresh Takte, dann müde bis worn · sp, hs: so viel verliert ein ganz Abgelaufener · top: Schlagfolge frisch aufgezogen · wet: Regen und Winter (Tempo, Schlagfolge)
-export const WERK = { r: 13, fresh: 600, worn: 1500, sp: .25, hs: .2, top: 1.06, wet: [.9, .92], fix: 5, quiet: 20 }, STUNDE = { each: 1200, last: 200, hs: 1.15, sp: 1.12, train: 1.5 }, SCHROTT = { k: .2, max: 120, last: 1200, r: 1 };
+export const WERK = { r: 13, fresh: 900, worn: 1800, sp: .18, hs: .15, top: 1.06, wet: [.9, .92], fix: 5, quiet: 20 }, STUNDE = { each: 1200, last: 200, hs: 1.15, sp: 1.12, train: 1.5 }, SCHROTT = { k: .2, max: 120, last: 1200, r: 1 };
 export const SPRUNG = { far: 5.2, near: 1.3, n: 8, rest: 120, daze: 10 }, TUNNEL = { cost: [0, 40, 0, 0], max: 2, far: 22, near: 4, dig: 30, speed: 2, last: 600, fill: 30, hurt: .25, gap: 3 };
 const modOf = (W, p) => FACTIONS[W.P[p]?.f]?.mod, uniqOf = (W, b) => (b.t === 'uniq' && b.p >= 0 ? FACTIONS[W.P[b.p].f].uniq : null);
 // ---------- Anfang jedes Takts ----------
@@ -19,7 +19,7 @@ export function w2bStart(W) {
 const own = t => { const m = /^(?:f|sp)(\d+)/.exec(t); return m ? +m[1] : -1; }, clock = (W, p) => W.B.find(b => b.p === p && b.t === 'uniq' && b.done && !b.dead);
 export const chimeT = (W, p) => (W.chm?.includes(p.i) ? STUNDE.train : 1), chimeIn = W => (W.t < STUNDE.each ? STUNDE.each - W.t : W.t % STUNDE.each < STUNDE.last ? 0 : STUNDE.each - W.t % STUNDE.each);
 // Uhrwerker essen nicht: Nahrung wird zu Holz und Gold, ab der Säulenzeit auch zu Stein. Siedler, Händler und Schiffe kosten wie bei allen
-export const brass = (c, key) => { const d = UNITS[key], F = c[0]; if (!F || key === 'worker' || !walks(d.tags)) return c; const r = v => Math.round(v / 5) * 5, late = d.age > 0; return [0, r(c[1] + F * (late ? .45 : .55)), r(c[2] + F * (late ? .3 : .35)), r(c[3] + (late ? F * .15 : 0))]; };
+export const brass = (c, key) => { const d = UNITS[key], F = c[0]; if (!F || key === 'worker' || !walks(d.tags)) return c; const r = v => Math.round(v / 5) * 5, late = d.age > 0; return [0, r(c[1] + F * (late ? .42 : .5)), r(c[2] + F * (late ? .28 : .32)), r(c[3] + (late ? F * .15 : 0))]; };
 // ---------- Tempo und Schlagfolge (jeden Takt aus _unit). true = diesen Takt tut er sonst nichts ----------
 const runs = (W, u, d) => (modOf(W, u.p)?.brass || d.art?.wound) && walks(d.tags) && !!d.atk && u.t !== 'worker' && u.t !== 'scout';
 export const worn = (W, u) => clamp((W.t - (u.uz ?? W.t) - WERK.fresh) / (WERK.worn - WERK.fresh), 0, 1);
