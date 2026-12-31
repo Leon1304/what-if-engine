@@ -7,10 +7,10 @@ from neuvolk import sparsam
 from schlank import stange, kiste, schlauch, perle, rohr
 ALL = {}
 def n45(einheit, rolle, von=None, **feld): ALL[f'u_{einheit}_v45'] = U(sparsam(figur(Neu(v, von, **feld), rolle), [G45, globals()]))
-n45('xbow', 'xbow', None, rumpf=lambda k: (P.mantel45(k, SCHW, T, 1.03), P.pel45(k, T, .16, .325)), arm=AR(SCHW, LED, T), kopf=lambda k: P.hut45(k, SCHW, SUD, .18, .11, KN, .19), ruecken=lambda k: (P.koecher45(k, 3), P.umhang45(k, T, .2, .1)))
+n45('xbow', 'xbow', None, rumpf=lambda k: (P.mantel45(k, SCHW, T, 1.03, knopf=None), P.pel45(k, T, .16, .325)), arm=AR(SCHW, LED, T), kopf=lambda k: P.hut45(k, SCHW, SUD, .18, .11, KN, .19), ruecken=lambda k: (P.koecher45(k, 3), P.umhang45(k, T, .2, .1)))
 n45('musk', 'musk', None, rumpf=lambda k: (P.mantel45(k, T, WE, 1.05, LED2), P.pel45(k, GELB, .15, .34), strap(k, 1, LED2, .03, f=1.05), strap(k, -1, LED2, .03, f=1.05, o=.003)), arm=AR(T, LED, SCHW, 1.03), kopf=lambda k: P.hut45(k, SCHW, T, .195, .07, SCHW2, .21, .012, GELB), gewehr=dict(L=.88, r=.0145, stock=HO2, metal=0x5f656c, bay=True), ruecken=lambda k: deckenrolle(k, GRAU))
 n45('guard', 'musk', None, rumpf=lambda k: (P.mantel45(k, SCHW, T, 1.07, LED2), P.pel45(k, T, .168, .32, 8, MES), P.phiolengurt(k, (SUD, GELB), 4, 1.08)), arm=AR(SCHW, WE, T, 1.06), kopf=lambda k: P.zylinder45(k, SCHW, T, KN), gewehr=dict(L=.76, r=.017, stock=HO2, metal=MES, bay=True), ruecken=lambda k: P.umhang45(k, T, .33, .13))
-n45('skirm', 'skirm', None, rumpf=lambda k: (P.rock45(k, T, 1.), P.pel45(k, MOOS, .155, .33), P.kraut(k, (.105, .23, .06), n=2), P.flaeschchen(k, (-.104, .205, .07))), kopf=lambda k: (P.hut45(k, MOOS, T, .16, .07, LED3, .16), P.kraut(k, (-.1, .66, .03), n=2, l=.07)), gewehr=dict(L=.78, r=.013, stock=HO), ruecken=lambda k: (P.umhang45(k, MOOS, .22, .11), lat(k, [(.04, .22), (.055, .32)], LED3, 6, (0, 0, -.17), cap=MOOS)))
+n45('skirm', 'skirm', None, rumpf=lambda k: (P.rock45(k, T, 1.), P.pel45(k, MOOS, .155, .33), P.kraut(k, (.105, .23, .06), n=2), P.flaeschchen(k, (-.104, .205, .07))), kopf=lambda k: (P.hut45(k, MOOS, T, .16, .07, LED3, .16), P.kraut(k, (-.1, .66, .03), n=2, l=.07)), gewehr=dict(L=.78, r=.013, stock=HO), ruecken=lambda k: (P.umhang45(k, T, .22, .11), lat(k, [(.04, .22), (.055, .32)], LED3, 6, (0, 0, -.17), cap=MOOS)))
 n45('gren', 'gren', None, bombe=lambda k, H: P.raeuchertopf(k, H, 1.1), rumpf=lambda k: (P.mantel45(k, SCHW, T, 1.06, LED2), P.pel45(k, T, .165, .32), schuerze(k, LED2, .12, .15, .075, .125)), arm=AR(SCHW, LED3, T, 1.05), kopf=lambda k: P.kapuze45(k, T, EIS, .18, .06, SCHW), ruecken=lambda k: ruecklast(k, LED, (.15, .12, .06), .24))
 n45('cuir', 'knight', {'*': 'knight'}, rumpf=lambda k: (P.rock45(k, T, 1.04), P.harnisch45(k, SCHW2, 1.09), schulter(k, SCHW2, (.072, .052, .08))), kopf=lambda k: P.helm45(k, SCHW2, GELB, .71), schild=NIX, arm=a_(SCHW2, EIS2, 1.05, oberarm(MES)), lanze=lambda k, H: P.schwert45(k, H, .54, .35), ruecken=lambda k: P.umhang45(k, T, .28, .13), ross=lambda k: P.ross45(k, 0x26232a, 0x121014, True, LED), sitz=(SCHW2, EIS2))
 # ---------- Spezialeinheiten ----------
@@ -43,7 +43,7 @@ def hosenbein(k, i):
 FAUST = (.02, -.14, .125); KY, KZ = .245, .125
 def schaufel(k, H):
     """Schaufel in der rechten Faust, liegt nach vorn auf dem Karrenrand"""
-    a = V3(H) + V3((.012, .02, -.06)); b = V3(H) + V3((.012, .075, .5)); k.rod(HO, tuple(a), tuple(b), .0115, 4); k.rod(HO2, (H[0] - .02, a.y, a.z), (H[0] + .045, a.y, a.z), .012, 4)
+    a = V3(H) + V3((.012, .02, -.06)); b = V3(H) + V3((.012, .118, .6)); k.rod(HO, tuple(a), tuple(b), .0115, 4); k.rod(HO2, (H[0] - .02, a.y, a.z), (H[0] + .045, a.y, a.z), .012, 4)
     y, z = b.y, b.z; two(k, [(b.x - .06, y + .0, z), (b.x + .06, y + .0, z), (b.x + .064, y + .012, z + .1), (b.x, y + .02, z + .17), (b.x - .064, y + .012, z + .1), (b.x, y - .018, z + .06)], [(0, 5, 1), (1, 5, 2), (2, 5, 3), (3, 5, 4), (4, 5, 0)], EIS)
 def karren(k):
     """Schubkarren vor der Figur: Kasten mit Brettern, zusammengelegte Decke in Spielerfarbe, Laterne am Bügel, Setzlinge und Kräuter"""
@@ -55,8 +55,8 @@ def karren(k):
     n = 4; O = [(-.14, .315), (-.09, .365), (.0, .385), (.09, .365), (.14, .315)]                                                       # Decke, ordentlich gefaltet
     for a, b, c in ((z0 + .025, z0 + .13, T), (z0 + .13, z0 + .15, GELB), (z0 + .15, z0 + .215, T)): k.add([(x, y, z) for z in (a, b) for x, y in O], [(i, n + 1 + i, n + 2 + i, i + 1) for i in range(n)], c, mt(c), jit=.02)
     [k.add([(x, y, z) for x, y in O], [tuple(range(5))[::q]], T, 't') for z, q in ((z0 + .025, 1), (z0 + .215, -1))]
-    kiste(k, 0x5a4634, (0, .24, .665), (.27, .075, .2)); [(k.cone(MOOS, (x, .31, z), .035, .1, 5), perle(k, c, (x, .425, z), .024)) for x, z, c in ((-.085, .63, VIO), (.0, .7, GELB), (-.09, .73, WE))]
-    k.tube(EIS2, [(.115, .3, .765), (.12, .56, .78), (.115, .6, .84), (.11, .565, .87)], .0095, 4); kiste(k, SUD2, (.11, .455, .87), (.055, .08, .055), m='g', ohne=()); k.cone(EIS2, (.11, .53, .87), .05, .05, 4, ph=PI / 4); kiste(k, EIS2, (.11, .44, .87), (.066, .016, .066), ohne=()); [kiste(k, EIS2, (.11 + a * .028, .455, .87 + b * .028), (.008, .08, .008)) for a in (1, -1) for b in (1, -1)]
+    kiste(k, 0x5a4634, (0, .24, .665), (.27, .075, .2)); [(k.cone(MOOS, (x, .31, z), .035, .1, 5), perle(k, c, (x, .425, z), .024)) for x, z, c in ((-.08, .62, VIO), (.055, .63, WE), (-.02, .7, GELB))]
+    k.tube(EIS2, [(-.125, .3, .765), (-.125, .56, .78), (-.12, .6, .84), (-.115, .565, .87)], .0095, 4); kiste(k, SUD2, (-.115, .455, .87), (.055, .08, .055), m='g', ohne=()); k.cone(EIS2, (-.115, .53, .87), .05, .05, 4, ph=PI / 4); kiste(k, EIS2, (-.115, .44, .87), (.066, .016, .066), ohne=()); [kiste(k, EIS2, (-.115 + a * .028, .455, .87 + b * .028), (.008, .08, .008)) for a in (1, -1) for b in (1, -1)]
     [k.beam(HO2, (s * .118, .2, .36), (s * .125, .035, .33), .022, .022, 0) for s in (1, -1)]; k.rod(EIS2, (-.2, .13, .6), (.2, .13, .6), .012, 5); [k.beam(HO2, (s * .1, .19, .6), (s * .1, .12, .6), .03, .05, 0) for s in (1, -1)]
     for i, s in enumerate((1, -1)):
         with k.part(f'wheel{i}', (s * .185, .13, .6)):

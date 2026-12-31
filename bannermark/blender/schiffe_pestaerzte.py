@@ -27,9 +27,9 @@ def bugmaske(k, p, s=1.):
     with k.at(p, 0, s):
         A = [(-.2, -.1, -.12), (.2, -.1, -.12), (.17, .16, -.08), (0, .26, -.05), (-.17, .16, -.08)]; g = lambda q, y, z: [(x * q, yy * q + y, z + zz * q) for x, yy, zz in A]; B, C = g(.62, .01, .27), g(.32, -.05, .52); n = 5
         for P, Q, c in ((A, B, LED), (B, C, tint(LED, .92))): k.add(P + Q, [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], c, jit=.05)
-        k.add(C + [(0, -.24, .74)], [(i, (i + 1) % n, n) for i in range(n)], LED2, jit=.03)
+        k.add(C + [(0, -.24, .74)], [(i, (i + 1) % n, n) for i in range(n)], LED2, jit=.03); k.add(A, [(4, 3, 2, 1, 0)], LED2, jit=0)
         for e in (1, -1):
-            with k.at((e * .155, .13, .06), e * .85, 1, -.25): lat(k, [(.095, -.03), (.085, .035)], MES, 8, rx=PI / 2, cap=False); k.add([(-math.sin(i / 8 * TAU) * .085, math.cos(i / 8 * TAU) * .085, .036) for i in range(8)], [tuple(range(8))], MES, jit=0); k.add([(-math.sin(i / 8 * TAU) * .062, math.cos(i / 8 * TAU) * .062, .042) for i in range(8)], [tuple(range(8))], SUD2, 'g', jit=0)
+            with k.at((e * .135, .1, .06), e * .85, 1, -.25): lat(k, [(.07, -.08), (.095, -.02), (.085, .035)], MES, 8, rx=PI / 2, cap=False); k.add([(-math.sin(i / 8 * TAU) * .085, math.cos(i / 8 * TAU) * .085, .036) for i in range(8)], [tuple(range(8))], MES, jit=0); k.add([(-math.sin(i / 8 * TAU) * .062, math.cos(i / 8 * TAU) * .062, .042) for i in range(8)], [tuple(range(8))], SUD2, 'g', jit=0)
 def kraeuterkiste(k, p, w=.3, d=.22, C=(VIO, MOOS, GELB)):
     """Kiste mit wachsenden Kräutern"""
     x, y, z = p; kb(k, H3, p, (w, .14, d)); kb(k, T, (x, y + .085, z), (w + .015, .03, d + .015), ()); kb(k, 0x5a4636, (x, y + .1, z), (w * .88, .045, d * .84)); n = max(2, round(max(w, d) / .1))
@@ -48,7 +48,7 @@ def laterne45(k, p):
     x, y, z = p; k.rod(EI, (x, y - .3, z), (x, y, z), .016, 4); kb(k, SUD2, (x, y, z), (.09, .12, .09), (), m='g'); k.cone(EI, (x, y + .12, z), .085, .1, 4, ph=PI / 4); kb(k, EI, (x, y - .015, z), (.11, .02, .11), ())
 def u_war_v45(k):                                                       # Quarantäneschiff
     L = 4.1; h = rumpf(k, L, .56, .47, .3, .34, -.36, (.2, .16), lambda j, i: ((T, 't') if j == 0 else (GELB, 'v') if j == 1 and i % 2 else (mix(H1, H2, (j * .45 + i * .13) % 1), 'v')), deck=.25, n=14, e=2.9, strips=4, rail=BA, ends=(H2, H2), full=.52, pb=3); stem(k, h, 1, H2, .06, .04); stem(k, h, -1, H2, .06, .06)
-    y, z = bug(h)[1:]; dais(k, h, (.5, .72, .93), .41, .25, (CUT, WOOD2), H1); bugmaske(k, (0, y - .02, z + .05), 1.05)
+    y, z = bug(h)[1:]; dais(k, h, (.5, .72, .93), .41, .25, (CUT, WOOD2), H1); bugmaske(k, (0, y - .06, z - .03), 1.05)
     W, za, zb = .84, -1.98, -1.12; zm, D = (za + zb) / 2, zb - za       # Heckkastell mit Brillenfenstern, vorn der Schnabel als Vordach
     kb(k, PU, (0, .25, zm), (W, .345, D)); kb(k, CUT, (0, .59, zm), (W + .1, .03, D + .08), ()); [kb(k, BA, (e * W / 2, .25, zz), (.05, .34, .05)) for e in (1, -1) for zz in (za, zm, zb)]
     for ry, x, o in ((0, .24, zb), (PI, .24, -za)):
@@ -65,22 +65,22 @@ def u_war_v45(k):                                                       # Quaran
         k.rod(H3, (0, 0, .05), (0, 2.7, .05), .055, 7, .6); nx, ny = 5, 4; f = lambda i, j: ((1.5 + .1 * j / ny) * (i / nx - .5), 2.12 - 1.36 * j / ny + .1 * (1 - (2 * i / nx - 1) ** 2) * j / ny, .12 + .34 * math.sin(PI * .82 * j / ny) * (1 - .72 * abs(2 * i / nx - 1) ** 2))
         for i in range(nx):
             for j in range(ny): c = SF if j == ny - 1 else T; two(k, [f(i, j), f(i, j + 1), f(i + 1, j + 1), f(i + 1, j)], [(0, 1, 2, 3)], tint(c, (1, .93)[(i + j) % 2]), 't' if c == T else 'v')
-        yard_(k, 1.5, 2.14, .11, H2, .03); zeichen_auf(k, f, 2.5, 1.55, .85, .06); lat(k, [(.06, 0), (.14, .06), (.155, .2)], [H2, T], 8, (0, 2.24, .05), cap=CUT, m=None); wehflagge(k, (0, 2.66, .04), .62, .32, GELB); k.rod(H3, (0, 2.68, .05), (0, 3.02, .05), .018, 4); perle(k, MES, (0, 3.04, .05), .035)
+        yard_(k, 1.5, 2.14, .11, H2, .03); zeichen_auf(k, f, 2.4, 1.6, .66, .055); lat(k, [(.06, 0), (.14, .06), (.155, .2)], [H2, T], 8, (0, 2.24, .05), cap=CUT, m=None); wehflagge(k, (0, 2.66, .04), .62, .32, GELB); k.rod(H3, (0, 2.68, .05), (0, 3.02, .05), .018, 4); perle(k, MES, (0, 3.04, .05), .035)
         [ropeline(k, [(0, 2.3, .05), (q * .5, .2, zz)], .009) for q in (1, -1) for zz in (-.35, .4)]
     mast_(k, m, .25, .02)
 def u_cog_v45(k):                                                       # Lazarettkahn
-    L, D = 3.96, .32; h = rumpf(k, L, .78, .5, .16, .16, -.26, (.26, .22), lambda j, i: (T, 't') if j == 0 else ((WE, 'v') if j == 1 else (mix(H1, H3, (j * .45 + i * .13) % 1), 'v')), deck=D, n=14, e=3.4, rail=BA, ends=(H2, H1), full=.7, pb=3); stem(k, h, 1, H2, .06, .06); y, z = bug(h)[1:]; bugmaske(k, (0, y - .06, z + .02), .72)
-    zeltdach(k, -1.62, -.18, 1.12, D, .98, 1.42, 6); [pritsche(k, (x, D, -.95)) for x in (-.34, .34)]; kb(k, H1, (0, D, -1.35), (.3, .2, .2)); phiole45(k, (-.05, D + .2, -1.35), .9); phiole45(k, (.09, D + .2, -1.35), .75, VIO)
+    L, D = 3.96, .32; h = rumpf(k, L, .78, .5, .16, .16, -.26, (.26, .22), lambda j, i: (T, 't') if j == 0 else ((WE, 'v') if j == 1 else (mix(H1, H3, (j * .45 + i * .13) % 1), 'v')), deck=D, n=14, e=3.4, rail=BA, ends=(H2, H1), full=.7, pb=3); stem(k, h, 1, H2, .06, .06); y, z = bug(h)[1:]; bugmaske(k, (0, y - .06, z - .02), .78)
+    zeltdach(k, -1.42, -.18, .94, D, .98, 1.42, 6); [pritsche(k, (x, D, -.8)) for x in (-.29, .29)]; kb(k, H1, (0, D, -1.28), (.3, .2, .18)); phiole45(k, (-.05, D + .2, -1.28), .9); phiole45(k, (.09, D + .2, -1.28), .75, VIO)
     [kraeuterkiste(k, p, w, d) for p, w, d in (((-.52, D, .5), .24, .5), ((.54, D, .42), .22, .36), ((.0, D, 1.42), .36, .2))]; cask(k, (.52, D, .02), .6)
-    pfanne(k, (.42, D + .2, -1.78), 1., 0); ruder(k, -1.72, .78, H3, False); riemen22(k, h, L, D + .1, 3, -.35, .5, .62, -D * .8); kb(k, H2, (0, D, .1), (.2, .1, .2))
-    def m(k): k.rod(H3, (0, 0, .02), (0, 2.3, .02), .045, 7, .6); f = sheet_(k, 1.2, 1.3, 1.95, .95, .07, .24, 4, 3, T, 't', edge=WE); yard_(k, 1.2, 1.97, .07, H2, .025); zeichen_auf(k, f, 2.0, 1.2, .62, .05); wehflagge(k, (0, 2.06, .01), .44, .22, GELB); perle(k, MES, (0, 2.33, .02), .035); [ropeline(k, [(0, 1.98, .02), (q * .66, .2, .3)], .009) for q in (1, -1)]
+    pfanne(k, (0, D + .06, -1.62), 1., 0); ruder(k, -1.72, .78, H3, False); riemen22(k, h, L, D + .1, 3, -.35, .5, .62, -D * .8); kb(k, H2, (0, D, .1), (.2, .1, .2))
+    def m(k): k.rod(H3, (0, 0, .02), (0, 2.3, .02), .045, 7, .6); f = sheet_(k, 1.2, 1.3, 1.95, .95, .07, .24, 4, 3, T, 't', edge=WE); yard_(k, 1.2, 1.97, .07, H2, .025); zeichen_auf(k, f, 1.9, 1.15, .5, .05); wehflagge(k, (0, 2.06, .01), .44, .22, GELB); perle(k, MES, (0, 2.33, .02), .035); [ropeline(k, [(0, 1.98, .02), (q * .66, .2, .3)], .009) for q in (1, -1)]
     mast_(k, m, D, .1)
 def u_troop_v45(k):                                                     # Großes Lazarettschiff
-    L, D = 5.5, .5; h = rumpf(k, L, 1.0, .72, .3, .3, -.32, (.3, .26), lambda j, i: ((T, 't') if i % 2 == 0 else (WE, 'v')) if j == 0 else ((T, 't') if j == 1 else (mix(H1, H3, (j * .45 + i * .13) % 1), 'v')), deck=D, n=14, e=2.9, rail=BA, ends=(H2, H2), full=.64, pb=3); stem(k, h, 1, H2, .08, .08); stem(k, h, -1, H2, .08, .08); y, z = bug(h)[1:]; bugmaske(k, (0, y - .06, z + .03), 1.05)
-    zeltdach(k, -2.15, -.25, 1.36, D, 1.28, 1.84, 7); [pritsche(k, (x, D, zz)) for x in (-.44, .44) for zz in (-1.0, -1.65)]
+    L, D = 5.5, .5; h = rumpf(k, L, 1.0, .72, .3, .3, -.32, (.3, .26), lambda j, i: ((T, 't') if i % 2 == 0 else (WE, 'v')) if j == 0 else ((T, 't') if j == 1 else (mix(H1, H3, (j * .45 + i * .13) % 1), 'v')), deck=D, n=14, e=2.9, rail=BA, ends=(H2, H2), full=.64, pb=3); stem(k, h, 1, H2, .08, .08); stem(k, h, -1, H2, .08, .08); y, z = bug(h)[1:]; bugmaske(k, (0, y - .08, z - .03), 1.1)
+    zeltdach(k, -1.9, -.25, 1.22, D, 1.28, 1.84, 7); [pritsche(k, (x, D, zz)) for x in (-.38, .38) for zz in (-.8, -1.5)]
     with k.at((0, 1.6, -.238)): lat(k, [(.15, 0), (.15, .03)], MES, 10, rx=PI / 2, cap=PU); maske_zeichen(k, .24, .036, 0x37343d)
     [kraeuterkiste(k, p, w, d) for p, w, d in (((-.76, D, .55), .24, .62), ((.76, D, .5), .24, .5), ((0, D, 2.0), .62, .22), ((0, D, 1.62), .4, .2))]; [cask(k, (x, D, zz), .7) for x, zz in ((.72, .02), (.5, -.08))]; [phiole45(k, (x, D, zz), 1.4, c) for x, zz, c in ((-.62, .02, SUD), (-.46, -.08, VIO))]
     [pfanne(k, (e * (h.x(zz / (L / 2), .7) - .02), h.top(zz / (L / 2)) + .05, zz), 1.3, e, (e > 0) == (zz > 0)) for e in (1, -1) for zz in (1.02, -2.0)]; laterne45(k, (0, h.top(-1) + .42, -L / 2 + .12)); kb(k, H2, (0, -.35, -L / 2 - .1), (.07, 1.15, .26)); riemen22(k, h, L, D + .1, 5, -.9, .46, .7, -.42); kb(k, H2, (0, D, .1), (.26, .12, .26))
-    def m(k): k.rod(H3, (0, 0, .02), (0, 2.75, .02), .06, 7, .6); f = sheet_(k, 1.7, 1.85, 2.3, .98, .08, .34, 5, 4, T, 't', edge=WE); yard_(k, 1.7, 2.32, .08, H2, .032); zeichen_auf(k, f, 2.5, 1.7, .95, .06); lat(k, [(.06, 0), (.15, .06), (.165, .2)], [H2, T], 8, (0, 2.38, .02), cap=CUT, m=None); wehflagge(k, (0, 2.78, .01), .7, .34, GELB); k.rod(H3, (0, 2.73, .02), (0, 3.16, .02), .018, 4); perle(k, MES, (0, 3.18, .02), .04); [ropeline(k, [(0, 2.36, .02), (q * .86, .22, .3)], .01) for q in (1, -1)]
+    def m(k): k.rod(H3, (0, 0, .02), (0, 2.75, .02), .06, 7, .6); f = sheet_(k, 1.7, 1.85, 2.3, .98, .08, .34, 5, 4, T, 't', edge=WE); yard_(k, 1.7, 2.32, .08, H2, .032); zeichen_auf(k, f, 2.4, 1.6, .76, .055); lat(k, [(.06, 0), (.15, .06), (.165, .2)], [H2, T], 8, (0, 2.38, .02), cap=CUT, m=None); wehflagge(k, (0, 2.78, .01), .7, .34, GELB); k.rod(H3, (0, 2.73, .02), (0, 3.16, .02), .018, 4); perle(k, MES, (0, 3.18, .02), .04); [ropeline(k, [(0, 2.36, .02), (q * .86, .22, .3)], .01) for q in (1, -1)]
     mast_(k, m, D, .1)
 ALL = {'u_war_v45': lift(u_war_v45), 'u_cog_v45': lift(u_cog_v45), 'u_troop_v45': lift(u_troop_v45)}
