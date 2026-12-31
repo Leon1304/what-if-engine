@@ -95,7 +95,7 @@ def wurfsaebel(k, L=.5):
     """Wurfsäbel liegend, Spitze nach +z, Mitte im Ursprung"""
     z0, z1 = -L * .27, L * .5; P = [(-.017, z0), (.017, z0), (.034, z0 + L * .3), (.024, z0 + L * .52), (-.032, z1), (-.02, z0 + L * .55), (-.004, z0 + L * .3)]; n = len(P); V = [(x, y, z) for y in (.007, -.007) for x, z in P]
     k.add(V, [tuple(reversed(range(n))), tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], 0xe2e7ec, jit=.01); k.box(GO, (0, -.012, z0 - .004), (.1, .024, .02), b=0); k.rod(T, (0, 0, z0), (0, 0, -L * .47), .013, 5, m='t'); k.ball(GO, (0, 0, -L * .48), .02, 0)
-def p_sabel(k): wurfsaebel(k)
+def p_sabel(k): k.cull = False; wurfsaebel(k)      # sonst entfernt kit.py die Unterseite (Bodenflächen), die man im Flug sieht
 def kamelross(k):
     """Rennkamel mit langer Decke, Satteltaschen, Quasten und zwei Wurfsäbeln in Scheiden"""
     h = kamel(k, 0xd3a970); decke(k, [(-.25, .108), (-.05, .118), (.17, .112)], .34, T, GE, WE); [k.box(c, (q * .16, .42, -.2), (.045, .13, .13), b=0) for q, c in ((1, ROT), (-1, KOB))]; k.box(ROT, (0, .715, -.03), (.18, .035, .2), b=0); k.cyl(GO, (0, .71, .09), .016, .1, 5); k.cyl(GO, (0, .71, -.13), .016, .08, 5)
