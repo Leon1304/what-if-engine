@@ -158,8 +158,8 @@ function* bake(list, off, kind = '') {                                   // mehr
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 4, true)); g.setIndex(new THREE.BufferAttribute(ix, 1)); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
 }
 // Reittier: Beine, Rumpf und Hals (unter dem Reiter, davor und dahinter) sind Fell, nicht Leder oder Haut
-function coat(e, ab = -9) {      // ab: nur vor dieser Tiefe (Streitwagen: Helme und Gesichter der Mannschaft hinten bleiben glatt)
-  for (const g of [e, ...e.parts.filter(p => /^leg/.test(p.name))]) if (g.v) { const c = g.v.attributes.color.array, p = g.v.attributes.position.array; for (let i = 0; i < c.length / 4; i++) { const k = c[i * 4 + 3]; if ((k === 17 || k === 18 || k === 13) && (g !== e || p[i * 3 + 2] > ab) && (g !== e || Math.abs(p[i * 3 + 2]) > .2 || p[i * 3 + 1] < .52)) c[i * 4 + 3] = 19; } } }
+function coat(e, ab = -9) { const ele = e.parts.some(p => p.name === 'trunk'), to = ele ? 17 : 19;      // Elefant: faltige Haut (wie Leder). ab: nur vor dieser Tiefe (Streitwagen: Helme und Gesichter der Mannschaft hinten bleiben glatt)
+  for (const g of [e, ...e.parts.filter(p => (ele ? /^(leg|head|trunk)/ : /^leg/).test(p.name))]) if (g.v) { const c = g.v.attributes.color.array, p = g.v.attributes.position.array; for (let i = 0; i < c.length / 4; i++) { const k = c[i * 4 + 3]; if ((k === 17 || k === 18 || k === 13) && (g !== e || p[i * 3 + 2] > ab) && (g !== e || Math.abs(p[i * 3 + 2]) > .2 || p[i * 3 + 1] < .52)) c[i * 4 + 3] = to; } } }
 export const LOADS = { n: 0, d: 0, on: null };      // begonnene und fertige Dateien, für das Startbild
 export function loadFile(f) {
   if (!jobs.has(f)) LOADS.n++, jobs.set(f, loader.loadAsync(new URL(`../assets/${f}.glb`, import.meta.url).href).then(G => work(function* () {
