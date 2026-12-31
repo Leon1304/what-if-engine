@@ -3,7 +3,7 @@ import { UNITS, C } from './data.js'; import { dist } from './num.js'; import { 
 const ids = L => L.map(u => u.id);
 export function w3aAi(X, { place, strength }) { const { W, p } = X; if (!W.w3a || p.ai < 1) return; if (p.f === 54 || p.f === 56) rural(X, place); if (p.f === 58) fyrd(X, strength); if (p.f === 60) chart(X); }
 // Haka-Führer und Königsthegn stärken das ganze Heer: Fehlt einer, bestellt das eigene Gebäude vor den Kasernen
-export function leadFirst(X, B) { const { W, p, army } = X, k = p.f === 59 ? 'sp59b' : p.f === 58 ? 'sp58b' : ''; if (k && p.age >= UNITS[k].age && army.length > (p.f === 59 ? 4 : 7) && army.filter(u => u.t === k).length < (p.f === 59 || W.t % 400 < 200 ? 2 : 1)) B.sort((a, b) => (b.t === 'uniq' ? 1 : 0) - (a.t === 'uniq' ? 1 : 0)); }
+export function leadFirst(X, B) { const { W, p, army } = X, k = p.f === 59 ? 'sp59b' : p.f === 58 ? 'sp58b' : ''; if (k && p.age >= UNITS[k].age && army.length > 7 && army.filter(u => u.t === k).length < (W.t % 400 < 200 ? 2 : 1)) B.sort((a, b) => (b.t === 'uniq' ? 1 : 0) - (a.t === 'uniq' ? 1 : 0)); }
 // Fyrd: Reicht das Heer daheim nicht, greifen die nächsten Siedler zum Speer, höchstens gut die Hälfte. Acht Sekunden nach dem letzten Feind gehen sie zurück aufs Feld
 function fyrd(X, strength) {
   const { W, p, A, me, home } = X, t = W.t, F = X.foot; A.fyL = (A.fyL || []).filter(i => W.id.get(i)?.t === 'sp58a'); if (F && dist(F.x, F.y, home.cx, home.cy) < 38) A.fyT = t;
