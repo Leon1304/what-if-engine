@@ -114,7 +114,8 @@ function canoe(W, u) {
 }
 // Auftrag 'sied': ans Ufer, dann wird aus dem Kanu die Haupthalle. Sie baut sich selbst auf und fällt leicht, solange sie nicht steht
 export function settleStep(W, u, o, spd) {
-  const [x, y] = mid(W, o.S); if (!W.go(u, x, y, .8, null, spd)) return; const p = W.P[u.p], c = colony(W, p), why = dist(u.x, u.y, x, y) > 3 ? 'w3bCoast' : siedWhy(W, u.p, o.x, o.y) || (W.can(p, c) ? null : 'poor'); if (why) { W.ev.push(['nosied', u.p, u.id, why]); return W._next(u); }
+  const [x, y] = mid(W, o.S); if (!W.go(u, x, y, .8, null, spd)) return; const p = W.P[u.p], c = colony(W, p), why = dist(u.x, u.y, x, y) > 3 ? 'w3bCoast' : siedWhy(W, u.p, o.x, o.y) || (W.can(p, c) ? null : 'poor'); if (why === 'poor' && p.ai > 0 && (o.w = (o.w || 0) + 1) < 900) return;      // Computer: liegt am Ufer und wartet auf Vorräte
+  if (why) { W.ev.push(['nosied', u.p, u.id, why]); return W._next(u); }
   W._pay(p, c); const n = u.knw || 0, b = W._put('hall', u.p, o.x, o.y, 0, false, { kan: 1, re: 1 }); W.ev.push(['found', b.id, u.p], ['sied', u.p, b.id, u.id, b.cx, b.cy]); for (let i = 0; i < n; i++) { const v = W._spawn('f67', u.p, b.cx + (i % 3 - 1) * .8, b.cy + b.h * C / 2 + .8 + ((i / 3) | 0) * .8); v.ld = W.t; }
   W._drop(u); u.dead = true; W.id.delete(u.id); if (u.gr) W._leave(u); W._cap(p);
 }
