@@ -136,7 +136,7 @@ def haube(k, c=T, haar=KUP, saum=WEI):
     with kopf_(k): glocke(k, [(.1, .045), (.1, .08), (.07, .118), (0, .13)], c, 8, cap=False, m=mt(c)); saum is not None and lat(k, [(.104, .038), (.105, .058)], saum, 8, (0, 0, -.004), PI / 8, cap=False, m=mt(saum)); [zw(k, [(0, .05, -.1), (s * .06, .02, -.135), (s * .035, -.045, -.14)][::s], c) for s in (1, -1)]
 def krone(k, haar=GRA_, c=GLD, hoch=.05):
     """Stirnreif mit eckigen Zinnen"""
-    with kopf_(k): lat(k, [(.101, .046), (.107, .092)], c, 8, (0, 0, -.004), PI / 8, cap=False); [zw(k, [(math.sin(a - .3) * .107, .09, math.cos(a - .3) * .107 - .004), (math.sin(a + .3) * .107, .09, math.cos(a + .3) * .107 - .004), (math.sin(a + .2) * .109, .125 + .02 * (i == 1), math.cos(a + .2) * .109), (math.sin(a - .2) * .109, .125 + .02 * (i == 1), math.cos(a - .2) * .109)], c) for i, a in enumerate((-.9, 0, .9))]
+    with kopf_(k): lat(k, [(.101, .046), (.107, .092)], c, 8, (0, 0, -.004), PI / 8, cap=False); [zw(k, [(math.sin(a - .3) * .107, .052, math.cos(a - .3) * .107 - .004), (math.sin(a + .3) * .107, .052, math.cos(a + .3) * .107 - .004), (math.sin(a + .2) * .109, .125 + .02 * (i == 1), math.cos(a + .2) * .109), (math.sin(a - .2) * .109, .125 + .02 * (i == 1), math.cos(a - .2) * .109)], c) for i, a in enumerate((-.9, 0, .9))]
 # ====================================================================== Schilde und Waffen
 SECHS = lambda w, h: [(-w * .62, h), (-w, h * .55), (-w, -h * .55), (-w * .62, -h), (w * .62, -h), (w, -h * .55), (w, h * .55), (w * .62, h)]
 def eisenschild(k, p, ry, w=.13, h=.175, c=T, rand=EIS, zier=GLD, balken=True, runen_=0, eck=SECHS):
@@ -208,7 +208,7 @@ def widder(k, c=WOL, kopf=0x57493f, horn=0xc2a878, zeug=LED2_, decke_=T, saum=GL
     k.st.append(k.st[-1]); j = k.jit; k.jit = .1; loft(k, c, [(0, .49, -.37, .06, .07), (0, .47, -.29, .135, .115), (0, .45, -.06, .15, .13), (0, .465, .16, .145, .135), (0, .51, .27, .095, .1)], 8); stange(k, c, (0, .5, .2), (0, .66, .36), .115, 6, .72, ende=True); k.ball(c, (0, .755, .335), (.062, .042, .06), 0, .1); k.jit = j; k.st.pop()
     loft(k, kopf, [(0, .7, .3, .06, .06), (0, .705, .4, .066, .07), (0, .665, .5, .05, .058), (0, .635, .56, .034, .036)], 6); perle(k, c, (0, .49, -.385), .05)
     for s in (1, -1): horn_w(k, s, horn); fl(k, [(s * .066, .705, .415), (s * .062, .705, .445), (s * .062, .728, .44), (s * .064, .728, .418)][::-s], 0xe8b84a, jit=0); fl(k, [(s * .0675, .708, .426), (s * .0645, .708, .436), (s * .0645, .725, .434), (s * .066, .725, .427)][::-s], 0x1c1512, jit=0)
-    if decke_ is not None: decke(k, [(-.25, .137, .588), (-.03, .14, .584), (.13, .142, .595)], .31, decke_, saum, None)
+    if decke_ is not None: decke(k, [(-.25, .152, .596), (-.03, .156, .596), (.13, .152, .606)], .31, decke_, saum, None)
     zuegel(k, (.052, .67, .49), zeug); leicht or brustgurt(k, zeug, .152, .3, .44); blech and stirnblech(k, blech, (0, .765, .4), (0, .69, .54), .04); return SY
 def keiler(k, c=0x5a4336, borste=0x2a201b, zeug=LED2_, decke_=T, saum=GLD, panzer_=None, lang=False, ruessel=0xb0806e):
     """Reitkeiler: hoher Buckel, Borstenkamm, Keilkopf mit Hauern"""
