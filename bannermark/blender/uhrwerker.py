@@ -115,6 +115,7 @@ def satt(k, p, w, d, h, over=.15, ry=0, eo=.1, reihen=3, band=(1,), tw=.42, gieb
         for s in (1, -1):
             q = lambda u, t, o=0.: (s * (-W / 2 + W * u), Y(t) + o, s * D * (1 - t))
             for j in range(reihen):
+                t_ = j / reihen; j and k.add([q(0, t_, .008), q(1, t_, .008), q(1, t_, .036), q(0, t_, .036)], [(0, 1, 2, 3)], DA2, jit=0)      # Stufe zwischen den Bahnen schließen
                 for i in range(m): f = T if j in band else mix(c[(i + j) % 3], c[(i * 2 + 1) % 3], .4); a, b = j / reihen, (j + 1) / reihen; k.add([q(i / m, a, .035), q((i + 1) / m, a, .035), q((i + 1) / m, b, .01), q(i / m, b, .01)], [(0, 1, 2, 3)], f, mt(f), jit=.04)
             k.add([q(0, 0, -.02), q(1, 0, -.02), q(1, 0, .035), q(0, 0, .035)], [(0, 1, 2, 3)], MS, jit=0); k.add([q(0, 0, -.02), q(1, 0, -.02), q(1, 1, -.02), q(0, 1, -.02)], [(3, 2, 1, 0)], BA, jit=0); [k.beam(MS, (e * W / 2, Y(0) + .01, s * D), (e * W / 2, h + .01, 0), .05, .08, 0) for e in (1, -1)]
         stange(k, KU, (-W / 2 - .03, h + .02, 0), (W / 2 + .03, h + .02, 0), .05, 6, anfang=True, ende=True)

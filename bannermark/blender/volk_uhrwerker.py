@@ -219,7 +219,17 @@ SPAET = {'u_guard_f52': lambda: spaet52('musk', rumpf=lambda k: (glocke_(k, T, .
          'u_rep_f52': lambda: spaet52('skirm', rumpf=lambda k: (tonne(k, T, 1., ME), strap(k, -1, HO2, .044, f=1.24, o=.004), [kiste(k, ME2, (x, y, .108), (.016, .032, .014), (0, 0, -.75)) for x, y in ((.05, .345), (.015, .3), (-.02, .257))]), kopf=lambda k: (dose(k, ME, .08, .44, .12, KU), krempe(k, .565, .13, KU, T, .05, .082, n=8)), bein=bn(ME, EI, HO2), arm=a_(T, KU), gewehr={}, flinte=repeater, ruecken=lambda k: schluessel(k, (0, .3, -.105))),
          'u_cuir_f52': lambda: spaet52('knight', rumpf=lambda k: (rock_(k, T, 1.04, 0, HO2, ME2), lat(k, [(.104, .235), (.118, .3), (.114, .37), (.06, .418)], [EI, tint(EI, 1.25), tint(EI, 1.35)], 8, ph=PI / 8, s=(1, 1, .86), cap=False), schulter(k, tint(EI, 1.3), (.066, .048, .074)), rad_(k, ME2, (0, .315, .103), .04, 7, .014, nabe=KU)), kopf=lambda k: (dose(k, KU, .08, .44, .115, ME), haube_(k, tint(EI, 1.3), .55, .08, .092, None), SP.schweif(k, T, .61)), schild=lambda *a: None, lanze=lambda k, H: zeigerschwert(k, H, .56, 0xe6e8ea, ME, 1.1, .35), arm=a_(tint(EI, 1.2), ME, 1.05), sitz=(EI, EI2), ross=lambda k: ross52(k, KU2, EI, T, T, True), ruecken=lambda k: schluessel(k, (0, .31, -.1), 1.05))}
 import spaet as SP
+from mathutils import Vector
 # ====================================================================== eigene Einheit: Koloss
+def kern(k):
+    """Nur im Nahmodell: k.box lässt bei gefasten Kästen die Schräge an der Unterkante offen, bei der geneigten Faust sieht man das von hinten. Hier kommt genau diese Schräge dazu"""
+    if type(k).box.__module__ != 'fein': return
+    for c, p, d in [(ME, (0, -.13, 0), (.25, .24, .22)), (KU, (-.14, -.1, .05), (.06, .1, .17))] + [(ME2, (-.094 + i * .063, -.15, .1), (.056, .13, .075)) for i in range(4)]:
+        b = min(d) * .22; w, t = d[0] / 2, d[2] / 2; V = [(x + p[0], y + p[1], z + p[2]) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1)) for x, y, z in ((sx * (w - b), 0, sz * (t - b)), (sx * w, b, sz * (t - b)), (sx * (w - b), b, sz * t))]; F = []
+        for a in range(4): n = (a + 1) % 4; q = 2 if a % 2 == 0 else 1; F += [(a * 3, n * 3, n * 3 + q, a * 3 + q), (a * 3, a * 3 + q, a * 3 + 3 - q)]
+        def aussen(f):
+            A, B, C = (Vector(V[i]) for i in f[:3]); return f if (B - A).cross(C - A).dot(A - Vector((p[0], p[1] + d[1] / 2, p[2]))) > 0 else f[::-1]
+        k.add(V, [aussen(f) for f in F], c, jit=0)
 def koloss(k):
     """u_f52: Riese aus Messing, 2,1 hoch. Runder Kesselleib mit offenem Räderwerk in der Brust, Schärpe in Spielerfarbe, übergroße Faust rechts, Aufziehschlüssel im Rücken, zwei Schlote auf den Schultern"""
     n = 10
@@ -250,7 +260,7 @@ def koloss(k):
     [k.ball(KU, (q * .47, 1.49, 0), (.125, .115, .145), 1, 0, (0, 0, 0)) for q in (1, -1)]
     with k.part('armR', (.5, 1.46, 0)):
         stange(k, ME, (0, .02, 0), (.045, -.3, .03), .1, 7, .95); k.ball(ME2, (.045, -.31, .03), .128, 1); stange(k, KU, (.045, -.31, .03), (.03, -.5, .15), .1, 7, 1.35); lat(k, [(.15, 0), (.155, .05)], T, 7, (.032, -.47, .13), 0, True, 't', rx=.0)
-        with k.at((.03, -.62, .23), 0, 1.3, .55): kiste(k, ME, (0, -.13, 0), (.25, .24, .22), ohne=()); [kiste(k, ME2, (-.094 + i * .063, -.15, .1), (.056, .13, .075), ohne=()) for i in range(4)]; kiste(k, KU, (-.14, -.1, .05), (.06, .1, .17), ohne=()); [perle(k, KU2, (-.094 + i * .063, .055, .112), .022) for i in range(4)]
+        with k.at((.03, -.62, .23), 0, 1.3, .55): kern(k); kiste(k, ME, (0, -.13, 0), (.25, .24, .22), ohne=()); [kiste(k, ME2, (-.094 + i * .063, -.15, .1), (.056, .13, .075), ohne=()) for i in range(4)]; kiste(k, KU, (-.14, -.1, .05), (.06, .1, .17), ohne=()); [perle(k, KU2, (-.094 + i * .063, .055, .112), .022) for i in range(4)]
     with k.part('armL', (-.5, 1.46, 0)):
         stange(k, ME, (0, .02, 0), (-.04, -.29, .02), .09, 7, .95); k.ball(ME2, (-.04, -.3, .02), .115, 1); stange(k, KU, (-.04, -.3, .02), (-.02, -.54, .13), .08, 7, 1.1); lat(k, [(.1, 0), (.1, .045)], T, 7, (-.025, -.47, .1), 0, True, 't'); k.ball(ME, (-.018, -.6, .155), (.085, .085, .09), 0, 0, (0, 0, 0))
         [stange(k, ME2, (-.018 + x, -.63, .18), (-.018 + x * 1.3, -.7, .21), .026, 4, .7, ende=True) for x in (-.05, 0, .05)]

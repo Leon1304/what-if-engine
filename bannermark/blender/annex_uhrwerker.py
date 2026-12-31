@@ -7,8 +7,8 @@ from neuvolk import anbau
 from annex_schweiz import ohne_uhr, tank_auf
 def licht52(k, p, s=1.):
     with k.at(p, 0, s):
-        P.lat(k, [(.12, 0), (.1, .07), (.04, .1)], [P.ZI2, P.MS], 6, cap=P.MS); P.stange(k, P.EI2, (0, .08, 0), (0, .66, 0), .026, 5); P.lat(k, [(.05, .3), (.05, .4)], T, 6, cap=False, m='t'); P.rad_(k, P.MS, (0, .68, 0), .11, 8, .035, rx=-PI / 2, nabe=None, hinten=True)
-        k.ball(P.GLOW, (0, .8, 0), .085, 1, m='g'); P.lat(k, [(.1, .86), (.05, .92), (0, .97)], P.KU, 6, cap=False)
+        P.lat(k, [(.12, 0), (.1, .07), (.04, .1)], [P.ZI2, P.MS], 5, cap=P.MS); P.stange(k, P.EI2, (0, .08, 0), (0, .66, 0), .026, 4); P.lat(k, [(.05, .3), (.05, .4)], T, 5, cap=False, m='t'); P.rad_(k, P.MS, (0, .68, 0), .11, 7, .035, rx=-PI / 2, nabe=None)
+        k.ball(P.GLOW, (0, .775, 0), .1, 0, m="g"); P.lat(k, [(.1, .86), (.05, .92), (0, .97)], P.KU, 5, cap=False)
 ORT = []                                                                # fester Platz des Schlots (setze)
 def esse52(k, p, h, r=.16, rauch=True, n=9):
     """Schlot aus Backstein mit Messingringen, daneben ein dünnes Kupferrohr, oben Kappe auf Stützen"""
