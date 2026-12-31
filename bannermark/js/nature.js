@@ -203,7 +203,7 @@ export class Nature {
   // ---------- Schmetterlinge: tagsüber, ohne Regen, nicht im Winter, über Blumen (im Regenwald über Farn) ----------
   // Beim üblichen Abstand (Zoom 34) gut 20 Bildpunkte Spannweite: dreifach vergrößert, Flügel meist offen (kurze Schläge, längeres Gleiten), damit sie von oben als Farbtupfer lesbar sind
   _flies(on) {
-    const v = this.v, W = this.W, L = v.light, t = v.fx.t, look = baseLook(W.cfg.look), n = this.cap('flies'); if (!n || look === 2 || look === 3 || v.zoom > 50 || L.night > .04 || L.gloom > .15 || L.hour < .26 || L.hour > .74) return;
+    const v = this.v, W = this.W, L = v.light, t = v.fx.t, look = baseLook(W.cfg.look), n = this.cap('flies'); if (!n || look === 2 || look === 3 || v.jahr?.now?.snow > .2 || v.zoom > 50 || L.night > .04 || L.gloom > .15 || L.hour < .26 || L.hour > .74) return;
     if (!this.meadows || t > this.mT) { this.mT = t + 60; const B = new Map(), want = look === 4 ? /^f_fern/ : /^f_flower/; for (const [, A] of v.ter.at) for (const e of A) if (want.test(e.name)) { const k = ((e.q[1] / 6) | 0) * 4096 + ((e.q[0] / 6) | 0), b = B.get(k); if (b) { b[0] += e.q[0]; b[1] += e.q[1]; b[2]++; } else B.set(k, [e.q[0], e.q[1], 1, k]); } this.meadows = [...B.values()].filter(b => b[2] >= 2).map(b => ({ x: b[0] / b[2], z: b[1] / b[2], id: b[3] })); }
     const S2 = this.meadows.filter(m => on(m.x, m.z) && v.sees(m.x, m.z)).sort((a, b) => Math.hypot(a.x - v.tx, a.z - v.tz) - Math.hypot(b.x - v.tx, b.z - v.tz)); let k = 0;
     for (const m of S2) for (let i = 0; i < (look === 1 ? 2 : 3) && k < n; i++, k++) {
