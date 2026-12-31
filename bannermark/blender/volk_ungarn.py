@@ -2,7 +2,7 @@
 # und Schafpelze (Suba), weite Leinenhosen, Schnurrbärte und Schläfenzöpfe, geschweifte Husarentartschen, Zischäggen mit Nackengeschiebe, breite Säbel, Hirtenbeil (Fokos), Reflexbögen, Pferde mit spitzer Schabracke.
 # Zeichen: Pferdekopf, Tulpe, Kranich. Bewusst anders als Polen (Flügel), Kosaken (Pluderhosen, Wagen) und Österreicher (weiße Röcke, Bärenfell).
 from tracht import *
-import tracht as TR
+import tracht as TR, copy
 from neuvolk import spaete, sparsam
 from schlank import ringe_s as ringe, schlauch, stange, kiste, perle, rohr
 from volk_polen import szabla
@@ -137,13 +137,13 @@ def schabracke(k, c=T, saum=SCHN, fell=SCHAF, s=1., stern=True):
         for a, b in ((1, 2), (2, 3), (3, 4), (4, 5)): A, B = P[a], P[b]; C, D = [tuple(u + (v - u) * .16 for u, v in zip(p, (.158, .42, -.1))) for p in (A, B)]; k.add([(q * (x + .006), y, z) for x, y, z in (A, B, D, C)], [(0, 1, 2, 3)[::-q]], saum, mt(saum), jit=.02); 
         perle(k, saum, (q * .182, .185, -.425 * s), .022)
     if fell: V = [(-.15, .44, .1), (-.125, .515, .12), (-.06, .6, .12), (.06, .6, .12), (.125, .515, .12), (.15, .44, .1), (-.158, .41, -.05), (.158, .41, -.05), (-.15, .45, -.2), (-.13, .52, -.21), (-.062, .618, -.21), (.062, .618, -.21), (.13, .52, -.21), (.15, .45, -.2)]; two(k, [(x * 1.07, y + .008, z) for x, y, z in V], [(1, 2, 10, 9), (2, 3, 11, 10), (3, 4, 12, 11), (0, 1, 9, 8, 6), (4, 5, 7, 13, 12)], fell)
-def ross56(k, c=0x7a4a2c, mane=0x241812, saum=SCHN, fell=SCHAF, lang=False, quast=3, zeug=PAP, spitz=True, sattel=True, **kw):
+def ross56(k, c=0x7a4a2c, mane=0x241812, saum=SCHN, fell=SCHAF, lang=False, quast=3, zeug=PAP, spitz=True, sattel=True, stirn=True, **kw):
     """Schlankes Husarenpferd mit kurzer Mähne, rotem Zaumzeug und spitzer Schabracke"""
     pferd(k, c, mane, **{**dict(maehne='lang'), **kw})
     if lang: decke(k, LANG, .24, T, saum, T); brust(k, T, .24)
     elif spitz: schabracke(k, T, saum, fell)
     else: decke(k, [(-.2, .115), (.14, .125)], .31, T, saum)
-    zaum(k, zeug, SCHN); lang or gurt(k, zeug, quast and SCHN, quast); fl(k, [(-.03, .79, .39), (.03, .79, .39), (.022, .7, .49), (-.022, .7, .49)], zeug); return SY
+    zaum(k, zeug, SCHN); lang or gurt(k, zeug, quast and SCHN, quast); stirn and not lang and fl(k, [(-.03, .79, .39), (.03, .79, .39), (.022, .7, .49), (-.022, .7, .49)], zeug); return SY
 bn = lambda c, s=LED2, w=1., wd=None: lambda k: hose(k, c, s, w, wd)
 st = lambda c, s=LED2, cuff=None: lambda k: bootlegs(k, c, s, cuff)
 AS = lambda c=T, z=SCHN, w=1., f=None, haut=None: a_(c, f, w, z and stulpe(z, 1.1, .45, .72), haut)
@@ -186,4 +186,5 @@ def u_f56(k):
 def g56(k):
     """Leibgardist: sehr hoher Kalpak, Agraffe, drei Reiherfedern"""
     kalpak(k, MARD, T, .82, False, HC56, HAAR2, 1, False, 1.04); perle(k, SCHN, (0, .74, .125), .032); [fl(k, [(q * .02, .74, .118), (q * .05 + .02, .9, .1), (q * .085, 1.02 - abs(q) * .05, .06), (q * .05 - .02, .9, .1)], (T if q == 0 else LEI), mt(T) if q == 0 else 'v') for q in (-1, 0, 1)]
-ALL = {n: U(sparsam(figur(V56, r), G56)) for r in ROLLEN for n in [f"u_{r.replace('_1', '')}_f56{'_1' if r.endswith('_1') else ''}"]} | {'u_f56': U(sparsam(u_f56, G56))} | spaete(V56, g56, EIS, LEI, G56)
+SPAET = copy.copy(V56); SPAET.rumpf = {**V56.rumpf, 'knight': lambda k: dolman(k, T, SCHN, 1.03, LED2, False, None, 0)}; SPAET.sitz = {**V56.sitz, 'knight': (PAP, LED2)}      # der Kürassier bekommt den Panzer aus spaet.py
+ALL = {n: U(sparsam(figur(V56, r), G56)) for r in ROLLEN for n in [f"u_{r.replace('_1', '')}_f56{'_1' if r.endswith('_1') else ''}"]} | {'u_f56': U(sparsam(u_f56, G56))} | spaete(SPAET, g56, EIS, LEI, G56)
