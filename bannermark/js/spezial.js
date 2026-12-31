@@ -1,7 +1,7 @@
 // Spezialeinheiten: je Volk zwei, ausgebildet im eigenen Gebäude (FACTIONS[f].uniq). sp<f>a kommt früh, sp<f>b spät. Ohne DOM, bitgleich, nur + − × ÷ und Wurzel.
 // Hier steht alles: Stellwerte (oben), Werte und Texte, Eigenheiten im Kampf (unten, sim.js ruft sie auf). Modelle: u_sp<f>a_v<f> aus blender/spezial.py in assets/v<f>.glb
 import { UNITS, FACTIONS, MELEE, ranked } from './data.js';
-import { dist } from './num.js';
+import { dist } from './num.js'; import { pike } from './arms.js';
 // ---------- STELLWERTE ----------
 // Je Einheit Faktoren auf die Werte unten: [Leben, Schaden, Kosten]. Zum Nachstellen der Siegquoten nur diese Tabelle anfassen
 export const STELL = {
@@ -10,6 +10,15 @@ export const STELL = {
   sp10a: [1, 1, 1], sp10b: [1, 1, 1], sp11a: [1, 1, 1], sp11b: [1, 1, 1], sp12a: [1, 1, 1], sp12b: [1, 1, 1], sp13a: [1, 1, 1], sp13b: [1, 1, 1], sp14a: [1, 1, 1], sp14b: [1, 1, 1],
   sp15a: [1, 1, 1], sp15b: [1, 1, 1], sp16a: [1, 1, 1], sp16b: [1, 1, 1], sp17a: [1, 1, 1], sp17b: [1, 1, 1], sp18a: [1, 1, 1], sp18b: [1, 1, 1], sp19a: [1, 1, 1], sp19b: [1, 1, 1],
   sp21a: [1, 1, 1], sp21b: [1, 1, 1], sp22a: [1, 1, 1], sp22b: [1, 1, 1], sp23a: [1, 1, 1], sp23b: [1, 1, 1], sp24a: [1, 1, 1], sp24b: [1, 1, 1], sp25a: [1, 1, 1], sp25b: [1, 1, 1], sp26a: [1, 1, 1], sp26b: [1, 1, 1], sp27a: [1, 1, 1], sp27b: [1, 1, 1],
+  sp28a: [1, 1, 1], sp28b: [1, 1, 1],      // Franzosen
+  sp29a: [1, 1, 1], sp29b: [1, 1, 1],      // Engländer
+  sp30a: [1, 1, 1], sp30b: [1, 1, 1],      // Spanier
+  sp31a: [1, 1, 1], sp31b: [1, 1, 1],      // Preußen
+  sp32a: [1, 1, 1], sp32b: [1, 1, 1],      // Russen
+  sp33a: [1, 1, 1], sp33b: [1, 1, 1],      // Deutscher Orden
+  sp34a: [1, 1, 1], sp34b: [1, 1, 1],      // Gallier
+  sp35a: [1, 1, 1], sp35b: [1, 1, 1],      // Assyrer
+  sp36a: [1, 1, 1], sp36b: [1, 1, 1],      // Araber
 };
 // Stärke der Zustände, gleich für alle Völker. Rufe und Trommeln: mu Schaden, nq Schlagfolge der Reiter, ms Tempo zu Fuß, wd weniger einstecken, dr Gegner schaden weniger, dg Schutz gegen Geschosse.
 // Am Gegner: mk angestrahlt (steckt mehr ein), dz benommen (schlägt langsamer), nt im Netz oder in der Schlinge (kommt kaum vom Fleck). AI = Grundgewicht für den Computer (Faktor auf alle)
@@ -101,9 +110,37 @@ const L = {
   // 27 Schweizer
   sp27a: { n: ['Hellebardier', 'Halberdier'], d: ['Spieß, Beil und Haken an einer Stange: übergeht 2 Schutz, trifft weiter als ein Schwert und holt Reiter aus dem Sattel', 'Spike, axe and hook on one pole: ignores 2 armour, reaches farther than a sword and drags riders from the saddle'], tags: HVY, hp: 130, atk: 10, cd: 1.7, spd: 1.95, am: 1, ap: 1, cost: [80, 35, 0, 0], time: 19, age: 1, bonus: { cav: 11, heavy: 2 }, pose: 'spear', art: { pen: 2, reach: .4, ai: 1.1 } },
   sp27b: { n: ['Meisterschütze', 'Master Marksman'], d: ['Trifft den Apfel auf achtzig Schritt. Aus der Ruhe trifft der erste Bolzen 70 % härter, jeder Bolzen übergeht 3 Schutz. Lädt langsam', 'Hits the apple at eighty paces. From rest the first bolt hits 70% harder, every bolt ignores 3 armour. Slow to reload'], tags: GUN, hp: 128, atk: 34, cd: 3.4, spd: 1.95, am: 1, ap: 2, rng: 10.5, cost: [90, 50, 45, 0], time: 27, age: 3, bonus: { cav: 6 }, sight: 12, pose: 'xbow', shot: 'p_bolt', art: { pen: 3, ambush: 1.7, ai: 1.2 } },
+  // 28 Franzosen
+  sp28a: { n: ['Voulgier', 'Voulgier'], d: ['Breite Klinge an langer Stange, die Reiter vom Pferd hackt. Trifft weiter als ein Schwert und stößt Fußtruppen einen halben Schritt zurück', 'Broad blade on a long pole that hacks riders off their horses. Reaches farther than a sword and pushes infantry back half a step'], tags: HVY, hp: 132, atk: 10, cd: 1.7, spd: 2, am: 1, ap: 1, cost: [80, 35, 0, 0], time: 19, age: 1, bonus: { cav: 14 }, pose: 'spear', art: { reach: .5, kick: .5, ai: 1.1 } },
+  sp28b: { n: ['Gardemusketier', 'Musketeer of the Guard'], d: ['Ein Schuss aus der Muskete, dann zieht er den Degen und stürmt. Im Nahkampf schlägt er härter zu als jeder andere Schütze', 'One shot from the musket, then he draws his rapier and storms in. In melee he hits harder than any other marksman'], tags: GUN, hp: 235, atk: 29, cd: 3.2, spd: 2.25, am: 2, ap: 2, rng: 7, cost: [110, 0, 85, 0], time: 27, age: 3, bonus: { heavy: 5 }, pow: 1, need: 'powder', sight: 11, pose: 'musk', art: { storm: 60, ai: 1.3 } },
+  // 29 Engländer
+  sp29a: { n: ['Hippenträger', 'Billman'], d: ['Aus dem Heckenmesser der Bauern wurde eine Waffe mit Haken und Dorn: übergeht 2 Schutz und zieht den Gegner heran', 'The farmers’ hedging tool became a weapon with hook and spike: ignores 2 armour and pulls the foe closer'], tags: HVY, hp: 130, atk: 10.5, cd: 1.7, spd: 2, am: 1, ap: 1, cost: [80, 30, 5, 0], time: 19, age: 1, bonus: { cav: 9, heavy: 3 }, pose: 'spear', art: { hook: 1, reach: .4, pen: 2, ai: 1.1 } },
+  sp29b: { n: ['Rotrock', 'Redcoat'], d: ['Feuert Schulter an Schulter: Steht ein anderer Schütze höchstens 2 m daneben, macht er 15 % mehr Schaden. Im Stand +2 Schutz', 'Fires shoulder to shoulder: with another marksman within 2 m he deals 15% more damage. +2 armour while standing'], tags: ['inf', 'heavy', 'range'], hp: 168, atk: 33, cd: 3.3, spd: 1.9, am: 2, ap: 1, rng: 9.5, cost: [100, 0, 85, 0], time: 27, age: 3, bonus: { heavy: 8, cav: 8 }, pow: 1, need: 'powder', sight: 11, pose: 'musk', art: { near: [2, 'range', 1.15], stand: 2, ai: 1.3 } },
+  // 30 Spanier
+  sp30a: { n: ['Jinete', 'Jinete'], d: ['Leichter Reiter mit Wurfspeer und Lederschild. Wirft im Galopp 25 % härter, und solange er reitet, treffen ihn Geschosse schlechter', 'Light rider with javelin and leather shield. Throws 25% harder at a gallop, and while he keeps riding missiles hit him less'], tags: ['cav', 'light', 'range'], hp: 132, atk: 12, cd: 1.7, spd: 3.9, rng: 5.5, ap: 1, cost: [85, 40, 0, 0], time: 21, age: 1, bonus: { cav: 4, range: 3 }, gallop: 1, r: .45, sight: 12, pose: 'rider', shot: 'p_bolt', art: { dash: 1.25, agile: .8, ai: 1 } },
+  sp30b: { n: ['Tercio-Arkebusier', 'Tercio Arquebusier'], d: ['Schießt aus dem Schutz der Spieße: Steht ein Spießträger in 4 m Nähe, macht er 25 % mehr Schaden', 'Shoots from the shelter of the pikes: with a pikeman within 4 m he deals 25% more damage'], tags: GUN, hp: 148, atk: 32, cd: 3.2, spd: 2, am: 2, ap: 1, rng: 9, cost: [90, 0, 80, 0], time: 26, age: 3, bonus: { heavy: 9, cav: 6 }, pow: 1, need: 'powder', sight: 11, pose: 'gunner', art: { near: [4, 'pike', 1.25], ai: 1.3 } },
+  // 31 Preußen
+  sp31a: { n: ['Brandenburger Pikenier', 'Brandenburg Pikeman'], d: ['Hält die fünf Meter lange Pike, bis der Befehl kommt. Trifft weiter als jeder andere zu Fuß, im Stand +2 Schutz', 'Holds the five-metre pike until the order comes. Reaches farther than anyone else on foot, +2 armour while standing'], tags: HVY, hp: 128, atk: 9, cd: 1.65, spd: 1.9, am: 1, ap: 1, cost: [75, 40, 5, 0], time: 19, age: 1, bonus: { cav: 17 }, pose: 'spear', art: { reach: 1, stand: 2, ai: 1.1 } },
+  sp31b: { n: ['Zietenhusar', 'Zieten Hussar'], d: ['Kommt aus dem Busch und ist wieder weg. Trifft Verwundete 25 % härter, jeder besiegte Feind bringt 6 Gold', 'Bursts from the bushes and is gone again. Hits the wounded 25% harder, every defeated foe brings 6 gold'], tags: ['cav', 'light', 'melee'], hp: 215, atk: 19, cd: 1.45, spd: 4, am: 1, ap: 2, cost: [115, 0, 65, 0], time: 25, age: 3, bonus: { range: 8, siege: 14 }, charge: 14, r: .46, sight: 12, pose: 'rider', art: { loot: 6, finish: 1.25, ai: 1.2 } },
+  // 32 Russen
+  sp32a: { n: ['Druschinnik', 'Druzhinnik'], d: ['Gefolgsmann des Fürsten mit Kettenhemd und Mandelschild. Mit jedem Feind in 3 m Umkreis macht er 5 % mehr Schaden, höchstens 25 %', 'Retainer of the prince in mail with an almond-shaped shield. Every foe within 3 m adds 5% to his damage, 25% at most'], tags: HVY, sh: 1, hp: 150, atk: 9.5, cd: 1.55, spd: 1.95, am: 2, ap: 2, cost: [90, 0, 25, 0], time: 20, age: 1, bonus: { light: 3 }, pose: 'sword', art: { brave: [3, .05, 5], ai: 1.1 } },
+  sp32b: { n: ['Kosak', 'Cossack'], d: ['Freier Reiter vom Don mit der Schaschka. In Bewegung kaum zu treffen, und wer schon wankt, bekommt 30 % mehr Schaden', 'Free rider from the Don with his shashka. Hard to hit on the move, and whoever is already reeling takes 30% more damage'], tags: ['cav', 'light', 'melee'], hp: 205, atk: 18, cd: 1.45, spd: 4, am: 1, ap: 2, cost: [115, 15, 45, 0], time: 23, age: 3, bonus: { range: 8, worker: 4 }, r: .46, sight: 13, pose: 'rider', art: { agile: .75, finish: 1.3, ai: 1.2 } },
+  // 33 Deutscher Orden
+  sp33a: { n: ['Turkopole', 'Turcopole'], d: ['Leichter Bogenreiter im Dienst des Ordens, aus dem Heiligen Land mitgebracht. Schießt im Galopp und ist dabei schwer zu treffen', 'Light horse archer in the service of the Order, brought along from the Holy Land. Shoots at a gallop and is hard to hit while doing so'], tags: ['cav', 'light', 'range'], hp: 128, atk: 9, cd: 1.65, spd: 3.8, rng: 6, ap: 1, cost: [85, 45, 0, 0], time: 22, age: 1, bonus: { light: 3 }, gallop: 1, r: .45, sight: 12, pose: 'f15', shot: 'p_arrow', art: { agile: .75, ai: 1 } },
+  sp33b: { n: ['Büchsenmeister', 'Master Gunner'], d: ['Hakt die schwere Büchse erst ein, bevor er schießt. Das kostet eine gute Sekunde, dafür übergeht die Kugel 5 Schutz', 'Hooks his heavy gun in place before he fires. That takes a good second, but the ball ignores 5 armour'], tags: GUN, hp: 158, atk: 52, cd: 4.2, spd: 1.8, am: 2, ap: 1, rng: 10.5, setup: 1.2, cost: [100, 0, 100, 0], time: 29, age: 3, bonus: { heavy: 10 }, pow: 1, need: 'powder', sight: 12, pose: 'gunner', art: { pen: 5, loud: 1, ai: 1.2 } },
+  // 34 Gallier
+  sp34a: { n: ['Carnyxbläser', 'Carnyx Player'], d: [`Bläst das hohe Kriegshorn mit dem Eberkopf. Der Lärm geht durch Mark und Bein: Feinde in 7 m Umkreis machen ${pc(K.dr)} % weniger Schaden. Höchstens vier je Volk`, `Blows the tall war horn with the boar’s head. Its roar chills to the bone: foes within 7 m deal ${pc(K.dr)}% less damage. At most four per people`], tags: SUP, hp: 112, atk: 7, cd: 1.6, spd: 2.2, am: 1, ap: 1, cost: [55, 20, 40, 0], time: 24, age: 1, limit: 4, pose: 'banner', art: { aura: ['dr', 7, 'foe'], tune: 'horn', ai: .6 } },
+  sp34b: { n: ['Soldurier', 'Soldurius'], d: ['Hat geschworen, seine Gefährten nicht zu überleben. Fällt ein eigener Kämpfer in 8 m Nähe, macht er 5 % mehr Schaden, höchstens 30 %', 'Has sworn not to outlive his companions. Whenever one of his own falls within 8 m he deals 5% more damage, 30% at most'], tags: HVY, sh: 1, hp: 245, atk: 19.5, cd: 1.5, spd: 2.35, am: 2, ap: 2, cost: [120, 0, 70, 0], time: 26, age: 3, bonus: { heavy: 4 }, pose: 'sword', art: { oath: [8, .05, 6], ai: 1.3 } },
+  // 35 Assyrer
+  sp35a: { n: ['Setzschildträger', 'Pavise Bearer'], d: [`Stellt den mannshohen Schild aus Flechtwerk auf. Schützen in 4 m Umkreis haben +${K.dg} Schutz gegen Geschosse, er selbst im Stand ebenso`, `Plants his man-high wicker shield. Marksmen within 4 m get +${K.dg} armour against missiles, and so does he while standing`], tags: HVY, sh: 1, hp: 150, atk: 8, cd: 1.65, spd: 1.9, am: 1, ap: 3, cost: [80, 35, 0, 0], time: 19, age: 1, bonus: { cav: 12 }, pose: 'spear', art: { aura: ['dg', 4, 'ally', 'range'], stand: K.dg, ai: 1.1 } },
+  sp35b: { n: ['Königlicher Bogenreiter', 'Royal Horse Archer'], d: ['Reiter aus der Leibwache mit Verbundbogen. Schießt im Galopp, seine Pfeile übergehen 3 Schutz', 'Rider of the bodyguard with a composite bow. Shoots at a gallop, his arrows ignore 3 armour'], tags: ['cav', 'range'], hp: 190, atk: 15.5, cd: 1.65, spd: 3.7, rng: 7, am: 1, ap: 2, cost: [105, 45, 35, 0], time: 26, age: 3, bonus: { inf: 2 }, gallop: 1, r: .46, sight: 13, pose: 'f15', shot: 'p_arrow', art: { pen: 3, ai: 1.3 } },
+  // 36 Araber
+  sp36a: { n: ['Ghulam', 'Ghulam'], d: ['Gerüsteter Bogenschütze aus der Garde des Kalifen. Zieht im Nahkampf das Schwert und weicht nicht: im Stand +2 Schutz', 'Armoured archer of the caliph’s guard. Draws his sword in melee and does not yield: +2 armour while standing'], tags: ['inf', 'heavy', 'range'], hp: 128, atk: 9.5, cd: 1.8, spd: 2, rng: 6.5, am: 1, ap: 2, cost: [75, 30, 15, 0], time: 20, age: 1, bonus: { light: 2 }, sight: 10, pose: 'archer', shot: 'p_arrow', art: { stand: 2, ai: 1.1 } },
+  sp36b: { n: ['Naffatun', 'Naffatun'], d: ['Feuerwerfer in getränktem Filz, dem die Flammen nichts tun. Seine Töpfe voll Naphtha setzen Gebäude in Brand und verbrennen alle, die beieinander stehen', 'Fire thrower in soaked felt that flames cannot harm. His pots of naphtha set buildings alight and burn everyone standing together'], tags: ['inf', 'heavy', 'range'], hp: 165, atk: 14, cd: 2.4, spd: 2.05, am: 1, ap: 2, rng: 5.5, area: 1.3, fire: 1, soft: .5, cost: [95, 20, 75, 0], time: 27, age: 3, bonus: { b: 20 }, sight: 10, pose: 'gren', shot: 'p_fire', art: { brand: .3, ai: 1.2 } },
 };
 // Seitenwaffe der Schützen im Nahkampf, passend zur Haltung
-const SIDE = { sp0b: [.88, 'bay'], sp1b: null, sp4b: [.7, 'butt'], sp5b: [.6, 'knife'], sp6a: [.8, 'sword'], sp7a: [.75, 'knife'], sp7b: [.6, 'sword'], sp9a: [.75, 'knife'], sp10b: [.4, 'bay'], sp14a: [.6, 'knife'], sp16a: [.8, 'knife'], sp16b: [.6, 'sword'], sp18a: [.75, 'knife'], sp19b: [.65, 'sword'], sp22a: [1.6, 'sword'], sp22b: [.7, 'sword'] };
+const SIDE = { sp0b: [.88, 'bay'], sp1b: null, sp4b: [.7, 'butt'], sp5b: [.6, 'knife'], sp6a: [.8, 'sword'], sp7a: [.75, 'knife'], sp7b: [.6, 'sword'], sp9a: [.75, 'knife'], sp10b: [.4, 'bay'], sp14a: [.6, 'knife'], sp16a: [.8, 'knife'], sp16b: [.6, 'sword'], sp18a: [.75, 'knife'], sp19b: [.65, 'sword'], sp22a: [1.6, 'sword'], sp22b: [.7, 'sword'],
+  sp28b: [1.3, 'sword'], sp29b: [.85, 'bay'], sp30a: [.8, 'sword'], sp30b: [.7, 'sword'], sp33a: [.75, 'sword'], sp33b: [.45, 'butt'], sp35b: [.75, 'sword'], sp36a: [1.05, 'sword'], sp36b: [.8, 'sword'] };
 export const SPEZ = Object.keys(L), spezOf = f => (L[`sp${f}a`] ? [`sp${f}a`, `sp${f}b`] : []);
 for (const k of SPEZ) {
   const f = +k.slice(2, -1), [h, a, c] = STELL[k], u = UNITS[k] = U({ ...L[k], f, key: k.at(-1) === 'a' ? 'F' : 'G', line: L[k].age + 1, m: [L[k].tags[0] === 'cav' ? (L[k].tags.includes('ele') ? 'u_f11' : 'u_rider_0') : 'u_sword_0'] });
@@ -127,7 +164,8 @@ export function pace(W, u, d) {
 export function mettle(W, u, d) {
   let k = 1; const t = W.t, a = d.art; if (u.mu > t) k *= KRAFT.mu; if (u.dr > t) k *= KRAFT.dr; if (!a) return k;
   if (a.dash && !still(W, u, 3)) k *= a.dash; if (a.shore && wet(W, u)) k *= a.shore; if (a.hill && W._hill(u.x, u.y)) k *= a.hill;
-  if (a.near) { const [r, w, m] = a.near; let on = 0; W.near(u.x, u.y, r, v => { if (!on && v !== u && W.ally(u.p, v.p) && (w === 'lord' ? v.p === u.p && lord(v) : UNITS[v.t].tags.includes(w))) on = 1; }); if (!on && w === 'lord') on = W.B.some(b => b.p === u.p && b.t === 'hall' && b.done && !b.dead && dist(u.x, u.y, b.cx, b.cy) < r + 3) ? 1 : 0; if (on) k *= m; }
+  if (a.near) { const [r, w, m] = a.near; let on = 0; W.near(u.x, u.y, r, v => { if (!on && v !== u && W.ally(u.p, v.p) && (w === 'lord' ? v.p === u.p && lord(v) : w === 'pike' ? pike(v.t) : UNITS[v.t].tags.includes(w))) on = 1; }); if (!on && w === 'lord') on = W.B.some(b => b.p === u.p && b.t === 'hall' && b.done && !b.dead && dist(u.x, u.y, b.cx, b.cy) < r + 3) ? 1 : 0; if (on) k *= m; }
+  if (a.oath && u.oa) k *= 1 + u.oa * a.oath[1];
   if (a.brave) { let n = 0; W.near(u.x, u.y, a.brave[0], v => { if (W.foe(u.p, v.p)) n++; }); k *= 1 + Math.min(n, a.brave[2]) * a.brave[1]; } return k;
 }
 // Der einzelne Schlag oder Schuss auf ein bestimmtes Ziel
@@ -135,8 +173,14 @@ export function strike(W, u, e, d, at) {
   const a = d.art, t = W.t; let k = 1; if (a.ambush && still(W, u, 30) && t - (u.la ?? -99) > 50) k = a.ambush; if (a.finish && e.k === 'u' && e.hp < W.P[e.p].st[e.t].hp * .5) k *= a.finish;
   if (a.flurry) { u.fl = u.fe === e.id ? Math.min(a.flurry[1], (u.fl || 0) + 1) : 0; u.fe = e.id; } u.la = t;
   if (a.jet && !(u.jt > t)) { const [cd, m, r] = a.jet, L = []; u.jt = t + cd; u.sx = 1; if (e.k === 'u') { W.near(e.x, e.y, r, v => { if (v !== e && !v.dead && W.foe(u.p, v.p)) L.push(v); }); for (const v of L) W._harm(v, m * .5 * at.k, u.p); } at.atk += m * at.k; W.ev.push(['jet', u.id, e.id]); }      // Feuerlanze: ein Stoß Flammen, dann muss das Rohr neu gestopft werden
+  if (a.split && e.k === 'u' && pike(e.t)) at.atk += a.split * at.k;      // Rodelero: unter den Spießen durch
+  if (a.drop && !u.ab && e.k === 'u' && (u.run || 0) > 3) leap(W, u, e, a.drop);
   if (k !== 1) { at.atk *= k; at.k *= k; }
 }
+// Kriegswagen: Der Krieger springt beim ersten Aufprall ab, einmal je Wagen (u.ab). Er zählt zur Bevölkerung wie jeder andere
+function leap(W, u, e, t) { u.ab = 1; u.sx = 1; const x = e.x - u.x, y = e.y - u.y, l = Math.sqrt(x * x + y * y) || 1, v = W._spawn(t, u.p, u.x + y / l * .8, u.y - x / l * .8); W.P[u.p].pop += UNITS[t].pop; v.vx = x / l; v.vy = y / l; }
+// Schwur der Soldurier: fällt ein eigener Kämpfer in der Nähe, zählt jeder mit (u.oa). Aus _die, u ist schon aus dem Spiel genommen
+export function fallen(W, u) { const k = `sp${W.P[u.p]?.f}b`, o = UNITS[k]?.art?.oath; if (!o || !UNITS[u.t].atk || u.t === 'worker') return; W.near(u.x, u.y, o[0], v => { if (v !== u && !v.dead && v.p === u.p && v.t === k && (v.oa || 0) < o[2]) { v.oa = (v.oa || 0) + 1; v.sx = 1; } }); }
 // Schutz des Getroffenen: eingegraben, im Stand, Rüstung abgeschlagen, durchschlagende Waffe
 export function plate(W, e, D, a, ar) {
   const t = W.t; if (a.rng && e.dg > t && UNITS[e.t].tags.includes('inf')) ar += KRAFT.dg; if (D.art?.stand && still(W, e, 12)) ar += D.art.stand; if (e.srT > t) ar = Math.max(0, ar - e.sr); if (a.art?.pen) ar = Math.max(0, ar - a.art.pen); return ar;
@@ -153,14 +197,15 @@ export function after(W, a, pi, e, at) {
   }
   if (q.bounce && !at.bn && !a.mel) { let b = null, bd = q.bounce[0] * q.bounce[0]; W.near(e.x, e.y, q.bounce[0], (v, D) => { if (v !== e && D < bd && !v.dead && W.foe(pi, v.p) && !W.ship(v)) { bd = D; b = v; } }); if (b) W.shots.push({ id: W.nid++, a: q.key, p: pi, x: e.x, y: e.y, X: b.x, Y: b.y, e: b.id, b: 0, tb: 0, t, T: t + 3, atk: at.atk * q.bounce[1], k: (at.k || 1) * q.bounce[1], sc: 1, h: null, bn: 1 }); }
 }
-const QUIET = new Set(['sp21a', 'sp21b', 'sp24b']);      // Umkreis ohne Ruf: Schild und stille Andacht
+const QUIET = new Set(['sp21a', 'sp21b', 'sp24b', 'sp35a']);      // Umkreis ohne Ruf: Schild und stille Andacht
 // Nach dem Schuss in den Nahkampf (Haiduk): solange der letzte Angriff frisch ist, sucht er die Tuchfühlung. Nicht gegen Gebäude, von der Mauer oder auf Posten
 export const storms = (u, e, d, chase) => !!d.art?.storm && chase && e.k === 'u' && !e.on && !u.on && u.fm < 18;
 // Einmal je Sekunde: Rufe, Trommeln, Schanzen, Feldschmiede, Sänger. Feste Reihenfolge der Figuren, also überall gleich
 export function artSecond(W) {
   for (const u of W.U) {
-    const a = UNITS[u.t].art; if (!a || u.dead || u.in || !(u.p >= 0) || !(a.aura || a.dig || a.mend || a.song)) continue; const t = W.t; let hot = 0;
+    const a = UNITS[u.t].art; if (!a || u.dead || u.in || !(u.p >= 0) || !(a.aura || a.dig || a.mend || a.song || a.balm)) continue; const t = W.t; let hot = 0;
     if (a.aura) { const [k, r, who, tag] = a.aura; W.near(u.x, u.y, r, v => { if (v === u || (who === 'foe' ? !W.foe(u.p, v.p) : !W.ally(u.p, v.p)) || (tag && !UNITS[v.t].tags.includes(tag)) || UNITS[v.t].tags[0] === 'ship') return; give(v, k, t + 13); if (a.also) give(v, a.also, t + 13); if (v.act === 2) hot = 1; if (a.heal) W._mend(v, a.heal); }); }
+    if (a.balm) W.near(u.x, u.y, a.balm[0], v => { if (v !== u && v.bm !== t && W.ally(u.p, v.p) && UNITS[v.t].tags[0] !== 'ship') { v.bm = t; W._mend(v, a.balm[1]); } });      // Ordensritter: mehrere heilen nicht schneller als einer
     if (a.dig && still(W, u, 30)) { give(u, 'dg', t + 13); W.near(u.x, u.y, a.dig, v => { if (W.ally(u.p, v.p)) give(v, 'dg', t + 13); }); }
     if (a.mend) W.near(u.x, u.y, a.mend[0], v => { if (W.ally(u.p, v.p) && UNITS[v.t].tags.includes('siege') && UNITS[v.t].tags[0] !== 'ship') v.hp = Math.min(W.P[v.p].st[v.t].hp, v.hp + a.mend[1]); });
     if (a.song) W.near(u.x, u.y, a.song[0], v => { if (v.p !== u.p || v.vet || v.act !== 2 || !UNITS[v.t].atk || v.t === 'worker') return; hot = 1; v.sx = 1; v.jl = (v.jl || 0) + 1; if (v.jl >= a.song[1]) { v.vet = 1; W.ev.push(['praise', v.id, v.p]); } });
@@ -168,5 +213,5 @@ export function artSecond(W) {
   }
 }
 // Prüfsumme: nur Figuren, die etwas davon tragen
-export const artSum = (u, m) => { if (u.sx) m((u.mk || 0) + (u.nt || 0) * 3 + (u.dz || 0) * 5 + (u.sr || 0) * 7 + (u.jl || 0) * 11 + (u.vet || 0) * 13 + (u.jt || 0) * 17); };
-export const FIELDS = { mu: undefined, nq: undefined, ms: undefined, wd: undefined, dr: undefined, dg: undefined, mk: undefined, dz: undefined, nt: undefined, nx: undefined, sr: undefined, srT: undefined, fl: undefined, fe: undefined, la: undefined, jl: undefined, jt: undefined, sx: undefined };
+export const artSum = (u, m) => { if (u.sx) m((u.mk || 0) + (u.nt || 0) * 3 + (u.dz || 0) * 5 + (u.sr || 0) * 7 + (u.jl || 0) * 11 + (u.vet || 0) * 13 + (u.jt || 0) * 17 + (u.oa || 0) * 19 + (u.ab || 0) * 23); };
+export const FIELDS = { mu: undefined, nq: undefined, ms: undefined, wd: undefined, dr: undefined, dg: undefined, mk: undefined, dz: undefined, nt: undefined, nx: undefined, sr: undefined, srT: undefined, fl: undefined, fe: undefined, la: undefined, jl: undefined, jt: undefined, oa: undefined, ab: undefined, bm: undefined, sx: undefined };

@@ -18,6 +18,15 @@ for m in ('ming', 'volk_ming', 'annex_ming', 'eigen_ming', 'schiffe_ming'): M |=
 for m in ('schotten', 'volk_schotten', 'annex_schotten', 'eigen_schotten', 'schiffe_schotten'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 25 Schotten
 for m in ('byzanz', 'volk_byzanz', 'annex_byzanz', 'eigen_byzanz', 'schiffe_byzanz'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 26 Byzantiner
 for m in ('schweiz', 'volk_schweiz', 'annex_schweiz', 'eigen_schweiz', 'schiffe_schweiz'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 27 Schweizer
+for m in ('franzosen', 'volk_franzosen', 'annex_franzosen', 'eigen_franzosen', 'schiffe_franzosen'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 28 Franzosen
+for m in ('englaender', 'volk_englaender', 'annex_englaender', 'eigen_englaender', 'schiffe_englaender'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 29 Engländer
+for m in ('spanier', 'volk_spanier', 'annex_spanier', 'eigen_spanier', 'schiffe_spanier'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 30 Spanier
+for m in ('preussen', 'volk_preussen', 'annex_preussen', 'eigen_preussen', 'schiffe_preussen'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 31 Preußen
+for m in ('russen', 'volk_russen', 'annex_russen', 'eigen_russen', 'schiffe_russen'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 32 Russen
+for m in ('orden', 'volk_orden', 'annex_orden', 'eigen_orden', 'schiffe_orden'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 33 Deutscher Orden
+for m in ('gallier', 'volk_gallier', 'annex_gallier', 'eigen_gallier', 'schiffe_gallier'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 34 Gallier
+for m in ('assyrer', 'volk_assyrer', 'annex_assyrer', 'eigen_assyrer', 'schiffe_assyrer'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 35 Assyrer
+for m in ('araber', 'volk_araber', 'annex_araber', 'eigen_araber', 'schiffe_araber'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 36 Araber
 for m in sorted(f[:-3] for f in os.listdir(HERE) if re.match(r'(wohn_\w+|stege)\.py$', f)): M |= importlib.import_module(m).ALL      # Wohnhaus-Varianten _b/_c je Volk, Verbindungen zwischen Häusern
 import fein; M |= fein.alle_fein(M)      # Nahmodelle hi_<figur> (assets/hi<volk>.glb)
 def names(): return list(M)
@@ -43,7 +52,7 @@ def group(n):
     if n.startswith('rt_'): return 'route'                       # Handelsroute: Posten, Kutsche, Bahn, Handelsschiffe
     if n in LIFE: return 'life'                                  # Dorfleben: Kinder, Ball, Reifen, Feuerstelle (js/life.js)
     if n == 'u_yurtcart': return 'n15'                           # Jurtenkarren der Mongolen
-    if n in ('p_wood', 'p_flame'): return {'p_wood': 'v18', 'p_flame': 'v19'}[n]      # Geschosse der Spezialeinheiten beim Volk (spezial.py)
+    if n in ('p_wood', 'p_flame', 'p_sabel'): return {'p_wood': 'v18', 'p_flame': 'v19', 'p_sabel': 'v36'}[n]      # Geschosse der Spezialeinheiten beim Volk (spezial.py)
     if n == 'u_sp22a_v22_1': return 'v22'                        # Haiduk mit Berdysch in der Hand (volk_polen.py, js/pose.js)
     v = re.match(r'l[45]_(?:hall_2_|fhome_|n)(\d+)', n)
     if v: return 'l' + v[1]                                      # Anbauten an die Bauten eines Volkes

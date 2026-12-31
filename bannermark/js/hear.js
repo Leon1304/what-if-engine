@@ -9,7 +9,7 @@ export function speaker(S, g) {
   const n = {}; let k = '', m = 0; for (const u of S) { const q = troop(u.t); n[q] = (n[q] || 0) + 1; if (n[q] > m) { m = n[q]; k = q; } } const act = g === 'sel' ? 'sel' : g === 'war' || g === 'horde' ? 'war' : g === 'go' || g === 'sail' || g === 'form' ? 'go' : '';
   if (!k || !act) return [g === 'form' ? 'war' : g, g]; if (k === 'sea') return [act === 'sel' ? 'sail' : 'sea_' + act, act]; if (g === 'horde' && m >= 14) return ['horde', 'horde']; return [k + '_' + act, act];
 }
-const SHOT = { xbow: 'xbow', f5: 'blow', bal: 'bal', cat: 'fling', treb: 'treb', f3: 'fire', gren: 'fling', f21: 'fire' }, HITS = { can: 'bwall', bomb: 'bwall', gun: 'bwall', f20p: 'bwall', gtower: 'bwall', cat: 'bdirt', treb: 'bwall', gren: 'gren', f3: 'fire', f21: 'fire' };
+const SHOT = { xbow: 'xbow', f5: 'blow', bal: 'bal', cat: 'fling', treb: 'treb', f3: 'fire', gren: 'fling', f21: 'fire', f36: 'fling', camel: 'fling' }, HITS = { can: 'bwall', bomb: 'bwall', gun: 'bwall', f20p: 'bwall', gtower: 'bwall', cat: 'bdirt', treb: 'bwall', gren: 'gren', f31: 'gren', f3: 'fire', f21: 'fire' };
 export class Ears {
   constructor(app) { this.a = app; this.start(); }
   test() { say('sel', { v: .9 }); }

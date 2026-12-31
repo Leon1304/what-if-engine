@@ -65,7 +65,16 @@ const JUNG = { 23: { n: ['u_f23_1'], v: ['xbow', 'musk', 'guard', 'skirm', 'gren
   24: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'drag', 'cuir'], ross: [] },
   25: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [] },
   26: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'drag', 'cuir'], ross: [], rossf: 1 },
-  27: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [] } };      // n = weitere Figuren in n<f>, v = eigene Truppen, ross = beritten
+  27: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [] },
+  28: { n: [], rossf: 1, v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [] },
+  29: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [] },
+  30: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: ['sp30a'] },
+  31: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: ['sp31b'] },
+  32: { n: ['u_f32_1'], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: ['sp32b'] },
+  33: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: ['sp33a'] },
+  34: { n: ['u_f34_1'], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], p: { u_f34: ['leg0', 'leg1', 'leg2', 'leg3', 'wheel0', 'wheel1', 'armR', 'armL'], u_f34_1: ['leg0', 'leg1', 'leg2', 'leg3', 'wheel0', 'wheel1', 'armR', 'armL'] } },
+  35: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: ['sp35b'], p: { u_f35: ['wheel0', 'wheel1', 'wheel2', 'wheel3'] } },
+  36: { n: [], rossf: 1, v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], w: ['p_sabel'] } };      // n = weitere Figuren in n<f>, v = eigene Truppen, ross = beritten
 for (const [F, J] of Object.entries(JUNG)) { const f = +F;
   put('n' + f, R(['hall_'], ['0', '1', '2'], ['_' + f]), HV(f), 'uniq_' + f, R([`n${f}_`], ['barracks', 'range', 'stable', 'market', 'temple', 'tower'], ['_0', '_1']), R([`n${f}_`], ['arms_0', 'know_0', 'siege_0', 'castle_0', 'store_0', 'wood_0', 'stone_0', 'harbor_0', 'walls_c', 'walls_a', 'gates']), figs(f), 'u_f' + f, J.n || []);
   put('l' + f, R(['l4_', 'l5_'], ['hall_2_' + f, ...HV(f), ...'barracks_1 market_1 range_1 stable_1 temple_1 know_0 castle_0 siege_0 arms_0 tower_0 tower_1'.split(' ').map(k => `n${f}_${k}`)]), ['guard', 'rep', 'cuir'].map(u => `u_${u}_f${f}`));

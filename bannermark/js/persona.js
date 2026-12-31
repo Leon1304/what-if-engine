@@ -20,6 +20,15 @@ export const NAMES = [
   ['Neferet', 'Meryt', 'Henut', 'Sabu', 'Ankhu', 'Hori'], ['Fanta', 'Awa', 'Kadiatou', 'Seydou', 'Bakary', 'Sekou'],
   ['Greta', 'Hanna', 'Ilse', 'Konrad', 'Egon', 'Gustav'],                         // Test-Volk 20: spielt nie der Computer, Namen nur der Vollständigkeit halber
   ['Seoyeon', 'Mirae', 'Eunji', 'Jihun', 'Taeyang', 'Dohyun'], ['Agnieszka', 'Danuta', 'Rūta', 'Zbyszek', 'Wojtek', 'Mindaugas'], ['Roxane', 'Anahita', 'Parisa', 'Dareios', 'Kambiz', 'Bahram'], ['Meilin', 'Xiulan', 'Yuehua', 'Weiming', 'Guofeng', 'Zhiyuan'], ['Ailsa', 'Morag', 'Isobel', 'Hamish', 'Alasdair', 'Lachlan'], ['Theodora', 'Zoe', 'Eudokia', 'Nikephoros', 'Alexios', 'Konstantin'], ['Verena', 'Regula', 'Vreni', 'Werner', 'Arnold', 'Niklaus'],
+  ['Jehanne', 'Margot', 'Isabeau', 'Gaston', 'Philippe', 'Étienne'],
+  ['Eleanor', 'Winifred', 'Rosamund', 'Geoffrey', 'Harold', 'Edmund'],
+  ['Inés', 'Leonor', 'Beatriz', 'Rodrigo', 'Hernán', 'Gonzalo'],
+  ['Luise', 'Friederike', 'Charlotte', 'Leopold', 'Joachim', 'Albrecht'],
+  ['Olga', 'Wassilissa', 'Ludmila', 'Igor', 'Jaroslaw', 'Boris'],
+  ['Dorothea', 'Jutta', 'Barbara', 'Hermann', 'Ulrich', 'Winrich'],
+  ['Onomaris', 'Camma', 'Gyptis', 'Brennus', 'Ambiorix', 'Luctérios'],
+  ['Sammu', 'Naqia', 'Atalja', 'Aschur', 'Sargon', 'Tiglat'],
+  ['Zubaida', 'Rabia', 'Layla', 'Harun', 'Yusuf', 'Tariq'],
 ];
 // Art aus Kartennummer und Platz (Platz = Nummer im Menü bzw. Spielernummer in der Welt)
 export const traitOf = (seed, i) => Math.floor(hash(seed | 0, i | 0, 4111) * TRAITS.length) % TRAITS.length;

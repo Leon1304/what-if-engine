@@ -4,7 +4,7 @@
 import sys, re; from contextlib import contextmanager
 import units as UN, sea as SE, tracht as TR, nations as NA, kit as KI, schlank as SL
 from tracht import *
-VOELKER = range(28); SCHNALLE = {0, 2, 3, 7, 20, 22, 25, 27}; NUN = [0]      # Schnalle, Knöpfe und Gürteltasche nur bei europäisch geprägten Trachten, sonst ein geknoteter Gürtel
+VOELKER = range(37); SCHNALLE = {0, 2, 3, 7, 20, 22, 25, 27, 28, 29, 30, 31, 32, 33}; NUN = [0]      # Schnalle, Knöpfe und Gürteltasche nur bei europäisch geprägten Trachten, sonst ein geknoteter Gürtel
 K = KI.Kit; ROD, CYL, BALL, BOX, ADD = K.rod, K.cyl, K.ball, K.box, K.add; O_TORSO, O_HEAD, O_ARM, O_LEGS, O_BOOT, O_LAT, O_LOFT, O_KREMPE = UN.torso, UN.head, UN.arm, UN.legs, SE.bootlegs, NA.lat, UN.loft, TR.krempe
 def mehr(n, hoch=16): return n if n <= 4 else min(max(n, hoch), n * 2)
 def voll(n, m): return (1 + math.cos(PI / n)) / (1 + math.cos(PI / m))      # gleiche mittlere Dicke bei mehr Seiten
