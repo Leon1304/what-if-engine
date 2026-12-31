@@ -161,6 +161,34 @@ def kl_lump(v):
         for i in range(3 if v else 1):
             x, z, a = k.R(-.5, .5), k.R(-.5, .5), k.R(0, TAU); b = (x + math.sin(a) * 1.3, k.R(.7, 1.3), z + math.cos(a) * 1.3); k.rod(BARK, (x, .05, z), b, .11, 7, .6); [k.rod(BARK, (x + (b[0] - x) * t, .05 + (b[1] - .05) * t, z + (b[2] - z) * t), (x + (b[0] - x) * t + k.R(-.35, .35), .3 + b[1] * t, z + (b[2] - z) * t + k.R(-.35, .35)), .03, 4, .4) for t in (.45, .6, .75, .9)]; [k.blob(0x3f5f42, (x + (b[0] - x) * t + k.R(-.2, .2), .2 + b[1] * t, z + (b[2] - z) * t), (.24, .1, .2), 1, .2) for t in (.6, .8)]
     return f
+def kl_bridge(k):                                                       # Hängebrücke hoch über dem Pass, entlang x, 12,6 lang: Pfeiler aus Bruchstein, Seile, Bohlen, Gebetsfahnen. Lauffläche an den Enden bei y = 0, in der Mitte 0,9 tiefer
+    k.ao = .7; L = 6.3; Y = lambda x: -.9 * (1 - (x / 5.4) ** 2) if abs(x) < 5.4 else 0
+    for s in (1, -1):
+        masonry(k, (s * 5.75, -2.2, 0), 1.15, 2.25, 1.75, GRAN[0], 26); k.box(GRAN[1], (s * 5.75, 0, 0), (1.25, .12, 1.85), b=.03)
+        for z in (.62, -.62): k.box(WOOD, (s * 5.45, .05, z), (.17, 1.75, .17), b=.02); k.box(SNOW, (s * 5.45, 1.8, z), (.22, .08, .22), b=.02); k.rod(ROPE, (s * 5.45, 1.65, z), (s * 6.5, -.3, z * 1.15), .03, 5)
+        k.box(WOOD2, (s * 5.45, 1.35, 0), (.14, .14, 1.5), b=.02); k.box(SNOW, (s * 5.45, 1.49, 0), (.16, .06, 1.3), b=.02); lantern(k, (s * 5.3, .9, .62), 1.1)
+    X = [-5.4 + i * .27 for i in range(41)]
+    for i, x in enumerate(X):
+        if i in (13, 27): continue                                      # eine Bohle fehlt
+        k.box(mix(WOOD, WOOD2, k.R()), (x, Y(x) - .03, k.R(-.03, .03)), (.22, .06, k.R(1.05, 1.2)), (0, k.R(-.04, .04), math.atan(2 * .9 * x / 5.4 ** 2)), b=.01)
+        if i % 4 == 1: k.box(SNOW, (x, Y(x) + .03, k.R(-.3, .3)), (.2, .04, k.R(.3, .6)), b=.02)
+    for z in (.6, -.6):
+        for y0, dip, r in ((1.6, 1.15, .035), (0, .9, .03)): P = [(x, y0 - dip * (1 - (x / 5.4) ** 2), z) for x in [-5.4 + i * .9 for i in range(13)]]; [k.rod(ROPE, a, b, r, 5) for a, b in zip(P, P[1:])]
+        [k.rod(ROPE, (x, Y(x), z), (x, 1.6 - 1.15 * (1 - (x / 5.4) ** 2), z), .014, 4) for x in X[1::3]]
+    for i in range(18): x = -5 + i * .59; y = 1.6 - 1.15 * (1 - (x / 5.4) ** 2); c = (0xb5382e, 0xe0b040, 0x3f6f9a, 0x5f8f4a, 0xf0ece0)[i % 5]; k.add([(x, y, .63), (x + .4, y, .63), (x + .38, y - .42, .7), (x + .03, y - .4, .68)], [(0, 1, 2, 3), (3, 2, 1, 0)], c)
+def kl_walk(v):
+    def f(k):                                                           # Knüppeldamm im Pass, 2,6 breit (x) und 2,2 lang (z), flach und stellenweise verweht
+        k.ao = .15
+        for i in range(10):
+            z = -1.0 + i * .222; w = k.R(1.12, 1.36)
+            if (i + v * 4) % 9 == 5: continue
+            k.rod(mix(0x6b4c32, 0x8a6a48, k.R()), (-w, .03, z + k.R(-.03, .03)), (w, .03, z + k.R(-.03, .03)), k.R(.085, .11), 6)
+        for _ in range(5): k.blob(SNOW, (k.R(-1.1, 1.1), .02, k.R(-1, 1)), (k.R(.15, .4), .1, k.R(.12, .26)), 1, .12)
+    return f
+def kl_snag(k):                                                         # Lawinenholz: entwurzelter Stamm mit Wurzelteller und Astresten, 3 lang
+    k.ao = .5; k.rod(BARK, (-1.4, .1, 0), (1.5, .5, .1), .17, 8, .55); [k.rod(BARK, (-1.4, .1, 0), (-1.65 + k.R(-.15, .1), .1 + math.sin(a) * .62, math.cos(a) * .62), .07, 5, .3) for a in [i / 9 * TAU for i in range(9)]]; k.blob(0x5b4a38, (-1.45, .1, 0), (.16, .42, .42), 1, .2)
+    for i in range(13): t = k.R(.25, .95); a = k.R(0, TAU); x = -1.4 + 2.9 * t; k.rod(BARK, (x, .1 + .4 * t, .1 * t), (x + .3, .1 + .4 * t + math.sin(a) * .55, math.cos(a) * .55), .03, 4, .4)
+    [k.blob(0x3f5f42, (.6 + i * .2, .5 + k.R(-.1, .2), k.R(-.3, .3)), (.26, .1, .24), 1, .25) for i in range(5)]; [k.blob(SNOW, (x, .32 + x * .12, 0), (.3, .08, .16), 1, .1) for x in (-.6, .2)]
 def schneedach(k, w, d, h, rh, over=.2):
     """Dicke Schneeauflage auf einem Satteldach (First entlang z), mit Eiszapfen an der Traufe"""
     a = math.atan2(rh, w / 2)
@@ -340,4 +368,4 @@ def pburg(k):                                                           # Bergfr
         spitz(k, (0, .14, 0), 2.0, 1.5, SLATE, SLATE2, 7); standard(k, (0, 1.55, 0), 1.7, .9, .62)
     steps(k, (0, 0, 1.6), 1.0, 6, BURG[1], 0, .17, .13); [k.box(BURG[3], (s * .62, 0, 1.55), (.2, .55, .95), b=.03) for s in (1, -1)]; door(k, (0, .75, 1.3), 0, .56, .9, 'plank', WOOD2); [k.box(BURG[1], (s * .37, .72, 1.3), (.13, 1.0, .16), b=.02) for s in (1, -1)]; k.box(BURG[1], (0, 1.68, 1.3), (.94, .15, .2), b=.03); [hang(k, (s * .98, 2.95, 1.32), .46, 1.35) for s in (1, -1)]; [hang(k, (s * 1.52, 2.9, -.2), .5, 1.2, s * PI / 2) for s in (1, -1)]; hang(k, (0, 2.55, 1.34), .5, .75)
     [fire(k, (s * 1.35, .0, 1.75), .7) for s in (1, -1)]; [vine(k, p, l, a, 8) for p, l, a in (((-1.15, 2.4, 1.2), 1.6, 0), ((1.0, 1.9, 1.2), 1.2, 0), ((-1.42, 2.6, -.7), 1.8, -PI / 2), ((1.42, 2.2, .3), 1.5, PI / 2))]; crate(k, (1.75, 0, .7), .3, .2); barrel(k, (1.75, 0, .2), .85); moss(k, [((-1.3, .2, 1.3), .2), ((1.35, .2, -1.6), .2), ((-1.5, .1, -1.4), .24)])
-ALL = {'kt_mount': kt_mount, 'kt_hut': kt_hut, 'kt_light': kt_light, 'kt_way0': kt_way(0), 'kt_way1': kt_way(1), 'kt_pole': kt_pole, 'kt_wreck': kt_wreck, 'kt_boat': kt_boat, 'kt_rocks': kt_rocks, 'kl_peak0': kl_peak(0), 'kl_peak1': kl_peak(1), 'kl_peak2': kl_peak(2), 'kl_cross': kl_cross, 'kl_pole': kl_pole, 'kl_lump0': kl_lump(0), 'kl_lump1': kl_lump(1), 'kl_hut': kl_hut, 'kl_chapel': kl_chapel, 'kd_dam0': dam_(0), 'kd_dam1': dam_(1), 'kd_dam2': dam_(2), 'kd_mill': kd_mill, 'kd_barn': kd_barn, 'kd_stone': kd_stone, 'kd_spire': kd_spire, 'kd_mudw': kd_mudw, 'kz_wall0': kz_wall(0), 'kz_wall1': kz_wall(1), 'kz_wall2': kz_wall(2), 'kz_gate': kz_gate, 'kz_breach': kz_breach, 'kz_end': kz_end, 'kz_pave': kz_pave, 'kz_tower0': kz_tower(0), 'kz_tower1': kz_tower(1), 'kz_hall': kz_hall, 'kz_well': kz_well, 'kz_statue': kz_statue, 'kz_watch': kz_watch, 'kz_camp': kz_camp, 'pburg': pburg}
+ALL = {'kt_mount': kt_mount, 'kt_hut': kt_hut, 'kt_light': kt_light, 'kt_way0': kt_way(0), 'kt_way1': kt_way(1), 'kt_pole': kt_pole, 'kt_wreck': kt_wreck, 'kt_boat': kt_boat, 'kt_rocks': kt_rocks, 'kl_peak0': kl_peak(0), 'kl_peak1': kl_peak(1), 'kl_peak2': kl_peak(2), 'kl_cross': kl_cross, 'kl_pole': kl_pole, 'kl_lump0': kl_lump(0), 'kl_lump1': kl_lump(1), 'kl_bridge': kl_bridge, 'kl_snag': kl_snag, 'kl_walk0': kl_walk(0), 'kl_walk1': kl_walk(1), 'kl_hut': kl_hut, 'kl_chapel': kl_chapel, 'kd_dam0': dam_(0), 'kd_dam1': dam_(1), 'kd_dam2': dam_(2), 'kd_mill': kd_mill, 'kd_barn': kd_barn, 'kd_stone': kd_stone, 'kd_spire': kd_spire, 'kd_mudw': kd_mudw, 'kz_wall0': kz_wall(0), 'kz_wall1': kz_wall(1), 'kz_wall2': kz_wall(2), 'kz_gate': kz_gate, 'kz_breach': kz_breach, 'kz_end': kz_end, 'kz_pave': kz_pave, 'kz_tower0': kz_tower(0), 'kz_tower1': kz_tower(1), 'kz_hall': kz_hall, 'kz_well': kz_well, 'kz_statue': kz_statue, 'kz_watch': kz_watch, 'kz_camp': kz_camp, 'pburg': pburg}

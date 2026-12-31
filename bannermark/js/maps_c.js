@@ -5,7 +5,7 @@
 // citadel: fort [Abstand der Mauer, Seiten, erster Winkel], walls [x, y, dx, dy, Art] Art 0 Mauer · 1 Tor · 2 Bresche · 3 Eckturm · 4 Mauerende
 import { noise, fbm, sin, cos, TAU, dist, clamp, smooth } from './num.js'; import { FOOT, kit, turnTo } from './maps_b.js';
 export const TRAIT_C = {
-  tide: { amp: 2, lakes: 0, ridges: 2, len: 8, lim: .6, form: 'tide', salt: 1 }, avalanche: { amp: 2.6, lakes: 0, ridges: 0, lim: .585, form: 'avalanche' },
+  tide: { amp: 2, lakes: 0, ridges: 2, len: 8, lim: .6, form: 'tide', salt: 1 }, avalanche: { amp: 3.2, lakes: 0, ridges: 0, lim: .585, form: 'avalanche' },
   dam: { amp: 2, lakes: 0, ridges: 1, len: 8, lim: .59, form: 'dam' }, citadel: { amp: 2.2, lakes: 0, ridges: 2, len: 8, lim: .6, form: 'citadel' },
 };
 // Grundrisse (siehe FOOT in maps_b.js). Modelle: blender/karten3.py
@@ -28,7 +28,7 @@ export const FORM_C = {
   },
   // ---------- Lawinenpass: in jeder Lücke zwischen zwei Völkern läuft ein hoher Grat vom Talkessel in der Mitte zum Kartenrand. Pässe führen hindurch, unter jedem hängt ein Schneefeld. Der Talkessel bleibt immer frei ----------
   avalanche(g) {
-    const { N, n, mid, at1, turn, ter, at, seed, dBase } = g, K = kit(g, 'avalanche'), { L } = K, B = L.bed = new Uint8Array(N * N), rr = 8.4 + N * .02 + Math.max(0, n - 4) * .95, core = [], w = 2.5 + N * .009, far = N * .5 - 5, r1 = clamp(N * .2, rr + 6.5, 37), r2 = Math.min(N * .39, far - 5), D = L.ridge = new Uint8Array(N * N), arms = n === 1 ? [turn + TAU / 4, turn - TAU / 4] : Array.from({ length: n }, (_, i) => at1 + i / n * TAU); L.wan = 1; L.chutes = [];
+    const { N, n, mid, at1, turn, ter, at, seed, dBase } = g, K = kit(g, 'avalanche'), { L } = K, B = L.bed = new Uint8Array(N * N), rr = 8.4 + N * .02 + Math.max(0, n - 4) * .95, core = [], w = Math.min(3.2 + N * .008, 4.5) - (n > 6 ? .5 : 0), far = N * .5 - 5, r1 = clamp(N * .2, rr + 6.5, 37), r2 = Math.min(N * .39, far - 5), D = L.ridge = new Uint8Array(N * N), arms = n === 1 ? [turn + TAU / 4, turn - TAU / 4] : Array.from({ length: n }, (_, i) => at1 + i / n * TAU); L.wan = 1; L.chutes = [];
     // Kern der Grate: Dort darf der Generator keine Schneise graben, sonst gäbe es einen Pass, den keine Lawine sperrt
     for (const a of arms) {
       const P = g.line([g.pt(a, rr / N), g.pt(a, .29), g.pt(a, .78)], 2.2), near = r => { let b = P[0], bd = 1e9; for (const p of P) { const d = Math.abs(dist(p[0], p[1], mid, mid) - r); if (d < bd) { bd = d; b = p; } } return b; }, cuts = [near(r1), near(r2), ...(N > 150 ? [near((r1 + r2) / 2)] : [])];
@@ -37,8 +37,8 @@ export const FORM_C = {
       for (const [x, y] of P) { const X = Math.floor(x), Y = Math.floor(y); if (g.inn(X, Y) && ter[at(X, Y)] === 3) core.push(at(X, Y)); }
     }
     L.zones = N > 150 ? 3 : 2; g.hole = rr * .7; for (let i = 0; i < Math.max(1, Math.round(area(N) * 1.4 / n)); i++) K.sym([0, TAU / n], [.14, .44], 5, 14, (x, y) => K.pond(x, y, 3.4), 60); some(g, K, 'kl_hut', 3, 2.6); some(g, K, 'kl_chapel', 1.2, 2.6);
-    // Grate: je tiefer im Fels, desto höher; Zacken aus Rauschen
-    g.shape = hgt => { depth(g, D, c => ter[c] === 3 && L.cov[c] === 1 && !L.props.some(p => c % N >= p.x && c % N < p.x + p.w && ((c / N) | 0) >= p.y && ((c / N) | 0) < p.y + p.h)); for (let y = 0; y <= N; y++) for (let x = 0; x <= N; x++) { let s = 0; for (let j = -1; j <= 0; j++) for (let i = -1; i <= 0; i++) s += D[at(clamp(x + i, 0, N - 1), clamp(y + j, 0, N - 1))]; s /= 4; if (s > .2) hgt[y * (N + 1) + x] += Math.min(s, 4.2) * (1.05 + noise(x / 3.1, y / 3.1, seed + 232) * .95) + Math.max(0, s - 1) * noise(x / 1.7, y / 1.7, seed + 233) * .8; } };
+    // Grate: ein flacher Sockel, das Gebirge darüber zeichnet mapview_c.js (gebirge.js)
+    g.shape = hgt => { depth(g, D, c => ter[c] === 3 && L.cov[c] === 1 && !L.props.some(p => c % N >= p.x && c % N < p.x + p.w && ((c / N) | 0) >= p.y && ((c / N) | 0) < p.y + p.h)); for (let y = 0; y <= N; y++) for (let x = 0; x <= N; x++) { let s = 0; for (let j = -1; j <= 0; j++) for (let i = -1; i <= 0; i++) s += D[at(clamp(x + i, 0, N - 1), clamp(y + j, 0, N - 1))]; s /= 4; if (s > .2) hgt[y * (N + 1) + x] += Math.min(s, 3) * (.3 + noise(x / 3.1, y / 3.1, seed + 232) * .3); } };
     g.check = () => core.every(c => ter[c] === 3) && L.chutes.every(q => { let k = 0; each(g, q[0], q[1], 3, (c, X, Y) => { if (B[c] === q[6] && dist(X, Y, q[0], q[1]) < 2) k++; }); return k > 4; });
   },
   // ---------- Stauseetal: in der Mitte ein alter Stausee hoch über dem Land, in den Lücken zwischen den Völkern fruchtbare Täler, jedes hinter einem eigenen Damm ----------
