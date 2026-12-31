@@ -7,7 +7,7 @@ from neuvolk import sparsam
 from schlank import perle, stange
 ALL = {}
 def n40(einheit, rolle, von=None, **feld): ALL[f'u_{einheit}_v40'] = U(sparsam(figur(Neu(v, von, **feld), rolle), [G40, globals()]))
-n40('xbow', 'xbow', None, armbrust=lambda k, H: P.balestra40(k, H, 1.), rumpf=lambda k: (P.wams40(k, T, GO, 1.03, KAR, schlitz=False), P.brust40(k, 1.04, STA2, GO)), kopf=lambda k: P.schaller40(k, STA, GO), arm=AR(T, KAR, LED), bein=lambda k: hose(k, WE, LED2, .94, KAR))
+n40('xbow', 'xbow', None, armbrust=lambda k, H: P.balestra40(k, H, 1.), rumpf=lambda k: (P.wams40(k, T, GO, 1.03, KAR, schlitz=False), P.brust40(k, 1.04, STA2, GO, False)), kopf=lambda k: P.schaller40(k, STA, GO), arm=AR(T, KAR, LED), bein=lambda k: hose(k, WE, LED2, .94, KAR))
 n40('musk', 'musk', None, rumpf=lambda k: (P.wams40(k, T, SAF, 1.04, KAR), strap(k, 1, LED2, .028), strap(k, -1, SAF, .02, o=.003), kragen(k, WE, .125, .37, .44, 8)), kopf=lambda k: P.hut40(k, T, SAF, WE, .175, True, .1), gewehr=dict(L=.92, r=.015, lunte=True, stock=0x6a3a24), arm=AR(T, SAF, WE, 1.03), ruecken=lambda k: deckenrolle(k, KAR))
 n40('guard', 'musk', {'bein': 'banner'}, rumpf=lambda k: (P.wams40(k, T, GO, 1.05, KAR, True, schlitz=False), P.brust40(k, 1.06, GO, STA, False)), kopf=P.g40, gewehr=dict(L=.76, r=.016, bay=True, stock=0x4a2a1e), arm=AR(T, KAR, WE, 1.03), ruecken=lambda k: P.umhang40(k, KAR, .27))
 n40('skirm', 'skirm', None, rumpf=lambda k: (P.wams40(k, T, OLI, 1.01, LED), strap(k, 1, LED, .026), beutel(k, LED)), kopf=lambda k: P.strohhut40(k, T, False, BLO), gewehr=dict(L=.86, r=.013, lunte=True, stock=HO), ruecken=lambda k: P.umhang40(k, OLI, .2))
