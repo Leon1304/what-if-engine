@@ -162,13 +162,13 @@ def tafel(k, p, w=.8, h=1.1, ry=0, c=SIL, n=5, bein=True):
                         x = -w * .42 + w * .84 * i / (m - 1); a = h * .055; r = (0, .5, -.5, PI / 2)[int(k.R(0, 3.99))]; S = [(-.022, a * .5), (.022, a * .5), (0, -a * .75)]; ca, sa = math.cos(r), math.sin(r); fl(k, SIL2, [(x + u * ca - v * sa, y + u * sa + v * ca, .1025) for u, v in S][::-1])
 def steinloewe(k, p, ry=0, s=1., c=STH):
     """Torlöwe: Vorderleib aus dem Block gehauen, gezackte dunklere Mähne, offenes Maul, Pranken"""
-    c2, c3, cm = tint(c, .86), tint(c, 1.06), 0xa3957e
+    c2, c3, cm = tint(c, .86), tint(c, 1.06), 0xb8ab94
     with k.at(p, ry, s):
         [(stange(k, c, (q * .15, .46, .2), (q * .155, .05, .3), .098, 6, .82), bx(k, c3, (q * .155, 0, .35), (.19, .11, .26)), [bx(k, c2, (q * .155 + a * .05, .02, .482), (.012, .07, .008), ohne=(0, 3)) for a in (-.5, .5)]) for q in (1, -1)]
         k.ball(c, (0, .5, .06), (.25, .28, .28), 1, .03); O = (0, .72)                       # Mähne: drei Kränze aus Zotteln, hinten breit, vorn schmal
         for z0, z1, r0, r1, n, cc in ((-.06, .08, .2, .37, 11, tint(cm, .86)), (.06, .2, .2, .315, 11, cm), (.17, .29, .15, .245, 10, tint(cm, 1.12))):
             V = []; F = []
-            for i in range(2 * n): t = PI * i / n + (z0 > 0) * .14; r = r1 if i % 2 == 0 else r1 * .8; V += [(math.sin(t) * r, O[1] + math.cos(t) * r * 1.02, z0 + (.02 if i % 2 else 0)), (math.sin(t) * r0 * .8, O[1] + math.cos(t) * r0 * .8, z1)]
+            for i in range(2 * n): t = PI * i / n + (z0 > 0) * .14; r = r1 if i % 2 == 0 else r1 * .87; V += [(math.sin(t) * r, O[1] + math.cos(t) * r * 1.02, z0 + (.02 if i % 2 else 0)), (math.sin(t) * r0 * .8, O[1] + math.cos(t) * r0 * .8, z1)]
             m = len(V); F = [(2 * i, (2 * i + 2) % m, (2 * i + 3) % m, 2 * i + 1) for i in range(2 * n)]; k.add(V + [(0, O[1], z0 - .05)], F + [((2 * i + 2) % m, 2 * i, m) for i in range(2 * n)], cc, jit=.07)
         k.ball(c3, (0, .76, .33), (.165, .165, .17), 1, .02); bx(k, c3, (0, .69, .47), (.18, .1, .13), ohne=()); bx(k, c, (0, .57, .44), (.15, .045, .13), ohne=()); bx(k, 0x5d4a42, (0, .615, .45), (.13, .076, .1), ohne=()); [bx(k, LEI, (q * .055, .652, .53), (.022, .04, .015), ohne=(1,)) for q in (1, -1)]; bx(k, 0x5d564c, (0, .765, .525), (.07, .035, .025), ohne=())
         [(perle(k, 0x4a443c, (q * .078, .815, .47), .026), k.ball(cm, (q * .118, .89, .33), (.045, .055, .035), 0)) for q in (1, -1)]
