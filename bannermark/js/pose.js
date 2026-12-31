@@ -63,6 +63,7 @@ export function figure(w, n, t, p, id, x, y, z, v, mv, sp, act, u, col, stain = 
     if (!cav && !mv) { J[2] = -.26 - Math.max(0, lean) * .8; J[3] = .26 + Math.max(0, lean) * .6; }
   } else if (mv) { const k = cav ? .12 : SHIELD.test(t) ? .3 : .6; J[0] = -sw * (t === 'banner' || d.heal ? .12 : k); J[1] = sw * (cav ? .1 : k); if (THRUST.test(t) && cav && gal) J[0] = .95 + sw * .05; } else { J[0] = Math.sin(T * 1.4 + id) * .05; J[1] = -J[0]; }
   if (!work && t === 'worker' && u?.o && !load && !mv) v.tool ||= null; const hurt = T - (v.hurt ?? -9); if (hurt < .32) { const k = Math.sin(hurt / .32 * 3.1416); lean += (v.hf || -1) * .22 * k * (four ? .4 : 1); sx += (v.hx || 0) * .09 * k; sz += (v.hz || 0) * .09 * k; if (!four) J[1] -= .4 * k; }
+  if (t0 === 'sp54b') { J[4] = -J[2]; J[5] = -J[3]; }      // Armbrustpaar: Der Lader geht im Gegenschritt
   if (UNITS[t0]?.art) bob -= limbs(w, UNITS[t0], T, id, v, u, mv, sw, fight, act, J);
   if (t0 === 'sp41b' && n.endsWith('_1')) { const ld = act === 2 && cd > .75 && hit > .45 ? Math.sin(T * 7 + id) * .1 : 0, e = .4, g = w.ter, X = Math.sin(a) * e, Z = Math.cos(a) * e; J.fill(0); J[0] = J[1] = ld; bob = 0; lean = Math.atan2(g.gy(x - X, z - Z) - g.gy(x + X, z + Z), 2 * e) * .9; }      // Plastun liegt: Die Arme bleiben an der aufgelegten Büchse, der Körper folgt dem Hang
   // Formation: Schild und Speer halten ihre Stellung, auch im Marsch und beim Zustechen

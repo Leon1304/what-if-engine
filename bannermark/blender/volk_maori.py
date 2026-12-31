@@ -190,7 +190,7 @@ def u_f59(k, haut=H59, L=1.36):
     """Meister der Taiaha: der lange Stab schräg vor dem Körper in beiden Händen, Piupiu, kurzer Federkragen, Haarknoten mit drei Federn"""
     bf(haut, T)(k); pari(k, T, T, 1.06, True, (WEI, SCH)); haarknoten(k, haut, HA59, 3, True, T); anhaenger(k, 1.1); federn(k, (KIW, KIW2), .24, .98, saum=T, rein=3)
     a, b = (-.045, -.04, .135), (.088, -.255, .125)                        # Fäuste, jeweils ab der eigenen Schulter
-    def aermel(k, s, E, H): arm(k, s, haut, 'v', haut, E=E, H=H, w=1.12); oberarm(T, 1.06)(k, s, E, H); stulpe(WEI, 1.12, .62, .78)(k, s, E, H)
+    def aermel(k, s, E, H): arm(k, s, haut, 'v', haut, E=E, H=H, w=1.12); oberarm(T, 1.17, -.24, .7)(k, s, E, H); stulpe(WEI, 1.12, .62, .78)(k, s, E, H)
     arms(k, lambda k: (aermel(k, 1, (.045, -.085, .045), a), taiaha(k, a, (b[0] - 2 * SX * 1.06, b[1], b[2]), L)), lambda k: aermel(k, -1, (-.03, -.13, .03), b), w=1.06)
 def g59(k):
     """Wache: hoher Haarknoten im roten Band, drei Federn, weiße Feder quer"""
