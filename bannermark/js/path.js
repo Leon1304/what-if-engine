@@ -22,19 +22,30 @@ export class Paths {
   clear(ax, ay, bx, by, team, w = .34) { const dx = bx - ax, dy = by - ay, L = Math.sqrt(dx * dx + dy * dy); if (L < .01) return true; const n = Math.ceil(L / .5), px = -dy / L * w, py = dx / L * w; for (let i = 0; i <= n; i++) { const x = ax + dx * i / n, y = ay + dy * i / n; if (!this.pass(this.cell(x + px, y + py), team) || !this.pass(this.cell(x - px, y - py), team)) return false; } return true; }
   // A*: von Zelle s zum Rechteck R = [x0, y0, x1, y1]; adj = 1: daneben stehen genügt. Findet nichts: Weg zum nächstgelegenen Punkt, part = true (cut = nur abgebrochen, weil es weit ist)
   find(s, R, team, adj = 0, cap = 9000) {
-    const { N, g, from, mark, heap, key } = this, run = ++this.run, [x0, y0, x1, y1] = [R[0] - adj, R[1] - adj, R[2] + adj, R[3] + adj]; let n = 0, best = s, bh = 1e9, used = 0;
-    const hx = i => { const x = i % N, y = (i / N) | 0, dx = x < x0 ? x0 - x : x > x1 ? x - x1 : 0, dy = y < y0 ? y0 - y : y > y1 ? y - y1 : 0; return dx > dy ? dx + dy * .414 : dy + dx * .414; }, F = this.fast, ck = this.cheap;
-    const push = (i, f) => { let k = n++; while (k) { const p = (k - 1) >> 1; if (key[p] <= f) break; key[k] = key[p]; heap[k] = heap[p]; k = p; } key[k] = f; heap[k] = i; };
-    const pop = () => { const t = heap[0], i = heap[--n], f = key[n]; let k = 0; for (;;) { let c = k * 2 + 1; if (c >= n) break; if (c + 1 < n && key[c + 1] < key[c]) c++; if (key[c] >= f) break; key[k] = key[c]; heap[k] = heap[c]; k = c; } key[k] = f; heap[k] = i; return t; };
-    g[s] = 0; from[s] = -1; mark[s] = run * 2; push(s, F ? hx(s) * ck : hx(s));
+    const { N, g, from, mark, heap, key, block } = this, run = ++this.run, x0 = R[0] - adj, y0 = R[1] - adj, x1 = R[2] + adj, y1 = R[3] + adj, F = this.fast, ck = this.cheap, open = run * 2, shut = open + 1; let n = 0, best = s, bh = 1e9, used = 0;
+    const hx = i => { const x = i % N, y = (i / N) | 0, dx = x < x0 ? x0 - x : x > x1 ? x - x1 : 0, dy = y < y0 ? y0 - y : y > y1 ? y - y1 : 0; return dx > dy ? dx + dy * .414 : dy + dx * .414; };
+    g[s] = 0; from[s] = -1; mark[s] = open; key[0] = F ? hx(s) * ck : hx(s); heap[0] = s; n = 1;
+    // Der heißeste Fleck der Wegsuche: Heap und Nachbarn stehen ausgeschrieben in der Schleife. Die Reihenfolge (gerade vor schräg, l r u d) entscheidet bei Gleichstand und muss bleiben
     while (n) {
-      const i = pop(); if (mark[i] === run * 2 + 1) continue; mark[i] = run * 2 + 1; const h = hx(i); if (h < bh) { bh = h; best = i; } if (h < .01) break; if (++used > cap) break;
-      const x = i % N, y = (i / N) | 0, l = x > 0 && this.pass(i - 1, team), r = x < N - 1 && this.pass(i + 1, team), u = y > 0 && this.pass(i - N, team), d = y < N - 1 && this.pass(i + N, team);
-      const go = (j, c) => { if (mark[j] === run * 2 + 1) return; const v = g[i] + (F && F[j] ? c * ck : c); if (mark[j] === run * 2 && g[j] <= v) return; mark[j] = run * 2; g[j] = v; from[j] = i; push(j, F ? v + hx(j) * ck : v + hx(j)); };
-      if (l) go(i - 1, 1); if (r) go(i + 1, 1); if (u) go(i - N, 1); if (d) go(i + N, 1);
-      if (l && u && this.pass(i - N - 1, team)) go(i - N - 1, 1.414); if (r && u && this.pass(i - N + 1, team)) go(i - N + 1, 1.414); if (l && d && this.pass(i + N - 1, team)) go(i + N - 1, 1.414); if (r && d && this.pass(i + N + 1, team)) go(i + N + 1, 1.414);
+      const i = heap[0], li = heap[--n], lf = key[n]; let k = 0; for (;;) { let c = k * 2 + 1; if (c >= n) break; if (c + 1 < n && key[c + 1] < key[c]) c++; if (key[c] >= lf) break; key[k] = key[c]; heap[k] = heap[c]; k = c; } key[k] = lf; heap[k] = li;
+      if (mark[i] === shut) continue; mark[i] = shut; const x = i % N, y = (i / N) | 0, ax = x < x0 ? x0 - x : x > x1 ? x - x1 : 0, ay = y < y0 ? y0 - y : y > y1 ? y - y1 : 0, h = ax > ay ? ax + ay * .414 : ay + ax * .414; if (h < bh) { bh = h; best = i; } if (h < .01) break; if (++used > cap) break; if (used === 1000 && cap > 3500 && this._zu(s, x0, y0, x1, y1, team)) cap = 3500;
+      const l = x > 0 && (!block[i - 1] || this.pass(i - 1, team)), r = x < N - 1 && (!block[i + 1] || this.pass(i + 1, team)), u = y > 0 && (!block[i - N] || this.pass(i - N, team)), d = y < N - 1 && (!block[i + N] || this.pass(i + N, team)), gi = g[i];
+      for (let q = 0; q < 8; q++) {
+        let j = i, c = 1, X = x, Y = y;
+        if (q < 4) { if (q === 0) { if (!l) continue; j = i - 1; X--; } else if (q === 1) { if (!r) continue; j = i + 1; X++; } else if (q === 2) { if (!u) continue; j = i - N; Y--; } else { if (!d) continue; j = i + N; Y++; } if (mark[j] === shut) continue; }
+        else { c = 1.414; if (q === 4) { if (!l || !u) continue; j = i - N - 1; X--; Y--; } else if (q === 5) { if (!r || !u) continue; j = i - N + 1; X++; Y--; } else if (q === 6) { if (!l || !d) continue; j = i + N - 1; X--; Y++; } else { if (!r || !d) continue; j = i + N + 1; X++; Y++; } if (mark[j] === shut || (block[j] && !this.pass(j, team))) continue; }
+        const v = gi + (F && F[j] ? c * ck : c); if (mark[j] === open && g[j] <= v) continue; mark[j] = open; g[j] = v; from[j] = i;
+        const dx = X < x0 ? x0 - X : X > x1 ? X - x1 : 0, dy = Y < y0 ? y0 - Y : Y > y1 ? Y - y1 : 0, hj = dx > dy ? dx + dy * .414 : dy + dx * .414, f = F ? v + hj * ck : v + hj; let k = n++; while (k) { const p = (k - 1) >> 1; if (key[p] <= f) break; key[k] = key[p]; heap[k] = heap[p]; k = p; } key[k] = f; heap[k] = j;
+      }
     }
     const o = []; for (let i = best; i >= 0 && i !== s; i = from[i]) o.push(i); o.reverse(); o.part = bh >= .01; o.cut = used > cap; o.used = used; o.end = best; return o;
+  }
+  // Liegt das Ziel in einem ringsum geschlossenen Fleck (höchstens 2000 Zellen), in dem s nicht steht? Dann findet keine Suche hin, und der nächstgelegene Punkt davor ist so gut wie immer nach 3500 Zellen gefunden
+  _zu(s, x0, y0, x1, y1, team) {
+    if (!this.pass(s, team)) return false; const { N, block } = this, Q = this.zq ||= new Int32Array(2004), M = this.zm ||= new Int32Array(N * N), r = this.run; let n = 0;
+    for (let y = Math.max(0, y0); y <= Math.min(N - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(N - 1, x1); x++) { const c = y * N + x; if (c === s) return false; if (this.pass(c, team)) { if (n >= 2000) return false; M[c] = r; Q[n++] = c; } }
+    for (let h = 0; h < n; h++) { const c = Q[h], x = c % N; for (let d = 0; d < 4; d++) { const j = d === 0 ? (x ? c - 1 : -1) : d === 1 ? (x < N - 1 ? c + 1 : -1) : d === 2 ? c - N : c + N; if (j < 0 || j >= N * N || M[j] === r || (block[j] && !this.pass(j, team))) continue; if (j === s || n >= 2000) return false; M[j] = r; Q[n++] = j; } }
+    return true;
   }
   // Wegpunkte (Welteinheiten) aus Zellen, Umwege geglättet
   pull(list, ax, ay, team, w) { const N = this.N, P = list.map(i => [(i % N + .5) * C, (((i / N) | 0) + .5) * C]), o = []; let x = ax, y = ay, i = 0; while (i < P.length) { let k = i; for (let j = Math.min(P.length - 1, i + 14); j > i; j--) if (this.clear(x, y, P[j][0], P[j][1], team, w) && (!this.fast || this._keeps(list, i, j, x, y, P[j]))) { k = j; break; } o.push(P[k][0], P[k][1]); [x, y] = P[k]; i = k + 1; } return o; }
@@ -43,9 +54,15 @@ export class Paths {
   // Entfernung jeder Zelle zum Ziel (10 gerade, 14 schräg). Wird zwischengespeichert, solange nichts Neues im Weg steht
   flow(goal, team, t) {
     const k = goal * 64 + team, c = this.flows.get(k); if (c && (c.ver === this.ver || t - c.t < 12)) { c.use = t; return c.D; }
-    const { N } = this, F = this.fast, c10 = Math.round(10 * this.cheap), c14 = Math.round(14 * this.cheap), D = c?.D || new Int32Array(N * N); D.fill(1e9); D[goal] = 0; const B = this.bk; for (let i = 0; i < 16; i++) (B[i] ||= []).length = 0; B[0].push(goal); let left = 1;
-    for (let v = 0; left; v++) { const q = B[v & 15]; for (let h = 0; h < q.length; h++) { const i = q[h]; left--; if (D[i] !== v) continue; const x = i % N, y = (i / N) | 0, l = x > 0 && this.pass(i - 1, team), r = x < N - 1 && this.pass(i + 1, team), u = y > 0 && this.pass(i - N, team), d = y < N - 1 && this.pass(i + N, team);
-      const go = (j, c) => { if (F && F[i]) c = c === 10 ? c10 : c14; if (D[j] > v + c) { D[j] = v + c; B[(v + c) & 15].push(j); left++; } }; if (l) go(i - 1, 10); if (r) go(i + 1, 10); if (u) go(i - N, 10); if (d) go(i + N, 10); if (l && u && this.pass(i - N - 1, team)) go(i - N - 1, 14); if (r && u && this.pass(i - N + 1, team)) go(i - N + 1, 14); if (l && d && this.pass(i + N - 1, team)) go(i + N - 1, 14); if (r && d && this.pass(i + N + 1, team)) go(i + N + 1, 14); } q.length = 0; }
+    const { N, block } = this, F = this.fast, c10 = Math.round(10 * this.cheap), c14 = Math.round(14 * this.cheap), D = c?.D || new Int32Array(N * N); D.fill(1e9); D[goal] = 0; const B = this.bk; for (let i = 0; i < 16; i++) (B[i] ||= []).length = 0; B[0].push(goal); let left = 1;
+    const ok = this.okc ||= new Uint8Array(N * N); for (let i = 0; i < ok.length; i++) ok[i] = !block[i] || this.pass(i, team) ? 1 : 0;
+    for (let v = 0; left; v++) {
+      const q = B[v & 15]; for (let h = 0; h < q.length; h++) {
+        const i = q[h]; left--; if (D[i] !== v) continue; const x = i % N, l = x > 0 && ok[i - 1], r = x < N - 1 && ok[i + 1], u = i >= N && ok[i - N], d = i < N * N - N && ok[i + N], a = v + (F && F[i] ? c10 : 10), b = v + (F && F[i] ? c14 : 14), A = B[a & 15], Z = B[b & 15];
+        if (l && D[i - 1] > a) { D[i - 1] = a; A.push(i - 1); left++; } if (r && D[i + 1] > a) { D[i + 1] = a; A.push(i + 1); left++; } if (u && D[i - N] > a) { D[i - N] = a; A.push(i - N); left++; } if (d && D[i + N] > a) { D[i + N] = a; A.push(i + N); left++; }
+        if (l && u && ok[i - N - 1] && D[i - N - 1] > b) { D[i - N - 1] = b; Z.push(i - N - 1); left++; } if (r && u && ok[i - N + 1] && D[i - N + 1] > b) { D[i - N + 1] = b; Z.push(i - N + 1); left++; } if (l && d && ok[i + N - 1] && D[i + N - 1] > b) { D[i + N - 1] = b; Z.push(i + N - 1); left++; } if (r && d && ok[i + N + 1] && D[i + N + 1] > b) { D[i + N + 1] = b; Z.push(i + N + 1); left++; }
+      } q.length = 0;
+    }
     this.flows.set(k, { D, ver: this.ver, t, use: t }); if (this.flows.size > 26) { let o = null, ot = 1e9; for (const [k, f] of this.flows) if (f.use < ot) { ot = f.use; o = k; } this.flows.delete(o); } return D;
   }
   // Nächster Schritt bergab im Flussfeld

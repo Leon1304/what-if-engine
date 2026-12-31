@@ -19,8 +19,8 @@ export const covered = (W, e) => { const l = W.LD.find(q => q.id === e.o.l); ret
 // ---------- Plan der Mauern: Züge, Innenseite, Treppen. Rechnet nur aus dem Zustand der Welt ----------
 // Wege vom Haus des Besitzers, Mauern und Tore sperren: was er ohne Tor erreicht, ist innen
 function field(W, p) {
-  const N = W.N, F = new Float32Array(N * N).fill(FAR), Q = [], H = W.B.filter(b => b.p === p && b.t === 'hall' && !b.dead), P = W.P[p], S = H.length ? H.map(b => [b.x + (b.w >> 1), b.y + (b.h >> 1)]) : [[Math.floor(P?.base?.[0] ?? N / 2), Math.floor(P?.base?.[1] ?? N / 2)]];
-  for (const [x, y] of S) { const c = y * N + x; if (F[c] === FAR) { F[c] = 0; Q.push(c); } } for (let h = 0; h < Q.length; h++) { const c = Q[h], x = c % N, y = (c / N) | 0, v = F[c] + 1; for (const [a, b] of D4) { const X = x + a, Y = y + b, k = Y * N + X; if (X < 0 || Y < 0 || X >= N || Y >= N || F[k] !== FAR || W.ter[k] === 3) continue; const o = W.occ[k]; if (o && isWall(W.id.get(o))) continue; F[k] = v + (W.ter[k] ? 3 : 0); Q.push(k); } }
+  const N = W.N, F = new Float32Array(N * N).fill(FAR), Q = new Int32Array(N * N), { ter, occ } = W, H = W.B.filter(b => b.p === p && b.t === 'hall' && !b.dead), P = W.P[p], S = H.length ? H.map(b => [b.x + (b.w >> 1), b.y + (b.h >> 1)]) : [[Math.floor(P?.base?.[0] ?? N / 2), Math.floor(P?.base?.[1] ?? N / 2)]];
+  let n = 0; for (const [x, y] of S) { const c = y * N + x; if (F[c] === FAR) { F[c] = 0; Q[n++] = c; } } for (let h = 0; h < n; h++) { const c = Q[h], x = c % N, v = F[c] + 1; for (let d = 0; d < 4; d++) { const k = d === 0 ? (x < N - 1 ? c + 1 : -1) : d === 1 ? c + N : d === 2 ? (x ? c - 1 : -1) : c - N; if (k < 0 || k >= N * N || F[k] !== FAR || ter[k] === 3) continue; const o = occ[k]; if (o && isWall(W.id.get(o))) continue; F[k] = v + (ter[k] ? 3 : 0); Q[n++] = k; } }
   const [hx, hy] = S[0]; for (let c = 0; c < N * N; c++) if (F[c] === FAR) { const x = c % N - hx, y = ((c / N) | 0) - hy; F[c] = FAR + Math.sqrt(x * x + y * y); } return F;
 }
 export function wehr(W) {
