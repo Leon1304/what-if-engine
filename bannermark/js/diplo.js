@@ -59,7 +59,7 @@ export function act(W, pi, a) {
 function refuse(W, o, pi, w) { const T = W.P[o.a].team, U = W.P[pi].team; if (o.k === 'tribute') { feel(W, U, T, -8); feel(W, T, U, -4); W.dip.cd['t' + T + '.' + U] = W.t + DIP.cool[0]; } else if (o.k !== 'aid') feel(W, T, U, -2); say(W, 'no', pi, o.a, o.k, w); }
 function move(W, a, b, r, n) { W.P[a].res[r] -= n; W.P[b].res[r] += n; say(W, 'pay', a, b, r, n); }
 function accept(W, o, pi) {
-  const D = W.dip, A = W.P[o.a], B = W.P[pi], T = A.team, U = B.team; if (o.pay && A.res[o.pay[0]] < o.pay[1]) { gone(W, x => x === o); return 'dipBroke'; } if (o.ask && B.res[o.ask[0]] < o.ask[1]) return 'poor'; gone(W, x => x === o);
+  const D = W.dip, A = W.P[o.a], B = W.P[pi], T = A.team, U = B.team; if (o.pay && A.res[o.pay[0]] < o.pay[1]) { gone(W, x => x === o); return 'dipBroke'; } if (o.ask && B.res[o.ask[0]] < o.ask[1]) return 'poor'; gone(W, x => x === o); delete D.ai['g' + o.a + '.' + o.b];      // angenommen: gleich weiterreden dürfen
   if (o.k !== 'aid') { const no = why(W, o.a, pi, o.k); if (no) return no; } else if (!W.ally(o.a, pi)) return 'dipOnlyAlly';
   if (o.k === 'aid') { gift(W, B, A, ...o.ask); B.res[o.ask[0]] -= o.ask[1]; A.res[o.ask[0]] += o.ask[1] * .9; W.ev.push(['gift', pi, o.a, ...o.ask]); return ''; }
   if (o.pay) move(W, o.a, pi, ...o.pay); if (o.ask) move(W, pi, o.a, ...o.ask); if (o.k === 'tribute') { feel(W, U, T, -6); D.cd['t' + T + '.' + U] = W.t + DIP.cool[2]; D.n['t' + T + '.' + U] = (D.n['t' + T + '.' + U] || 0) + 1; return ''; }
