@@ -45,6 +45,8 @@ export function nieder(X, army, c) {
   const { W, A, me } = X, b = W.id.get(A.tgt.id); if (!b || !main(b.t)) return; A.bel = W.t + 1200; if (dist(...c, b.cx, b.cy) > 45 || sperre(X, c, A.tgt)) return;
   const L = army.filter(u => { const d = UNITS[u.t]; if (u.on || d.heal || !d.atk || (d.rng && !d.tags.includes('siege')) || dist(u.x, u.y, b.cx, b.cy) > 45 || (u.o && u.o.k !== 'amove')) return false; const e = u.tgt && W.id.get(u.tgt); return !e || (e.k === 'b' && e.id !== b.id); }); if (L.length) W.act(me, { c: 'atk', u: L.map(u => u.id), t: b.id });
 }
+// Stehen beim Ziel Türme, Burg oder Geschützturm? Gegen die hilft Übermacht an Truppen nichts, wenn die Leute einzeln ankommen
+const turm = ({ W, me }, t) => W.B.some(b => !b.dead && b.done && b.p >= 0 && (b.t === 'tower' || b.t === 'gtower' || b.t === 'castle') && W.foe(me, b.p) && W.seen(me, b) && dist(b.cx, b.cy, t.x, t.y) < 30);
 // Das Heer zieht sich auf langen Wegen auseinander, dann stirbt einer nach dem anderen vor der Burg. Ist die Spitze zu dünn, sammelt es sich dort, wo die Mitte der Kolonne gerade ist, und rückt erst gemeinsam weiter. A.sm = [x, y, bis wann], A.smT = frühestens wieder. true = sammelt gerade
 export function sammeln(X, army, c, own, foe, strength) {
   const { W, A, me } = X, t = A.tgt; if (t.mark) { A.sm = null; return false; } const go = army.filter(u => !u.on && dist(u.x, u.y, ...X.front) > 16), at = (L, k, x, y) => { if (L.length) W.act(me, { c: k, u: L.map(u => u.id), x, y }); };
@@ -53,6 +55,6 @@ export function sammeln(X, army, c, own, foe, strength) {
     const [x, y, T] = A.sm; if (W.t > T || go.length < 10 || go.filter(u => dist(u.x, u.y, x, y) < 14).length > go.length * .7) { A.sm = null; A.smT = W.t + 900; at(go, 'amove', t.x, t.y); return false; }
     at(go.filter(u => dist(u.x, u.y, x, y) > 9 && !(u.o && u.o.x != null && dist(u.o.x, u.o.y, x, y) < 9)), 'amove', x, y); return true;
   }
-  if (go.length < 14 || W.t < (A.smT || 0) || dist(...c, t.x, t.y) > 60) return false; const all = strength(W, go); if (own > all * .55 || own > foe * 2.5 || all < foe) return false;
+  if (go.length < 14 || W.t < (A.smT || 0) || dist(...c, t.x, t.y) > 60) return false; const all = strength(W, go); if (own > all * .55 || all < foe || (own > foe * 2.5 && !turm(X, t))) return false;
   const L = go.map(u => [dist(u.x, u.y, t.x, t.y), u]).sort((a, b) => a[0] - b[0] || a[1].id - b[1].id), m = L[L.length >> 1]; if (m[0] < 24) return false; A.sm = [m[1].x, m[1].y, W.t + 450]; at(L.filter(q => q[0] < m[0] - 8).map(q => q[1]), 'move', m[1].x, m[1].y); at(L.filter(q => q[0] >= m[0] - 8).map(q => q[1]), 'amove', m[1].x, m[1].y); return true;
 }
