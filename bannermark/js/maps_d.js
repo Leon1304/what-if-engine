@@ -85,6 +85,13 @@ export const FORM_D = {
     g.shape = hgt => { for (let y = 0; y <= N; y++) for (let x = 0; x <= N; x++) { const d = dist(x, y, mid, mid), k = smooth((rc + 7 - d) / 6) * smooth((g.dBase(x, y) - 7) / 5); if (k > 0) { const i = y * (N + 1) + x; hgt[i] = hgt[i] * (1 - k) + 1.25 * k; } } };
     g.check = () => L.walls.every(q => q[4] !== 1 || [-1, 0, 1].every(t => !ter[g.at(Math.floor(q[0] + q[2] * t), Math.floor(q[1] + q[3] * t))]));
   },
+  // ---------- Mammutsteppe: weites offenes Land mit Tümpeln, Findlingen und Knochenhütten. Die Herden ziehen auf einem Ring um die Mitte ----------
+  mammoth(g) {
+    const { N, n, mid, at1, ter, at, seed } = g, K = kit(g, 'mammoth'), { L } = K; L.so = 1; L.zug = []; const m = n < 3 ? 2 : n > 5 && n % 2 === 0 && N < 150 ? n / 2 : n, rz = Math.min(N * .22, g.rad - 14), step = 24 / m | 0, ring = Array.from({ length: m * Math.max(2, step) }, (_, i) => { const a = at1 + i / (m * Math.max(2, step)) * TAU, s = 1 + (i % 2 ? .08 : -.05); return [mid + cos(a) * rz * s, mid + sin(a) * rz * s]; });
+    for (const [x, y] of ring) { each(g, x, y, 3, (c, X, Y) => { if (dist(X, Y, x, y) < 3) { K.ban[c] ||= 1; g.keep[c] = 1; } }); } for (let i = 0; i < m; i++) L.zug.push(ring.map((_, j) => ring[(j + i * Math.max(2, step)) % ring.length]));
+    K.prop('km_gerippe', mid, mid - 1); g.m0 = [mid + cos(at1) * 5.4, mid + sin(at1) * 5.4]; g.hold(g.m0[0], g.m0[1], 3); some(g, K, 'km_huette', 2, 3); some(g, K, 'km_stein', 6, 2.2); some(g, K, 'km_gerippe', 1, 3.2); some(g, K, 'km_totem', 3, 1.4, 9); for (let i = 0; i < Math.max(1, Math.round(area(N) * 2.4 / n)); i++) K.sym([0, TAU / n], [.26, .46], 5, 13, (x, y) => K.pond(x, y, 3.4), 60);
+    void at; void seed; g.check = () => ring.every(q => !ter[g.at(Math.floor(q[0]), Math.floor(q[1]))]);
+  },
 };
 // Fällbarer Riese am Ufer: von der Flussmitte (x, y) quer zum Lauf bis ans Ufer s, dort 3 × 3 Zellen Platz, der Stamm liegt danach waagerecht oder senkrecht. Ergebnis wie L.fall oder null
 function strecke(g, x, y, dx, dy, s, land) {
