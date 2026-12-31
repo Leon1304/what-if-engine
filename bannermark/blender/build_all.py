@@ -13,6 +13,7 @@ import karten1; KARTEN1 = set(karten1.ALL); M |= karten1.ALL      # Bauwerke und
 import karten3; KARTEN3 = set(karten3.ALL); M |= karten3.ALL      # Bauwerke der Karten aus js/maps_c.js (karten3.glb)
 import karten4; KARTEN4 = set(karten4.ALL); M |= karten4.ALL      # Bauwerke und Figuren der Karten aus js/maps_d.js (karten4.glb)
 import karte_riese; RIESE = set(karte_riese.ALL); M |= karte_riese.ALL      # Leib, Herz und Bauten der Karte „Der schlafende Riese“ (karte_riese.glb)
+import karte_stadt; KARTE_STADT = set(karte_stadt.ALL); M |= karte_stadt.ALL      # Die letzte Stadt
 import orte; ORTE = set(orte.ALL); M |= orte.ALL      # eroberbare Orte in der Kartenmitte und Feldlager des Helden (places.glb)
 import lands_b; LANDS_B = set(lands_b.ALL); M |= lands_b.ALL      # Bauwerke und Tiere der Karten aus js/maps_b.js (lands_b.glb)
 for m in ('polen', 'volk_polen', 'annex_polen', 'eigen_polen', 'schiffe_polen'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 22 Polen-Litauen
@@ -53,6 +54,7 @@ def group(n):
     if n in KARTEN3: return 'karten3'
     if n in KARTEN4: return 'karten4'
     if n in RIESE: return 'karte_riese'
+    if n in KARTE_STADT: return 'karte_stadt'
     if n in LANDS_B: return 'lands_b'
     if n in LATE: return 'late'                                  # Kaiser- und Dampfzeit: Truppen und Große Werke
     if n.startswith('rt_'): return 'route'                       # Handelsroute: Posten, Kutsche, Bahn, Handelsschiffe

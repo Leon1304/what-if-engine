@@ -1,5 +1,5 @@
 // Knöpfe und Anzeigen für den Kundschafter-Helden und die eroberbaren Orte: Helden-Knopf, Fähigkeiten im Befehlsfeld, Wahl beim Aufstieg, Auswahlfeld, Meldungen. Gerechnet wird in hero.js und places.js
-import { UNITS, BUILDINGS, COLORS, hero } from './data.js'; import { ABIL, PICKS, HERO, HERO_MAX, heroUnit, openPick, hasAbil, abilCd, shotAt } from './hero.js'; import { heartInfo } from './riese_ui.js'; import { PLACE, isPlace } from './places.js';
+import { UNITS, BUILDINGS, COLORS, hero } from './data.js'; import { ABIL, PICKS, HERO, HERO_MAX, heroUnit, openPick, hasAbil, abilCd, shotAt } from './hero.js'; import { heartInfo } from './riese_ui.js'; import { PLACE, isPlace } from './places.js'; import { stadtInfo, MARKE } from './stadtui.js';
 import { tight } from './room.js'; import { svg } from './icons.js'; import { t, tx } from './lang.js'; import { play } from './audio.js'; import { dist } from './num.js'; import { unitDesc } from './nation.js';
 const HZ = 10, esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), secs = (W, T) => Math.max(0, Math.ceil((T - W.t) / HZ));
 const has = H => H.a.me >= 0 && H.p?.alive && H.p.hero && !H.W.over, left = (W, p, k) => secs(W, p.hero.cd[k] || 0);
@@ -47,6 +47,9 @@ export function heroTarget(I, c, g) {
 // ---------- Auswahlfeld ----------
 export function heroInfo(H, u) { const p = H.W.P[u.p], h = p?.hero; return h && hero(u.t) && u.p !== 'w' ? `<div class="hlv"><b>${t('heroLvl', h.lv)}</b>${u.p === H.a.me ? xpBar(H, h) : ''}</div>` : ''; }
 export function placeInfo(H, b) {
+  return placeLage(H, b) + stadtInfo(H, b);
+}
+function placeLage(H, b) {
   const { W, a } = H, team = W.P[a.me]?.team, own = b.own >= 0 ? W.P[b.own] : null, g = W.chests.some(c => c.pl === b.id && !c.got && c.g?.some(i => W.id.get(i) && !W.id.get(i).dead)); let s = b.own === a.me ? `<p class="good">${t('plMine')}</p>` : '';
   if (b.pr > 0 && b.cap >= 0) s += H.bar(b.pr, 100, `${t(b.cap === team ? 'plTake' : 'plLose')} · ${Math.floor(b.pr)} %`, b.cap === team ? 'go' : 'lo'); else if (b.st) s += `<p class="weak">${t('plFight')}</p>`; else if (g) s += `<p class="weak">${t('plGuard')}</p>`; else if (!own || own.team !== team) s += `<p>${t('plHow')}</p>`; if (b.t === 'adit') s += `<p>${t('aditHow')}</p>`;
   if (b.t === 'pmerc' && b.own === a.me) s += `<p class="dim">${t(b.off?.length ? 'plMerc' : 'plMerc0', b.offT > W.t ? secs(W, b.offT) : 0)}</p>`; if (b.t === 'pherz') s += heartInfo(H); return s;
@@ -62,7 +65,7 @@ export function heroNews(H) {
   }
 }
 // Symbol auf der Minikarte: Schild in Besitzerfarbe mit dem Zeichen der Art
-const MARK = { pmine: '#e8b93c', pquarry: '#c9c6bd', pmerc: '#b78cff', pspring: '#5fd0dc', pwatch: '#ff8a5a', pburg: '#ffd45e', adit: '#59d6f2', ptomb: '#f0cf6a', plight: '#fff2c0', pking: '#e0563c', pherz: '#ff5a3c' };
+const MARK = { pmine: '#e8b93c', pquarry: '#c9c6bd', pmerc: '#b78cff', pspring: '#5fd0dc', pwatch: '#ff8a5a', pburg: '#ffd45e', adit: '#59d6f2', ptomb: '#f0cf6a', plight: '#fff2c0', pking: '#e0563c', pherz: '#ff5a3c', ...MARKE };
 export function placeDot(g, b, x, y, col, s) {
   if (!isPlace(b.t)) return false; const r = Math.max(7.5, 2.5 * s); g.beginPath(); g.moveTo(x - r, y - r); g.lineTo(x + r, y - r); g.lineTo(x + r, y + r * .25); g.lineTo(x, y + r * 1.25); g.lineTo(x - r, y + r * .25); g.closePath(); g.fillStyle = col; g.fill(); g.lineWidth = 2; g.strokeStyle = '#1a110a'; g.stroke();
   g.beginPath(); g.arc(x, y - r * .2, r * .48, 0, 7); g.fillStyle = MARK[b.t]; g.fill(); g.lineWidth = 1.6; g.stroke(); return true;

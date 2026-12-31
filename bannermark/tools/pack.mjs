@@ -84,6 +84,8 @@ put('soeldner', 'u_shwall u_falc u_netz u_medic u_houndm u_hound u_sabot u_rauch
 import { SHIPS } from '../js/ships.js'; for (const f in SHIPS) put('m' + f, Object.keys(SHIPS[f]).map(t => `u_${t}_v${f}`));      // eigene Schiffe je Volk (blender/schiffe.py)
 if (!SHIPS[21]) put('m21', ['war', 'cog', 'troop'].map(t => `u_${t}_v21`));
 // Bauwerke, Schmuck und Tiere der Karten aus js/maps_a.js (blender/karten1.py, js/mapview_a.js)
+// Die letzte Stadt (blender/karte_stadt.py, js/mapview_stadt.js)
+put('karte_stadt', 'vs_h0 vs_h1 vs_h2 vs_h3 vs_h4 vs_h5 vs_k0 vs_k1 vs_k2 vs_k3 vs_r0 vs_r1 vs_r2 vs_r3 vs_wall0 vs_wall1 vs_wall2 vs_end vs_turm0 vs_turm1 vs_tor vs_bresche vs_kai0 vs_kai1 vs_terr vs_brueck vs_deck vs_treppe vs_aq vs_bogen vs_aqend vs_aqstumpf vs_banner vs_schale vs_glut vs_brunnen vs_kraut vs_platten vs_allee0 vs_allee1 vmarkt vschmied vtempel vkorn vbau vstern vwache vbuch vpalast'.split(' '));
 // Bauwerke der Karten aus js/maps_c.js (blender/karten3.py, js/mapview_c.js)
 put('karten3', 'kt_mount kt_hut kt_light kt_way0 kt_way1 kt_pole kt_wreck kt_boat kt_rocks kl_peak0 kl_peak1 kl_peak2 kl_cross kl_pole kl_lump0 kl_lump1 kl_bridge kl_snag kl_walk0 kl_walk1 kl_hut kl_chapel kd_dam0 kd_dam1 kd_dam2 kd_mill kd_barn kd_stone kd_spire kd_mudw kz_wall0 kz_wall1 kz_wall2 kz_gate kz_breach kz_end kz_pave kz_tower0 kz_tower1 kz_hall kz_well kz_statue kz_watch kz_camp pburg'.split(' '));
 // Bauwerke und Figuren der Karten aus js/maps_d.js (blender/karten4.py, js/mapview_d.js)

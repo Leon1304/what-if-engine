@@ -239,3 +239,11 @@ input:not([type]), input[type=number], select { width: 100%; height: 40px; paddi
 @media (max-height: 600px), (max-width: 760px) { .al.dipa .goods b { display: inline } }
 #evs .chip.sea.klein { position: fixed; z-index: 1; min-height: 40px; padding: 2px 9px; gap: 4px }
 #evs .chip.sea.klein span { display: none }
+
+/* Viertel der letzten Stadt (stadtui.js): Farbe = Besitzer, Füllstand von unten = laufende Einnahme */
+#viertel { display: flex; gap: 3px; padding: 3px 5px; border-radius: 17px; background: linear-gradient(rgb(255 226 170 / .08), rgb(0 0 0 / .2)), #20160ee6; box-shadow: 0 0 0 1px #8d6738aa, 0 2px 6px #0007 } #viertel:empty { display: none }
+.vq { position: relative; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(to top, var(--k, transparent) var(--p, 0%), transparent var(--p, 0%)), var(--c); box-shadow: inset 0 0 0 2px #1a110a88, 0 0 0 1px #0d0805; cursor: pointer } .vq .ic { width: 20px; height: 20px; filter: drop-shadow(0 0 1px #1a110a) drop-shadow(0 0 1px #1a110a) } .vq.us { box-shadow: inset 0 0 0 2px #fff6df, 0 0 0 1px #0d0805 } .vq:not(.own) .ic { opacity: .82 } .vq.pal { margin-left: 5px; border-radius: 9px } .vq:hover, .vq:focus-visible { outline: 2px solid var(--gold) }
+.vq.alarm { animation: vq .7s infinite alternate } @keyframes vq { to { box-shadow: inset 0 0 0 2px #fff6df, 0 0 0 4px #ff5a3c } } @media (prefers-reduced-motion: reduce) { .vq.alarm { animation: none; outline: 3px solid #ff5a3c } }
+@media (pointer: coarse) { #viertel { gap: 0; padding: 0 3px } #hud .vq { width: 40px; height: 40px; border: 4px solid transparent; background-clip: padding-box } .vq.pal { margin-left: 0; border-radius: 13px } }
+@media (max-height: 480px) and (min-width: 560px) { #viertel { position: fixed; left: max(8px, env(safe-area-inset-left)); top: 44px; z-index: 2 } #hud .vq { width: 38px; height: 40px } }
+@media (max-height: 480px) and (min-width: 560px) and (max-width: 760px) { #viertel { flex-wrap: wrap; width: 198px } }
