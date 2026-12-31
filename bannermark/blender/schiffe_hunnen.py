@@ -12,12 +12,12 @@ def pferdesteven(k, h, s=1.):
 def heckschweif(k, h, s=1.):
     """Achtersteven: Querholz mit drei Rossschweifen und Goldscheibe"""
     y, z = bug(h, -1)[1], bug(h, -1)[2]; k.rod(BO2, (0, y - .1, z + .02), (0, y + .62 * s, z - .08), .035, 5); k.rod(P.HO2, (-.24 * s, y + .5 * s, z - .06), (.24 * s, y + .5 * s, z - .06), .022, 5); [P.schweif(k, (q * .22 * s, y + .5 * s, z - .06), .32 * s, c) for q, c in ((-1, P.ROSS), (1, P.ROSS))]
-    P.fibel(k, (0, y + .68 * s, z - .06), .12 * s, 0); P.fibel(k, (0, y + .68 * s, z - .1), .12 * s, PI)
+    P.fibel(k, (0, y + .68 * s, z - .072), .12 * s, 0); P.fibel(k, (0, y + .68 * s, z - .092), .12 * s, PI)
 def haeute(k, h, U, y0, y1, w=.15):
     """Häute über der Bordwand, liegen auf den Planken"""
     for s in (1, -1):
         for i, u in enumerate(U):
-            O = lambda a, y: h.q(u + a, y, .022, s); c = (P.HA3, P.HA, P.HA2)[i % 3]; V = [O(-w * .8, y1), O(w * .8, y1), O(w, (y0 + y1) / 2), O(w * .55, y0 + .03), O(0, y0 - .03), O(-w * .55, y0 + .03), O(-w, (y0 + y1) / 2), O(0, (y0 + y1) / 2)]; fq(k, [V[0], V[1], V[2], V[7]], (s, 0, 0), c); fq(k, [V[0], V[7], V[6]], (s, 0, 0), c); fq(k, [V[7], V[2], V[3], V[4]], (s, 0, 0), c); fq(k, [V[7], V[4], V[5], V[6]], (s, 0, 0), c)
+            O = lambda a, y: h.q(u + a, y, .055, s); c = (P.HA3, P.HA, P.HA2)[i % 3]; V = [O(-w * .8, y1), O(w * .8, y1), O(w, (y0 + y1) / 2), O(w * .55, y0 + .03), O(0, y0 - .03), O(-w * .55, y0 + .03), O(-w, (y0 + y1) / 2), O(0, (y0 + y1) / 2)]; fq(k, [V[0], V[1], V[2], V[7]], (s, 0, 0), c); fq(k, [V[0], V[7], V[6]], (s, 0, 0), c); fq(k, [V[7], V[2], V[3], V[4]], (s, 0, 0), c); fq(k, [V[7], V[4], V[5], V[6]], (s, 0, 0), c)
 def hoernersegel(k, f, sx, sy, r=.34, c=P.CR, mx=3., my=1.7):
     """Widderhörner auf der Segelfläche, beidseitig; Punkte folgen der Wölbung"""
     def q(x, y, e): i, j = min(5.99, max(0, mx + x / sx)), min(3.99, max(0, my - y / sy)); i0, j0 = int(i), int(j); u, v = i - i0, j - j0; A = [f(i0, j0), f(i0 + 1, j0), f(i0, j0 + 1), f(i0 + 1, j0 + 1)]; w = ((1 - u) * (1 - v), u * (1 - v), (1 - u) * v, u * v); return tuple(sum(w[n] * A[n][m] for n in range(4)) + (e if m == 2 else 0) for m in range(3))
@@ -33,7 +33,7 @@ def filzsegel(H, w1, w2, y1, y2, B, r=.34):
         f = rah(k, 0, H, w1, w2, y1, y2, B, None, False, .052, False, None, BO2); g = lambda i, j: f(i * 5 / 6, j); hoernersegel(k, g, w1 / 6, (y1 - y2) / 4, r)
         for o in (0, 5):
             for j in range(4): a, b, c_, d = [Vector(f(*p)) for p in ((o, j), (o, j + 1), (o + (1 if o == 0 else -1), j + 1), (o + (1 if o == 0 else -1), j))]; A, B_ = a.lerp(d, .3), b.lerp(c_, .3); [two(k, [tuple(v + Vector((0, 0, e))) for v in (a, b, B_, A)], [(0, 1, 2, 3)], P.FI2) for e in (.018, -.018)]
-        P.fibel(k, (0, H + .1, .03), .12, 0); P.fibel(k, (0, H + .1, -.03), .12, PI); P.schweif(k, (.0, H - .02, -.07), .34, T); k.cone(P.GO, (0, H + .2, 0), .03, .1, 5)
+        P.fibel(k, (0, H + .1, .014), .12, 0); P.fibel(k, (0, H + .1, -.014), .12, PI); P.schweif(k, (.0, H - .02, -.07), .34, T); k.cone(P.GO, (0, H + .2, 0), .03, .1, 5)
     return m
 def filzdach(k, x, y, z, w, d, h, n=6, C=(T, P.FI2)):
     """Tonnendach aus Filz auf gebogenen Ruten, Stirnseiten offen"""
