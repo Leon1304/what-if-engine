@@ -37,7 +37,8 @@ def sternband(k, p, w, h=.14, n=None, grund=TK2, C=(WE, T), ry=0):
     """Kachelband: Sterne und Rauten im Wechsel; p = Mitte unten"""
     with k.at(p, ry):
         grund and qd(k, grund, (0, 0, 0), (w, h)); n = n or max(2, round(w / (h * 1.5)))
-        for i in range(n): x = (i + .5) / n * w - w / 2; stern(k, (x, h / 2, .005), h * .4, C[i % len(C)]) if i % 2 == 0 or n < 4 else raute(k, (x, h / 2, .005), h * .3, C[1 if C[0] == WE else 0], h * .36)
+        q = min(h * .4, w / n * .46)
+        for i in range(n): x = (i + .5) / n * w - w / 2; stern(k, (x, h / 2, .005), q, C[i % len(C)]) if i % 2 == 0 or n < 4 else raute(k, (x, h / 2, .005), q * .75, C[1 if C[0] == WE else 0], q * .9)
 def flechtband(k, p, w, h=.13, n=None, c=HS4, c2=TK, grund=HS3, ry=0):
     """Zwei verschlungene Zickzackbänder"""
     with k.at(p, ry):
@@ -67,7 +68,7 @@ def nische(k, p, w=.26, h=.5, ry=0, c=HS2, rand=HS4, st=None):
 def portal(k, p, w=1.2, h=1.8, d=.5, ow=.62, oh=1.3, ry=0, m=4, tief=.8, hinten=False, durch=False, zeichen=False):
     """Hoher Torbau mit Muqarnas-Nische: gestufte Reihen kleiner Zellen schließen den Bogen; Rahmen aus Spielerfarbe und Sternen. p = Mitte unten, Front bei z + d/2; durch = keine Tür (freier Durchgang bis zur Rückwand)"""
     with k.at(p, ry):
-        z0, W, a, dn, ys = d / 2, w / 2, ow / 2, d * tief, oh * .5; kiste(k, HS, (0, 0, 0), (w, h, d), ohne=(0, 1, 2)); Q = lambda x0, x1, y0, y1, c=HS, z=0.: fl(k, c, [(x0, y0, z0 + z), (x1, y0, z0 + z), (x1, y1, z0 + z), (x0, y1, z0 + z)])
+        z0, W, a, dn, ys = d / 2, w / 2, ow / 2, d * tief, oh * .58; kiste(k, HS, (0, 0, 0), (w, h, d), ohne=(0, 1, 2)); Q = lambda x0, x1, y0, y1, c=HS, z=0.: fl(k, c, [(x0, y0, z0 + z), (x1, y0, z0 + z), (x1, y1, z0 + z), (x0, y1, z0 + z)])
         Q(-W, -a, 0, oh); Q(a, W, 0, oh); Q(-W, W, oh, h); S = lambda s: [(a * s, z0), (a * s, z0 - dn * .45 * s), (a * .5 * s, z0 - dn * s), (-a * .5 * s, z0 - dn * s), (-a * s, z0 - dn * .45 * s), (-a * s, z0)]; Y = [ys + (oh - ys) * (j / m) ** .85 for j in range(m + 1)]; sc = [1.] + [1 - ((j + .75) / (m + .35)) ** 1.25 for j in range(m)]
         for j in range(m + 1):
             P = S(sc[j]); y0, y1 = (0, Y[0]) if j == 0 else (Y[j - 1], Y[j])
@@ -77,7 +78,7 @@ def portal(k, p, w=1.2, h=1.8, d=.5, ow=.62, oh=1.3, ry=0, m=4, tief=.8, hinten=
                 for i in range(5): (xa, za), (xb, zb) = P[i], P[i + 1]; g = .03 if i in (0, 4) else 0; two_(k, GO if j == 1 else HS4, [(xa, y0 + .002, za), (xb, y0 + .002, zb), ((xa + xb) / 2 * (1 - g), y0 - (oh - ys) / m * .42, (za + zb) / 2 + .012)])
                 [Q(min(e * a * sc[j], e * a), max(e * a * sc[j], e * a), y0, y1, HS4) for e in (1, -1)]
         P = S(sc[m]); fl(k, HS3, [(x, oh, z) for x, z in P])
-        if not durch: tuer(k, (0, 0, z0 - dn + .012), min(ow * .5, .4), min(.68, ys * .98), 0, T, False)
+        if not durch: tuer(k, (0, 0, z0 - dn + .012), min(ow * .5, .4), min(.68, ys - .15), 0, T, False)
         r = (W - a); f = min(.09, r * .3); [Q(e * (W - f * .75) - f / 2, e * (W - f * .75) + f / 2, .06, h - f * .3, T, .008) for e in (1, -1)]; Q(-W + f * 1.25, W - f * 1.25, h - f * 1.3, h - f * .3, T, .008); u = r - f * 1.7; n = max(4, round(oh / (u * 1.1)))
         if u > .06:
             for e in (1, -1):
@@ -85,7 +86,7 @@ def portal(k, p, w=1.2, h=1.8, d=.5, ow=.62, oh=1.3, ry=0, m=4, tief=.8, hinten=
                 for i in range(n): y = .12 + (i + .5) / n * (oh - .12); stern(k, (x, y, z0 + .011), u * .32, (WE, T)[i % 2]) if i % 2 == 0 else raute(k, (x, y, z0 + .011), u * .26, TK3)
         b = h - f * 1.5 - oh
         if zeichen and b > .3: Q(-W + f * 1.6, W - f * 1.6, oh + .05, h - f * 1.6, TK2, .006); bogenzeichen(k, (0, oh + .05 + (b - .05) / 2, z0 + .012), b * .4); [stern(k, (e * (W - f * 1.6 - .13), oh + .05 + (b - .05) / 2, z0 + .012), .09, WE, T) for e in (1, -1)]
-        elif b > .1: sternband(k, (0, oh + .04, z0 + .006), w - f * 3.2, b - .06, 5, TK2, (WE, WE))
+        elif b > .1: sternband(k, (0, oh + .04, z0 + .006), w - f * 3.2, b - .06, 3, TK2, (WE, T))
         for e in (1, -1): lat(k, [(.05, 0), (.036, .06), (.034, h - .12), (.055, h - .02), (.055, h)], [HS3, HS4, HS4, HS4], 6, (e * W, 0, z0), cap=False)
         bx(k, HS4, (0, h, 0), (w + .16, .08, d + .14), ohne=()); bx(k, T, (0, h + .08, 0), (w + .04, .05, d + .04)); n = max(3, round(w / .24))
         for i in range(n): x = ((i + .5) / n - .5) * w; two_(k, TK, [(x - w / n * .46, h + .13, z0 - .03), (x + w / n * .46, h + .13, z0 - .03), (x + w / n * .3, h + .25, z0 - .03), (x, h + .33, z0 - .03), (x - w / n * .3, h + .25, z0 - .03)])
@@ -116,7 +117,7 @@ def kuembet(k, p, r=.6, h=1.3, hd=1.0, sock=.34, tuer_=True, fenster=(2, 4, 6), 
         y1 = achteck(k, (0, 0, 0), r, h, sock, 8, HS, wuerfel); ap = r * math.cos(PI / 8); b = 2 * r * math.sin(PI / 8); bh = min(.16, b * .34); yb = h - bh - .05
         for i in range(8):
             with dreh(k, i * TAU / 8):
-                if tuer_ and i == 0: tw = min(.34, b * .62); wuerfel and bx(k, HS, (0, 0, ap * .9), (tw + .2, max(.8, y1 + .06), ap * .35)); tuer(k, (0, .0, ap * 1.075 + .003 if wuerfel else ap + .004), tw, .62)
+                if tuer_ and i == 0: tw = min(.34, b * .62); wuerfel and bx(k, HS, (0, 0, ap * .9), (tw + .2, max(.8, y1 + .06), ap * .2 + .12)); tuer(k, (0, .0, ap + .062 if wuerfel else ap + .004), tw, .62)
                 elif i in fenster: fen(k, (0, max(y1 + .1, (y1 + yb) / 2 - .16), ap), min(.2, b * .36), min(.36, yb - y1 - .16))
                 elif nische_ and yb - y1 > .3: nische(k, (0, y1 + .06, ap), b * .52, yb - y1 - .14, 0, HS2, HS4, (TK, T)[i // 2 % 2] if b > .4 else None)
                 if band: sternband(k, (0, yb, ap + .004), b * .99, bh, 2 if b < .36 else 3, TK2, (WE, T))
@@ -132,7 +133,7 @@ def lagen(k, w, h, d, y0=.16, n=8, c=(HS2, HS4), frei=((), (), (), ())):
             if all(abs(u - a) > b + q / 2 + .02 for a, b in frei[s]): break
             u = k.R(-.44, .44) * (L - q)
         else: continue
-        with dreh(k, s * PI / 2): kiste(k, c[i % 2], (u, y, (d if s % 2 == 0 else w) / 2), (q, .1, .022), ohne=(0, 3))
+        with dreh(k, s * PI / 2): kiste(k, c[i % 2], (u, y, (d if s % 2 == 0 else w) / 2), (q, .1, .022 + .007 * (i // 4)), ohne=(0, 3))
 def flachdach(k, w, d, h, hoch=.13, farbe=T):
     """Flaches Erddach, umlaufende Brüstung in Spielerfarbe auf hellem Gesims"""
     bx(k, HS4, (0, h, 0), (w + .12, .06, d + .12), ohne=()); bx(k, LE, (0, h + .06, 0), (w - .1, .012, d - .1)); y = h + .06; t = .1; [bx(k, farbe, (0, y, e * (d / 2 - t / 2 + .02)), (w + .04, hoch, t)) for e in (1, -1)]; [bx(k, farbe, (e * (w / 2 - t / 2 + .02), y, 0), (t, hoch, d - 2 * t + .04)) for e in (1, -1)]
@@ -145,10 +146,10 @@ def tonne(k, w, L, h, dh, c=HS2, ry=0, n=6, band=T):
             for j in range(5): fl(k, band if j % 2 else c, [(x0, y0, Z[j]), (x0, y0, Z[j + 1]), (x1, y1, Z[j + 1]), (x1, y1, Z[j])])
         for e in (1, -1): V = [(x, y, e * (L / 2 + .07)) for x, y in P]; fl(k, HS, V[::-1] if e > 0 else V)
         bx(k, HS4, (0, h - .05, 0), (w + .16, .055, L + .16), ohne=())
-def haus(k, p, w=1.4, h=.95, d=1.0, ry=0, tv=0, fv=(), fh=(0,), fr=(), fl_=(), dach='flach', band=True, fy=.36, tc=T, rauch=None, hd=.7, steine=8):
+def haus(k, p, w=1.4, h=.95, d=1.0, ry=0, tv=0, fv=(), fh=(0,), fr=(), fl_=(), dach='flach', band=True, fy=.36, tc=T, rauch=None, hd=.7, steine=8, offen=None):
     """Bau aus glattem Haustein; tv = Lage der Tür, fv, fh, fr, fl_ = Fenster vorn, hinten, rechts, links; dach = flach | tonne | tonnez | zelt | None"""
     with k.at(p, ry):
-        bx(k, HS3, (0, 0, 0), (w + .08, .13, d + .08)); bx(k, HS, (0, .13, 0), (w, h - .13, d), ohne=(0, 1)); steine and lagen(k, w, h, d, .16, steine, frei=([(x, .14) for x in fv] + ([(tv, .28)] if tv is not None else []), [(-q, .13) for q in fr], [(-x, .13) for x in fh], [(q, .13) for q in fl_])); z = d / 2 + .004
+        bx(k, HS3, (0, 0, 0), (w + .08, .13, d + .08)); bx(k, HS, (0, .13, 0), (w, h - .13, d), ohne=(0, 1)); steine and lagen(k, w, h, d, .16, steine, frei=[f + (offen or {}).get(j, []) for j, f in enumerate(([(x, .14) for x in fv] + ([(tv, .28)] if tv is not None else []), [(-q, .13) for q in fr], [(-x, .13) for x in fh], [(q, .13) for q in fl_]))]); z = d / 2 + .004
         if tv is not None: tuer(k, (tv, 0, d / 2 + .02), min(.34, w * .4), min(.64, h - .2), 0, tc)
         [fen(k, (x, fy, d / 2)) for x in fv]; [fen(k, (x, fy, -d / 2), .15, .27, PI) for x in fh]; [fen(k, (w / 2, fy, q), .15, .27, PI / 2) for q in fr]; [fen(k, (-w / 2, fy, q), .15, .27, -PI / 2) for q in fl_]
         if band and h > .85: sternband(k, (0, h - .15, z), w * .99, .12)
@@ -170,7 +171,7 @@ def mauer(k, a, b, h=1.0, t=.22, zinnen=True, band=False):
     L = math.dist(a, b); ry = -math.atan2(b[1] - a[1], b[0] - a[0])
     with k.at(((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2), ry):
         bx(k, HS3, (0, 0, 0), (L, .14, t + .07)); bx(k, HS, (0, .14, 0), (L, h - .14, t), ohne=(0, 1)); bx(k, HS4, (0, h, 0), (L, .05, t + .06), ohne=()); band and [sternband(k, (0, h - .17, t / 2 + .004), L, .13), sternband(k, (0, h - .17, -t / 2 - .004), L, .13, ry=PI)]
-        for i in range(max(2, round(L / .4))): q = k.R(.15, .24); e = (1, -1)[i % 2]; kiste(k, (HS2, HS4)[i % 3 == 0], (k.R(-.45, .45) * (L - q), k.R(.18, h - .3), e * t / 2), (q, .09, .024))
+        for i in range(max(2, round(L / .4))): q = k.R(.15, .24); e = (1, -1)[i % 2]; kiste(k, (HS2, HS4)[i % 3 == 0], (k.R(-.45, .45) * (L - q), k.R(.18, h - .3), e * t / 2), (q, .09, .022 + .006 * (i % 5)))
         if zinnen:
             m = max(1, round(L / .3)); u = L / m
             for i in range(m): x = (i + .5) * u - L / 2; w = u * .3; V = [(x - w, h + .05), (x + w, h + .05), (x + w, h + .16), (x, h + .27), (x - w, h + .16)]; z = t / 2; k.add([(a_, b_, e) for e in (z, z - .09) for a_, b_ in V], [(0, 1, 2, 3, 4), (9, 8, 7, 6, 5), (1, 6, 7, 2), (0, 4, 9, 5), (2, 7, 8, 3), (4, 3, 8, 9)], (HS4, T)[i % 3 == 1], mt((HS4, T)[i % 3 == 1]), jit=.02)
@@ -257,21 +258,21 @@ def treppe(k, p, w, n=3, ry=0, d=.13, h=.08): stu(k, p, w, n, d, h, HS2, ry)
 # ====================================================================== Haupthallen
 def hall_0_64(k):                                                       # Lager: kleiner Steinbau mit Portal und Kümbet, davor zwei Jurten der Sippe, niedrige Mauer
     bod(k, 5.85, 5.85, GND); feld_(k, (0, 0, 1.0), 1.7, 3.0)
-    haus(k, (.1, 0, -1.55), 3.3, 1.15, 1.3, 0, None, (-1.1, 1.1), (-1.1, 0, 1.1), (0,), (0,), 'flach', rauch=(1.2, -.3)); portal(k, (.1, 0, -.85), 1.15, 1.65, .42, .6, 1.15, zeichen=True); kuembet(k, (-1.85, 0, -1.45), .72, 1.7, 1.3, .4, False, (0, 2, 4, 6))
+    haus(k, (.1, 0, -1.55), 3.3, 1.15, 1.3, 0, None, (-1.1, 1.1), (-1.1, 0, 1.1), (0,), (0,), 'flach', rauch=(1.2, -.3)); portal(k, (.1, 0, -.73), 1.15, 1.65, .42, .6, 1.15, zeichen=True); kuembet(k, (-1.85, 0, -1.45), .72, 1.7, 1.3, .4, False, (0, 2, 4, 6))
     jurte(k, (-1.95, 0, .75), .72, .55); jurte(k, (2.0, 0, .35), .6, -.6)
     for a, b in (((-2.62, 2.45), (-.75, 2.45)), ((.75, 2.45), (2.62, 2.45))): mauer(k, a, b, .5, .2)
     [(lat(k, [(.17, 0), (.15, .1), (.15, .85), (.19, .92), (.19, .98)], [HS3, HS, HS4, HS4], 8, (q * .75, 0, 2.45), PI / 8, cap=False), kegeldach(k, (q * .75, .98, 2.45), .22, .4, 8, zack=False)) for q in (1, -1)]; feuerstelle(k, (.95, 0, 1.35), .9); teppich(k, (-.95, 0, 1.75), .8, .5, .3); kamel(k, (1.95, 0, 1.6), -2.3, .9)
     lt(k, (-.55, 0, .45), .4, T, 'fell'); lt(k, (.6, 0, 1.6), .9, WE, 'frau', 1, HAUT3); lt(k, (.35, 0, .3), -.5, KO, 'spitz', 1, HAUT2); fahne64(k, (-2.62, 0, 1.9), 1.7); fahne64(k, (2.62, 0, -2.3), 2.0); k.mark('spots', (0, 0, 2.0), PI)
 def hall_1_64(k):                                                       # Marktort: Hof mit hohem Portal, zwei Flügel mit Bogengängen, großer Kümbet über der Halle, Brunnenbecken
     bod(k, 5.88, 5.88, GND); pfl(k, (0, 0, .95), 2.6, 3.2, PFL, PFL2, .42)
-    haus(k, (0, 0, -1.75), 4.4, 1.35, 1.35, 0, None, (-1.7, 1.7), (-1.6, -.55, .55, 1.6), (0,), (0,), 'flach', steine=14); portal(k, (0, 0, -1.0), 1.35, 2.05, .5, .72, 1.45, zeichen=True); kuembet(k, (0, 1.3, -1.75), .66, 1.4, 1.25, .16, False, (0, 2, 4, 6))
+    haus(k, (0, 0, -1.75), 4.4, 1.35, 1.35, 0, None, (-1.7, 1.7), (-1.6, -.55, .55, 1.6), (0,), (0,), 'flach', steine=14); portal(k, (0, 0, -.88), 1.35, 2.05, .5, .72, 1.45, zeichen=True); kuembet(k, (0, 1.3, -1.75), .66, 1.4, 1.25, .16, False, (0, 2, 4, 6))
     for q in (1, -1): haus(k, (q * 2.15, 0, .55), 1.15, 1.05, 2.5, 0, None, (0,), (), (-.7, .0, .7) if q > 0 else (), (-.7, 0, .7) if q < 0 else (), 'tonne'); arkade(k, (q * 1.28, 0, .55), 2.3, .84, 4, -q * PI / 2, .32); 
     [kuembet(k, (q * 2.25, 0, -1.9), .5, 1.75, 1.0, .35, False, (3, 5), zack=False) for q in (1, -1)]; becken(k, (0, 0, .95), .48); [fahne64(k, (q * .95, 0, 2.6), 1.85) for q in (1, -1)]; teppich(k, (-.62, 0, 1.95), .62, .42, .2)
     lt(k, (-.55, 0, .25), .5, T, 'fell'); lt(k, (.7, 0, 1.6), -.9, WE, 'frau', 1, HAUT3); lt(k, (.55, 0, .1), -.4, KO, 'tuch', 1, HAUT2); kamel(k, (2.25, 0, 2.35), -PI / 2, .72); k.mark('spots', (0, 0, 2.3), PI)
 def hall_2_64(k):                                                       # Sultanssitz: hohes Prunkportal zwischen zwei Türmen, dahinter die große achteckige Halle mit Kegeldach, Flügel mit Bogengängen, Hofmauer mit Strebetürmen
     bod(k, 5.9, 5.9, GND); pfl(k, (0, 0, 1.1), 2.7, 3.3, PFL, PFL2, .42)
-    haus(k, (0, 0, -1.78), 4.6, 1.75, 1.85, 0, None, (-1.75, 1.75), (-1.75, -.6, .6, 1.75), (-.3, .4), (-.3, .4), 'flach', fy=.95, steine=16); [nische(k, (q * 1.75, .2, -.855), .3, .55, 0, HS2, HS4, TK) for q in (1, -1)]; [fen(k, (x, .3, -2.705), .15, .27, PI) for x in (-1.2, 0, 1.2)]
-    treppe(k, (0, 0, -.42), 1.3, 2); portal(k, (0, 0, -.75), 1.7, 2.65, .62, .95, 1.95, m=5, zeichen=True); kuembet(k, (0, 1.72, -1.78), .91, 1.35, 1.65, .15, False, (0, 1, 2, 3, 4, 5, 6, 7)); [kuembet(k, (q * 1.3, 0, -.82), .36, 2.35, .95, .3, False, (0,), zack=False, nische_=True) for q in (1, -1)]
+    haus(k, (0, 0, -1.78), 4.6, 1.75, 1.85, 0, None, (-1.75, 1.75), (-1.75, -.6, .6, 1.75), (-.3, .4), (-.3, .4), 'flach', fy=.95, steine=16, offen={0: [(1.75, .2), (-1.75, .2)], 2: [(-1.2, .14), (0, .14), (1.2, .14)]}); [nische(k, (q * 1.75, .2, -.855), .3, .55, 0, HS2, HS4, TK) for q in (1, -1)]; [fen(k, (x, .3, -2.705), .15, .27, PI) for x in (-1.2, 0, 1.2)]
+    treppe(k, (0, 0, -.29), 1.3, 2); portal(k, (0, 0, -.62), 1.7, 2.65, .62, .95, 1.95, m=5, zeichen=True); kuembet(k, (0, 1.72, -1.78), .91, 1.35, 1.65, .15, False, (0, 1, 2, 3, 4, 5, 6, 7)); [kuembet(k, (q * 1.3, 0, -.82), .36, 2.35, .95, .3, False, (0,), zack=False, nische_=True) for q in (1, -1)]
     for q in (1, -1):
         haus(k, (q * 2.2, 0, .55), 1.05, 1.1, 2.0, 0, None, (), (), (-.6, 0, .6) if q > 0 else (), (-.6, 0, .6) if q < 0 else (), 'tonne'); arkade(k, (q * 1.4, 0, .55), 1.95, .88, 3, -q * PI / 2, .3); kuembet(k, (q * 2.3, 0, 2.2), .46, 1.35, 1.0, .35, False, (0, q * 2 % 8), zack=False); kuembet(k, (q * 2.4, 0, -2.3), .5, 2.05, 1.1, .35, False, (4, (q * 2) % 8), zack=False)
         mauer(k, (-1.85, 2.42) if q < 0 else (.8, 2.42), (-.8, 2.42) if q < 0 else (1.85, 2.42), .5, .2); behang(k, (q * .72 * 0 + q * 1.86, 1.55, -.84), .34, .6)
@@ -288,7 +289,7 @@ def fhome_64_0_c(k):                                                    # c: Hau
 def webstuhl(k, p, ry=0):
     with k.at(p, ry): [k.rod(HO2, (q * .3, 0, 0), (q * .3, .74, 0), .025, 5) for q in (1, -1)]; [k.rod(HO, (-.34, y, 0), (.34, y, 0), .022, 5) for y in (.1, .7)]; two_(k, T, [(-.24, .12, .01), (.24, .12, .01), (.24, .42, .01), (-.24, .42, .01)]); two_(k, WE, [(-.24, .42, .01), (.24, .42, .01), (.24, .69, .01), (-.24, .69, .01)]); stern(k, (0, .27, .018), .1, WE, KR); [raute(k, (q * .17, .27, .018), .05, KR) for q in (1, -1)]
 def fhome_64_1(k):                                                      # a: Händlerhaus: zwei Trakte um den Hof, Kümbet am Eck
-    bod(k, 2.9, 2.9, GND); haus(k, (.15, 0, -.75), 2.0, 1.0, .95, 0, .1, (-.4, .7), (-.5, .4), (0,), (), 'flach', rauch=(.75, -.2)); haus(k, (.95, 0, .3), .72, .82, 1.1, 0, None, (0,), (), (-.2, .25), (0,), 'tonne', band=False); kuembet(k, (-.88, 0, -.72), .47, 1.4, 1.0, .3, False, (0, 6, 4)); mauer(k, (-1.3, 1.2), (-.1, 1.2), .3, .14, False); lt(k, (.2, 0, .35), .3, T, 'tuch', 1, HAUT2); teppich(k, (-.55, 0, .45), .7, .45, 0); krug(k, (-1.05, 0, .85), 1.); ballen(k, (-.1, 0, .85)); fahne64(k, (-1.25, 0, .5), 1.6)
+    bod(k, 2.9, 2.9, GND); haus(k, (.15, 0, -.75), 2.0, 1.0, .95, 0, .1, (-.4, .7), (-.5, .4), (0,), (), 'flach', rauch=(.75, -.2)); haus(k, (.95, 0, .3), .72, .82, 1.1, 0, None, (0,), (), (-.2, .25), (0,), 'tonne', band=False); kuembet(k, (-.88, 0, -.67), .47, 1.4, 1.0, .3, False, (0, 6, 4)); mauer(k, (-1.3, 1.2), (-.1, 1.2), .3, .14, False); lt(k, (.2, 0, .35), .3, T, 'tuch', 1, HAUT2); teppich(k, (-.55, 0, .45), .7, .45, 0); krug(k, (-1.05, 0, .85), 1.); ballen(k, (-.1, 0, .85)); fahne64(k, (-1.25, 0, .5), 1.6)
 def fhome_64_1_b(k):                                                    # b: Gehöft mit Taubenturm und Weinlaube
     bod(k, 2.9, 2.9, GND); haus(k, (-.35, 0, -.6), 1.55, .98, 1.2, 0, .2, (-.4,), (-.4, .3), (0,), (0,), 'zelt', hd=.95); taubenturm(k, (.95, 0, -.75), 1.2); laube(k, (.75, 0, .55), 1.0, .85); lt(k, (.65, 0, .55), -.6, WE, 'frau', 1, HAUT3); garten(k, (-.7, 0, .75), .95, .42); fahne64(k, (-1.28, 0, .3), 1.5); krug(k, (.2, 0, .4), .9)
 def taubenturm(k, p, h=1.2):
@@ -308,7 +309,7 @@ def fhome_64_1_c(k):                                                    # c: Fay
 def ofen(k, p, s=1.):
     with k.at(p, 0, s): lat(k, [(.4, 0), (.41, .3), (.3, .58), (.15, .74), (.13, 1.05)], [HS3, HS2, LE, HS3], 9, cap=DU); bx(k, HS3, (0, 0, .36), (.32, .32, .12)); bx(k, EMBER, (0, .04, .425), (.18, .2, .012), m='g'); k.mark('smoke', (0, 1.12, 0)); k.mark('fire', (0, .15, .46))
 def fhome_64_2(k):                                                      # a: Stadthaus eines Emirs: Portal, Obergeschoss, Kümbet auf dem Dach
-    bod(k, 2.95, 2.95, GND); haus(k, (0, 0, -.45), 2.15, 1.45, 1.35, 0, None, (-.8, .8), (-.6, 0, .6), (-.3, .3), (-.3, .3), 'flach', fy=.85, steine=10); [nische(k, (q * .8, .18, .225), .26, .48, 0, HS2, HS4, TK) for q in (1, -1)]; [fen(k, (x, .28, -1.125), .15, .27, PI) for x in (-.6, .6)]; portal(k, (0, 0, .28), .95, 1.7, .4, .5, 1.2); kuembet(k, (.55, 1.4, -.55), .43, .75, .85, .1, False, (0, 2, 4, 6), zack=False); segel(k, (-.55, 1.5, -.5), .8, .7, .5); lt(k, (-.45, 0, .85), .4, T, 'fell'); lt(k, (.6, 0, 1.0), -.6, WE, 'frau', 1, HAUT3); fahne64(k, (1.28, 0, .85), 1.7); krug(k, (-1.05, 0, .55), 1.)
+    bod(k, 2.95, 2.95, GND); haus(k, (0, 0, -.45), 2.15, 1.45, 1.35, 0, None, (-.8, .8), (-.6, 0, .6), (-.3, .3), (-.3, .3), 'flach', fy=.85, steine=10); [nische(k, (q * .8, .18, .225), .26, .48, 0, HS2, HS4, TK) for q in (1, -1)]; [fen(k, (x, .28, -1.125), .15, .27, PI) for x in (-.6, .6)]; portal(k, (0, 0, .39), .95, 1.7, .4, .5, 1.2); kuembet(k, (.55, 1.4, -.55), .43, .75, .85, .1, False, (0, 2, 4, 6), zack=False); segel(k, (-.55, 1.5, -.5), .8, .7, .5); lt(k, (-.45, 0, .85), .4, T, 'fell'); lt(k, (.6, 0, 1.0), -.6, WE, 'frau', 1, HAUT3); fahne64(k, (1.28, 0, .85), 1.7); krug(k, (-1.05, 0, .55), 1.)
 def fhome_64_2_b(k):                                                    # b: Haus des Karawanenführers: Stalltor, Turm, Lastkamel
     bod(k, 2.95, 2.95, GND); haus(k, (-.15, 0, -.7), 1.9, 1.15, 1.1, 0, .35, (-.1,), (-.5, .2), (0,), (), 'flach'); kuembet(k, (-.9, 0, -.5), .52, 1.75, 1.15, .35, False, (0, 6, 4)); lastkamel(k, (.55, 0, .55), 1.35, .85); ballen(k, (-.05, 0, .95)); ballen(k, (-.35, 0, .75), .9, KR); haus(k, (1.05, 0, -.2), .6, .72, .9, 0, None, (0,), (), (0,), (), 'tonne', band=False); lt(k, (.05, 0, .55), .8, T, 'tuch', 1, HAUT2); fahne64(k, (-1.28, 0, .75), 1.7)
 def fhome_64_2_c(k):                                                    # c: Haus am Wasserhof: Bogenhalle, Becken, Zeltdach
@@ -316,10 +317,10 @@ def fhome_64_2_c(k):                                                    # c: Hau
 # ====================================================================== Volksbau: Karawanserei
 def uniq_64(k):                                                         # Karawanserei: hohe Mauern mit halbrunden Strebetürmen, Prunkportal mit Muqarnas, Hof mit Brunnenhaus, zwei ruhende Kamele, hinten die Winterhalle mit Laternenturm
     bod(k, 4.45, 4.45, GND); X, Z0, Z1, h = 1.95, -1.98, 1.55, .98; pfl(k, (0, 0, .1), 3.2, 2.5, PFL, PFL2, .42); feld_(k, (0, 0, 2.0), 1.1, .36)
-    haus(k, (0, 0, -1.56), 3.8, 1.15, .84, 0, None, (), (), (), (), 'tonnez', False, steine=0); [schlitz(k, (x, .6, -1.98), PI) for x in (-1.35, -.45, .45, 1.35)]; [nische(k, (x, .05, -1.14), .42, .8, 0, DU, HS4) for x in (-1.42, -.85, .85, 1.42)]; portal(k, (0, 0, -1.16), .85, 1.42, .3, .44, .98, m=3)
+    haus(k, (0, 0, -1.56), 3.8, 1.15, .84, 0, None, (), (), (), (), 'tonnez', False, steine=0); [schlitz(k, (x, .6, -1.98), PI) for x in (-1.35, -.45, .45, 1.35)]; [nische(k, (x, .05, -1.14), .42, .8, 0, DU, HS4) for x in (-1.42, -.85, .85, 1.42)]; portal(k, (0, 0, -1.0), .85, 1.42, .3, .44, .98, m=3)
     kuembet(k, (0, 1.2, -1.48), .5, 1.0, 1.0, .1, False, (0, 2, 4, 6))
     for q in (1, -1):
-        mauer(k, *(((X, Z1), (X, -1.14)) if q > 0 else ((-X, -1.14), (-X, Z1))), h, .2); mauer(k, *(((.65, Z1), (X, Z1)) if q > 0 else ((-X, Z1), (-.65, Z1))), h, .2, True, True); arkade(k, (q * 1.56, 0, .15), 2.55, .76, 5, -q * PI / 2, .29)
+        mauer(k, *(((X, Z1), (X, -1.14)) if q > 0 else ((-X, -1.14), (-X, Z1))), h, .2); mauer(k, *(((.65, Z1), (X, Z1)) if q > 0 else ((-X, Z1), (-.65, Z1))), h, .2, True, True); arkade(k, (q * 1.56, 0, .15), 2.55, .76, 5, -q * PI / 2, .26)
         [strebe(k, (q * (X + .06), 0, z), .19, h + .12) for z in (-.75, .4)]; strebe(k, (q * X, 0, Z1), .27, h + .28, 10, .5); strebe(k, (q * X, 0, Z0), .25, h + .28, 10, .46); strebe(k, (q * 1.28, 0, Z1 + .08), .15, h + .02, 8, .26); strebe(k, (q * .62, 0, Z0 - .0), .17, h + .05, 8, .28)
     portal(k, (0, 0, 1.62), 1.4, 2.1, .56, .8, 1.54, m=5, hinten=True, zeichen=True); brunnenhaus(k, (0, 0, -.05), .74, 1.3, .8); kamel(k, (-.95, 0, -.42), .5, .85); kamel(k, (1.0, 0, -.4), -.5, .85); ballen(k, (-1.15, 0, .42)); ballen(k, (-.9, 0, .3), .9, KR); ballen(k, (-1.03, .17, .36), .85, 0xe6d6b2); ballen(k, (1.15, 0, .8), .9, KR); ballen(k, (.92, 0, .95), .9)
     lt(k, (-.5, 0, .85), .6, T, 'tuch', 1, HAUT2); lt(k, (.5, 0, .65), -.6, KO, 'fell', 1, HAUT); lt(k, (-.6, 0, 2.06), .3, T, 'spitz', 1, HAUT2); [fahne64(k, (q * .97, 0, 2.02), 1.75) for q in (1, -1)]; k.mark('spots', (0, 0, 2.12), PI)
@@ -338,7 +339,7 @@ def n64_barracks_0(k):                                                  # Übung
     bod(k, 4.45, 4.45, GND); feld_(k, (.2, 0, .8), 2.7, 2.2); haus(k, (.25, 0, -1.3), 2.8, 1.05, 1.1, 0, 0, (-.75, .8), (-.8, 0, .8), (0,), (), 'flach', rauch=(1.0, -.2)); kuembet(k, (-1.5, 0, -1.25), .58, 1.5, 1.15, .35, False, (0, 6, 4)); mauer(k, (-2.0, -.55), (-2.0, 1.5), .5, .18)
     [puppe(k, (x, 0, .75), a) for x, a in ((-.75, .3), (-.05, -.1))]; saebelstand(k, (1.7, 0, .1), -PI / 2); stand_(k, (1.7, 0, 1.15), -PI / 2, .9, 'spear', 4); lt(k, (-.6, 0, 1.35), PI, T, 'fell'); lt(k, (.05, 0, 1.4), PI + .3, T, 'fell', 1, HAUT2); lt(k, (.85, 0, .6), -.8, KO, 'tuch', 1, HAUT3); [fahne64(k, (q * 2.0, 0, 2.0), 1.6) for q in (1, -1)]; k.mark('spots', (.1, 0, 1.9), PI)
 def n64_barracks_1(k):                                                  # Kaserne der Leibwache: Hof mit Portal vorn in der Halle, zwei Türme, Bogengang
-    bod(k, 4.45, 4.45, GND); pfl(k, (.1, 0, .85), 2.6, 2.2, PFL, PFL2, .42); haus(k, (0, 0, -1.4), 3.4, 1.5, 1.15, 0, None, (-1.1, 1.1), (-1.1, -.4, .4, 1.1), (0,), (0,), 'flach', fy=.85, steine=12); portal(k, (0, 0, -.75), 1.15, 1.95, .42, .6, 1.35, zeichen=True); [nische(k, (q * 1.1, .18, -.825), .3, .5, 0, HS2, HS4, TK) for q in (1, -1)]; [kuembet(k, (q * 1.7, 0, -1.4), .55, 2.05, 1.2, .35, False, (0, (q * 2) % 8, 4)) for q in (1, -1)]
+    bod(k, 4.45, 4.45, GND); pfl(k, (.1, 0, .85), 2.6, 2.2, PFL, PFL2, .42); haus(k, (0, 0, -1.4), 3.4, 1.5, 1.15, 0, None, (-1.1, 1.1), (-1.1, -.4, .4, 1.1), (0,), (0,), 'flach', fy=.85, steine=12); portal(k, (0, 0, -.65), 1.15, 1.95, .42, .6, 1.35, zeichen=True); [nische(k, (q * 1.1, .18, -.825), .3, .5, 0, HS2, HS4, TK) for q in (1, -1)]; [kuembet(k, (q * 1.7, 0, -1.4), .55, 2.05, 1.2, .35, False, (0, (q * 2) % 8, 4)) for q in (1, -1)]
     haus(k, (-1.72, 0, .55), .82, .92, 1.75, 0, None, (0,), (), (), (-.5, 0, .5), 'tonne', band=False); arkade(k, (-1.1, 0, .55), 1.7, .72, 3, PI / 2, .22); puppe(k, (.0, 0, .8), .2); puppe(k, (.7, 0, .9), -.2); saebelstand(k, (1.75, 0, .2), -PI / 2); ross(k, (1.55, 0, 1.25), -.6, RO[1]); lt(k, (.0, 0, 1.4), PI, T, 'fell'); lt(k, (.72, 0, 1.45), PI, T, 'fell', 1, HAUT2); lt(k, (.95, 0, .1), .4, KO, 'tuch', 1, HAUT3); [fahne64(k, (x, 0, 2.05), 1.65) for x in (-.85, 2.0)]; k.mark('spots', (.35, 0, 1.95), PI)
 def n64_range_0(k):                                                     # Schießplatz: Jurte, Schützenhaus, Scheiben, Kürbismast für das Reiterschießen
     bod(k, 4.45, 4.45, GND); feld_(k, (.45, 0, .3), 2.8, 3.0); haus(k, (-1.4, 0, -1.2), 1.2, .92, 1.1, 0, .1, (-.35,), (0,), (0,), (0,), 'zelt', hd=.9, band=False); jurte(k, (-1.45, 0, .55), .6, .9); [target(k, (x, 0, -1.6), 0) for x in (.05, .85, 1.65)]; kuerbismast(k, (1.9, 0, .1)); bogenstand(k, (-.35, 0, 1.6), .5); lt(k, (.35, 0, .75), PI, T, 'fell'); lt(k, (1.1, 0, .8), PI, KO, 'spitz', 1, HAUT2); mauer(k, (-.45, -2.05), (2.1, -2.05), .42, .16, False); [fahne64(k, (2.02 if q > 0 else -2.0, 0, 2.02 if q > 0 else 1.6), 1.55) for q in (1, -1)]; k.mark('spots', (.35, 0, 1.9), PI)
@@ -351,7 +352,7 @@ def n64_range_1(k):                                                     # Schüt
 def stall(k, p, L, n, cs, ry=0, d=.95, h=.95):
     """Stall mit Tonnendach und offenen Spitzbogenboxen nach +z"""
     with k.at(p, ry):
-        haus(k, (0, 0, -.12), L, h, d, 0, None, (), [(i + .5) / n * L - L / 2 for i in range(n)], (0,), (0,), 'tonnez', False, steine=6)
+        haus(k, (0, 0, -.12), L, h, d, 0, None, (), [(i + .5) / n * L - L / 2 for i in range(n)], (0,), (0,), 'tonnez', False, steine=6, offen={0: [(0, 9)]})
         for i in range(n):
             x = (i + .5) / n * L - L / 2; w = L / n - .16; z = d / 2 - .12
             with k.at((x, 0, z)):
@@ -359,17 +360,17 @@ def stall(k, p, L, n, cs, ry=0, d=.95, h=.95):
 def n64_stable_0(k):                                                    # Pferdestall mit Koppel und Hirtenjurte
     bod(k, 4.45, 4.45, GND); stall(k, (.1, 0, -1.35), 3.4, 5, (RO[0], RO[1], None, RO[3], RO[2])); jurte(k, (-1.5, 0, .5), .56, .8); zaun(k, ((.35, .2), (2.05, .2), (2.05, 1.75), (.35, 1.75), (.35, .2))); ross(k, (1.25, 0, 1.0), 1.9, RO[3], .85, False); trough(k, (-.5, 0, -.2), 0, .7, HS3); hayb(k, (-.55, 0, 1.45), .3, .9); lt(k, (-.35, 0, .75), .9, T, 'fell', 1, HAUT2); [fahne64(k, (q * 2.02, 0, 2.05), 1.55) for q in (1, -1)]; k.mark('spots', (-.2, 0, 1.85), PI)
 def n64_stable_1(k):                                                    # Marstall: zwei Stallflügel um den Reithof, Portal hinten, Kümbet der Sattelkammer
-    bod(k, 4.45, 4.45, GND); feld_(k, (0, 0, .7), 1.9, 2.5); haus(k, (0, 0, -1.5), 3.5, 1.15, 1.0, 0, None, (-1.3, 1.3), (-1.2, -.4, .4, 1.2), (0,), (0,), 'flach', steine=10); portal(k, (0, 0, -.93), 1.05, 1.65, .4, .56, 1.15); kuembet(k, (0, 1.12, -1.5), .5, .95, 1.05, .1, False, (0, 2, 4, 6))
+    bod(k, 4.45, 4.45, GND); feld_(k, (0, 0, .7), 1.9, 2.5); haus(k, (0, 0, -1.5), 3.5, 1.15, 1.0, 0, None, (-1.3, 1.3), (-1.2, -.4, .4, 1.2), (0,), (0,), 'flach', steine=10); portal(k, (0, 0, -.83), 1.05, 1.65, .4, .56, 1.15); kuembet(k, (0, 1.12, -1.5), .5, .95, 1.05, .1, False, (0, 2, 4, 6))
     [stall(k, (q * 1.62, 0, .5), 2.1, 3, ((RO[0], RO[1], None), (RO[3], None, RO[2]))[q > 0], -q * PI / 2, .85, .85) for q in (1, -1)]; ross(k, (-.25, 0, .6), .5, RO[1], .9); lt(k, (.4, 0, .9), -1.2, T, 'fell'); lt(k, (-.55, 0, 1.45), .6, KO, 'tuch', 1, HAUT2); trough(k, (.68, 0, -.3), 0, .45, HS3); [fahne64(k, (q * .9, 0, 2.05), 1.75) for q in (1, -1)]; k.mark('spots', (0, 0, 1.75), PI)
 def n64_market_0(k):                                                    # Basarplatz: kleine Bogenhalle, vier Stände, Lastkamel
     bod(k, 4.45, 4.45, GND); feld_(k, (0, 0, .7), 3.6, 2.7); haus(k, (0, 0, -1.55), 2.9, 1.0, .85, 0, None, (), (-.9, 0, .9), (0,), (0,), 'flach', fy=.4); arkade(k, (0, 0, -.72), 2.7, .85, 5, 0, .4); kuembet(k, (-1.72, 0, -1.4), .48, 1.45, 1.0, .3, False, (0, 6, 4)); [stand(k, p, a, i) for i, (p, a) in enumerate((((-1.66, 0, .2), PI / 2), ((1.66, 0, .05), -PI / 2), ((-1.66, 0, 1.38), PI / 2)))]; kamel(k, (1.55, 0, 1.4), -2.2, .85); lt(k, (-.5, 0, .5), -.9, T, 'frau', 1, HAUT3); lt(k, (.55, 0, .4), .9, KR, 'tuch', 1, HAUT2); lt(k, (-.35, 0, 1.5), -.9, KO, 'fell'); ballen(k, (.75, 0, 1.45)); [fahne64(k, (q * 2.05, 0, 2.05), 1.5) for q in (1, -1)]; k.mark('spots', (.1, 0, 1.95), PI)
 def n64_market_1(k):                                                    # Basar der Stadt (Bedesten): Steinhalle mit Portal, drei Kegeldächern und vier Ständen
-    bod(k, 4.45, 4.45, GND); pfl(k, (0, 0, .7), 3.7, 2.8, PFL, PFL2, .42); haus(k, (0, 0, -1.5), 3.6, 1.2, 1.1, 0, None, (-1.25, 1.25), (-1.2, -.4, .4, 1.2), (0,), (0,), 'flach', steine=12); portal(k, (0, 0, -.9), 1.1, 1.75, .4, .58, 1.22); [kuembet(k, (x, 1.15, -1.5), r, h, d, .1, False, (0, 2, 4, 6), zack=x == 0) for x, r, h, d in ((-1.2, .42, .62, .8), (0, .54, .98, 1.1), (1.2, .42, .62, .8))]
+    bod(k, 4.45, 4.45, GND); pfl(k, (0, 0, .7), 3.7, 2.8, PFL, PFL2, .42); haus(k, (0, 0, -1.5), 3.6, 1.2, 1.1, 0, None, (-1.25, 1.25), (-1.2, -.4, .4, 1.2), (0,), (0,), 'flach', steine=12); portal(k, (0, 0, -.78), 1.1, 1.75, .4, .58, 1.22); [kuembet(k, (x, 1.15, -1.5), r, h, d, .1, False, (0, 2, 4, 6), zack=x == 0) for x, r, h, d in ((-1.2, .42, .62, .8), (0, .54, .98, 1.1), (1.2, .42, .62, .8))]
     [stand(k, p, a, i) for i, (p, a) in enumerate((((-1.66, 0, .2), PI / 2), ((1.66, 0, .2), -PI / 2), ((-1.66, 0, 1.38), PI / 2), ((1.66, 0, 1.38), -PI / 2)))]; becken(k, (0, 0, .75), .36); lt(k, (-.7, 0, .75), -1.2, T, 'frau', 1, HAUT3); lt(k, (.7, 0, 1.2), .9, KR, 'tuch', 1, HAUT2); lt(k, (.05, 0, 1.55), .3, T, 'fell'); [fahne64(k, (q * 2.08, 0, 2.05), 1.6) for q in (1, -1)]; k.mark('spots', (0, 0, 1.95), PI)
 def n64_temple_0(k):                                                    # Heilerhof: Kümbet der Ärzte, Kräuterbeete, Kessel unter dem Segel
     bod(k, 4.45, 4.45, GND); feld_(k, (0, 0, .9), 1.3, 2.0); kuembet(k, (-.35, 0, -.85), .95, 1.35, 1.35, .4, True, (2, 4, 6)); haus(k, (1.25, 0, -1.2), 1.3, .85, .95, 0, -.15, (.35,), (0,), (0,), (), 'tonnez', band=False); heil(k, (1.1, .74, -.7), .11); garten(k, (-1.45, 0, .95), 1.0, .5, PI / 2); garten(k, (-.75, 0, 1.6), .8, .4) if False else garten(k, (-1.0, 0, 1.75), .9, .4); segel(k, (1.4, 0, .75), 1.1, .9, .95); kessel(k, (1.4, 0, .75), .8); k.mark('fire', (1.4, .15, .75)); [krug(k, (1.05 + i * .2, 0, 1.4), .8, (TK, KO, WE)[i]) for i in range(3)]; lt(k, (.75, 0, .9), 1., WE, 'frau', 1, HAUT3); lt(k, (.0, 0, 1.1), .2, T, 'tuch', 1, HAUT2); [fahne64(k, (q * 2.0, 0, 2.0), 1.5) for q in (1, -1)]; [pappel(k, (q * 1.95, 0, -1.9), .8) for q in (1, -1)]; k.mark('spots', (.1, 0, 1.8), PI)
 def n64_temple_1(k):                                                    # Darüschifa, das Spital: Prunkportal, großer Kümbet, zwei Krankenflügel, Heilwasserbecken
-    bod(k, 4.45, 4.45, GND); pfl(k, (0, 0, .75), 1.7, 2.4, PFL, PFL2, .4); haus(k, (0, 0, -1.35), 2.7, 1.25, 1.35, 0, None, (-1.0, 1.0), (-.8, 0, .8), (0,), (0,), 'flach', steine=10); portal(k, (0, 0, -.62), 1.1, 1.85, .42, .58, 1.3); kuembet(k, (0, 1.2, -1.35), .68, 1.0, 1.3, .1, False, (0, 2, 4, 6)); heil(k, (0, 1.52, -.39), .11)
+    bod(k, 4.45, 4.45, GND); pfl(k, (0, 0, .75), 1.7, 2.4, PFL, PFL2, .4); haus(k, (0, 0, -1.35), 2.7, 1.25, 1.35, 0, None, (-1.0, 1.0), (-.8, 0, .8), (0,), (0,), 'flach', steine=10); portal(k, (0, 0, -.5), 1.1, 1.85, .42, .58, 1.3); kuembet(k, (0, 1.2, -1.35), .68, 1.0, 1.3, .1, False, (0, 2, 4, 6)); heil(k, (0, 1.52, -.39), .11)
     for q in (1, -1): haus(k, (q * 1.62, 0, -.15), .9, .95, 2.2, 0, None, (0,), (0,), (-.65, 0, .65) if q > 0 else (), (-.65, 0, .65) if q < 0 else (), 'tonne', band=False); arkade(k, (q * 1.0, 0, .1), 1.6, .74, 3, -q * PI / 2, .18)
     becken(k, (0, 0, .75), .42); garten(k, (-1.45, 0, 1.5), 1.0, .42); garten(k, (1.45, 0, 1.5), 1.0, .42); lt(k, (.6, 0, 1.25), -.6, WE, 'frau', 1, HAUT3); lt(k, (-.6, 0, .9), .9, T, 'tuch', 1, HAUT2); [fahne64(k, (q * .8, 0, 2.05), 1.6) for q in (1, -1)]; k.mark('spots', (0, 0, 1.8), PI)
 def n64_tower_0(k):                                                     # Wachturm: schlanker Achteckturm mit offener Wächterlaterne
@@ -380,7 +381,7 @@ def wachturm(k, p, r=.5, h=1.7, hd=1., lat_h=.55):
         y1 = achteck(k, (0, 0, 0), r, h, .4); ap = r * math.cos(PI / 8); b = 2 * r * math.sin(PI / 8)
         for i in range(8):
             with dreh(k, i * TAU / 8):
-                if i == 0: bx(k, HS, (0, 0, ap * .9), (.46, .82, ap * .35)); tuer(k, (0, 0, ap * 1.075 + .003), .26, .6)
+                if i == 0: bx(k, HS, (0, 0, ap * .9), (.46, .82, ap * .2 + .12)); tuer(k, (0, 0, ap + .062), .26, .6)
                 elif i % 2 == 0: schlitz(k, (0, h * .62, ap), 0, .26)
                 else: nische(k, (0, y1 + .08, ap), b * .5, h - y1 - .4, 0, HS2, HS4, TK)
                 sternband(k, (0, h - .2, ap + .004), b * .99, .14, 3)
@@ -395,7 +396,7 @@ def n64_tower_1(k):                                                     # Festun
 def n64_arms_0(k):                                                      # Säbelschmiede: Werkhalle mit Tonnendach, Esse, Ambossplatz unter dem Segel
     bod(k, 2.85, 2.85, GND); haus(k, (-.45, 0, -.55), 1.25, .95, 1.15, 0, .15, (-.35,), (0,), (), (0,), 'tonne'); lat(k, [(.32, 0), (.3, .45), (.17, .66), (.14, 1.55), (.18, 1.6), (.18, 1.66)], [HS3, HS2, HS2, HS, HS4], 8, (.85, 0, -.95), PI / 8, cap=DU); bx(k, EMBER, (.85, .14, -.665), (.22, .16, .05), m='g'); k.mark('smoke', (.85, 1.75, -.95)); k.mark('fire', (.85, .28, -.6)); segel(k, (.8, 0, -.05), .95, .95, .95); k.cyl(HO2, (.68, 0, .0), .12, .22, 7); bx(k, 0x5c6068, (.68, .22, .0), (.13, .1, .26)); k.cone(0x5c6068, (.68, .27, .12), .045, .12, 5, (PI / 2, 0, 0)); saebelstand(k, (-.6, 0, .85), 0, 5); lat(k, [(.15, 0), (.16, .28)], HO, 8, (1.15, 0, .25), cap=WAS); lt(k, (.4, 0, .2), 1.2, WE, 'bar', 1, HAUT2); lt(k, (.25, 0, .95), -.7, T, 'fell'); fahne64(k, (1.22, 0, 1.05), 1.4); k.mark('spots', (.1, 0, 1.22), PI)
 def n64_know_0(k):                                                      # Medrese: Hofschule mit Portal, Kümbet als Sternwarte mit Messingkugel
-    bod(k, 2.85, 2.85, GND); haus(k, (.2, 0, -.5), 1.9, 1.05, 1.2, 0, None, (.68,), (-.4, .4), (0,), (), 'flach'); portal(k, (.1, 0, .16), .82, 1.45, .32, .44, 1.0, m=4); kuembet(k, (-.85, 0, -.55), .48, 1.5, 1.05, .3, False, (0, 6, 4)); himmelskugel(k, (.72, 1.12, -.6)); bx(k, HO, (-.75, .26, .75), (.6, .045, .32), ohne=()); [bx(k, HO2, (-.75 + q * .22, 0, .75), (.05, .26, .24)) for q in (1, -1)]; book(k, (-.88, .305, .75), .42, 0, .2, KR); book(k, (-.62, .305, .75), .4, .3, .2, KO); lt(k, (-.75, 0, .42), 0, T, 'tuch', 1, HAUT3); lt(k, (.45, 0, .85), -.6, KO, 'tuch', 1, HAUT2); fahne64(k, (1.25, 0, .95), 1.4); k.mark('spots', (.1, 0, 1.2), PI)
+    bod(k, 2.85, 2.85, GND); haus(k, (.2, 0, -.5), 1.9, 1.05, 1.2, 0, None, (.68,), (-.4, .4), (0,), (), 'flach'); portal(k, (.1, 0, .24), .82, 1.45, .32, .44, 1.0, m=4); kuembet(k, (-.85, 0, -.55), .48, 1.5, 1.05, .3, False, (0, 6, 4)); himmelskugel(k, (.72, 1.12, -.6)); bx(k, HO, (-.75, .26, .75), (.6, .045, .32), ohne=()); [bx(k, HO2, (-.75 + q * .22, 0, .75), (.05, .26, .24)) for q in (1, -1)]; book(k, (-.88, .305, .75), .42, 0, .2, KR); book(k, (-.62, .305, .75), .4, .3, .2, KO); lt(k, (-.75, 0, .42), 0, T, 'tuch', 1, HAUT3); lt(k, (.45, 0, .85), -.6, KO, 'tuch', 1, HAUT2); fahne64(k, (1.25, 0, .95), 1.4); k.mark('spots', (.1, 0, 1.2), PI)
 def himmelskugel(k, p, s=1.):
     with k.at(p, 0, s): lat(k, [(.14, 0), (.05, .06), (.04, .26)], HO2, 7, cap=False); k.ball(KO, (0, .44, 0), .13, 1); [k.tube(GO, [(math.cos(i / 10 * TAU) * .2 * math.cos(q), .44 + math.sin(i / 10 * TAU) * .2, math.cos(i / 10 * TAU) * .2 * math.sin(q)) for i in range(11)], .013, 3) for q in (.3, 1.87)]
 def wurfmaschine(k, p, ry=0, s=1.):
@@ -403,7 +404,7 @@ def wurfmaschine(k, p, ry=0, s=1.):
     with k.at(p, ry, s):
         [k.beam(HO2, (q * .34, 0, e * .42), (q * .17, 1.0, 0), .07, .07, 0) for q in (1, -1) for e in (1, -1)]; [k.beam(HO, (q * .34, .05, -.46), (q * .34, .05, .46), .08, .07, 0) for q in (1, -1)]; k.beam(HO, (-.36, .1, .3), (.36, .1, .3), .06, .06, 0); k.rod(0x5c6068, (-.22, 1.0, 0), (.22, 1.0, 0), .03, 6); a, b = Vector((0, .78, .52)), Vector((0, 1.55, -1.25)); k.rod(HO, a, b, .05, 6, .6); k.beam(T, a.lerp(b, .3), a.lerp(b, .42), .11, .11, 0, m='t'); [k.rod(ROPE, tuple(a), (x, .1, .62), .011, 3) for x in (-.15, 0, .15)]; k.rod(ROPE, tuple(b), (0, .75, -1.12), .011, 3); k.ball(HS3, (0, .68, -1.12), .085, 0)
 def n64_siege_0(k):                                                     # Zeughaus: Halle, Zugblide in Arbeit, Naphthakrüge, Geschütz
-    bod(k, 4.45, 4.45, GND); haus(k, (-1.05, 0, -1.35), 2.0, 1.1, 1.2, 0, None, (-.75, .75), (-.6, .1, .7), (0,), (0,), 'tonnez', False); tor(k, (-1.05, 0, -.73), .7, .8); kuembet(k, (.35, 0, -1.55), .44, 1.45, .95, .3, False, (0, 2, 4), zack=False); wurfmaschine(k, (1.45, 0, -.35), 0, 1.0); ofen(k, (1.55, 0, -1.75), .85); kanone(k, (-1.15, 0, .85), .15, 1.05); kugeln(k, (-.7, 0, 1.0), 1.2)
+    bod(k, 4.45, 4.45, GND); haus(k, (-1.05, 0, -1.35), 2.0, 1.1, 1.2, 0, None, (-.75, .75), (-.6, .1, .7), (0,), (0,), 'tonnez', False); tor(k, (-1.05, 0, -.715), .7, .8); kuembet(k, (.35, 0, -1.55), .44, 1.45, .95, .3, False, (0, 2, 4), zack=False); wurfmaschine(k, (1.45, 0, -.35), 0, 1.0); ofen(k, (1.55, 0, -1.75), .85); kanone(k, (-1.15, 0, .85), .15, 1.05); kugeln(k, (-.7, 0, 1.0), 1.2)
     [krug(k, (x, 0, z), 1.05, c) for x, z, c in ((.35, .7, 0xb5673a), (.55, .85, 0xb5673a), (.3, .95, TK), (.6, 1.1, 0xb5673a))]; [bar(k, p, 1., HO) for p in ((1.7, 0, 1.2), (1.45, 0, 1.35))]; stp(k, (-1.95, 0, .3), 3, 4, .8, .07, PI / 2, HO2, HOH); lt(k, (-.5, 0, .4), -1.2, T, 'fell'); lt(k, (.85, 0, .35), .7, WE, 'tuch', 1, HAUT2); lt(k, (.05, 0, 1.0), .9, KO, 'spitz'); [fahne64(k, (q * 2.05, 0, 2.02), 1.55) for q in (1, -1)]; k.mark('spots', (-.1, 0, 1.9), PI)
 def tor(k, p, w=.62, h=.76, ry=0, c=T):
     """Zweiflügliges Tor mit Messingbeschlag im Steinrahmen"""
@@ -429,11 +430,11 @@ def n64_castle_0(k):                                                    # Burg: 
     with k.at((1.1, 0, -1.2)):
         r = .74; h = 2.6; y1 = achteck(k, (0, 0, 0), r, h, .5); ap = r * math.cos(PI / 8); b = 2 * r * math.sin(PI / 8)
         for i in range(8):
-            with dreh(k, i * TAU / 8): (bx(k, HS, (0, 0, ap * .9), (.56, .95, ap * .35)), tuer(k, (0, 0, ap * 1.075 + .003), .32, .7)) if i == 0 else nische(k, (0, y1 + .08, ap), b * .5, .75, 0, HS2, HS4, (TK, T)[i % 2]); fen(k, (0, 1.72, ap), .18, .38); sternband(k, (0, 1.42, ap + .004), b * .99, .17, 3); flechtband(k, (0, h - .22, ap + .004), b * .99, .15, 4)
+            with dreh(k, i * TAU / 8): (bx(k, HS, (0, 0, ap * .9), (.56, .95, ap * .2 + .12)), tuer(k, (0, 0, ap + .062), .32, .7)) if i == 0 else nische(k, (0, y1 + .08, ap), b * .5, .44, 0, HS2, HS4, (TK, T)[i % 2]); fen(k, (0, 1.72, ap), .18, .38); sternband(k, (0, 1.42, ap + .004), b * .99, .17, 3); flechtband(k, (0, h - .22, ap + .004), b * .99, .15, 4)
         lat(k, [(r, h - .04), (r * 1.14, h + .07), (r * 1.14, h + .14)], [HS4, HS4], 8, ph=PI / 8, cap=False); kegeldach(k, (0, h + .14, 0), r * 1.18, 1.5, 8)
     haus(k, (-1.5, 0, .8), .85, .8, 1.5, 0, None, (0,), (0,), (0,), (), 'tonne', band=False); jurte(k, (1.35, 0, .55), .48, -.5); becken(k, (.35, 0, .2), .3, False); kanone(k, (1.45, 0, 1.5), 0, .8); kugeln(k, (1.12, 0, 1.5)); lt(k, (-.2, 0, .55), .1, T, 'fell'); lt(k, (-.6, 0, 1.5), 1., T, 'fell', 1, HAUT2); lt(k, (.6, 0, .85), -.6, WE, 'frau', 1, HAUT3); [fahne64(k, (q * .74, 1.9, A - .32), 1.1) for q in (1, -1)]; [behang(k, (q * 1.28, .98, A + .16), .32, .58) for q in (1, -1)]; k.mark('spots', (0, 0, 2.85), PI)
 def n64_store_0(k):                                                     # Warenlager der Karawanen: Tonnenhalle, Ballen, Lastkamel
-    bod(k, 4.4, 2.9, GND); haus(k, (-1.0, 0, -.5), 2.0, .95, 1.2, 0, None, (-.75, .75), (-.5, .5), (0,), (0,), 'tonnez', False); tor(k, (-1.0, 0, .115), .66, .72); kuembet(k, (.55, 0, -.65), .48, 1.05, .85, .3, True, (4,), zack=False); segel(k, (1.55, 0, -.55), .95, .95, .9); [ballen(k, p, 1., c) for p, c in (((1.35, 0, -.6), 0xe6d6b2), ((1.7, 0, -.55), KR), ((1.5, .18, -.58), 0xe6d6b2))]; lastkamel(k, (.85, 0, .65), PI / 2 + .2, .85); [sck(k, (x, 0, z), 1., c) for x, z, c in ((-.3, .6, 0xe6d6b2), (-.12, .82, T), (-.5, .85, 0xe6d6b2))]; krug(k, (-1.75, 0, .55), 1.2); krug(k, (-1.55, 0, .7), 1., KO); lt(k, (.2, 0, .85), .8, T, 'tuch', 1, HAUT2); fahne64(k, (2.0, 0, 1.15), 1.35); k.mark('spots', (0, 0, 1.25), PI)
+    bod(k, 4.4, 2.9, GND); haus(k, (-1.0, 0, -.5), 2.0, .95, 1.2, 0, None, (-.75, .75), (-.5, .5), (0,), (0,), 'tonnez', False); tor(k, (-1.0, 0, .13), .66, .72); kuembet(k, (.55, 0, -.65), .48, 1.05, .85, .3, True, (4,), zack=False); segel(k, (1.55, 0, -.55), .95, .95, .9); [ballen(k, p, 1., c) for p, c in (((1.35, 0, -.6), 0xe6d6b2), ((1.7, 0, -.55), KR), ((1.5, .18, -.58), 0xe6d6b2))]; lastkamel(k, (.85, 0, .65), PI / 2 + .2, .85); [sck(k, (x, 0, z), 1., c) for x, z, c in ((-.3, .6, 0xe6d6b2), (-.12, .82, T), (-.5, .85, 0xe6d6b2))]; krug(k, (-1.75, 0, .55), 1.2); krug(k, (-1.55, 0, .7), 1., KO); lt(k, (.2, 0, .85), .8, T, 'tuch', 1, HAUT2); fahne64(k, (2.0, 0, 1.15), 1.35); k.mark('spots', (0, 0, 1.25), PI)
 def n64_wood_0(k):                                                      # Holzplatz: Zimmermannshütte, Stapel, Sägebock, geschnitzte Türflügel
     bod(k, 4.4, 2.9, GND); haus(k, (-1.25, 0, -.6), 1.35, .82, .95, 0, .15, (-.4,), (0,), (0,), (0,), 'zelt', band=False, hd=.75); stp(k, (.75, 0, -.8), 4, 5, 1.35, .1, 0, 0x7a5c40, HOH); [k.beam(HO2, (.6 + q * .38, 0, .4 + e * .16), (.6 + q * .38, .55, .4 - e * .16), .05, .05, 0) for q in (1, -1) for e in (1, -1)]; k.rod(0x8a6844, (-.05, .52, .4), (1.3, .52, .4), .11, 7); bx(k, STEEL, (.62, .48, .4), (.02, .13, .8), (.2, 0, 0), ohne=()); lt(k, (.62, 0, .95), PI, T, 'fell', 1, HAUT2); lt(k, (.62, 0, -.1), 0, KR, 'spitz')
     with k.at((-1.0, 0, .55), .25, 1, -.12): [bx(k, HO, (q * .24, 0, 0), (.44, .78, .05), ohne=()) for q in (1, -1)]; [(stern(k, (q * .24, .53, .03), .15, HOH, T), stern(k, (q * .24, .2, .03), .13, HOH, KR)) for q in (1, -1)]
@@ -481,7 +482,7 @@ def n64_gates(k):                                                       # Tor: z
                 with dreh(k, i * TAU / 8): sternband(k, (0, h - .23, ap + .004), b * .99, .16, 3); nische(k, (0, .3, ap), b * .54, .85, 0, HS2, HS4, (TK, T)[i // 2 % 2]) if i % 2 else fen(k, (0, .62, ap), .15, .36)
             kegeldach(k, (0, h + .11, 0), r * 1.18, 1.1, 8)
     ys, a, yt = 1.02, .64, 1.94; Y = [ys, 1.18, 1.32, 1.45]; Q = [.64, .5, .32]
-    [bx(k, HS2, (q * .7, 0, 0), (.12, yt, .56), ohne=(0, 1)) for q in (1, -1)]; bx(k, HS, (0, 1.45, 0), (1.52, yt - 1.45, .56), ohne=())
+    [bx(k, HS2, (q * .7, 0, 0), (.12, 1.45, .56), ohne=(0, 1)) for q in (1, -1)]; bx(k, HS, (0, 1.45, 0), (1.52, yt - 1.45, .56), ohne=())
     for j in range(2):                                                   # gestufte Zellen schließen den Bogen
         w = (Q[j + 1]); [bx(k, (HS4, TK3)[j], (q * (w + (.66 - w) / 2), Y[j] + .08, 0), (.66 - w, 1.46 - Y[j] - .08, .5 - .06 * j), ohne=()) for q in (1, -1)]
         for q in (1, -1):
