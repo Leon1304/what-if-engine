@@ -6,7 +6,7 @@ from imm import *
 from nations import qz
 from schlank import kiste, stange, schlauch, rohr, perle
 from units import two
-from volk_drachenreiter import wurm, fell_, bh, zacke, L3, SCHU, SCHU2, SCHU3, GLUT, FLAM, KOHLE, BEIN, BRO, LED, LED2_, FELL, H50
+from volk_drachenreiter import wurm, auge, fell_, bh, zacke, L3, SCHU, SCHU2, SCHU3, GLUT, FLAM, KOHLE, BEIN, BRO, LED, LED2_, FELL, H50
 def bx(k, c, p, d, r=(0, 0, 0), m=None, ohne=(0,)): kiste(k, c, p, d, r, m or mt(c), None, ohne if not (r[0] or r[2]) else ())
 def mit(k, p, ry, f):
     with k.at(p, ry): f()
@@ -67,9 +67,9 @@ def dkopf(k, p, s=1., ry=0, c=EI2, horn=BEIN, glut=True):
     """Geschnitzter Drachenkopf am Giebel: Hals steigt aus dem First, offenes Maul, Hörner, Glutaugen. Blick +z"""
     with k.at(p, ry, s):
         co = lambda j, i: tint(c, .78) if i in (1, 2) else tint(c, 1.22) if i in (4, 5) else c
-        wurm(k, [(-.05, -.16, .085, .1), (.06, .04, .08, .1), (.2, .12, .07, .085), (.31, .17, .065, .07)], co, 6, (False, False)); wurm(k, [(.33, .07, .06, .06), (.37, .17, .095, .085), (.345, .31, .07, .06), (.32, .47, .045, .035)], co, 6); wurm(k, [(.28, .17, .065, .03), (.23, .3, .05, .022), (.22, .42, .025, .015)], co, 6)
+        wurm(k, [(-.05, -.16, .085, .1), (.06, .04, .08, .1), (.2, .12, .07, .085), (.31, .17, .065, .07)], co, 6, (False, False)); f = wurm(k, [(.33, .07, .06, .06), (.37, .17, .095, .085), (.345, .31, .07, .06), (.32, .47, .045, .035)], co, 6); glut and auge(k, f, .2, 1.38, .36, .3, (FLAM, DU), None, 5, .006, .28); wurm(k, [(.28, .17, .065, .03), (.23, .3, .05, .022), (.22, .42, .025, .015)], co, 6)
         for e in (1, -1):
-            schlauch(k, [KOHLE, horn], [(e * .05, .42, .14), (e * .1, .5, .03), (e * .09, .58, -.1)], [.03, .022, 0], 4); glut and k.add([(e * .088, .385, .2), (e * .082, .36, .235), (e * .07, .39, .265)], [(0, 1, 2)[::e]], FLAM, 'g', jit=0); stange(k, BEIN, (e * .03, .305, .43), (e * .03, .25, .435), .012, 3, 0); bh(k, [(e * .07, .35, .1), (e * .17, .42, .0), (e * .13, .33, -.0)], T, 't', s=e)
+            schlauch(k, [KOHLE, horn], [(e * .05, .42, .14), (e * .1, .5, .03), (e * .09, .58, -.1)], [.03, .022, 0], 4); stange(k, BEIN, (e * .03, .305, .43), (e * .03, .25, .435), .012, 3, 0); bh(k, [(e * .07, .35, .1), (e * .17, .42, .0), (e * .13, .33, -.0)], T, 't', s=e)
         for i, (y, z) in enumerate(((.44, .12), (.34, .03), (.2, -.03))): zacke(k, (0, y, z), .08, .08, GLUT if i == 0 else KOHLE, .012)
 def kegel(k, p, r, h, n=8, rows=4, band=(1,), over=.12, horn=True, pw=1.3):
     """Rundes Schuppendach mit Hornspitze"""
@@ -245,7 +245,7 @@ def fhome_50_1_c(k):                                                    # c: Hau
 def fhome_50_2(k):                                                      # a: Stadthaus mit zwei Geschossen und Hornturm
     bod(k, 2.85, 2.85, GND); rueckfels(k, ((-.6, -1.18, .7, .8, .2),)); haus(k, (-.3, 0, -.3), 1.45, 1.2, 1.5, 0, 1.2, (0,), (), (-.35, .35), (-.3,), .17, 6, (2, 3), (1,), 1.15, T, 'giebel', (-.4, -.45)); [fen(k, (-.3 + q * .42, .72, .474), .16, .3, 0) for q in (1, -1)]; bx(k, EID, (-.3, .64, .5), (1.6, .07, .14), ohne=()); turm(k, (.88, 0, -.45), .36, 1.55, 8, .75, (1,), .28, False); glutschale(k, (.35, 0, .85), .8); lt50(k, (.0, 0, .95), .1); mauer50(k, (-1.32, 1.28), (-.55, 1.28), .32, .16); mauer50(k, (.75, 1.28), (1.32, 1.28), .32, .16); schwingenfahne(k, (-1.22, 0, .95), 1.5, .75)
 def fhome_50_2_b(k):                                                    # b: Doppelgiebel mit Brücke dazwischen
-    bod(k, 2.85, 2.85, GND); [haus(k, (q * .78, 0, -.35), 1.05, .95 + .18 * (q < 0), 1.45, 0, 1.0, (0,) if q < 0 else (), (0,) if q > 0 else (), (0,), (), .13, 5, (2,), (1,), 1., T, 'giebel', (.2, -.5) if q > 0 else None) for q in (1, -1)]; bx(k, EI2, (0, .72, -.1), (.55, .08, .6), ohne=()); [bx(k, EID, (0, .8, -.1 + e * .28), (.55, .16, .04), ohne=()) for e in (1, -1)]; behang(k, (0, .72, .22), .36, .42); [fen(k, (-.78 + 0, .74, .398), .15, .26, 0, None) for _ in (0,)]; [fen(k, (q * 1.328, .35, -.5), .15, .3, q * PI / 2) for q in (1, -1)]; saeulen(k, (0, 0, -.95), (.6, .4, .3, .35, .5, .8, .7), .14); glutschale(k, (0, 0, .75), .85); lt50(k, (.45, 0, .85), -.4, SCHU, 'frau'); lt50(k, (-.45, 0, .75), .5); schwingenfahne(k, (1.22, 0, .95), 1.5, .75); schwingenfahne(k, (-1.22, 0, .95), 1.5, .75, 0)
+    bod(k, 2.85, 2.85, GND); [haus(k, (q * .78, 0, -.35), 1.05, .95 + .18 * (q < 0), 1.45, 0, 1.0, (0,) if q < 0 else (), (0,) if q > 0 else (), (0,), (), .13, 5, (2,), (1,), 1., T, 'giebel', (.2, -.5) if q > 0 else None) for q in (1, -1)]; bx(k, EI2, (0, .72, -.1), (.55, .08, .6), ohne=()); [bx(k, EID, (0, .8, -.1 + e * .28), (.55, .16, .04), ohne=()) for e in (1, -1)]; behang(k, (0, .72, .22), .36, .42); [fen(k, (-.78 + 0, .74, .398), .15, .26, 0, None) for _ in (0,)]; [fen(k, (q * 1.328, .35, -.5), .15, .3, q * PI / 2) for q in (1, -1)]; glutschale(k, (0, 0, .75), .85); lt50(k, (.45, 0, .85), -.4, SCHU, 'frau'); lt50(k, (-.45, 0, .75), .5); schwingenfahne(k, (1.22, 0, .95), 1.5, .75); schwingenfahne(k, (-1.22, 0, .95), 1.5, .75, 0)
 def fhome_50_2_c(k):                                                    # c: Haus des Eierhüters: Halle mit Nestterrasse auf Basaltsäulen
     bod(k, 2.85, 2.85, GND); haus(k, (-.5, 0, -.35), 1.35, 1.05, 1.55, 0, 1.15, (0,), (-.44, .44), (-.3, .3), (-.3,), .16, 6, (2,), (1,), 1.1, T, 'giebel', (-.35, -.5)); saeulen(k, (.82, 0, -.55), (.95, .95, .93, .95, .9, 1.0, .95), .22); nest(k, (.82, .93, -.55), .42, ((-.08, .02, .85), (.12, -.03, .7)), 20, .17); saeulen(k, (.82, 0, .12), (.55, .3, .0, .0, .35, .75, .7), .13)
     futtertrog(k, (.75, 0, .85), 0, .75, .85); lt50(k, (.1, 0, .85), .3, T, 'frau'); schwingenfahne(k, (-1.22, 0, .95), 1.5, .75); mauer50(k, (.4, 1.28), (1.32, 1.28), .28, .15)
