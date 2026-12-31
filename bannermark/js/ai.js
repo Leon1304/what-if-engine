@@ -4,7 +4,7 @@
 import { C, UNITS, BUILDINGS, FACTIONS, LEVELS, TECH, STEP_COST, SPOT, CARDS, UPS, RUMOR, LAST, lift, hero } from './data.js';
 import { rnd, dist, clamp } from './num.js'; import { arm, pike } from './arms.js';
 import { kit, shield } from './nation.js';      // Truppen je Volk
-import { heroAi } from './hero.js'; import { placesAi, placesBuy } from './places.js'; import { wanAi, wanMill, inVale } from './wandel.js'; import { mercAi, wanted, spare } from './mercs.js';
+import { heroAi } from './hero.js'; import { placesAi, placesBuy } from './places.js'; import { wanAi, wanMill, inVale } from './wandel.js'; import { soAi } from './sonder.js'; import { mercAi, wanted, spare } from './mercs.js';
 import { trade, railAt, RAIL } from './route.js';
 import { wallPath } from './sim.js';
 const D8 = [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]];      // Blickrichtung der Fallen, wie in sim.js
@@ -20,18 +20,18 @@ export function think(W, p) {
   { const g = p.pack && W.id.get(p.pack); if (g && !g.o) { const b = p.base, w = X.work.slice(0, 3).map(u => u.id); if (!W.act(p.i, { c: 'pitch', u: g.id, x: b[0] - 2, y: b[1] - 2, r: 0, w }).ok) { const q = place(X, 'hall', b[0] * C, b[1] * C, 0, 14, 1); if (q) W.act(p.i, { c: 'pitch', u: g.id, x: q[0], y: q[1], r: 0, w }); } } }      // Bauwagen: die Halle auf dem Startplatz aufschlagen
   if (heart(X)) return;
   look(X); economy(X); spend(X); if (W.home) shipments(X); if (W.M.navy || W.M.fish) navy(X); military(X);
-  if (heroAi(X, X.army)) X.scouts = X.scouts.filter(u => !hero(u.t)); placesAi(X, { foesNear, strength }); placesBuy(X); wanAi(X, { foesNear, strength }); mercAi(X); explore(X);
+  if (heroAi(X, X.army)) X.scouts = X.scouts.filter(u => !hero(u.t)); placesAi(X, { foesNear, strength }); placesBuy(X); wanAi(X, { foesNear, strength }); soAi(X, { foesNear, strength }); mercAi(X); explore(X);
   trade(W, p, A.need, !X.threat); tell(X);
 }
 // ---------- Was sehe ich? ----------
 function look(X) {
   // threat: alles, was eigene Gebäude bedroht, auch Kriegsschiffe vor der Küste. foot: nur der Teil davon, an den das Heer zu Fuß herankommt (eigenes Land, keine Schiffe)
   // Wächter eines Räuberlagers (u.den) zählen nicht: sie bleiben an ihrem Lager und greifen keine Gebäude an. Steht eine Mühle daneben, hielte so ein Wächter das Heer sonst für immer zu Hause
-  const { W, A, me, T } = X, v = W.vis[me]; X.threat = X.foot = null; let tw = 0, tx = 0, ty = 0, fw = 0, fx = 0, fy = 0; for (const u of W.U) { if (u.dead || u.in || W.P[u.p].team === T || v[W.pf.cell(u.x, u.y)] !== 2) continue; A.foes[u.id] = [u.t, u.x, u.y, W.t, u.p]; if (u.t === 'scout' || u.den != null || (u.t === 'worker' && !W.B.some(b => b.p === me && dist(b.cx, b.cy, u.x, u.y) < 6))) continue; let near = false; for (const b of W.B) if (b.p >= 0 && W.P[b.p].team === T && (b.p === me || W.P[b.p].ai >= 0) && !BUILDINGS[b.t].wall && dist(b.cx, b.cy, u.x, u.y) < (b.t === 'hall' ? 24 : 15)) { near = true; break; } if (near && (!W.ship(u) || UNITS[u.t].rng)) { const w = worth(u.t) * (W.ship(u) ? .3 : 1); tw += w; tx += u.x * w; ty += u.y * w; if (!W.ship(u) && X.on(u.x, u.y)) { fw += w; fx += u.x * w; fy += u.y * w; } } }
+  const { W, A, me, T } = X, v = W.vis[me]; X.threat = X.foot = null; let tw = 0, tx = 0, ty = 0, fw = 0, fx = 0, fy = 0; for (const u of W.U) { if (u.dead || u.in || u.calm || W.P[u.p].team === T || v[W.pf.cell(u.x, u.y)] !== 2) continue; A.foes[u.id] = [u.t, u.x, u.y, W.t, u.p]; if (u.t === 'scout' || u.den != null || (u.t === 'worker' && !W.B.some(b => b.p === me && dist(b.cx, b.cy, u.x, u.y) < 6))) continue; let near = false; for (const b of W.B) if (b.p >= 0 && W.P[b.p].team === T && (b.p === me || W.P[b.p].ai >= 0) && !BUILDINGS[b.t].wall && dist(b.cx, b.cy, u.x, u.y) < (b.t === 'hall' ? 24 : 15)) { near = true; break; } if (near && (!W.ship(u) || UNITS[u.t].rng)) { const w = worth(u.t) * (W.ship(u) ? .3 : 1); tw += w; tx += u.x * w; ty += u.y * w; if (!W.ship(u) && X.on(u.x, u.y)) { fw += w; fx += u.x * w; fy += u.y * w; } } }
   if (tw > 0) X.threat = { x: tx / tw, y: ty / tw, w: tw }; if (fw > 0) X.foot = { x: fx / fw, y: fy / fw, w: fw }; for (const k in A.foes) if (!W.id.has(+k) || W.t - A.foes[k][3] > 2400) delete A.foes[k]; for (const b of W.B) if (b.p >= 0 && W.P[b.p].team !== T && !b.dead && !BUILDINGS[b.t].trap && !BUILDINGS[b.t].spiky && W.seen(me, b)) A.known[b.id] = [b.t, b.cx, b.cy, b.p]; for (const k in A.known) if (!W.id.has(+k) && v[W.pf.cell(A.known[k][1], A.known[k][2])] === 2) delete A.known[k];
 }
 const strength = (W, list) => { let s = 0; for (const u of list) s += worth(u.t) * (.4 + .6 * u.hp / W.P[u.p].st[u.t].hp) * (1 + .15 * lift(u.t, W.P[u.p].up[u.t])); return s; };
-function foesNear(X, x, y, r) { const { W, T, me } = X, o = []; W.near(x, y, r, u => { if (W.P[u.p].team !== T && W.vis[me][W.pf.cell(u.x, u.y)] === 2) o.push(u); }); return o; }
+function foesNear(X, x, y, r) { const { W, T, me } = X, o = []; W.near(x, y, r, u => { if (!u.calm && W.P[u.p].team !== T && W.vis[me][W.pf.cell(u.x, u.y)] === 2) o.push(u); }); return o; }
 
 // ---------- Wirtschaft ----------
 const MIX = [[.54, .33, .13, 0], [.5, .25, .21, .04], [.47, .19, .26, .08], [.46, .18, .3, .06], [.45, .16, .34, .05], [.44, .16, .35, .05]];
@@ -167,7 +167,7 @@ function train(X, item, cost, save) {
 }
 // ---------- Krieg ----------
 function military(X) {
-  const { W, p, A, L, me, T } = X, V = new Set([...A.sq, ...A.raid, ...(A.den?.u || []), ...(A.pl?.u || []), ...(A.dm?.u || [])]), away = X.army.filter(u => !u.in && W.regOf(u) !== X.reg); if (away.length) abroad(X, away); if (A.st === 'ship') return landing(X);
+  const { W, p, A, L, me, T } = X, V = new Set([...A.sq, ...A.raid, ...(A.den?.u || []), ...(A.pl?.u || []), ...(A.dm?.u || []), ...(A.so?.u || [])]), away = X.army.filter(u => !u.in && W.regOf(u) !== X.reg); if (away.length) abroad(X, away); if (A.st === 'ship') return landing(X);
   let army = X.army.filter(u => !V.has(u.id) && !u.in && W.regOf(u) === X.reg); const ids = a => a.map(u => u.id), all = strength(W, X.army), mid = a => { let x = 0, y = 0; for (const u of a) { x += u.x; y += u.y; } return [x / a.length, y / a.length]; }; A.sq = A.sq.filter(i => W.id.has(i)); A.raid = A.raid.filter(i => W.id.has(i));
   const grace = (W.cfg.grace || 0) * 600, calm = W.t < grace;
   // Verteidigen geht vor. Nur gegen Feinde, die das Heer zu Fuß erreicht: Schiffe vor der Küste oder ein Feind auf einer anderen Insel halten es sonst für immer zu Hause fest

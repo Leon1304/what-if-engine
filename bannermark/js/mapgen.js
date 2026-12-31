@@ -2,7 +2,7 @@
 // ter: 0 Boden · 1 tiefes Wasser · 2 Furt · 3 Fels (unbegehbar) · 4 Brücke     res: 0 nichts · 1 Wald · 2 Gold · 3 Stein · 4 Beeren · 5 Wild · 6 Fisch (im Wasser)
 import { SPOT, BRIDGE_MAX, LOOT, RICH } from './data.js';
 import { rnd, hash, fbm, noise, sin, cos, TAU, dist, clamp, smooth } from './num.js'; import { relief as raise } from './relief.js'; import { TRAIT_B, FORM_B, finish as finishB } from './maps_b.js';
-import { TRAIT_C, FORM_C } from './maps_c.js';
+import { TRAIT_C, FORM_C } from './maps_c.js'; import { TRAIT_D, FORM_D } from './maps_d.js';
 import { TRAIT_A, FORM_A, after, finish, clearing, stepped } from './maps_a.js';
 export const PAD = 3;                                         // Rand der Karte: nicht begehbar
 // Eigenschaften je Karte. amp = Höhenunterschiede · lakes, ridges = Menge je Kartengröße · len = längster Felsrücken · lim = Waldschwelle (klein = viel Wald) · form = zeichnet Wasser und Fels (FORM unten)
@@ -19,6 +19,7 @@ const TRAIT = {
   strait: { amp: 2.6, ridges: 2, lim: .63, form: 'strait', navy: 1, salt: 1, bank: 2 }, volcano: { amp: 2.4, ridges: 0, lim: .565, form: 'volcano', navy: 1, salt: 1 }, fjord: { amp: 2.8, ridges: 2, lim: .61, form: 'fjord', navy: 1, salt: 1, arc: 1.06 },
   ...TRAIT_A,                                                 // sunken, wall, falls, ice (maps_a.js)
   ...TRAIT_B,      // Oasen, Kirschblütental, Alte Kaiserstraße, Vulkanebene: skip = diese Vorkommen verteilt die Form selbst
+  ...TRAIT_D,      // Titanenwald, Stollenberge, Tal der Könige, Schiffsfriedhof, Räuberkönig, Mammutsteppe (maps_d.js)
   ...TRAIT_C,      // Gezeiteninsel, Lawinenpass, Stauseetal, Verlassene Zitadelle (maps_c.js)
 };
 // Brücke über die Wasserzelle (x, y): kürzeste gerade Spanne, zwei Zellen breit, von festem Ufer zu festem Ufer. wet(c) = überbrückbar, land(c) = begehbar. Ergebnis [x, y, w, h, r] oder null
@@ -172,6 +173,7 @@ const FORM = {
   ...FORM_A,
   ...FORM_B,
   ...FORM_C,
+  ...FORM_D,
 };
 function attempt(seed, N, map, n, loot, rich, tries, rel, stone = 0) {
   const S = { rs: seed }, R = (a = 0, b = 1) => a + (b - a) * rnd(S), at = (x, y) => y * N + x, inn = (x, y) => x >= PAD && y >= PAD && x < N - PAD && y < N - PAD, X = { amp: 3, lakes: 0, len: 10, ...(TRAIT[map] || TRAIT.plain) }; if (rel) Object.assign(X, X.rel);
@@ -266,7 +268,7 @@ function attempt(seed, N, map, n, loot, rich, tries, rel, stone = 0) {
   const deck = new Uint8Array(N * N); for (const [x, y, w, h] of bridges) for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) deck[at(i, j)] = 1;
   // ---------- Alles muss erreichbar sein ----------
   const open = i => deck[i] || (ter[i] !== 1 && ter[i] !== 3 && !res[i] && !g.land?.bed?.[i]), flood = (s, open) => { const D = new Int32Array(N * N).fill(-1), q = [s]; D[s] = 0; for (let h = 0; h < q.length; h++) { const i = q[h]; for (const d of [1, -1, N, -N]) { const j = i + d; if (j >= 0 && j < N * N && D[j] < 0 && open(j)) { D[j] = D[i] + 1; q.push(j); } } } D.n = q.length; return D; };
-  const start = at(bases[0].x, bases[0].y), goals = [...bases.slice(1).map(b => [b.x, b.y]), ...marks.map(([x, y]) => [x - 1, y]), ...posts.map(([x, y]) => [x - 1, y + 1]), ...camps]; let D = null;
+  const start = at(bases[0].x, bases[0].y), goals = [...bases.slice(1).map(b => [b.x, b.y]), ...marks.map(([x, y]) => [x - 1, y]), ...posts.map(([x, y]) => [x - 1, y + 1]), ...camps, ...(g.goal || [])]; let D = null;
   // Mit Anhöhen und Schluchten: der kürzeste Weg durch Wald und Geröll wird frei, nie durch eine Felskante. Alle Rampen und Schluchten hängen im Wegenetz, und zu jedem Startplatz kommt man auch ohne Schlucht
   if (E) {
     const lead = ([x, y], shut, water) => { const from = new Int32Array(N * N).fill(-2), q = [at(Math.floor(x), Math.floor(y))]; from[q[0]] = -1; for (let h = 0; h < q.length; h++) { const i = q[h]; if (D[i] >= 0) { for (let c = i; c >= 0; c = from[c]) { if (ter[c] === 1 && !deck[c]) ter[c] = 2; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const e = c + v * N + u; if (E.edge[e] || !inn(e % N, (e / N) | 0)) continue; if (ter[e] === 3) ter[e] = 0; if (res[e] === 1) { res[e] = 0; amt[e] = 0; } } } return true; } for (const d of [1, -1, N, -N]) { const j = i + d; if (from[j] > -2 || E.edge[j] || !inn(j % N, (j / N) | 0) || res[j] > 1 || (shut && E.gorge[j]) || (ter[j] === 1 && !water && !deck[j])) continue; from[j] = i; q.push(j); } } return false; };
@@ -288,6 +290,7 @@ function attempt(seed, N, map, n, loot, rich, tries, rel, stone = 0) {
   if (navy >= 0 || X.fish) for (const q of pools) { const L = q.filter(c => inn(c % N, (c / N) | 0)); if (L.length > 60 || (X.fish && L.length > 24)) for (let i = 0, k = 0; i < (X.fish ? Math.ceil(L.length / 110) : L.length / 210) && k < 300; k++) if (shoal(L[Math.floor(R() * L.length)])) i++; }
   if (g.land) finishB(g, { res, amt });
   if (g.check && !g.check(marks)) return null;      // Karten aus maps_c.js prüfen sich selbst
+  if (TRAIT_D[map] && tries < 16) for (const b of bases) { let au = 0, be = 0; for (let y = Math.max(0, b.y - 20); y < Math.min(N, b.y + 20); y++) for (let x = Math.max(0, b.x - 20); x < Math.min(N, b.x + 20); x++) { const c = y * N + x; if (res[c] === 2) au += amt[c]; else if (res[c] === 4) be += amt[c]; } if (au < 2600 || be < 1500) return null; }      // zu karge Startplätze: nächster Wurf
   // Ufer und Fels formen die Höhe
   const low = new Float32Array((N + 1) * (N + 1)); for (let y = 0; y <= N; y++) for (let x = 0; x <= N; x++) { let w = 0, r = 0, f = 0; for (let j = -1; j <= 0; j++) for (let i = -1; i <= 0; i++) { const X = clamp(x + i, 0, N - 1), Y = clamp(y + j, 0, N - 1), t = ter[at(X, Y)]; w += t === 1; f += t === 2; r += t === 3 && !(E && E.edge[at(X, Y)]) && !(g.ex?.skin && g.ex.skin[at(X, Y)]) && !g.land?.cov[at(X, Y)]; } low[y * (N + 1) + x] = w * -.32 - f * .17 + r * r * .11 * (.8 + hash(x, y, seed) * .9); }
   for (let i = 0; i < hgt.length; i++) { if (low[i] < 0) hgt[i] = Math.min(hgt[i], .25) * .3 + low[i]; else hgt[i] += low[i]; }
