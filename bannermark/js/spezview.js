@@ -13,8 +13,8 @@ export function limbs(w, d, T, id, v, u, mv, sw, fight, act, J) {
 // Zustände am Getroffenen: Netz oder Schlinge, Hornissen und Sterne über Benommenen, Blinken über Angestrahlten
 // Allein ausgewählt (sel): Umkreis, in dem Ruf, Trommel, Lied, Schanze oder Feldschmiede wirken
 export function marks(w, u, x, y, z, sel) {
-  const q = UNITS[u.t].art, t = w.W.t; if (q && sel && u.p === w.me && w.sel.size === 1) { const r = q.aura?.[1] || q.song?.[0] || q.mend?.[0] || q.dig; if (r) w.fx.range(x, z, r, 0xffd76a); } if (!u.sx) return;
-  const fx = w.fx, cav = UNITS[u.t].tags.includes('cav'), h = cav ? 1.35 : .85; if (u.nt > t) { const n = cav ? 'p_noose' : 'p_net'; if (LIB[n]) w.put(n, M.makeRotationY(u.id).setPosition(x, y, z), w.col(-1)); }
+  const q = UNITS[u.t].art, t = w.W.t; if (q && sel && u.p === w.me && w.sel.size === 1) { const r = q.aura?.[1] || q.song?.[0] || q.mend?.[0] || q.dig || q.shy || q.lurk?.[1]; if (r) w.fx.range(x, z, r, 0xffd76a); } if (!u.sx) return;
+  const fx = w.fx, cav = UNITS[u.t].tags.includes('cav'), h = cav ? 1.35 : .85; if (u.nt > t) { const n = u.ls > 0 && LIB.p_lasso ? 'p_lasso' : cav ? 'p_noose' : 'p_net'; if (LIB[n] && !(u.ls < 0)) w.put(n, M.makeRotationY(u.id).setPosition(x, y, z), w.col(-1)); }
   if (w.zoom > 55) return; if (u.dz > t && fx.rnd() < w.dt * 9) { const a = fx.r(0, 6.28); fx.p(x + sin(a) * .22, y + h * fx.r(.6, 1), z + Math.cos(a) * .22, fx.r(-.9, .9), fx.r(-.3, .5), fx.r(-.9, .9), .4, .022, .018, 0, 0x2a2014, .95, { drag: .5, grav: 0 }); }
   if (u.mk > t && fx.rnd() < w.dt * 3.5) fx.gleam(x + fx.r(-.1, .1), y + h + .25, z, .26, 0xe8f6ff);
 }
@@ -26,5 +26,5 @@ export const EVENTS = {
   $tune([, id, k], T, fx) { const u = this.W.id.get(id); if (!u || this.zoom > 60 || !this.sees(u.x, u.y)) return; const y = fx.gy(u.x, u.y), c = k === 'song' ? 0xffd76a : k === 'horn' ? 0xf4e2b8 : 0xffb070; for (let i = 0; i < 4; i++) fx.gleam(u.x + fx.r(-.35, .35), y + 1.1 + i * .13, u.y + fx.r(-.35, .35), .16, c); },
 };
 // Mündung je Waffe: [vor, hoch, Stärke]. Das Kamel liegt beim Schuss
-const MUZ = { sp1b: [.95, .92, 1.7], sp4b: [.72, .93, 1], sp7b: [.72, .53, 1.9], sp10b: [.74, .53, 1.9] };
+const MUZ = { sp1b: [.95, .92, 1.7], sp4b: [.72, .93, 1], sp7b: [.72, .53, 1.9], sp10b: [.74, .53, 1.9], f41: [.62, .92, 1.5], sp41a: [.74, .53, 1.6], sp42b: [.72, .93, 1.4], sp43b: [.86, .93, 1.3] };
 export const muzzle = (t, at) => at(...(MUZ[t] || [.86, .53, 1]));
