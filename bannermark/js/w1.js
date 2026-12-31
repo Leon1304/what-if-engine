@@ -80,6 +80,7 @@ export function w1Second(W) {
 const camel = (W, v) => v.t === 'camel' || v.t === 'f36' || v.t === 'f43' || v.t === 'sp23b' || v.t === 'sp15b';
 // ---------- Ende jedes Takts: Fallen und Pfähle im Wasser ----------
 export function w1Tick(W) {
+  for (const u of W.U) if (u.fm > 55 && !u.o && !u.tgt && !u.dead && !u.in && !u.on && u.mvd < W.t - 1 && u.hx != null) { const dx = u.hx - u.x, dy = u.hy - u.y, d = dx * dx + dy * dy; if (d > 1e-6 && d < 1) { const q = Math.sqrt(d), k = q > .06 ? .06 / q : 1; u.x += dx * k; u.y += dy * k; } }      // vom Nachbarn weggeschoben: zurück auf den Platz
   if (!W.w1) return; const t = W.t;
   if (W.gr?.length) { let del = 0; for (const g of W.gr) {
     if (g.s) { if (t - g.s > FALLE.open) del = g.id = -1; continue; } const land = W.occ[W.pf.cell(g.x, g.y)]; if (land) { del = g.id = -1; continue; }      // überbaut
@@ -108,5 +109,7 @@ export function w1Act(W, pi, a, mine, b) {
 // Bauplatz: Die Schleuse gehört in die Nähe eigener Gebäude. Das Zelt steht nur einmal
 export function w1Check(W, pi, x, y, w, h) { if (!FACTIONS[W.P[pi].f].uniq.sluice) return null; const X = x + w / 2, Y = y + h / 2; for (const b of W.B) if (b.p === pi && !b.dead && b.done && !BUILDINGS[b.t].wall && !BUILDINGS[b.t].trap && b.t !== 'farm' && Math.max(Math.abs(b.x + b.w / 2 - X), Math.abs(b.y + b.h / 2 - Y)) < FLUT.near) return null; return 'sluice'; }
 // ---------- Prüfsumme und Speichern ----------
+// Angekommen in einer eigenen Formation: genau auf den Platz, damit Wand an Wand und Glied an Glied schließt
+export const settleW1 = (W, u, o) => { if (o.fm > 55 && !(u.q?.length) && dist(u.x, u.y, o.x, o.y) < .4) { u.x = o.x; u.y = o.y; } };
 export const w1Sum = (W, m) => { if (!W.w1) return; for (const g of W.gr || []) m(g.x + g.y * 3 + (g.s || 0) + g.sn * 7); for (const b of W.B) if (b.ft != null || b.bl) m((b.ft || 0) + (b.bl || 0) * 3); for (const u of W.U) if (u.sx) m((u.ls || 0) + (u.wb || 0) * 3 + (u.lu || 0) * 5 + (u.lm || 0) * 7 + (u.mc || 0) * 11 + (u.hw || 0) * 13 + (u.fd || 0) * 17); };
 export const w1Save = W => (W.gr?.length ? { gr: W.gr } : {}), w1Load = (W, s) => { if (s.gr) W.gr = s.gr; W.w1 = W.P.some(p => isW1(p.f)); };

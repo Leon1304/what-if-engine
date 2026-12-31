@@ -26,5 +26,5 @@ export const EVENTS = {
   $tune([, id, k], T, fx) { const u = this.W.id.get(id); if (!u || this.zoom > 60 || !this.sees(u.x, u.y)) return; const y = fx.gy(u.x, u.y), c = k === 'song' ? 0xffd76a : k === 'horn' ? 0xf4e2b8 : 0xffb070; for (let i = 0; i < 4; i++) fx.gleam(u.x + fx.r(-.35, .35), y + 1.1 + i * .13, u.y + fx.r(-.35, .35), .16, c); },
 };
 // Mündung je Waffe: [vor, hoch, Stärke]. Das Kamel liegt beim Schuss
-const MUZ = { sp1b: [.95, .92, 1.7], sp4b: [.72, .93, 1], sp7b: [.72, .53, 1.9], sp10b: [.74, .53, 1.9], f41: [.62, .92, 1.5], sp41a: [.74, .53, 1.6], sp42b: [.72, .93, 1.4], sp43b: [.86, .93, 1.3] };
+const MUZ = { sp37b: [.42, .78, .8], sp1b: [.95, .92, 1.7], sp4b: [.72, .93, 1], sp7b: [.72, .53, 1.9], sp10b: [.74, .53, 1.9], f41: [.62, .92, 1.5], sp41a: [.74, .53, 1.6], sp42b: [.72, .93, 1.4], sp43b: [.86, .93, 1.3] };
 export const muzzle = (t, at) => at(...(MUZ[t] || [.86, .53, 1]));

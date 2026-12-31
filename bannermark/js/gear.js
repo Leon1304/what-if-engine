@@ -10,7 +10,8 @@ const pick = (a, n) => { for (; n > 0; n--) if (LIB[a + n]) return a + n; return
 // Ausrüstung einer Truppe: Modellnamen, dazu L.blade = Stufe der Waffe. Siedler, Kundschafter, Wild und Geschütze tragen keine
 export function gear(p, t) {
   const u = UNITS[t], g = u.tags; if (!p || p.f == null || t === 'worker' || t === 'scout' || !LIB.k_ross_1) return NONE; const r = Math.min(TOP, Math.round(lift(t, p.up?.[t]))), L = [];
-  if (t === 'mammut') return L; if (g[0] === 'ship') { const n = t === 'war' && pick('k_war_', r); if (n) L.push(n); return L; } if (g.includes('ele')) { const n = pick('k_ele_', Math.max(r, step(p, 'plate'))); if (n) L.push(n); return L; } if (!g.includes('inf') && !g.includes('cav')) return NONE;
+  if (t === 'mammut') return L; if (g[0] === 'ship') { const n = t === 'war' && pick('k_war_', r); if (n) L.push(n); return L; } if (g.includes('ele')) { const n = pick('k_ele_', Math.min(t === 'f37' ? 3 : 9, Math.max(r, step(p, 'plate'))));      // Fahnen der höchsten Stufen stünden mitten in der Haudah
+     if (n) L.push(n); return L; } if (!g.includes('inf') && !g.includes('cav')) return NONE;
   const s = STIL[p.f] || 'a', add = n => n && L.push(n); add(pick(`k_mail_${s}_`, step(p, 'mail'))); add(pick(`k_plate_${s}_`, step(p, 'plate'))); add(pick(`k_rang_${s === 'h' ? 'h' : 'a'}_`, r)); if (g.includes('cav')) add(pick('k_ross_', r)); const w = u.atk && !u.heal ? step(p, u.rng ? 'shot' : 'melee') : 0; L.blade = w && u.rng ? w + 8 : w; return L;
 }
 // Rückenfahne: nur vereinzelt trägt ein Soldat eine, etwa jeder zwölfte. Samurai und Jadeläufer haben ihre eigene, alle anderen ab Truppenstufe 3 → Liste mit Fahne oder dieselbe Liste
