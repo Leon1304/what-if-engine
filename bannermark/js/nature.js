@@ -153,7 +153,7 @@ export class Nature {
       else if (e[0] === 'hit' && W.t % 3 === 0) { const u = W.id.get(e[1]); if (u && near(u.x, u.y)) this.stir.push([u.x, u.y]); }
     }
     // Heer auf dem Marsch: sechs und mehr Truppen in Bewegung auf einem Fleck von 6 × 6 Feldern
-    const snow = baseLook(W.cfg.look) === 2, march = W.t % 10 === 0 ? new Map() : null, P = this.prints, dense = v.zoom < 62;
+    const snow = baseLook(W.cfg.look) === 2 || v.jahr?.now?.snow > .6, march = W.t % 10 === 0 ? new Map() : null, P = this.prints, dense = v.zoom < 62;
     for (const u of W.U) {
       if (u.dead || u.in || u.mvd !== W.t || has(u.t, 'ship')) continue; const foot = !has(u.t, 'cav') && !has(u.t, 'beast') && !has(u.t, 'siege') && u.t !== 'trader' && u.t !== 'yurt' && u.t !== 'wagon';
       if (u.t !== 'worker' && foot && W.t % 8 === 0) ter.roads?.tread(W.pf.cell(u.x, u.y), 1);
@@ -192,7 +192,7 @@ export class Nature {
   // ---------- Fische springen in Seen, Flüssen und Fischgründen ----------
   _fish(on) {
     const v = this.v, W = this.W, fx = v.fx, t = fx.t, N = W.N, T = v.ter; this.jumps = this.jumps.filter(q => t - q.t0 < q.d);
-    if (t > this.fishT && v.zoom < 60) { this.fishT = t + (this.lo ? fx.r(4, 8) : fx.r(1.2, 3.2)); if (this.jumps.length < this.cap('fish')) for (let k = 0; k < 14; k++) {
+    if (t > this.fishT && v.zoom < 60 && !W.jz?.st) { this.fishT = t + (this.lo ? fx.r(4, 8) : fx.r(1.2, 3.2)); if (this.jumps.length < this.cap('fish')) for (let k = 0; k < 14; k++) {
       const x = v.tx + fx.r(-1, 1) * v.span, z = v.tz + fx.r(-.9, .5) * v.zoom, c = W.pf.cell(x, z); if (x < 2 || z < 2 || x > N * C - 2 || z > N * C - 2 || W.ter[c] !== 1 || W.deck[c] || !on(x, z) || !v.sees(x, z)) continue; if (T.seaC?.[c] && W.res[c] !== 6) continue; if (![1, -1, N, -N, N + 1, N - 1, -N + 1, -N - 1].every(d => W.ter[c + d] === 1 && !W.deck[c + d])) continue;
       const a = fx.rnd() * 6.283, s = .9 + fx.rnd() * .5; this.jumps.push({ x, z, a, s, t0: t, d: .7 + s * .12, h: .32 + fx.rnd() * .28, l: .55 + fx.rnd() * .35, id: c }); fx.splash(x - Math.sin(a) * .3, WATER, z - Math.cos(a) * .3, .2); break; } }
     for (const q of this.jumps) {
@@ -203,7 +203,7 @@ export class Nature {
   // ---------- Schmetterlinge: tagsüber, ohne Regen, nicht im Winter, über Blumen (im Regenwald über Farn) ----------
   // Beim üblichen Abstand (Zoom 34) gut 20 Bildpunkte Spannweite: dreifach vergrößert, Flügel meist offen (kurze Schläge, längeres Gleiten), damit sie von oben als Farbtupfer lesbar sind
   _flies(on) {
-    const v = this.v, W = this.W, L = v.light, t = v.fx.t, look = baseLook(W.cfg.look), n = this.cap('flies'); if (!n || look === 2 || look === 3 || v.zoom > 50 || L.night > .04 || L.gloom > .15 || L.hour < .26 || L.hour > .74) return;
+    const v = this.v, W = this.W, L = v.light, t = v.fx.t, look = baseLook(W.cfg.look), n = this.cap('flies'); if (!n || look === 2 || look === 3 || v.jahr?.now?.snow > .2 || v.zoom > 50 || L.night > .04 || L.gloom > .15 || L.hour < .26 || L.hour > .74) return;
     if (!this.meadows || t > this.mT) { this.mT = t + 60; const B = new Map(), want = look === 4 ? /^f_fern/ : /^f_flower/; for (const [, A] of v.ter.at) for (const e of A) if (want.test(e.name)) { const k = ((e.q[1] / 6) | 0) * 4096 + ((e.q[0] / 6) | 0), b = B.get(k); if (b) { b[0] += e.q[0]; b[1] += e.q[1]; b[2]++; } else B.set(k, [e.q[0], e.q[1], 1, k]); } this.meadows = [...B.values()].filter(b => b[2] >= 2).map(b => ({ x: b[0] / b[2], z: b[1] / b[2], id: b[3] })); }
     const S2 = this.meadows.filter(m => on(m.x, m.z) && v.sees(m.x, m.z)).sort((a, b) => Math.hypot(a.x - v.tx, a.z - v.tz) - Math.hypot(b.x - v.tx, b.z - v.tz)); let k = 0;
     for (const m of S2) for (let i = 0; i < (look === 1 ? 2 : 3) && k < n; i++, k++) {
