@@ -30,10 +30,10 @@ def schlange41(k, p, s=1.):
     with k.at(p, 0, s): k.box(BORK, (0, 0, 0), (.13, .08, .26), b=0); lat(k, [(.0, -.17), (.045, -.15), (.035, .22), (.046, .23), (.046, .27), (.026, .27)], [BRONZE, BRONZE, tint(BRONZE, 1.15), BRONZE, 0x1a1412], 7, (0, .125, .05), cap=False, rx=PI / 2 - .06)
 def kosak(k, p, ry=0, c=T, s=1.):
     """Sitzender Ruderer der Beiboote, nur Oberkörper"""
-    with k.at(p, ry, s): lat(k, [(.085, 0), (.095, .1), (.075, .23), (.03, .26)], c, 6, cap=False, m='t' if c is T else 'v'); k.ball(0xe0ac82, (0, .315, 0), .058, 0); k.cyl(0x2f2a27, (0, .34, 0), .064, .06, 6, 1.02); k.cone(RO, (0, .395, 0), .055, .05, 6); k.box(0x2f2a27, (0, .295, .05), (.07, .015, .02), b=0)
+    with k.at(p, ry, s): lat(k, [(.085, 0), (.095, .1), (.075, .23), (.03, .26)], c, 6, cap=False, m='t' if c is T else 'v'); k.ball(0xe0ac82, (0, .315, 0), .058, 0); k.cyl(0x2f2a27, (0, .34, 0), .064, .06, 6, 1.02); k.cone(RO, (0, .395, 0), .055, .05, 6)
 def u_war_v41(k):
-    h = tschaika(k, 4.1, .46, .42, .25, 10, .085); decks(k, h, (0xd2a86c, 0xb0854e), LIN2); [steuer(k, h, q, 0) for q in (1, -1)]; schlange41(k, (0, .41, 1.62), .95)
-    [k.box(T, (0, .3, z), (.76, .035, .11), b=0, m='t') for z in (-.72, -.36, .36, .72)]; cask(k, (.2, .25, -.95), .5); [k.ball(IRON, (-.16 + i * .06, .29, .95), .032, 0) for i in range(4)]; k.blob(WE, (-.2, .3, -.95), (.1, .08, .09), 0)
+    h = tschaika(k, 4.1, .46, .42, .25, 10, .085); decks(k, h, (0xd2a86c, 0xb0854e), LIN2); [steuer(k, h, q, 0) for q in (1, -1)]; schlange41(k, (0, .41, 1.67), .9)
+    [k.box(T, (0, .3, z), (.76, .035, .11), b=0, m='t') for z in (-.72, -.3, .28, .92)]; cask(k, (.2, .25, -.95), .5); [k.ball(IRON, (-.16 + i * .06, .29, 1.07), .032, 0) for i in range(4)]; k.blob(WE, (-.2, .3, -.95), (.1, .08, .09), 0)
     # zwei kleine Tschaiki dicht an den Seiten, etwas zurückgesetzt
     for s in (1, -1):
         with k.at((s * .98, 0, -.5)):
