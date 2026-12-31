@@ -8,8 +8,8 @@ from schlank import stange, perle, schlauch
 def laterne(k, p, s=1.):
     """Ballonlaterne: Messingstiel, daran eine leuchtende Kugel wie ein kleiner Ballon mit Kupferkappe und Körbchen"""
     with k.at(p, 0, s):
-        P.lat(k, [(.12, 0), (.12, .06), (.05, .1), (.028, .16), (.026, .52)], [ST2, ST3, MES, MES], 7, cap=False); P.lat(k, [(.03, .5), (.07, .53), (.075, .58)], [MES, HO], 7, cap=HO2); [stange(k, MES, (math.sin(a) * .065, .57, math.cos(a) * .065), (math.sin(a) * .06, .68, math.cos(a) * .06), .008, 3) for a in (.5, 2.6, 4.7)]
-        P.lat(k, [(.05, .66), (.13, .75), (.14, .84), (.1, .93)], GLOW, 8, m='g', cap=False); P.lat(k, [(.112, .915), (.08, .97), (.0, 1.0)], [T, MES], 8, m=None, cap=False); P.lat(k, [(.147, .785), (.147, .815)], MES, 8, cap=False)
+        P.lat(k, [(.12, 0), (.12, .06), (.028, .12), (.026, .52)], [ST2, ST3, MES], 6, cap=False); P.lat(k, [(.03, .5), (.075, .58)], HO, 6, cap=HO2); [stange(k, MES, (math.sin(a) * .06, .57, math.cos(a) * .06), (math.sin(a) * .055, .68, math.cos(a) * .055), .009, 3) for a in (.5, 2.6, 4.7)]
+        P.lat(k, [(.05, .66), (.13, .75), (.14, .84), (.1, .93)], GLOW, 7, m='g', cap=False); P.lat(k, [(.112, .915), (.08, .97), (.0, 1.0)], [T, MES], 7, m=None, cap=False); P.lat(k, [(.147, .785), (.147, .815)], MES, 7, cap=False)
 def schlot(k, p, h, r=.16):
     """Schlot aus Kupferblech: Sockel aus hellem Stein, Messingringe, breites Band in Spielerfarbe, Regenkappe auf Stützen"""
     with k.at(p):
@@ -43,9 +43,9 @@ L4 = {
     'fhome_51_0': dict(licht=[(-.7, .55, .8), (.42, .55, .8)]), 'fhome_51_0_b': dict(licht=[(.15, .75, .8), (-1.15, .95, .8)]), 'fhome_51_0_c': dict(licht=[(-1.1, .2, .8), (.95, .75, .8)]),
     'fhome_51_1': dict(licht=[(-.75, .55, .8), (.35, .55, .8)]), 'fhome_51_1_b': dict(licht=[(-.15, 1.0, .8), (.85, .85, .8)]), 'fhome_51_1_c': dict(licht=[(-.65, .85, .8), (.55, .95, .8)]),
     'fhome_51_2': dict(licht=[(-.8, .6, .8), (.55, .85, .8)]), 'fhome_51_2_b': dict(licht=[(.1, 1.15, .8), (.7, 1.15, .8)]), 'fhome_51_2_c': dict(licht=[(-.25, .45, .8), (.6, 1.0, .8)]),
-    'n51_barracks_1': dict(licht=[(.55, 1.95), (-.55, 1.95)], bild=[(1.75, 1.35, .9)]), 'n51_market_1': dict(licht=[(.3, 1.35), (-.95, 1.9)], bild=[(-1.75, -1.0, .9)]), 'n51_range_1': dict(licht=[(-.7, .45), (.35, 1.75)], bild=[(-1.75, 1.2, .85)]),
-    'n51_stable_1': dict(licht=[(-.4, .15), (.4, .15)], schnur=[((-.62, 2.05), (.62, 2.05), 1.5, 7, False)]), 'n51_temple_1': dict(licht=[(-.6, .5), (.6, .5)], bild=[(0, 1.75, .9)]), 'n51_know_0': dict(licht=[(-.75, .95), (.6, 1.2)]), 'n51_castle_0': dict(licht=[(.95, 2.75), (-.95, 2.75)]),
-    'n51_siege_0': dict(licht=[(-1.0, 1.7), (1.0, 1.85)], bild=[(1.75, 1.35, .85)]), 'n51_arms_0': dict(licht=[(-.8, 1.1), (.5, 1.25)]), 'n51_tower_0': dict(licht=[(-.45, 1.15), (.45, 1.15)]), 'n51_tower_1': dict(licht=[(.3, 1.2), (-.75, .95)])}
+    'n51_barracks_1': dict(licht=[(.55, 1.95), (-.55, 1.95)]), 'n51_market_1': dict(licht=[(.3, 1.35), (-.95, 1.9)], bild=[(-1.75, -1.0, .9)]), 'n51_range_1': dict(licht=[(-.7, .45), (.35, 1.75)]),
+    'n51_stable_1': dict(licht=[(-.4, .15), (.4, .15)]), 'n51_temple_1': dict(licht=[(-.6, .5), (.6, .5)]), 'n51_know_0': dict(licht=[(-.75, .95), (.6, 1.2)]), 'n51_castle_0': dict(licht=[(.95, 2.75), (-.95, 2.75)]),
+    'n51_siege_0': dict(licht=[(-1.0, 1.7), (1.0, 1.85)], bild=[(1.75, 1.35, .85)]), 'n51_arms_0': dict(licht=[(.5, 1.25)]), 'n51_tower_0': dict(licht=[(-.45, 1.15), (.45, 1.15)]), 'n51_tower_1': dict(licht=[(.3, 1.2), (-.75, .95)])}
 L5 = {
     'hall_2_51': dict(schlot=[(1.65, -2.56, 4.1, .16), (-1.65, -2.56, 4.1, .16)], kessel=[(-1.42, .95, .2, .85)], bogen=[(-2.15, 2.68, 0), (2.15, 2.68, PI)]),
     'fhome_51_0': dict(schlot=[(.86, -1.18, 2.1, .11)], kessel=[(1.0, -.3, 0, .6)]), 'fhome_51_0_b': dict(schlot=[(-.86, -1.22, 2.0, .11)], kessel=[(.4, .05, .2, .6)]), 'fhome_51_0_c': dict(schlot=[(1.22, .22, 2.0, .11)], kessel=[(.06, .98, 1.2, .6)]),
@@ -54,7 +54,7 @@ L5 = {
     'n51_barracks_1': dict(schlot=[(-1.95, .1, 3.0, .14)], kessel=[(1.08, .08, 0, .7)], bogen=[(-1.95, 1.35, 0)]), 'n51_market_1': dict(schlot=[(-1.74, -1.75, 3.3, .14)], kessel=[(1.8, -1.35, 0, .85)], bogen=[(1.95, 1.4, PI)]), 'n51_range_1': dict(schlot=[(1.98, -1.08, 3.2, .13)], kessel=[(.65, -.9, 0, .7)], bogen=[(1.95, 1.1, PI)]),
     'n51_stable_1': dict(schlot=[(-1.95, -.25, 2.9, .13)], kessel=[(.35, .5, PI / 2, .75)], bogen=[(1.85, 1.6, PI)]), 'n51_temple_1': dict(schlot=[(-1.62, -1.9, 3.2, .13)], kessel=[(1.6, .5, .3, .7)], bogen=[(-2.05, .6, 0)]), 'n51_know_0': dict(schlot=[(1.27, .44, 2.6, .1)], kessel=[(.52, .47, .1, .5)]),
     'n51_castle_0': dict(schlot=[(-1.38, -2.74, 3.7, .14), (1.38, -2.74, 3.7, .14)], bogen=[(1.45, 2.74, PI), (-1.45, 2.74, 0)]), 'n51_siege_0': dict(schlot=[(1.54, -.12, 3.0, .12)], kessel=[(.3, .5, .1, .75)], bogen=[(-1.95, 1.6, 0)]), 'n51_arms_0': dict(schlot=[(-1.18, .5, 2.6, .1)], kessel=[(1.08, .84, 0, .5)]),
-    'n51_tower_0': dict(schlot=[(.95, -1.1, 2.6, .11)], bogen=[(1.25, .35, PI)]), 'n51_tower_1': dict(schlot=[(-.85, -1.15, 2.6, .11)], kessel=[(-1.0, .25, .2, .6)])}
+    'n51_tower_0': dict(schlot=[(.95, -1.1, 2.6, .11)], bogen=[(1.25, .35, PI)]), 'n51_tower_1': dict(schlot=[(-.85, -1.15, 2.6, .11)], bogen=[(-1.27, .3, 0)])}
 def bau(q):
     def g(k):
         k.ao = .9; k.aos = .6
