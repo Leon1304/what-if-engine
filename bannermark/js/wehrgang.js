@@ -4,7 +4,7 @@
 // u.ps/u.sl = sein Posten (Stück und Platz), u.tl = Spur im Gedränge (0 außen, 1 innen).
 // Sturmleiter in W.LD: { id, p, b: Mauerstück, d: Seite, x, y: Fuß, ph: 0 getragen, 1 wird aufgerichtet, 2 steht, 3 umgestoßen, k: Fortschritt, w: Druck der Verteidiger, n: wie oft gefallen, t: seit wann, u: zuletzt gebraucht, df: Schützen, die sie abwehren }
 import { C, UNITS, BUILDINGS, hero } from './data.js'; import { dist, clamp } from './num.js'; import { kit } from './nation.js'; import { gateEnds, onGate } from './sim.js';
-export const LADDER = [0, 20, 0, 0], STURM = { men: 5, max: 4, up: 2.4, rise: 1.8, push: 2.6, fall: 24, soft: 1.35, gate: 2.5, seat: 4, help: 5, stone: 8, rock: 5, weak: .2 };      // men = Mann je Leiter, up = Sekunden hinauf, rise = aufrichten, push = Sekunden zum Umstoßen, fall = Sturzschaden, soft = Treffer auf der Leiter, gate = Sekunden bis das Tor von innen offen ist, help = so weit laufen Schützen oben zu einer Leiter, stone = Takte zwischen zwei Steinwürfen je Schütze, rock = Schaden eines Steins, weak = so viel schiebt ein Schütze gegen einen Nahkämpfer
+export const LADDER = [0, 20, 0, 0], STURM = { men: 5, max: 6, up: 2.4, rise: 1.8, push: 2.6, fall: 24, soft: 1.35, gate: 2.5, seat: 4, help: 5, stone: 8, rock: 5, weak: .2, cover: .5 };      // men = Mann je Leiter, up = Sekunden hinauf, rise = aufrichten, push = Sekunden zum Umstoßen, fall = Sturzschaden, soft = Treffer auf der Leiter, gate = Sekunden bis das Tor von innen offen ist, help = so weit laufen Schützen oben zu einer Leiter, stone = Takte zwischen zwei Steinwürfen je Schütze, rock = Schaden eines Steins, weak = so viel schiebt ein Schütze gegen einen Nahkämpfer
 const D4 = [[1, 0], [0, 1], [-1, 0], [0, -1]], R8 = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]], FAR = 1e6, FOOT = 1.2;
 const isWall = b => !!b && b.k === 'b' && !b.dead && !!BUILDINGS[b.t].wall, stone = b => !!b && b.t === 'walls' && b.done && !b.dead;
 export const touch = (W, b) => { const d = BUILDINGS[b.t]; W.wgd = Math.max(W.wgd | 0, d.wall || b.t === 'hall' ? 2 : d.flat || d.trap ? 0 : 1); };
@@ -13,12 +13,14 @@ export const climber = u => { const d = UNITS[u.t], T = d.tags; return T.include
 const lev = u => (!u.on ? 0 : u.tp ? u.tk : 1);
 export const meets = (u, e) => (e.k !== 'u' ? !u.on : Math.abs(lev(u) - lev(e)) <= .36);
 export const exposed = e => (e.on && e.tp > 2 ? STURM.soft : 1);
+// Wer am Fuß seiner Leiter wartet, steht im toten Winkel und hält den Schild über den Kopf: Pfeile von oben treffen ihn schwächer
+export const covered = (W, e) => { const l = W.LD.find(q => q.id === e.o.l); return l && l.ph && dist(e.x, e.y, l.x, l.y) < 3.4 ? STURM.cover : 1; };
 
 // ---------- Plan der Mauern: Züge, Innenseite, Treppen. Rechnet nur aus dem Zustand der Welt ----------
 // Wege vom Haus des Besitzers, Mauern und Tore sperren: was er ohne Tor erreicht, ist innen
 function field(W, p) {
-  const N = W.N, F = new Float32Array(N * N).fill(FAR), Q = [], H = W.B.filter(b => b.p === p && b.t === 'hall' && !b.dead), P = W.P[p], S = H.length ? H.map(b => [b.x + (b.w >> 1), b.y + (b.h >> 1)]) : [[Math.floor(P?.base?.[0] ?? N / 2), Math.floor(P?.base?.[1] ?? N / 2)]];
-  for (const [x, y] of S) { const c = y * N + x; if (F[c] === FAR) { F[c] = 0; Q.push(c); } } for (let h = 0; h < Q.length; h++) { const c = Q[h], x = c % N, y = (c / N) | 0, v = F[c] + 1; for (const [a, b] of D4) { const X = x + a, Y = y + b, k = Y * N + X; if (X < 0 || Y < 0 || X >= N || Y >= N || F[k] !== FAR || W.ter[k] === 3) continue; const o = W.occ[k]; if (o && isWall(W.id.get(o))) continue; F[k] = v + (W.ter[k] ? 3 : 0); Q.push(k); } }
+  const N = W.N, F = new Float32Array(N * N).fill(FAR), Q = new Int32Array(N * N), { ter, occ } = W, H = W.B.filter(b => b.p === p && b.t === 'hall' && !b.dead), P = W.P[p], S = H.length ? H.map(b => [b.x + (b.w >> 1), b.y + (b.h >> 1)]) : [[Math.floor(P?.base?.[0] ?? N / 2), Math.floor(P?.base?.[1] ?? N / 2)]];
+  let n = 0; for (const [x, y] of S) { const c = y * N + x; if (F[c] === FAR) { F[c] = 0; Q[n++] = c; } } for (let h = 0; h < n; h++) { const c = Q[h], x = c % N, v = F[c] + 1; for (let d = 0; d < 4; d++) { const k = d === 0 ? (x < N - 1 ? c + 1 : -1) : d === 1 ? c + N : d === 2 ? (x ? c - 1 : -1) : c - N; if (k < 0 || k >= N * N || F[k] !== FAR || ter[k] === 3) continue; const o = occ[k]; if (o && isWall(W.id.get(o))) continue; F[k] = v + (ter[k] ? 3 : 0); Q[n++] = k; } }
   const [hx, hy] = S[0]; for (let c = 0; c < N * N; c++) if (F[c] === FAR) { const x = c % N - hx, y = ((c / N) | 0) - hy; F[c] = FAR + Math.sqrt(x * x + y * y); } return F;
 }
 export function wehr(W) {
@@ -122,7 +124,7 @@ function old(W, u, n) { u.tp = 0; u.tk = 0; const i = u.ws < 0 ? 1 : 0, S = slot
 export function mount(W, u, o, spd) {
   const n = nodeOf(W, o.id), S = n && stone(n.b) && wehr(W).sec[n.sec]; if (!S) return W._next(u); let m = o.s ? nodeOf(W, o.s) : null; if (!m?.st || m.sec !== n.sec) { m = null; let bs = 1e9; const D = ways(W, o.id); for (const q of S.st) { if (o.no?.includes(q.b.id)) continue; const s = dist(u.x, u.y, q.st.x, q.st.y) + (D.get(q.b.id) || 0) * C * .6; if (s < bs) { bs = s; m = q; } } o.s = m ? m.b.id : 0; u.mv = null; }
   if (m) { if (W.go(u, m.st.x, m.st.y, .3, null, spd) || dist(u.x, u.y, m.st.x, m.st.y) < .75) { const far = dist(u.x, u.y, m.st.x, m.st.y); if (far > 1.2) { (o.no ||= []).push(m.b.id); o.s = 0; return; } let busy = 0; W.near(m.st.x, m.st.y, 1.4, v => { if (v !== u && v.on === m.b.id && v.tp === 1 && v.tk < .3) busy = 1; }); if (busy) { u.act = 0; return; } start(u, m.b.id, 1, u.x, u.y); u.tk = 0; } else if (u.mv?.part && !u.mv.cut) { (o.no ||= []).push(m.b.id); o.s = 0; u.mv = null; } return; }
-  if (S.st.length && o.no?.length >= S.st.length && !W.touches(u, [n.b.x, n.b.y, n.b.x, n.b.y])) return W._next(u); if (W.go(u, n.b.cx, n.b.cy, .75, [n.b.x, n.b.y, n.b.x, n.b.y], spd)) { if (u.jam === W.t || u.on) return W._next(u); start(u, n.b.id, 4, u.x, u.y); u.tk = 0; }
+  if (S.st.length && o.no?.length >= S.st.length && !W.touches(u, [n.b.x, n.b.y, n.b.x, n.b.y])) return W._next(u); if (W.go(u, n.b.cx, n.b.cy, .75, [n.b.x, n.b.y, n.b.x, n.b.y], spd)) { if (u.jam === W.t || u.on) return W._next(u); start(u, n.b.id, 4, u.x, u.y); u.tk = 0; } else if (u.mv?.part && !u.mv.cut) W._next(u);      // kein Weg zur Mauer: nicht für immer davor stehen
 }
 function tumble(W, u) { const h = u.tk; land(W, u); u.slow = W.t + 30; u.cd = Math.max(u.cd, 1); W.ev.push(['sturz', u.id, h]); W._harm(u, STURM.fall * (.5 + h * .6), -1); }
 // Das Mauerstück ist weg: wer darauf war, fällt. Trägt die Stelle niemanden (Tor statt Mauer), daneben
@@ -137,7 +139,7 @@ function conquer(W, u, o, n, spd, man) {
   const g = W.id.get(o.g) || W.id.get(o.id), S = wehr(W).sec[n.sec], D = ways(W, u.on); let m = null, bs = 1e9; for (const q of S.st) { const s = (D.get(q.b.id) ?? 999) * C + (g ? dist(q.st.x, q.st.y, g.cx, g.cy) : 0); if (s < bs && free(W, u, q.st.x, q.st.y)) { bs = s; m = q; } } o.ph = 1; if (!m) { const f = wehr(W).F.get(n.b.p); if (u.tf > .05) { walk(W, u, u.on, u.td, 0, spd); return true; } let q = null, qs = 1e9; for (let d = 0; d < 4; d++) { if (n.l[d]) continue; const x = n.b.cx + D4[d][0] * FOOT, y = n.b.cy + D4[d][1] * FOOT, v = f ? f[W.pf.cell(x, y)] : 0; if (free(W, u, x, y) && v < qs) { qs = v; q = [x, y]; } } if (!q) W._off(u); else { start(u, u.on, 5, ...q); u.tk = 1; } return !!u.on; }
   if (walk(W, u, m.b.id, u.td, 0, spd)) { start(u, u.on, 2, m.st.x, m.st.y); u.tk = 1; } return true;
 }
-// Befehl „Mauer erstürmen“: b = feindliches Mauerstück oder Tor. Leitern kosten Holz und werden vor Ort gezimmert; je fünf Mann eine, höchstens vier. Antwort: Anzahl der Leitern oder Grund
+// Befehl „Mauer erstürmen“: b = feindliches Mauerstück oder Tor. Leitern kosten Holz und werden vor Ort gezimmert; je fünf Mann eine, höchstens sechs. Antwort: Anzahl der Leitern oder Grund
 export function storm(W, pi, b, L, queue) {
   const p = W.P[pi], N = W.N; L = L.filter(u => climber(u)); if (!L.length) return { why: 'no' }; const gate = BUILDINGS[b.t].gate; let n0 = gate ? null : nodeOf(W, b.id); if (gate) { let bd = 1e9; for (const n of wehr(W).n.values()) { if (!stone(n.b) || n.b.p !== b.p) continue; const q = dist(n.b.cx, n.b.cy, b.cx, b.cy); if (q < bd && q < 12) { bd = q; n0 = n; } } } if (!n0 || !stone(n0.b)) return { why: 'noStorm' };
   const lead = L.filter(u => !u.on)[0], G = wehr(W); const up = L.filter(u => u.on), gnd = L.filter(u => !u.on); for (const u of up) W._order(u, { k: 'storm', id: b.id, g: gate ? b.id : 0, l: 0, ph: 0 }, queue); if (!lead) return { n: 0 };
