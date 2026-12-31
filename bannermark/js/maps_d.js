@@ -60,6 +60,20 @@ export const FORM_D = {
     const wa = R(0, TAU), wx = cos(wa), wy = sin(wa); g.shape = hgt => { const B = fern(N, c => L.cov[c] === 1 || ter[c] === 1 || g.ban[c] === 2); for (let y = 0; y <= N; y++) for (let x = 0; x <= N; x++) { const c = at(clamp(x, 0, N - 1), clamp(y, 0, N - 1)), k = smooth((dBase(x, y) - 11) / 7) * smooth((B[c] - 1) / 4) * smooth((noise(x / 21, y / 21, seed + 331) - .3) * 2.6); if (k <= 0) continue; const u = (x * wx + y * wy) / 8.5 + (fbm(x / 17, y / 17, seed + 332, 2) - .5) * 2.4, f = u - Math.floor(u); hgt[y * (N + 1) + x] += (f < .7 ? smooth(f / .7) : 1 - smooth((f - .7) / .3)) * 1.7 * k; } };
     g.check = () => L.tombs.length >= n && L.tombs.length % n === 0 && L.tombs.every(q => box(g, q[0], q[1], 3, 3, c => !ter[c]));
   },
+  // ---------- Schiffsfriedhof: eine sternförmige Insel. Zwischen den Völkern schneiden Buchten ins Land, über jede führt ein Riff voller Wracks; in der Mitte der Leuchtturm ----------
+  wrecks(g) {
+    const { N, n, mid, at1, ter, at, inn, seed, dBase, R } = g, K = kit(g, 'wrecks'), { L } = K, A = armsOf(g), r0 = g.near < 33 ? g.rad - 10.5 : 9.4 + N * .035 + Math.max(0, n - 4) * 1.05 + (n > 6 ? 1.6 : 0), wm = clamp(g.near / 2 - 10.6, 2.7, 3.4 + N * .035), ur = r0 + (N * .43 - r0) * .36; L.so = 1; L.gut = []; L.wrack = new Uint8Array(N * N);
+    const hw = u => Math.min(wm, 2.5 + (u - r0) * .2), bay = (x, y) => { let v = 9; for (const a of A) { const X = x - mid, Y = y - mid, u = X * cos(a) + Y * sin(a), t = Math.max(u, r0); if (u < 0) continue; v = Math.min(v, (dist(X, Y, cos(a) * t, sin(a) * t) - hw(t)) / 2.6); } return v; };
+    g.ocean((x, y) => bay(x, y)); for (const a of A) {
+      const dx = cos(a), dy = sin(a); each(g, mid + dx * ur, mid + dy * ur, wm + 6, (c, X, Y) => { const u = (X - mid) * dx + (Y - mid) * dy - ur, v = Math.abs((Y - mid) * dx - (X - mid) * dy); if (v > wm + 5) return; if (Math.abs(u) < 1.75 + (noise(X / 2.4, Y / 2.4, seed + 341) - .5) * 1.1 && ter[c] === 1) ter[c] = 2; if (Math.abs(u) < 3) K.ban[c] = 1; }); L.gut.push([mid + dx * ur, mid + dy * ur]);
+      // Wrack auf der Seeseite des Riffs, sein Bug liegt auf den Klippen
+      const X = Math.round(mid + dx * (ur + 3.3) - 1.5), Y = Math.round(mid + dy * (ur + 3.3) - 1.5); for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) if (inn(X + i, Y + j)) { const c = at(X + i, Y + j); ter[c] = 3; L.cov[c] = 1; L.wrack[c] = 1; } L.props.push({ k: 'kw_schiff', x: X, y: Y, w: 3, h: 3, r: 0, s: L.gut.length * 7, a });
+    }
+    K.block(mid, mid, 3.2); g.hold(mid, mid, 4.6); g.m0 = [mid + cos(at1 + TAU / 2 / n) * 7, mid + sin(at1 + TAU / 2 / n) * 7]; g.hole = r0 - 2; g.isles = []; for (let i = 0; i < Math.max(2, n); i++) g.isles.push(g.pt(g.turn + i / Math.max(2, n) * TAU, Math.min(.2, (g.rad - 12.5) / N))); if (n > 4) g.isles = g.isles.filter((_, i) => i % 2 === 0 || n % 2);
+    some(g, K, 'kw_rumpf', 2.4, 3, 9); some(g, K, 'kw_huette', 1.5, 2.6); some(g, K, 'kw_anker', 4, 1.4, 8); L.nebel = []; const m = Math.max(2, Math.round(N / 44)); for (let i = 0; i < m; i++) L.nebel.push([g.turn + i / m * TAU, N * (i % 2 ? .33 : .22), 8 + N * .035]);
+    g.shape = hgt => { for (let y = 0; y <= N; y++) for (let x = 0; x <= N; x++) { const d = dist(x, y, mid, mid), k = smooth((8 - d) / 4); if (k) { const i = y * (N + 1) + x; hgt[i] = hgt[i] * (1 - k) + 1.5 * k; } } };
+    g.check = () => box(g, Math.floor(mid) - 1, Math.floor(mid) - 1, 3, 3, c => !ter[c]) && L.gut.every(q => { const c = at(Math.floor(q[0]), Math.floor(q[1])); return ter[c] !== 1 && ter[c] !== 3; });
+  },
 };
 // Fällbarer Riese am Ufer: von der Flussmitte (x, y) quer zum Lauf bis ans Ufer s, dort 3 × 3 Zellen Platz, der Stamm liegt danach waagerecht oder senkrecht. Ergebnis wie L.fall oder null
 function strecke(g, x, y, dx, dy, s, land) {
