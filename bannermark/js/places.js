@@ -2,11 +2,12 @@
 // Ein Ort ist ein unzerstörbares Gebäude mit p = −1 und own / cap / pr wie ein Markstein; W.places sammelt sie. Sie zählen weder für den Marksteine-Sieg noch als Gebäude ihres Besitzers.
 // Gesetzt werden sie im World-Konstruktor nach allem anderen, ganz aus Kartennummer und Startplätzen (hash, nicht rnd: die übrige Zufallsfolge der Partie bleibt gleich). cfg.places 0 = ohne
 import { C, UNITS, BUILDINGS, FACTIONS, MERCS, CAMPS, SQUAD } from './data.js'; import { dist, clamp, hash, rnd } from './num.js'; import { heroNear, HERO } from './hero.js'; import { instead } from './nation.js'; import { pick, wanted } from './mercs.js';
+import { rHeart, rLocked } from './riese.js';      // pherz: das Herz des schlafenden Riesen, Regeln dort
 const HZ = 10, WILD = 'w', PAD = 5;
-export const PLACES = ['pmine', 'pquarry', 'pmerc', 'pspring', 'pwatch'], isPlace = t => PLACES.includes(t) || t === 'pburg';      // pburg steht nur im Hof der Zitadelle, deshalb nicht in der Liste zum Verteilen
+export const PLACES = ['pmine', 'pquarry', 'pmerc', 'pspring', 'pwatch'], isPlace = t => PLACES.includes(t) || t === 'pburg' || t === 'pherz';      // pburg steht nur im Hof der Zitadelle, deshalb nicht in der Liste zum Verteilen
 // pay: Rohstoffe je Sekunde [Art, Menge] · heal: Leben je Sekunde im Umkreis · back: so viel schneller kehrt der Held zurück · sight, arrows, rng, atk, cd: Wachturm · offer: Angebot wechselt nach Sekunden
 export const PLACE = { r: 6.5, pmine: { pay: [2, .9] }, pquarry: { pay: [3, 1.1] }, pmerc: { offer: 90, price: .9 }, pspring: { heal: 3, rad: 14, back: .5 }, pwatch: { sight: 16, arrows: 2, rng: 12, atk: 9, cd: 2 },
-  pburg: { pay: [2, .8], heal: 2, rad: 13, back: 0, sight: 15 } };
+  pburg: { pay: [2, .8], heal: 2, rad: 13, back: 0, sight: 15 }, pherz: { sight: 10 } };
 const COUNT = N => (N < 110 ? 2 : N < 150 ? 3 : N < 200 ? 4 : 5);
 
 // ---------- Plätze suchen ----------
@@ -35,10 +36,10 @@ function kinds(seed) { const L = PLACES.map((k, i) => [k, hash(i, 5, seed + 77)]
 export function placesInit(W) {
   W.places = []; if (W.cfg.places === 0) return; const S = choose(W), K = kinds(W.cfg.seed | 0), guard = (W.cfg.loot ?? 1) > 0, odd = hash(3, 9, W.cfg.seed | 0) < .5 ? 1 : 0;
   // Eigener Nummernkreis für Orte und ihre Wächter: Alle übrigen Nummern (und was daraus gewürfelt wird) bleiben wie ohne Orte
-  const nid = W.nid, rs = W.rs; W.nid = 1e6; if (W.land?.k === 'citadel') keep(W, guard);
+  const nid = W.nid, rs = W.rs; W.nid = 1e6; if (W.land?.k === 'citadel') keep(W, guard); if (W.land?.k === 'giant') rHeart(W);
   S.forEach(([x, y], i) => { const b = W._put(K[i], -1, x, y, 0, true); Object.assign(b, { own: -1, cap: -1, pr: 0, cd: 0 }); if (K[i] === 'pmerc') { b.off = []; b.offT = 0; } W.places.push(b); });
   // Jeder zweite Ort ist bewacht: ein kleines Räuberlager direkt daneben, auf der Seite, die für alle gleich weit ist
-  if (guard) W.places.forEach((b, i) => { if (i % 2 !== odd || b.t === 'pburg') return; const N = W.N, q = [[0, 4], [4, 0], [0, -4], [-4, 0], [3, 3], [-3, 3], [3, -3], [-3, -3]], k = Math.floor(hash(b.x, b.y, 12) * q.length); for (let j = 0; j < q.length; j++) { const [u, v] = q[(j + k) % q.length], X = b.x + 1 + u, Y = b.y + 1 + v; let free = true; for (let m = -1; m <= 1 && free; m++) for (let n = -1; n <= 1; n++) { const c = (Y + m) * N + X + n; if (W.pf.block[c] || W.occ[c] || W.way[c] || W.ter[c] || W.res[c] || M_bed(W, c)) { free = false; break; } } if (free) { W._camp([X, Y, 0]); W.chests.at(-1).pl = b.id; return; } } });
+  if (guard) W.places.forEach((b, i) => { if (i % 2 !== odd || b.t === 'pburg' || b.t === 'pherz') return; const N = W.N, q = [[0, 4], [4, 0], [0, -4], [-4, 0], [3, 3], [-3, 3], [3, -3], [-3, -3]], k = Math.floor(hash(b.x, b.y, 12) * q.length); for (let j = 0; j < q.length; j++) { const [u, v] = q[(j + k) % q.length], X = b.x + 1 + u, Y = b.y + 1 + v; let free = true; for (let m = -1; m <= 1 && free; m++) for (let n = -1; n <= 1; n++) { const c = (Y + m) * N + X + n; if (W.pf.block[c] || W.occ[c] || W.way[c] || W.ter[c] || W.res[c] || M_bed(W, c)) { free = false; break; } } if (free) { W._camp([X, Y, 0]); W.chests.at(-1).pl = b.id; return; } } });
   W.nid = nid; W.rs = rs;
 }
 // Verlassene Zitadelle: der Bergfried genau in der Mitte des Hofs, bewacht
@@ -58,6 +59,7 @@ function offer(W, b) { const p = W.P[b.own], L = MERCS.filter(m => p.age >= m[1]
 // Jede Sekunde: Einnahme wie beim Markstein (Truppen am Ort, kein Feind und kein Räuber dabei), dann der Vorteil
 export function placesSecond(W) {
   for (const b of live(W)) {
+    if (b.t === 'pherz' && rLocked(W)) continue;
     const n = {}; let wild = 0; W.near(b.cx, b.cy, PLACE.r, u => { if (u.in || W.ship(u)) return; if (UNITS[u.t].atk && u.t !== 'worker' || UNITS[u.t].heal) { if (u.p === WILD) { wild++; return; } const T = W.P[u.p].team; (n[T] ||= { v: 0, p: u.p }).v += u.t === 'banner' ? 2 : 1; if (u.t === 'banner') n[T].b = 1; } }); const T = Object.keys(n); b.st = T.length > 1 || (T.length && wild) ? 1 : 0;
     if (T.length === 1 && !wild) { const t = +T[0], q = n[t]; if (b.own < 0 || W.P[b.own].team !== t) { if (b.cap !== t) { b.cap = t; b.pr = 0; } b.pr += (q.b ? 16 : 8) + Math.min(4, q.v); if (b.pr >= 100) { const was = b.own, p = W.P[q.p]; b.own = q.p; b.pr = 0; b.cap = -1; b.cd = 0; if (b.t === 'pmerc') { b.off = []; b.offT = 0; } W.ev.push(['place', q.p, b.id, was]); if (!((b.xp || 0) & 1 << t)) { b.xp = (b.xp || 0) | 1 << t; W._xp(p, 25); } heroNear(W, p, b.cx, b.cy, HERO.place); } } else b.pr = 0; } else if (!T.length && b.pr > 0) b.pr = Math.max(0, b.pr - 6);
     if (b.own < 0) continue; const p = W.P[b.own], d = PLACE[b.t]; if (!p.alive) continue; if (d.pay) { p.res[d.pay[0]] += d.pay[1]; p.sum.got[d.pay[0]] += d.pay[1]; } if (d.heal) { W.near(b.cx, b.cy, d.rad, u => { if (W.ally(b.own, u.p)) W._mend(u, d.heal); }); for (const q of W.P) if (q.back && q.team === p.team) q.back -= Math.round(d.back * HZ); } if (b.t === 'pmerc' && W.t >= b.offT) offer(W, b);
@@ -67,7 +69,7 @@ export function placesSecond(W) {
 export function placeHire(W, pi, id, i) { const p = W.P[pi], b = W.id.get(id), q = b && b.k === 'b' && b.t === 'pmerc' && b.own === pi ? b.off?.[i] : null; if (!q) return 'no'; if (p.res[2] < q[1]) return 'poor'; const n = W.squad(p, q[0]); if (p.pop + UNITS[q[0]].pop * n > p.cap) return 'pop'; p.res[2] -= q[1]; q[1] = Math.round(q[1] * 1.2); for (let k = 0; k < n; k++) W._born(b, q[0], p, k, n); return null; }
 // Wer ausscheidet, gibt seine Orte an einen Verbündeten ab, sonst sind sie wieder frei
 export function placesFree(W, p) { for (const b of live(W)) if (b.own === p.i) { const q = W.P.find(q => q.alive && q.team === p.team); b.own = q ? q.i : -1; if (b.t === 'pmerc') { b.off = []; b.offT = 0; } } }
-export const placeSight = b => (b.t === 'pwatch' ? PLACE.pwatch.sight : b.t === 'pburg' ? PLACE.pburg.sight : 7);
+export const placeSight = b => (b.t === 'pwatch' ? PLACE.pwatch.sight : b.t === 'pburg' ? PLACE.pburg.sight : b.t === 'pherz' ? PLACE.pherz.sight : 7);
 export function placesSum(W, m) { for (const b of live(W)) { m(b.own * 101 + b.cap * 7 + b.pr); m(b.offT || 0); } }
 
 // ---------- Computergegner ----------
@@ -77,7 +79,7 @@ export function placesAi(X, H) {
   if (D) { const b = W.id.get(D.id), L = D.u.map(i => W.id.get(i)).filter(u => u && !u.in); D.u = L.map(u => u.id); const quit = (w, home) => { A.pl = null; A.plT = W.t + w; if (home && L.length) W.act(me, { c: 'move', u: L.map(u => u.id), x: X.front[0], y: X.front[1] }); }; if (!b || !L.length) return quit(1200); if (X.threat && X.threat.w > 3) return quit(600, 1); const u = L[0], F = foesNear(X, u.x, u.y, 12); if (F.length && strength(W, F) > strength(W, L) * 1.25) return quit(1500, 1);
     if (team(b) === T && W.t - D.t > 100 && !foesNear(X, b.cx, b.cy, 11).length) return quit(450, 1); if (W.t - D.t > 1500) return quit(1500, 1); const I = L.filter(u => !u.o && dist(u.x, u.y, b.cx, b.cy) > 5); if (I.length) W.act(me, { c: 'amove', u: I.map(u => u.id), x: b.cx, y: b.cy + 3.2 }); return; }
   if (X.threat || p.age < 1 && W.t < 3000 || W.t < (W.cfg.grace || 0) * 600 || W.t < (A.plT || 0)) return; A.plT = W.t + 200; const busy = new Set([...A.sq, ...A.raid, ...(A.den?.u || [])]), army = X.army.filter(u => !busy.has(u.id) && !u.in && W.regOf(u) === X.reg && !UNITS[u.t].tags.includes('siege')); if (A.st !== 'home' || army.length < 9) return;
-  let b = null, bs = 1e9; for (const q of live(W)) { if (!v[W.pf.cell(q.cx, q.cy + 2.8)] || !X.on(q.cx, q.cy + 3)) continue; const g = W.chests.find(c => c.pl === q.id); if (g?.g?.length && !g.got) continue; const F = foesNear(X, q.cx, q.cy, 12), mine = team(q) === T; if (mine && !F.length) continue; const s = dist(q.cx, q.cy, X.home.cx, X.home.cy) + strength(W, F) * 6 + (q.own >= 0 ? 14 : 0) + (q.t === 'pwatch' && q.own >= 0 ? 30 : 0) - (PLACE[q.t].pay ? 12 : 0) - (mine ? 25 : 0); if (s < bs) { bs = s; b = q; } } if (!b) return;
+  let b = null, bs = 1e9; for (const q of live(W)) { if (q.t === 'pherz' || !v[W.pf.cell(q.cx, q.cy + 2.8)] || !X.on(q.cx, q.cy + 3)) continue; const g = W.chests.find(c => c.pl === q.id); if (g?.g?.length && !g.got) continue; const F = foesNear(X, q.cx, q.cy, 12), mine = team(q) === T; if (mine && !F.length) continue; const s = dist(q.cx, q.cy, X.home.cx, X.home.cy) + strength(W, F) * 6 + (q.own >= 0 ? 14 : 0) + (q.t === 'pwatch' && q.own >= 0 ? 30 : 0) - (PLACE[q.t].pay ? 12 : 0) - (mine ? 25 : 0); if (s < bs) { bs = s; b = q; } } if (!b) return;
   const n = clamp(Math.floor(army.length * .25), 3, 4 + p.ai * 2), L = army.sort((a, c) => dist(a.x, a.y, b.cx, b.cy) - dist(c.x, c.y, b.cx, b.cy) || a.id - c.id).slice(0, n); if (strength(W, L) < strength(W, foesNear(X, b.cx, b.cy, 12)) * 1.2 + (b.t === 'pwatch' && b.own >= 0 ? 3 : 0)) return; A.pl = { id: b.id, u: L.map(u => u.id), t: W.t }; W.act(me, { c: 'amove', u: A.pl.u, x: b.cx, y: b.cy + 3.2 });
 }
 // Im eigenen Söldnerlager wirbt der Computer an, was er sich gut leisten kann
