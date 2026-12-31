@@ -85,7 +85,8 @@ export class Side {
     const key = this.n + '|' + this.ax + this.sg + '|' + this.lo.toFixed(2) + '|' + y.toFixed(2) + '|' + P.join(); if (PLANE.has(key)) return PLANE.get(key); let out = null;
     const [K, HW] = band(y, P);
     const T = [...new Set(K.flatMap(k => this.r(0, k).filter(h => h[1] && h[0] > .3 && h[0] < 1.75).map(h => Math.round(h[0] * 20) / 20)))].sort((p, q) => q - p);
-    for (const t of T) { let ok = 1, m = 0, tin = t; for (let i = 0; i < K.length && ok; i++) { let c = 0; for (const u of U13) { const R = this.r(u * HW[i], K[i]); if (R.length && R[0][0] > t + .16) { ok = 0; break; } const h = R.find(h => h[1] && Math.abs(h[0] - t) <= .1); if (h) { c++; tin = Math.min(tin, h[0]); } } if (c < 6) ok = 0; m += c; } if (ok && m >= K.length * 7.8) { out = [t, tin]; break; } }
+    for (const t of T) { let ok = 1, m = 0, tin = t; for (let i = 0; i < K.length && ok; i++) { let c = 0; for (const u of U13) { const R = this.r(u * HW[i], K[i]); if (R.length && R[0][0] > t + .16) { ok = 0; break; } const h = R.find(h => h[1] && Math.abs(h[0] - t) <= .1); if (h) { c++; tin = Math.min(tin, h[0]); } } if (c < 6) ok = 0; m += c; } if (ok && P[0][0] === -.5) { let c = 0; for (const d of [.08, .25]) for (const u of [-.26, 0, .26]) if (this.r(u, lv(y + d)).some(h => Math.abs(h[0] - t) <= .16)) c++; if (c < 4) ok = 0; }      // gemauerter Bogen: Gehweg und Brüstung müssen auch am Rand in der Wand stecken
+      if (ok && m >= K.length * 7.8) { out = [t, tin]; break; } }
     if (LIB[this.n]) PLANE.set(key, out); return out;
   }
   // äußerster Teil des Hauses im Querschnitt P in Höhe y (alle Treffer, auch Traufe, Vordach, Baum), mindestens 0,3

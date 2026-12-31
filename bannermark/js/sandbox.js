@@ -7,7 +7,7 @@ const num = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d),
 // ---------- Was es zu setzen gibt: alles aus den Daten, damit neue Einheiten, Gebäude und Vorkommen von selbst erscheinen ----------
 const wild = k => UNITS[k].tags.some(q => q === 'beast' || q === 'outlaw');
 export const sideOk = (W, p) => p === 'w' || (Number.isInteger(p) && p >= 0 && p < W.P.length);
-export function unitsOf(f) { return Object.keys(UNITS).filter(k => { const u = UNITS[k]; if (u.test) return false; if (f == null) return wild(k); if (wild(k) || k === 'wagon' || k === 'pathr') return false; if (k === 'yurt') return !!FACTIONS[f].mod.yurt; if (/^f\d/.test(k) || u.f != null) return u.f === f || k === FACTIONS[f].unit || !!troopsOf(f)?.units.includes(k); return instead(k, f) === k; }); }
+export function unitsOf(f) { return Object.keys(UNITS).filter(k => { const u = UNITS[k]; if (u.test) return false; if (f == null) return wild(k); if (wild(k) || k === 'wagon' || k === 'pathr') return false; if (k === 'yurt') return !!FACTIONS[f].mod.yurt; if (k === 'zelt') return !!FACTIONS[f].mod.tent; if (/^f\d/.test(k) || u.f != null) return u.f === f || k === FACTIONS[f].unit || !!troopsOf(f)?.units.includes(k); return instead(k, f) === k; }); }
 export const housesOf = f => (f == null ? [] : Object.keys(BUILDINGS).filter(k => k !== 'work' && !BUILDINGS[k].neutral));
 export const spotKinds = () => Object.keys(SPOT).map(Number);
 export const eventKinds = () => KINDS.slice();

@@ -1,5 +1,6 @@
 // Charaktere der Computergegner: Art (TRAITS, die Gewichte dazu stehen in ai.js: MOOD), Name je Volk (NAMES) und kurze Sprüche (SAYS, Deutsch und Englisch).
 // Rechnet ohne Zufall: Art und Name folgen aus Kartennummer und Platz, sind also auf jedem Gerät gleich (Netzspiel). Die Aufnahmen der Sprüche macht tools/voices.mjs --ki.
+import { NAMES_W1 } from './voelker_w1.js';
 import { hash } from './num.js';
 // v = Stimme (f Frau, m Mann): danach richtet sich der Name. Index 0 gilt, wo nichts bekannt ist
 export const TRAITS = [
@@ -29,6 +30,7 @@ export const NAMES = [
   ['Onomaris', 'Camma', 'Gyptis', 'Brennus', 'Ambiorix', 'Luctérios'],
   ['Sammu', 'Naqia', 'Atalja', 'Aschur', 'Sargon', 'Tiglat'],
   ['Zubaida', 'Rabia', 'Layla', 'Harun', 'Yusuf', 'Tariq'],
+  ...NAMES_W1,
 ];
 // Art aus Kartennummer und Platz (Platz = Nummer im Menü bzw. Spielernummer in der Welt)
 export const traitOf = (seed, i) => Math.floor(hash(seed | 0, i | 0, 4111) * TRAITS.length) % TRAITS.length;

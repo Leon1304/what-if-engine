@@ -1,6 +1,6 @@
 // Aufstellungen je Truppenart (FORMS 18–30): Fußvolk, Bogen, Pulver, Reiter, Geschütze, Schiffe und die Schlachtordnung für gemischte Heere. Dazu die eigenen Formationen der Völker 14–19 (FORMS 31–36), Joseon (37) Polen-Litauen (38), Perser (39) und Ming (40), weitere Formen der Schützen (44–46), Völker 28–36 (47–55).
 // Läuft im Gleichschritt auf allen Rechnern: kein Math.random, sin, cos, pow. Alles rechnet mit der Welt W, gespeichert wird nur u.fm (Form) und u.rk (Reihe bei Salven).
-import { UNITS, FORMS } from './data.js';
+import { UNITS, FORMS } from './data.js'; import { ranksW1, guardW1, edgeW1, chargeW1 } from './w1form.js';
 const HZ = 10, DT = .1, FREE = /^(worker|trader|scout|keg|boat|cog|troop|fire)$/, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // Truppenart: foot Nahkampf zu Fuß, bow Bogen und Armbrust, gun Pulver, horse Reiter und Elefanten, siege Geschütze, ship Schiffe. '' = zählt nicht mit (Heiler, Siedler)
 const KIND = new Map(); export function arm(t) { let k = KIND.get(t); if (k == null) { const u = UNITS[t], g = u.tags; k = g[0] === 'ship' ? 'ship' : FREE.test(t) || g.includes('support') ? '' : g.includes('siege') ? 'siege' : g.includes('cav') ? 'horse' : !g.includes('inf') ? '' : !u.rng ? 'foot' : u.pow ? 'gun' : 'bow'; KIND.set(t, k); } return k; }
@@ -19,7 +19,7 @@ export const own = (t, f) => (f !== 30 ? f : pike(t) ? 18 : { bow: 19, gun: 21, 
 export const SHOOT = { 19: 1, 21: 1, 44: 1, 45: 1, 46: 1, 48: 1 };
 // steht die Reihe, zählen kleine Schritte zum Aufschließen nicht. g.st = seit wann sie steht
 const line = (W, u) => { if (!u.gr || u.fp !== 1 || !SHOOT[u.fm]) return 0; const g = W.G.get(u.gr); return g && g.ph === 2 && g.st != null ? W.t - g.st : 0; };
-export const staked = (W, u) => (u.fm === 44 || UNITS[u.t]?.stakes) && !u.on && (W.t - (u.mvd ?? -99) > 40 || line(W, u) > 40);
+export const staked = (W, u) => u.wb > 0 || (u.fm === 44 || UNITS[u.t]?.stakes) && !u.on && (W.t - (u.mvd ?? -99) > 40 || line(W, u) > 40);
 export const still = (W, u) => W.t - (u.mvd ?? -99) > 12 || line(W, u) > 12;
 // ---------- Plätze: [Figur, seitlich, nach hinten, Blick seitlich, Blick nach hinten, Gruppe]. Bis 26 und ab 31 in Schritten, 27–30 in Metern ----------
 export function ranks(S, f, w) {
@@ -53,6 +53,7 @@ export function ranks(S, f, w) {
   if (f === 45) { const k = w || clamp(Math.ceil(n / (n > 40 ? 3 : 2)), 4, 24); for (let i = 0, j = 0; i < n; i += k, j++) { const R = S.slice(i, i + k), m = (R.length - 1) / 2; R.forEach((u, q) => { const s = (q - m) / Math.max(1, (k - 1) / 2); put(u, q - m, j * 1.05 - s * s * k * .14, 'f' + j); }); } return mid(); }      // Halbmond: die Enden greifen vor
   if (f === 46) { rows(S, w || clamp(Math.ceil(n / 2), 3, 30), 1, 1, 0, 'g', 1); return mid(); }      // Doppelsalve: immer zwei Reihen
   // Eigene Formationen der Völker 28–36
+  if (f > 55 && f < 64) return ranksW1(S, f, w);      // Völker 37–44
   if (f === 47) { rows(S, w || clamp(n, 1, 40), 1.1, 1.7, 0, 'f'); return mid(); }      // En haie: eine einzige Linie
   if (f === 48) { rows(S, w || clamp(Math.ceil(n / (n > 44 ? 4 : n > 20 ? 3 : 2)), 4, 26), 1.15, .9, 0, 'g', 1); return mid(); }      // Egge: Reihen auf Lücke
   if (f === 49) {      // Tercio: Spieße in der Mitte, Schützen an den vier Ecken
@@ -78,7 +79,7 @@ export function ranks(S, f, w) {
 // ---------- Wirkung ----------
 // Treffer auf e: k = Anteil, der durchkommt. c = Richtung (1 von vorn, −1 von hinten)
 export function guard(W, e, a, c, siege) {
-  const shot = a.rng && !siege, at = still(W, e); switch (e.fm) {
+  const shot = a.rng && !siege, at = still(W, e); if (e.fm > 55) return guardW1(e.fm, a, c, siege, shot, at); switch (e.fm) {
     case 18: return at && pike(e.t) ? (shot || siege ? 1.15 : a.tags?.[0] === 'cav' && c > .1 ? .65 : 1) : 1;
     case 19: case 25: return siege && at ? 1.25 : 1;
     case 20: case 23: return shot ? .75 : 1;
@@ -116,6 +117,7 @@ export function guard(W, e, a, c, siege) {
 }
 // Schaden von u gegen e
 export function edge(W, u, e, d, at) {
+  if (u.fm > 55) return edgeW1(W, u, e, d, at, still(W, u));
   switch (u.fm) {
     case 18: if (e.k === 'u' && pike(u.t) && UNITS[e.t].tags[0] === 'cav' && still(W, u)) at.atk += 8 * at.k; return;
     case 19: if (d.rng && still(W, u)) at.atk *= 1.2; return;
@@ -140,7 +142,7 @@ export function edge(W, u, e, d, at) {
 // Ansturm aus dem Anlauf (u.run > 5 m): Sturmkeil verstärkt ihn, ein stehender Speerwall fängt ihn ab
 export function rush(W, u, e, d, at) {
   if (e.k === 'u' && (e.fm === 44 || UNITS[e.t].stakes) && !d.rng && d.tags[0] === 'cav' && front(u, e) && staked(W, e)) { at.atk *= .6; W._harm(u, 6, e.p); }
-  const cav = d.tags[0] === 'cav' && !d.rng, v = u.fm === 22 && cav, n = (d.charge || 0) + (v ? 12 : 0) + (u.fm === 36 && cav ? 8 : u.fm === 38 && cav ? 10 : u.fm === 47 && cav ? 9 : u.fm === 52 && cav ? 8 : 0); if (!n || (u.run || 0) <= 5) return; if (cav && e.k === 'u' && !e.on && ((e.fm === 18 && pike(e.t) && still(W, e)) || staked(W, e))) { W._harm(u, 10, e.p); W.ev.push(['block', e.id, u.x, u.y]); return; }
+  const cav = d.tags[0] === 'cav' && !d.rng, v = u.fm === 22 && cav, n = (d.charge || 0) + (v ? 12 : 0) + (u.fm === 36 && cav ? 8 : u.fm === 38 && cav ? 10 : u.fm === 47 && cav ? 9 : u.fm === 52 && cav ? 8 : u.fm > 55 && cav ? chargeW1(u.fm) : 0); if (!n || (u.run || 0) <= 5) return; if (cav && e.k === 'u' && !e.on && ((e.fm === 18 && pike(e.t) && still(W, e)) || staked(W, e))) { W._harm(u, 10, e.p); W.ev.push(['block', e.id, u.x, u.y]); return; }
   at.atk += n; W.ev.push(['charge', u.id]); if (v && e.k === 'u' && !e.on && !e.fp && UNITS[e.t].r < .6) { const x = e.x - u.x, y = e.y - u.y, D = Math.sqrt(x * x + y * y) || 1; W._shift(e, x / D * .7, y / D * .7, W.pt(e)); e.slow = W.t + 12; e.cd = Math.max(e.cd, 0) + .5; }
 }
 const front = (u, e) => { const g = e.fp === 1, x = g ? e.fx : e.vx, y = g ? e.fy : e.vy; return (u.x - e.x) * (x || 0) + (u.y - e.y) * (y || 0) > 0; };
@@ -157,7 +159,7 @@ export function hold(W, u, s) {
 export function command(W, g, L) { let n = 0, m = 0; for (const u of L) if (u.act === 2) { m++; if (u.cd <= 0) n++; } if (!n || W.t - (g.vt ?? -99) < 14) { if (!n) g.q0 = null; return; } g.q0 ??= W.t; if (n >= m * .7 || W.t - g.q0 > (g.vt == null ? 3 : 9)) { g.vt = W.t; g.q0 = null; } }
 // Schützenkette und Karussell: beim Laden vor Nahkämpfern zurück, die Reiter nach jedem Schuss. true = weicht gerade aus
 export function evade(W, u, e, s, d, q) {
-  if ((u.fm !== 20 && u.fm !== 23 && u.fm !== 32) || !d.rng || u.cd < .4 || e.k !== 'u' || u.on || W.ship(u)) return false; let f = null, bd = 1e9; const ride = u.fm === 23 || u.fm === 32; if (ride && q < s.rng * .85) f = e; else W.near(u.x, u.y, 3.6, (v, D) => { if (D < bd && W.foe(u.p, v.p) && !UNITS[v.t].rng && UNITS[v.t].atk && v.t !== 'worker') { bd = D; f = v; } }); if (!f) return false;
+  const car = !!d.art?.caracole; if ((u.fm !== 20 && u.fm !== 23 && u.fm !== 32 && !car) || !d.rng || u.cd < .4 || e.k !== 'u' || u.on || W.ship(u)) return false; let f = null, bd = 1e9; const ride = u.fm === 23 || u.fm === 32 || car; if (ride && q < s.rng * .85) f = e; else W.near(u.x, u.y, 3.6, (v, D) => { if (D < bd && W.foe(u.p, v.p) && !UNITS[v.t].rng && UNITS[v.t].atk && v.t !== 'worker') { bd = D; f = v; } }); if (!f) return false;
   let x = u.x - f.x, y = u.y - f.y; const D = Math.sqrt(x * x + y * y) || 1; x /= D; y /= D; if (ride) { const k = u.id & 1 ? .55 : -.55, X = x - y * k, Y = y + x * k, l = Math.sqrt(X * X + Y * Y); x = X / l; y = Y / l; } const T = W.pt(u), v = s.spd * u.sp * DT, pf = W.pfo(u), X = u.x + x * .9, Y = u.y + y * .9, M = W.N * 1.5 - 1.5; if (X < 1.5 || Y < 1.5 || X > M || Y > M || !pf.pass(pf.cell(X, Y), T)) return false;
   u.mv = null; u.act = 0; W._shift(u, x * v, y * v, T); u.vx = x; u.vy = y; u.mvd = W.t; return true;
 }

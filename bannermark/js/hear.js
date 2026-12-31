@@ -1,4 +1,5 @@
 // Was man hört: Ereignisse der Simulation werden zu Geräuschen und Rufen. Leiser mit der Entfernung zur Kamera, links und rechts wie im Bild. Rufe halten Abstand, damit sie nie nerven.
+import { SHOT_W1, HITS_W1 } from './voelker_w1.js';
 import { C, UNITS, BUILDINGS, hero, rifles, baseLook } from './data.js'; import { play, say, ambient, battle, sting } from './audio.js'; import { arm } from './arms.js'; import { HOOF } from './sounds.js';
 import { poseOf } from './nation.js'; import { like } from './looks_b.js'; import { flugHear } from './flugview.js';
 const GAP = { sel: 2600, work: 2600, go: 2200, job: 2400, war: 2600, form: 3000, hunt: 5000, sail: 3000, horde: 9000, yell: 2400, hit: 900, die: 420, wdie: 900, eff: 650, fire: 5000, arrows: 6000, build: 9000, done: 14000, help: 16000, gold: 6000, bandit: 12000, sink: 6000, down: 15000, cheer: 9000 };
@@ -9,7 +10,7 @@ export function speaker(S, g) {
   const n = {}; let k = '', m = 0; for (const u of S) { const q = troop(u.t); n[q] = (n[q] || 0) + 1; if (n[q] > m) { m = n[q]; k = q; } } const act = g === 'sel' ? 'sel' : g === 'war' || g === 'horde' ? 'war' : g === 'go' || g === 'sail' || g === 'form' ? 'go' : '';
   if (!k || !act) return [g === 'form' ? 'war' : g, g]; if (k === 'sea') return [act === 'sel' ? 'sail' : 'sea_' + act, act]; if (g === 'horde' && m >= 14) return ['horde', 'horde']; return [k + '_' + act, act];
 }
-const SHOT = { xbow: 'xbow', f5: 'blow', bal: 'bal', cat: 'fling', treb: 'treb', f3: 'fire', gren: 'fling', f21: 'fire', f36: 'fling', camel: 'fling' }, HITS = { can: 'bwall', bomb: 'bwall', gun: 'bwall', f20p: 'bwall', gtower: 'bwall', cat: 'bdirt', treb: 'bwall', gren: 'gren', f31: 'gren', f3: 'fire', f21: 'fire' };
+const SHOT = { xbow: 'xbow', f5: 'blow', bal: 'bal', cat: 'fling', treb: 'treb', f3: 'fire', gren: 'fling', f21: 'fire', f36: 'fling', camel: 'fling', ...SHOT_W1 }, HITS = { can: 'bwall', bomb: 'bwall', gun: 'bwall', f20p: 'bwall', gtower: 'bwall', cat: 'bdirt', treb: 'bwall', gren: 'gren', f31: 'gren', ...HITS_W1, f3: 'fire', f21: 'fire' };
 export class Ears {
   constructor(app) { this.a = app; this.start(); }
   test() { say('sel', { v: .9 }); }

@@ -99,14 +99,14 @@ def ross(n):
         if n > 3: [k.ball(S3 if n == 4 else S4, (s * .085, y + .07, -.24), (.07, .06, .085), 1, 0, (0, 0, 0)) for s in (1, -1)]; [k.cone(g, (s * .155, y + .02 - l, z), .016, -.04, 4) for s in (1, -1) for z in (-.22, -.1, .04, .15)]
         if n == 5: k.rod(GO2, (0, y + .12, -.2), (0, y + .34, -.27), .012, 4); two(k, [(0, y + .34, -.27), (0, y + .18, -.22), (.0, y + .2, -.46), (0, y + .3, -.5)], [(0, 1, 2, 3)], T, 't')
     return f
-def ele(n):
-    """Kriegselefant: Decken an den Flanken, Schilde, Fahnen am Turm"""
+def ele(n, haudah=False):
+    """Kriegselefant: Decken an den Flanken, Schilde, Fahnen am Turm (haudah: ohne Fahnen, sie stünden mitten in der Haudah der Inder)"""
     def f(k):
         g = GO if n < 5 else GO2; l = .3 + .06 * n
         for s in (1, -1):
             V = [(s * .4, 1.34, -.62), (s * .4, 1.34, .34), (s * .5, 1.34 - l * .6, -.64), (s * .5, 1.34 - l * .6, .36), (s * .5, 1.34 - l, -.64), (s * .5, 1.34 - l, .36)]; two(k, V[:4], [(0, 1, 3, 2)], T, 't'); two(k, V[2:], [(0, 1, 3, 2)], T, 't'); [two(k, [(s * .512, y, -.65), (s * .512, y, .37), (s * .512, y - .05, .37), (s * .512, y - .05, -.65)], [(0, 1, 2, 3)], g) for y in (1.38 - l, 1.5 - l)[:1 if n < 2 else 2]]
             for i in range(min(3, n - 1)): k.cyl(S2 if n < 4 else S4, (s * .51, 1.2, -.46 + i * .32), .12, .03, 8, .8, (0, 0, -s * PI / 2)); k.cone(g, (s * .54, 1.2, -.46 + i * .32), .04, .06, 5, (0, 0, -s * PI / 2))
-        for i, (x, z) in enumerate(((.2, -.42), (-.2, -.42), (.2, .14), (-.2, .14))[:n - 1]): k.rod(WOOD2, (x, 1.5, z), (x, 2.5 + .06 * n, z), .015, 4); k.cone(g, (x, 2.5 + .06 * n, z), .03, .1, 4); two(k, [(x, 2.48 + .06 * n, z), (x, 2.2 + .06 * n, z), (x * 1.1, 2.24 + .06 * n, z - .34), (x * 1.1, 2.4 + .06 * n, z - .38)], [(0, 1, 2, 3)], T, 't')
+        for i, (x, z) in enumerate(((.2, -.42), (-.2, -.42), (.2, .14), (-.2, .14))[:0 if haudah else n - 1]): k.rod(WOOD2, (x, 1.5, z), (x, 2.5 + .06 * n, z), .015, 4); k.cone(g, (x, 2.5 + .06 * n, z), .03, .1, 4); two(k, [(x, 2.48 + .06 * n, z), (x, 2.2 + .06 * n, z), (x * 1.1, 2.24 + .06 * n, z - .34), (x * 1.1, 2.4 + .06 * n, z - .38)], [(0, 1, 2, 3)], T, 't')
     return f
 def war(n):
     """Kriegsschiff: Wimpel an der Reling, vergoldete Bordwand, Rundschilde, Heckbanner"""
@@ -118,4 +118,4 @@ def war(n):
         if n > 2: k.rod(WOOD2, (0, .6, -1.95), (0, 2.0 + .1 * n, -2.1), .028, 5); k.cone(g, (0, 2.0 + .1 * n, -2.1), .05, .14, 5); y = 1.96 + .1 * n; two(k, [(0, y, -2.1), (0, y - .62, -2.05), (.05, y - .5, -2.5), (-.04, y - .56, -2.86), (.03, y - .06, -2.9), (0, y - .02, -2.5)], [(0, 1, 2, 5), (5, 2, 3, 4)], T, 't'); two(k, [(0, y + .01, -2.1), (0, y - .06, -2.1), (.03, y - .12, -2.9), (.03, y - .05, -2.9)], [(0, 1, 2, 3)], g)
         if n > 3: k.ball(0xffc060, (0, 1.16, -2.0), .07, 0, m='g'); [k.rod(g, (s * .05, 1.05, -2.0), (s * .05, 1.27, -2.0), .012, 4) for s in (1, -1)]
     return f
-ALL = {**{f'k_{t}_{s}_{n}': U(g(s, n)) for t, g in (('plate', plate), ('mail', mail)) for s in 'ablh' for n in range(1, 6)}, **{f'k_rang_{s}_{n}': U(rang(s, n)) for s in 'ah' for n in range(1, 6)}, **{f'k_rf_{s}_{n}': U(rfahne(s, n)) for s, a in (('a', 3), ('h', 4)) for n in range(a, 6)}, 'k_rf_10': U(east.sashi10), 'k_rf_6': U(sea.banner6), **{f'k_{t}_{n}': U(g(n)) for t, g in (('ross', ross), ('ele', ele), ('war', war)) for n in range(1, 6)}}
+ALL = {**{f'k_eleh_{n}': U(ele(n, True)) for n in range(1, 6)}, **{f'k_{t}_{s}_{n}': U(g(s, n)) for t, g in (('plate', plate), ('mail', mail)) for s in 'ablh' for n in range(1, 6)}, **{f'k_rang_{s}_{n}': U(rang(s, n)) for s in 'ah' for n in range(1, 6)}, **{f'k_rf_{s}_{n}': U(rfahne(s, n)) for s, a in (('a', 3), ('h', 4)) for n in range(a, 6)}, 'k_rf_10': U(east.sashi10), 'k_rf_6': U(sea.banner6), **{f'k_{t}_{n}': U(g(n)) for t, g in (('ross', ross), ('ele', ele), ('war', war)) for n in range(1, 6)}}
