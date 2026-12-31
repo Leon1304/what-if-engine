@@ -53,6 +53,9 @@ for (const f in STOFF) T[f] = STOFF[f].flatMap(([k, L, re]) => L.map(h => { cons
 // Figuren, Schiffe und Schrott der Uhrwerker: Messing und Kupfer sind Metall, sonst riete skinny (assets.js) Stroh, Haut oder Leder. Lage 14 = Metall der Figuren
 export const BLECH = /^(?:hi_)?u_\w*[fv]52(?:_1)?$|^p_schrott$/, MESSING = new Set([0xa8752e, 0x8c5e28, 0xc08c3e, 0xd09c40, 0xecc872, 0x94692a, 0xbe6a3c, 0x93492c, 0xd98a58, 0x6ba894, 0x5d646e, 0x3a4048, 0xd9b04a]);
 export function blech(g, n) { const c = g.attributes.color.array, ganz = /f52|schrott/.test(n) /* der Koloss ist ganz aus Blech */; for (let i = 0; i < c.length; i += 4) if (ganz && [17, 18, 20].includes(c[i + 3]) || MESSING.has(stoff('52', c[i], c[i + 1], c[i + 2], 0, 1)?.[1])) c[i + 3] = 14; }
+// Figuren der Völker 61–67: sattes Gold und Bronze sind Metall, kein Stroh (Strohhüte sind blasser). Die Zottelmützen der Seldschuken sind Fell, kein Leder
+export const EDEL = /^(?:hi_)?u_\w*[fv]6[1-7](?:_1)?$/;
+export function edel(g, n, reiter) { const c = g.attributes.color.array, p = g.attributes.position.array, y = /_(?:sp64a|rider|scout|skirm)_[fv]64$/.test(n) ? reiter ? .9 : .54 : 9; for (let i = 0, j = 0; i < c.length; i += 4, j += 3) { const M = Math.max(c[i], c[i + 1], c[i + 2]), m = Math.min(c[i], c[i + 1], c[i + 2]); if (c[i + 3] === 20 && m < M * .4) c[i + 3] = 14; else if (p[j + 1] > y && M < 165 && (c[i + 3] === 17 || c[i + 3] === 18)) c[i + 3] = 19; } }
 export const BAU = /^(?:hall_\d_|fhome_|uniq_|n|l[45]_(?:hall_2_|fhome_|n))(19|28|29|3\d|4\d|5\d|6[0-7])(?:_|$)/;
 /** Lage und Grundfarbe für die Farbe r, g, b (0–255) an einer Fläche mit Steigung ny in der Höhe y, sonst null */
 export function stoff(f, r, g, b, ny, y, n = '') {

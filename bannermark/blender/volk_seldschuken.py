@@ -75,8 +75,8 @@ def scharbusch(k, pelz=PZ, c=T, haut=H64, haar=SW_, bart_=1, zoepfe=True, h=.69,
     feder and feather(k, (.09, .6, -.02), .2, feder, PZ3, .02, (-.4, .2, -.35))
 def zottel(k, c=PZ, haut=HB64, haar=SW_, bart_=2, zoepfe=True, h=.73, w=1., tuch_=T):
     """Große zottige Fellmütze der Turkmenen mit eingesetztem Tuchdeckel"""
-    kopf64(k, haut, haar, bart_, zoepfe); lat(k, [(.105 * w, .52), (.146 * w, .562), (.146 * w, h - .06), (.112 * w, h - .01)], [tint(c, .85), c, tint(c, 1.15)], 9, (0, 0, -.008), PI / 9, jit=.16, cap=False); lat(k, [(.114 * w, h - .014), (.07 * w, h + .04), (0, h + .062)], tuch_, 9, (0, 0, -.008), PI / 9, m=mt(tuch_))
-    for i in range(9): a = (i + .5) * TAU / 9; x, z = math.sin(a), math.cos(a); two(k, [(x * .143 * w + z * .035, .585, z * .143 * w - x * .035 - .008), (x * .143 * w - z * .035, .585, z * .143 * w + x * .035 - .008), (x * .165 * w, .525, z * .165 * w - .008)], [(0, 1, 2)], tint(c, .78 + .14 * (i % 3)))
+    kopf64(k, haut, haar, bart_, zoepfe); lat(k, [(.103 * w, .545), (.13 * w, .572), (.126 * w, h - .05), (.098 * w, h - .01)], [tint(c, .85), c, tint(c, 1.15)], 9, (0, 0, -.008), PI / 9, jit=.16, cap=False); lat(k, [(.1 * w, h - .014), (.064 * w, h + .03), (0, h + .048)], tuch_, 9, (0, 0, -.008), PI / 9, m=mt(tuch_))
+    for i in range(9): a = (i + .5) * TAU / 9; x, z = math.sin(a), math.cos(a); two(k, [(x * .129 * w + z * .035, .592, z * .129 * w - x * .035 - .008), (x * .129 * w - z * .035, .592, z * .129 * w + x * .035 - .008), (x * .146 * w, .548, z * .146 * w - .008)], [(0, 1, 2)], tint(c, .78 + .14 * (i % 3)))
 def spitzhut(k, c=WE, rand=PZ, haut=H64, haar=SW_, bart_=1, zoepfe=False, h=.82, band=T, knick=.02):
     """Hoher spitzer Filzhut mit aufgeschlagenem Rand"""
     kopf64(k, haut, haar, bart_, zoepfe); lat(k, [(.103, .535), (.13, .552), (.116, .598)], rand, 8, (0, 0, -.006), PI / 8, cap=False, m=mt(rand), jit=.05); lat(k, [(.1, .575), (.078, .65)], band, 8, (0, 0, -.006), PI / 8, cap=False, m=mt(band)); lat(k, [(.078, .65), (.036, h - .05), (0, h)], c, 8, (0, 0, -.006 - knick), PI / 8, cap=False, m=mt(c))
