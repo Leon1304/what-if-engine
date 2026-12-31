@@ -1,0 +1,32 @@
+# Eigene Truppen und Spezialeinheiten von Volk 56 Ungarn (Gruppe v56), nach dem Muster von eigen_araber.py: xbow Armbruster im Schafpelz mit schwerer Winde · musk Grenzschütze im bestickten Mantel mit langer Büchse ·
+# guard Edelgarde mit Leopardenfell · skirm Betyár mit breitem Hut und Flinte · gren Feuertopfwerfer der Grenzburgen · cuir Reiter der Schwarzen Schar · u_sp56a Kumane (Bogen vom Pferd) · u_sp56b Hajduk
+from eigen import *
+import volk_ungarn as P
+from volk_ungarn import V56 as v, G56, T, H56, HB56, HC56, HAAR, HAAR2, HAAR3, HAAR4, LEI, PAP, GRU, BLA, SCHN, NUSS, MARD, WOLF, SCHAF, FUCHS, LED, LED2, HO, EIS, EIS2, STA, bn, st, AS, hemdarm, fl
+from neuvolk import sparsam
+from schlank import schlauch, stange, kiste, perle
+ALL = {}; SCHWZ = 0x40444c
+def n56(einheit, rolle, von=None, **feld): ALL[f'u_{einheit}_v56'] = U(sparsam(figur(Neu(v, von, **feld), rolle), [G56, globals()]))
+n56('xbow', 'xbow', None, rumpf=lambda k: (P.weste(k, T, LEI, 1.03, T, PAP, False), P.suba(k, 0xefe6d2, 1.06, T, .22)), kopf=lambda k: P.fellkappe(k, WOLF, T, HB56, HAAR4, 2, .67), bein=bn(PAP, LED2, 1.05), ruecken=lambda k: (kiste(k, LED, (.03, .17, -.165), (.13, .15, .06), (.1, 0, .15)), [kiste(k, LEI, (-.005 + i * .025, .31, -.172), (.012, .05, .012), (.1, 0, .15)) for i in range(4)]))
+n56('musk', 'musk', None, gewehr=dict(L=.88, r=.0145, lunte=True, stock=0x6a4024, metal=0x7d858d), kopf=lambda k: P.hirtenhut(k, NUSS, T, H56, HAAR, 1, .16, None, LEI), rumpf=lambda k: (P.dolman(k, T, LEI, 1.02, PAP, True, None, 3, LEI), beutel(k, LED)), arm=AS(T, PAP), bein=st(LED2, LED), ruecken=lambda k: P.szuer(k, T, LEI, .31, .14))
+n56('guard', 'musk', {'bein': 'archer_1'}, kopf=P.g56, rumpf=lambda k: (P.dolman(k, T, SCHN, 1.05, PAP, True, None, 4, SCHN), P.saebel_s(k)), arm=AS(T, SCHN, 1.03, LEI), gewehr=dict(L=.68, r=.016, bay=True, stock=0x5a3420), ruecken=lambda k: P.fellhaut(k, 0xe0ac58, .3, 0x4a2f1a))
+n56('skirm', 'skirm', None, kopf=lambda k: P.hirtenhut(k, 0x2a2626, T, HB56, HAAR, 1, .19), rumpf=lambda k: (P.weste(k, T, LEI, 1., LEI, PAP), strap(k, -1, LED, .026, f=1.06), horn_(k)), arm=hemdarm(LEI, 1.16, HB56), bein=bn(LEI, LED2, 1.2, LED2), gewehr=dict(L=.92, r=.012, stock=0x5a3420), ruecken=lambda k: (stange(k, HO, (.1, .12, -.12), (-.1, .5, -.13), .011, 5, ende=True), fl(k, [(-.085, .49, -.13), (-.11, .47, -.13), (-.165, .53, -.13), (-.12, .565, -.13), (-.095, .52, -.13)], 0xe2b23e), deckenrolle(k, T)))
+n56('gren', 'gren', None, bombe=lambda k, H: brandkrug(k, H, 0xb0603a, SCHN, 1.18), kopf=lambda k: P.zischaegge(k, SCHWZ, T, HB56, HAAR, 3, SCHN), rumpf=lambda k: (P.dolman(k, T, SCHN, 1.08, LED, False, None, 0), SP.panzer(k, SCHWZ, 1.08), schuerze(k, LED, .13, .16, .1, .126)), arm=a_(LED, None, 1.08, stulpe(SCHWZ, 1.12, .3, .8), HB56), ruecken=lambda k: (kiste(k, HO, (0, .17, -.15), (.19, .15, .09)), [kiste(k, T, (0, y, -.15), (.196, .025, .096), m='t') for y in (.19, .28)], [perle(k, 0xb0603a, (q * .05, .335, -.15), .034) for q in (1, -1)]))
+n56('cuir', 'knight', None, rumpf=lambda k: (P.dolman(k, T, SCHN, 1.06, LED2, False, None, 0), SP.panzer(k, SCHWZ, 1.08)), kopf=lambda k: P.zischaegge(k, SCHWZ, T, H56, HAAR2, 1, SCHN, .74, 2), schild=NIX, lanze=lambda k, H: P.pallos(k, H, .56), ruecken=lambda k: cape(k, T, 't', .3, .14, z=-.09), ross=lambda k: (P.ross56(k, 0x3a2c25, 0x17110e, SCHN, MARD, stirn=False), rossstirn(k, SCHWZ), brust(k, SCHWZ, .33, .352, False))[0], sitz=(SCHWZ, SCHWZ))
+# ---------- Spezialeinheiten ----------
+def kaftan(k, c=T, w=1.02):
+    """Langer Steppenkaftan, schräg geschlossen, gestickte Borten, Plattengürtel"""
+    torso(k, c, mt(c), c, mt(c), LED2, w, False); two(k, [(.06, .42, .068), (.02, .426, .08), (-.045, .25, .1), (0, .245, .104)], [(0, 1, 2, 3)], PAP); two(k, [(.032, .408, .0815), (.022, .409, .083), (-.03, .255, .1035), (-.018, .254, .105)], [(0, 1, 2, 3)], SCHN); [perle(k, SCHN, (x, .24, z), .017) for x, z in ((-.05, .078), (0, .086), (.05, .078))]
+def schoesse(k):
+    """Geschlitzte Kaftanschöße fallen beidseits über die Beine"""
+    for q in (1, -1): two(k, [(q * .05, .245, .085), (q * .1, .245, -.05), (q * .19, .15, -.06), (q * .205, .01, -.045), (q * .2, .02, .14), (q * .165, .185, .13)], [(0, 1, 2, 5), (5, 2, 3, 4)], T, 't'); two(k, [(q * .205, .012, -.045), (q * .2, .022, .14), (q * .207, -.028, .145), (q * .212, -.038, -.05)], [(0, 1, 2, 3)], PAP); two(k, [(q * .1995, .055, -.02), (q * .203, .03, .045), (q * .1965, .06, .11), (q * .191, .1, .045)], [(0, 1, 2, 3)], SCHN)
+def kumane(k):
+    P.ross56(k, 0xc89a5c, 0x3a2618, PAP, None, zeug=LED, spitz=False, maehne='voll')
+    with k.at((0, SY, SZ_)): kaftan(k); schoesse(k); P.sueveg(k, T, FUCHS, HB56, HAAR, 2, .9, True, False, .3); P.koecher(k, 5); rlegs(k, LEI, LED); kiste(k, LED, (-.135, .1, -.09), (.045, .2, .09), (.3, 0, .1)); two(k, [(-.03, .43, -.075), (.03, .43, -.075), (.02, .24, -.13), (-.02, .24, -.13)], [(0, 1, 2, 3)], HAAR)
+    S = stulpe(PAP, 1.12, .3, .72); arms(k, lambda k: (bowR(k, T, 't', HB56), S(k, 1, (.055, -.075, -.015), (-.035, -.05, .085))), lambda k: (reflex(k, arm(k, -1, T, 't', HB56, E=(-.03, -.05, .08), H=(-.005, -.04, .19))), S(k, -1, (-.03, -.05, .08), (-.005, -.04, .19))), SY, SZ_)
+def reflex(k, H, L=.33):
+    """Reflexbogen: kräftig geschwungene Arme, helle Enden schnellen nach vorn"""
+    with k.at(H, 0, 1.12, 0, .22): R = [(0, -L, -.045), (0, -L * .8, -.085), (0, -L * .42, .035), (0, 0, .0), (0, L * .42, .035), (0, L * .8, -.085), (0, L, -.045)]; schlauch(k, [LEI, 0x8a3a22, 0x8a3a22, 0x8a3a22, 0x8a3a22, LEI], R, [.009, .017, .024, .02, .024, .017, .009], 4, anfang=True, ende=True); stange(k, 0xf2ede0, R[0], R[-1], .0045, 3); stange(k, SCHN, (0, -.03, .003), (0, .03, .003), .026, 5)
+ALL['u_sp56a_v56'] = U(sparsam(kumane, [G56, globals()]))
+def pistole(k): stange(k, HO, (.075, .2, .085), (.03, .275, .115), .014, 4, ende=True); stange(k, STA, (.09, .175, .078), (.07, .205, .088), .011, 4)
+n56('sp56b', 'musk', None, kopf=lambda k: P.kalpak(k, FUCHS, T, .7, False, HB56, HAAR, 2, True, 1.06), rumpf=lambda k: (P.dolman(k, T, SCHN, 1.07, PAP, False, None, 4, FUCHS, FUCHS), P.saebel_s(k), pistole(k), strap(k, 1, LED, .024, f=1.09)), arm=AS(T, FUCHS, 1.06), bein=st(BLA, LED, SCHN), gewehr=dict(L=.66, r=.018, lunte=True, stock=0x7a4a28, metal=0x7d858d), ruecken=lambda k: (kiste(k, LED2, (.02, .17, -.13), (.13, .1, .06)), kiste(k, SCHN, (.02, .2, -.163), (.05, .05, .006)), stange(k, LEI, (-.09, .36, -.115), (.1, .36, -.115), .036, 6, anfang=True, ende=True)))
