@@ -1,6 +1,6 @@
 # Trachten für Volk 46 Waldgeister: keine verkleideten Menschen, sondern Wesen aus Rinde, Moos und Laub. Gelenke, Maße und Haltung wie tracht.py, Körper, Kopf, Beine und Waffen sind eigene Formen:
-# Rindenkopf mit glimmenden Augen und Zweignase, Leib aus gefurchtem Holz, Röcke und Mäntel aus gezackten Blättern, Wurzelfüße, dürre Astarme. Jede Truppe erkennt man am Kopf: Eichelkappe, Pilzhut, Farnkamm,
-# Kastanienschale, Zapfen, Hohlstamm, Weidenhaar, Blütenkelch, Geweih. Spielerfarbe in Blattmänteln, Blattröcken, Blüten und Bändern. Reittiere: Hirsch, Elch und Reh mit bemoostem Rücken und Astgeweih.
+# Der Rumpf ist ein Stamm ohne Hals und Taille mit gefurchter Rinde (Birke, Grau, Moosgrün, Rotbuche, Eiche) und Wurzelfüßen, der Kopf ist selbst Holz, Frucht oder Pilz: Astknorren, Eichel, Pilz, Zapfen, Stumpf,
+# Moosballen, Kastanienschale, Walnuss, Bovist, Knospe, Glockenblume. Nie ein Gesicht, nur Leuchtaugen in Astlöchern. Spielerfarbe in Laubmänteln, Farnschultern, Blüten und Bändern. Reittiere: Hirsch, Elch und Reh.
 # Eigene Einheit: Baumhirte, gehend (u_f46) und verwurzelt (u_f46_1).
 from volk_imm import *
 from schlank import rohr, stange, schlauch, kiste, perle
@@ -10,6 +10,8 @@ RI, RI2, RI3, KERN, BIR, BIR2 = 0x6e4a26, 0x4b3018, 0x9c7038, 0xe0b05c, 0xe6dfcc
 MO, MO2, LB, LB2, LB3, FARN = 0x6d9636, 0x93b84a, 0x3f8a48, 0x68b04c, 0xb9d85e, 0x2f7a52             # Moos, Laub, Farn
 HERBST, PILZ, PILZW, DORN, HARZ, KAST = 0xe0862e, 0xc8442e, 0xf6efdc, 0xe9e2c8, 0xf2a428, 0x7e3a1c     # Herbstlaub, Pilzhut, Tupfen, Dorn, Harz, Kastanie
 GLIM, GRUEN, MUND = 0xffe08a, 0xc4ff9a, 0x241710
+GRAU, MOOSR, BUCHE, EICHE = 0x989b90, 0x829a4a, 0x9a5240, 0x94744a                                       # Rindentöne der Truppen
+DUNKEL = {BIR: BIR2, GRAU: 0x62665e, MOOSR: 0x54682e, BUCHE: 0x55302c, EICHE: 0x5e462c, RI: RI2, RI2: 0x36220f, RI3: RI}
 NAH = lambda: __import__('kit').Kit.rod.__module__ == 'fein'      # baut fein.py gerade ein Nahmodell? Dann auch Innenseiten der Blattröcke
 # ====================================================================== Bausteine
 def blatt(k, c, p, d, l=.12, w=.04, n=(0, 1, 0), kn=.25, m=None):
@@ -38,35 +40,58 @@ def geweih(k, y=.6, z=-.01, x=.04, s=1., c=RI3, laub=LB2, enden=3, blueten=None)
         if laub: [blatt(k, laub, f(*b), (q * .6, .7, .3), .07 * s, .026 * s) for a, b in T_[1:]]
         if blueten: bluete(k, f(.1, .3, .02), .04 * s, blueten, None, 4, .5)
 # ---------- Kopf ----------
-def kopf46(k, c=RI, auge=GLIM, bart=None, brau=None, y=.415, nase=RI2, w=1., wild=0.):
-    """Rindenkopf: Knubbel aus Holz, tiefe Augenhöhlen mit Licht, Zweignase, Mundspalt"""
-    lat(k, [(.04 * w, y - .012), (.076 * w, y + .032), (.092 * w, y + .095), (.082 * w, y + .15), (.05 * w, y + .19)], [tint(c, .86), c, tint(c, 1.1), c], 7, ph=PI / 7, s=(1, 1, .93), jit=.06, cap=NAH()); z = .079 * w
-    for s in (1, -1): k.add([(s * .012, y + .098, z + .001), (s * .06, y + .09, z - .012), (s * .062, y + .132, z - .014), (s * .014, y + .124, z)], [(0, 1, 2, 3)[::s]], MUND, jit=0); k.add([(s * .02, y + .104, z + .006), (s * .05, y + .099, z - .003), (s * .05, y + .122, z - .004), (s * .026, y + .116, z + .005)], [(0, 1, 2, 3)[::s]], auge, 'g', jit=0); kiste(k, brau or tint(c, .8), (s * .036, y + .124, z + .002), (.056, .016, .024), (0, 0, s * .22), ohne=(0, 3, 4, 5))
-    nase and stange(k, nase, (0, y + .1, z - .006), (.012, y + .078, z + .052), .015, 4, .4, ende=True); k.add([(-.032, y + .056, z - .003), (.03, y + .05, z - .003), (.034, y + .064, z), (-.03, y + .066, z)], [(0, 1, 2, 3)], MUND, jit=0)
-    if bart: [blatt(k, bart, (x, y + .046, z - .012), (x * 1.2, -1, .18), l, .024, (0, 0, 1)) for x, l in ((-.036, .085), (0, .12), (.036, .085))]
+def stamm(k, c, S, n=8, moos=MO, tief=.055, zack=0., innen=None, marken=5):
+    """Gefurchter Stamm: S = [(y, Halbmesser, dx, dz), …], jede zweite Kante springt vor, einzelne Felder sind bemoost. zack = Höhe der Bruchkante oben, innen = Farbe der Bruchfläche; Birke bekommt Querstriche statt Furchen"""
+    f = 2 if NAH() else 1; m = n * f; bi = c == BIR; du = DUNKEL.get(c, tint(c, .65)); tief = tief * (.4 if bi else 1.); L = len(S) - 1
+    P = lambda i, j: (lambda y, r, dx=0., dz=0.: (lambda a, q: (dx + math.sin(a) * q, y + (zack * (.9, .15, .55, 0., 1., .3, .7, .1)[(i // f) % 8] if j == L else 0), dz + math.cos(a) * q))((i + .5 * f) / m * TAU, r * (1 + tief * (1 if (i + (j // 2) * f) % 2 else -1))))(*S[j])
+    R = [[P(i, j) for i in range(m)] for j in range(L + 1)]
+    for j in range(L):
+        for i in range(m): g = (i + 1) % m; e = tint(c, (.97, 1.06)[(i + j) % 2]) if bi else mix(c, du, (.0, .7)[(i + j) % 2]); e = moos if moos and ((i // f) * 5 + j * 3) % 7 == 3 else e; k.add([R[j][i], R[j][g], R[j + 1][g], R[j + 1][i]], [(0, 1, 2, 3)], e, jit=.07)
+    for q in range(marken * f):                                          # Striche in der Rinde: Birke und Buche quer, sonst längs; das vorderste Feld bleibt bei Köpfen (y > .4) frei
+        kopf = S[0][0] > .4; i = ((0, -2, 1, -3, 3, 2, 4, -1) if kopf else (-1, 0, -2, -1, 1, -3, 3, 4))[q % 8] * f % m; j = (q // 2 + q) % L; A, B, C, D = [V3(x) for x in (R[j][i], R[j][(i + 1) % m], R[j + 1][(i + 1) % m], R[j + 1][i])]; o = (B - A).cross(D - A).normalized() * .003; h = (q * .37) % .4; quer = bi or c == BUCHE; u0, u1, v0, v1 = (.05, .7, .25 + h, .42 + h) if quer else (.15 + h, .33 + h, .04, .92)
+        X = lambda u, v: tuple((A * (1 - u) + B * u) * (1 - v) + (D * (1 - u) + C * u) * v + o); k.add([X(u0, v0), X(u1, v0 + .05), X(u1, v1), X(u0, v1 - .04)], [(0, 1, 2, 3)], 0xd2a488 if c == BUCHE else du, jit=0)
+    if innen: y, r, dx, dz = (tuple(S[-1]) + (0., 0.))[:4]; k.add(R[-1] + [(dx, y - .012, dz)], [(i, (i + 1) % m, m) for i in range(m)], innen, jit=.06)
+def augen(k, y, R, a=.42, r=.027, c=GLIM, g=(1., 1.), p=(0, 0), hohl=MUND):
+    """Zwei Leuchtaugen in dunklen Astlöchern auf einem Kopf vom Halbmesser R; g = Größe rechts und links"""
+    n = 12 if NAH() else 6
+    for s, q in zip((1, -1), g):
+        d, t_ = V3((s * math.sin(a), 0, math.cos(a))), V3((math.cos(a), 0, -s * math.sin(a))); ring = lambda e, h: [tuple(V3((p[0], y, p[1])) + d * (R + h) + (t_ * math.cos(i / n * TAU) + V3((0, 1.1, 0)) * math.sin(i / n * TAU)) * r * q * e) for i in range(n)]
+        k.add(ring(1.2, -.022) + ring(1., .006), [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)] + [tuple(range(n, 2 * n))], hohl, jit=0); k.add(ring(.64, .0085), [tuple(range(n))], c, 'g', jit=0)
+def knorren(k, c=GRAU, auge=GLIM, w=1., h=.6, dx=.0, zack=.04, moos=MO, g=(1.15, .85), innen=MO2, r=.027, marken=3):
+    """Kopf als Astknorren: der Stamm läuft ohne Hals weiter, wird dicker und ist oben abgebrochen"""
+    stamm(k, c, [(.415, .096 * w), (.475, .116 * w, dx * .3), (.55, .113 * w, dx), (h, .098 * w, dx * 1.4)], 8, moos, .06, zack, innen, marken); augen(k, .512, .112 * w, .42, r, auge, g, (dx * .6, 0)); stange(k, DUNKEL.get(c, RI2), (-.09 * w, .5, .01), (-.15 * w, .545, .02), .026, 5, .7, ende=True)
 def blattschopf(k, C=(LB, LB2), n=7, l=.13, y=.585, auf=.8, r=.03, w=.036):
     """Schopf aus Blättern, nach allen Seiten"""
     for i in range(n): a = i / n * TAU + .3; blatt(k, C[i % len(C)], (math.sin(a) * r, y, math.cos(a) * r - .01), (math.sin(a), auf * (1.3 - .5 * math.cos(a)), math.cos(a) - .15), l * (1 + .2 * (i % 2)), w)
     blatt(k, C[0], (0, y, 0), (.1, 1, -.2), l * 1.1, w, (0, 0, 1))
-def eichel(k, c=0x8a6028, stiel=RI2, y=.553, r=.118, band=T):
-    """Eichelkappe mit Stiel, Rand in Spielerfarbe"""
-    lat(k, [(r * .9, y - .012), (r, y + .012), (r * .93, y + .05), (r * .6, y + .09), (0, y + .105)], [band, c, tint(c, 1.18), c], 8, (0, 0, -.006), jit=.1); stange(k, stiel, (0, y + .095, -.006), (.03, y + .17, -.02), .014, 4, .8, ende=True); blatt(k, LB2, (.012, y + .13, -.01), (.7, .6, .2), .11, .034)
-def pilzhut(k, c=T, r=.17, y=.56, h=.1, tupfen=PILZW, n=9, spitz=.0, unten=0xefe2c4):
-    """Pilzhut mit hellen Tupfen und Lamellen darunter"""
-    lat(k, [(r * .95, y - .012), (r, y + .012), (r * .82, y + h * .6), (r * .42, y + h * .95), (0, y + h * 1.05 + spitz)], [c, c, c, c], n, (0, 0, -.004)); k.add([(math.sin(i / n * TAU) * r * .95, y - .012, math.cos(i / n * TAU) * r * .95 - .004) for i in range(n)] + [(0, y + .02, 0)], [((i + 1) % n, i, n) for i in range(n)], unten, jit=.08)
-    if tupfen: [k.add([tuple(V3((math.sin(a) * R, y + H, math.cos(a) * R - .004)) + V3((math.sin(a) * sn, cs, math.cos(a) * sn)) * .006 + (V3((math.cos(a), 0, -math.sin(a))) * math.cos(b) + V3((math.sin(a) * cs, -sn, math.cos(a) * cs)) * math.sin(b)) * g) for b in (0, 1.26, 2.51, 3.77, 5.03)], [(4, 3, 2, 1, 0)], tupfen, jit=0) for a, t, g in ((.35, .62, .026), (1.6, .66, .022), (2.7, .6, .027), (3.9, .66, .021), (5.2, .6, .026), (4.6, .3, .02)) for R, H, sn, cs in [(r * (.82 - .4 * (1 - t) / .7) + .003, y + h * (.6 + .35 * (1 - t) / .7) - y, .5, .86)]]
-def zapfen(k, y=.555, r=.112, h=.2, C=(0x8a5626, 0x6e411c), spitze=T, n=7):
-    """Zapfenhelm aus Schuppenreihen"""
-    for j in range(3): t = j / 3; zacken(k, C[j % 2], r * (.55 - .45 * t) + .008, y + h * (.52 + .16 * j), r * (1.05 - .3 * t), y + h * (.0 + .27 * j) - .01, .035, n, 1., j * PI / n)
-    k.cone(spitze, (0, y + h * .74, 0), .034, h * .42, 5, m=mt(spitze))
+def eichel(k, c=0x8a6028, stiel=RI2, r=.138, band=T):
+    """Kopf als Eichel: grüne Frucht, geschuppter Becher als Kappe, breiter Rand in Spielerfarbe"""
+    lat(k, [(.05, .405), (.1, .43), (.124, .485), (.126, .56)], [0x8f9c3a, 0xb4bc4c, 0xc2c458], 8, ph=PI / 8, jit=.04, cap=NAH()); augen(k, .497, .121, .4, .028); y = .55
+    lat(k, [(r * .9, y - .014), (r * 1.03, y + .006), (r, y + .036), (r * .86, y + .075), (r * .5, y + .108), (0, y + .12)], [band, band, c, tint(c, 1.2), c], 8, ph=PI / 8, jit=.1); stange(k, stiel, (0, y + .105, 0), (.035, y + .19, -.02), .017, 4, .8, ende=True); blatt(k, LB2, (.014, y + .14, -.01), (.7, .6, .2), .12, .038)
+STEIN, OCKER, ROST = 0x9a6a3c, 0xc99a3c, 0xa8502c
+def pilzhut(k, c=STEIN, r=.18, y=.56, h=.1, band=T, n=10, unten=0xefe2c4, kranz=3):
+    """Pilzhut in Naturfarbe mit breitem Rand in Spielerfarbe, Lamellen darunter, Blüten auf dem Rand"""
+    P = lambda i, q, Y: (math.sin(i / n * TAU) * q, Y, math.cos(i / n * TAU) * q); lat(k, [(r * .94, y - .016), (r, y + .008), (r * .87, y + h * .5)], band, n, m=mt(band)); lat(k, [(r * .87, y + h * .5), (r * .62, y + h * .85), (r * .3, y + h * 1.04), (0, y + h * 1.08)], [c, tint(c, 1.12), tint(c, 1.2)], n, jit=.05)
+    m = n * 2; Q = lambda i, q, Y: (math.sin(i / m * TAU) * q, Y, math.cos(i / m * TAU) * q); [k.add([Q(i, r * .93, y - .015), Q(i + 1, r * .93, y - .015), Q(i + .5, .05, y + .012)], [(1, 0, 2)], (unten, tint(unten, .68))[i % 2], jit=0) for i in range(m)]
+    [bluete(k, (math.sin(a) * r * .8, y + h * .62, math.cos(a) * r * .8), .042, PILZW, GLIM, 5, .3, (math.sin(a) * .6, 1, math.cos(a) * .6)) for a in (.5, 2.6, 4.4)[:kranz]]
+def pilzkopf(k, c=STEIN, auge=GLIM, **kw):
+    """Kopf als Pilz: heller Stiel mit Leuchtaugen, darüber der Hut"""
+    lat(k, [(.1, .412), (.092, .47), (.08, .575)], [0xe6d8b8, 0xf2e8d0], 8, ph=PI / 8, jit=.05); augen(k, .488, .089, .5, .027, auge); pilzhut(k, c, **kw)
+def zapfen(k, C=(0x9a6a3a, 0x74482a), spitze=T, n=7, auge=HARZ, w=1.):
+    """Kopf als Zapfen: vier Schuppenreihen, zwischen denen zwei Augen glimmen"""
+    lat(k, [(.08, .41), (.1 * w, .47), (.09 * w, .6), (.03, .72)], DUNKEL[EICHE], 6, cap=False)
+    for j, (r0, y0, r1, y1) in enumerate(((.095, .5, .135, .425), (.1, .575, .142, .505), (.075, .645, .122, .58), (.035, .71, .09, .65))): zacken(k, C[j % 2], r0 * w, y0, r1 * w, y1, .032, n, 1., j * PI / n + PI / n)
+    augen(k, .51, .13 * w, .42, .027, auge); k.cone(spitze, (0, .69, 0), .045, .12, 5, m=mt(spitze))
 def farnkamm(k, C=(FARN, LB2), y=.6, n=5, l=.16, tw=T):
     """Farnwedel längs über den Kopf, davor eine Blüte"""
     for i in range(n): t = i / (n - 1); a = 1.0 - 2.1 * t; p = (0, y - .035 + .035 * math.sin(PI * t), .06 - .13 * t); [blatt(k, C[(i + (s > 0)) % 2], p, (s * .42, math.cos(a) + .25, math.sin(a) * .9), l * (.8 + .4 * math.sin(PI * t)), .03, (s, .3, 0)) for s in (1, -1)]
     tw and bluete(k, (0, y - .05, .088), .045, tw, GLIM, 5, .35, (0, .3, 1))
-def husk(k, y=.55, r=.115, c=0x8fae3c, n=8, kern=KAST):
-    """Aufgeplatzte Kastanienschale als Helm: grüne Stachelkugel, vorn schaut die Kastanie heraus"""
-    lat(k, [(r * .86, y - .03), (r, y + .03), (r * .78, y + .09), (r * .3, y + .125), (0, y + .13)], [c, tint(c, 1.1), c, tint(c, 1.1)], 7, (0, 0, -.012)); [rohr(k, LB3, (math.sin(a) * math.cos(b) * r * .96, y + .035 + math.sin(b) * r * .8, math.cos(a) * math.cos(b) * r * .96 - .012), .015, .055, 3, 0, (math.cos(a) * (PI / 2 - b), 0, -math.sin(a) * (PI / 2 - b))) for a, b in [(i * 2.4, (.1, .55, .95)[i % 3]) for i in range(n)]]
-    kern and (perle(k, kern, (0, y + .05, r * .86), .04), zacken(k, T, .085, y + .0, .135, y - .055, .03, 8, 1.))
+def husk(k, c=0x9cba48, n=7, kern=KAST):
+    """Kopf als Kastanienschale: grüne Stachelkugel, oben aufgeplatzt, darin die blanke Kastanie; Blattkragen in Spielerfarbe"""
+    lat(k, [(.06, .4), (.118, .445), (.138, .52), (.118, .6), (.075, .64)], [c, tint(c, 1.1), c, tint(c, 1.15)], 8, ph=PI / 8, jit=.05); k.ball(kern, (0, .625, 0), (.08, .055, .08), 0, 0, (0, 0, 0))
+    for i in range(n):
+        a = 1.0 + (TAU - 2.0) * ((i * .382) % 1.); b = (-.35, .1, .55)[i % 3]; q = V3((math.sin(a) * math.cos(b), math.sin(b) * .9, math.cos(a) * math.cos(b))); stange(k, LB3, tuple(V3((0, .52, 0)) + q * .12), tuple(V3((0, .52, 0)) + q * .19), .017, 3, .05)
+    augen(k, .515, .131, .42, .028)
 def hohlstamm(k, y=.555, r=.098, h=.16, c=RI, band=T, moos=MO2):
     """Hut aus hohlem Stammstück: gezackter Rand, dunkles Loch, Moosflecken"""
     n = 8; P = lambda i, R, Y: (math.sin(i / n * TAU) * R, Y, math.cos(i / n * TAU) * R - .004); Z = [h * (1 if i % 2 else .78) for i in range(n)]; V = [P(i, r * 1.12, y - .01) for i in range(n)] + [P(i, r * .97, y + .035) for i in range(n)] + [P(i, r, y + Z[i]) for i in range(n)] + [P(i, r * .74, y + Z[i] - .004) for i in range(n)] + [(0, y + h * .45, 0)]
@@ -92,15 +117,24 @@ def dornkrone(k, y=.575, r=.092, n=8, c=RI2, l=.1, blueten=T):
     lat(k, [(r, y - .012), (r * 1.08, y + .008), (r * .98, y + .026)], [c, tint(c, 1.3)], 8, (0, 0, -.006), cap=RI); [k.cone(DORN, (math.sin(a) * r, y + .012, math.cos(a) * r - .006), .014, l * (1.2 if i % 2 else .8), 3, (math.cos(a) * .45, 0, -math.sin(a) * .45)) for i, a in enumerate([(i + .5) / n * TAU for i in range(n)])]
     blueten and [bluete(k, (x, y + .008, z), .038, blueten, GLIM, 5, .3, (x * 4, .3, 1)) for x, z in ((-.052, .078), (.052, .078))]
 # ---------- Rumpf ----------
-def leib(k, c=RI, w=1., c2=None):
-    """Leib aus gefurchtem Holz"""
-    lat(k, [(.092 * w, .215), (.108 * w, .33), (.102 * w, .395), (.05 * w, .432)], [c, c2 or tint(c, 1.14), c], 7, ph=PI / 7, s=(1, 1, .82), jit=.09, cap=NAH())
+def leib(k, c=GRAU, w=1., moos=MO, ritt=False, marken=5):
+    """Rumpf als Stamm ohne Taille; zu Fuß läuft er unten in einen breiten Wurzelanlauf aus"""
+    stamm(k, c, ([(.17, .1 * w)] if ritt else [(.085, .134 * w), (.165, .108 * w)]) + [(.31, .1 * w), (.44, .094 * w)], 8, moos, marken=marken)
 def liane(k, c=LB, y=.225, w=1.): rohr(k, c, (0, y, 0), .104 * w, .026, 7, .98, m=mt(c), sq=.84)
-def wesen(k, rock=T, rock2=MO, c=RI, w=1., mantel=None, mantel2=None, gurt=LB, lang=False, blume=None):
-    """Grundkleid: Rindenleib, zwei Lagen Blattrock, Ranke als Gürtel, wahlweise Blattmantel um die Schultern"""
-    leib(k, c, w); y1 = .035 if lang else .085; zacken(k, rock2, .094 * w, .235, .148 * w, y1, .05, 7, .84, PI / 7) if rock2 else None; zacken(k, rock, .1 * w, .245, .156 * w, y1 + .035, .05, 7); liane(k, gurt, .225, w)
-    mantel and mantel_(k, mantel, w, mantel2); blume and bluete(k, (0, .245, .092 * w), .042, blume, GLIM, 5, .25, (0, .1, 1))
-def mantel_(k, c=T, w=1., c2=None, tief=.06, y1=.29): zacken(k, c, .062, .438, .158 * w, y1, tief, 8, .86, c2=c2)
+def wesen(k, c=GRAU, w=1., mantel=T, schoss=None, farn=None, gurt=None, moos=MO, ritt=False, rueck=True, blume=None, marken=5):
+    """Grundkörper: Stamm, Laubmantel mit offenen Schößen, Farnschultern, wahlweise Ranke und Blüte"""
+    leib(k, c, w, moos, ritt, marken); mantel and laubmantel(k, mantel, schoss, w, ritt, rueck); farn and farnschulter(k, farn, w); gurt and liane(k, gurt, .235, 1.06 * w); blume and bluete(k, (0, .4, .108 * w), .05, blume, GLIM, 5, .25, (0, .3, 1))
+def laubmantel(k, c=T, c2=None, w=1., ritt=False, rueck=True):
+    """Kragen aus Blättern über die Schultern, darunter lange Blätter an Seiten und Rücken; vorn bleibt die Rinde frei"""
+    mantel_(k, c, w); y1 = .16 if ritt else .075
+    for i in range(6):
+        if not rueck and i in (2, 3): continue
+        a = .85 + (TAU - 1.7) * i / 5; e = c2 if c2 and i % 2 else c; f = lambda b, r, y: (math.sin(a + b) * r * w, y, math.cos(a + b) * r * w * .9)
+        two(k, [f(-.2, .1, .34), f(.2, .1, .34), f(.36, .146, .2), f(0, .172, y1 + (i % 2) * .03), f(-.36, .146, .2)], [(0, 4, 3), (0, 3, 2, 1)][::1], e, mt(e))
+def farnschulter(k, c=FARN, w=1.):
+    """Drei Farnwedel je Schulter, bogig nach außen"""
+    for s in (1, -1): [blatt(k, (c, LB2)[i == 1 and c != T], (s * .075 * w, .43 + .01 * i, z), (s, .32, z * 9), .17, .045, (-s * .3, 1, 0)) for i, z in enumerate((-.04, .0, .04))]
+def mantel_(k, c=T, w=1., c2=None, tief=.06, y1=.3): zacken(k, c, .08, .45, .162 * w, y1, tief, 8, .88, c2=c2)
 def schuppen(k, C=(0x8a5626, 0x6e411c), w=1.06, n=7, reihen=3):
     """Panzer aus Zapfenschuppen"""
     for j in range(reihen): zacken(k, C[j % 2], (.1 - .004 * j) * w, .3 + .052 * j, (.12 - .002 * j) * w, .235 + .052 * j, .03, n, .82, j * PI / n)
@@ -128,12 +162,18 @@ def astarm(c=None, laub=T, band=None, dorn=None):
         e, h = V3(E), V3(H); laub and [blatt(k, laub, (s * .012, .03, dz), (s * .9, -.35, dz * 9), .095, .042) for dz in (.018, -.022)]; q = e + (e - h).normalized() * .055 + V3((s * .01, 0, 0)); stange(k, dorn or RI2, tuple(e), tuple(q), .017, 3, .05)
         band and stange(k, band, tuple(e + (h - e) * .35), tuple(e + (h - e) * .62), .037, 5, 1.05, m=mt(band))
     return z
-def arm46(c=RI, haut=RI, w=.92, **kw): return a_(c, None, w, astarm(**kw), haut)
+def arm46(c=GRAU, w=.95, **kw): kw.setdefault('dorn', DUNKEL.get(c, RI2)); return a_(c, None, w, astarm(**kw), DUNKEL.get(c, RI2))
 def wurzelbein(k, c=RI, moos=MO, w=1.):
     """Knorrige Beine, die in Wurzelzehen auslaufen"""
     for i, s in enumerate((1, -1)):
         with k.part(f'leg{i}', (s * .052, HIP, 0)):
             schlauch(k, [c, tint(c, .85)], [(0, .015, 0), (s * .006, -.075, .014), (0, -.165, 0)], [.043 * w, .034 * w, .036 * w], 5); [stange(k, RI2 if c != BIR else BIR2, (0, -.15, .004), (x * w, -.187, z * w), .029 * w, 4, 0) for x, z in ((s * .012, .085), (s * .055, .035), (-s * .035, .05), (0, -.055))]; moos and rohr(k, moos, (0, -.09, .008), .043 * w, .03, 5, .8, m=mt(moos))
+def wurzelfuss(k, c=GRAU, band=None, w=1., knick=True):
+    """Kurze Stammbeine, die in kräftige gespreizte Wurzeln auslaufen"""
+    d = DUNKEL.get(c, RI2)
+    for i, s in enumerate((1, -1)):
+        with k.part(f'leg{i}', (s * .055, HIP, 0)):
+            schlauch(k, [c, d], [(0, .01, 0), (s * .006, -.08, .012), (s * .004, -.16, 0)], [.046 * w, .042 * w, .046 * w], 5); [schlauch(k, [c, d], [(x * .15, -.12, z * .15), (x * .62, -.15, z * .62), (x, -.183, z)], [.03 * w, .026 * w, .006], 4) if knick else stange(k, d, (x * .1, -.135, z * .1), (x, -.18, z), .032 * w, 4, .12) for x, z in ((s * .02, .125), (s * .095, .05), (-s * .045, .085), (s * .02, -.09))]; band and rohr(k, band, (0, -.1, .008), .053 * w, .034, 5, .9, m=mt(band))
 # ---------- Waffen ----------
 def dornspitze(k, b, a, l=.2, w=.03, c=DORN): klinge_(k, b, a, [(-.012, -.03), (.012, -.03), (w, .03), (w * .5, l * .55), (0, l), (-w * .5, l * .55), (-w, .03)], c, .014)
 def dornlanze(k, H, L=.98, c=RI3, w=.034, bl=T, l=.22):
@@ -224,31 +264,45 @@ def hirsch(k, art='hirsch', c=HI, hell=HI2, tuch_=None, sattel='kurz', blumen=Tr
     if sattel == 'lang': zack = [(-.3, .115, .604), (-.2, .14, .606), (0, .13, .6), (.17, .135, .604)]; decke(k, zack, .3, T, LB2, T)
     else: decke(k, [(-.16, .102), (.12, .12)], .33, T, LB2, T)
     gurt(k, LB, T if blumen else None, 3); return SY
-SITZ = {'*': (RI, RI2), 'knight': (RI2, RI2), 'drag': (RI3, RI2), 'rider_1': (RI3, RI2)}
+S_ = lambda c: (c, DUNKEL[c])
+SITZ = {'scout': S_(MOOSR), 'rider': S_(GRAU), 'rider_1': S_(BUCHE), 'knight': S_(EICHE), 'drag': S_(MOOSR), '*': S_(GRAU)}
 # ====================================================================== die Tracht
 def bogen46(k): return dict(L=.31, wood=LB, tip=T, rec=True)
 def helm_eule(k):
-    """Hoher Helm des Hainwächters: ausgehöhlter Birkenstamm mit Eulengesicht, Blätterkrone in Spielerfarbe"""
-    kopf46(k, RI2); lat(k, [(.106, .555), (.1, .6), (.098, .74), (.106, .775)], [BIR2, BIR, BIR], 8, cap=KERN, jit=.05); [k.box(BIR2, (math.sin(a) * .1, y, math.cos(a) * .1), (.045, .012, .008), (0, a, 0), b=0) for a, y in ((.9, .64), (2.2, .7), (-1.2, .71), (-2.4, .63), (3.3, .66))]; [(k.cyl(KERN, (s * .036, .675, .088), .033, .014, 8, .8, (PI / 2, 0, 0)), perle(k, GLIM, (s * .036, .675, .1), .017, 'g')) for s in (1, -1)]; k.cone(DORN, (0, .655, .1), .014, -.04, 4)
-    [blatt(k, (T, LB3)[i % 2], (math.sin(a) * .08, .765, math.cos(a) * .08), (math.sin(a) * .6, 1, math.cos(a) * .6), .15, .045) for i, a in enumerate([i / 8 * TAU for i in range(8)])]
+    """Kopf des Hainwächters: hoher Birkenstamm mit großen Eulenaugen, Blätterkrone in Spielerfarbe"""
+    stamm(k, BIR, [(.415, .098), (.5, .112), (.66, .108), (.76, .118)], 8, MO2, marken=8); k.add([(math.sin((i + .5) / 8 * TAU) * .108, .75, math.cos((i + .5) / 8 * TAU) * .108) for i in range(8)], [tuple(range(8))], KERN); augen(k, .6, .108, .43, .043, HARZ, hohl=BIR2)
+    [blatt(k, (T, LB3)[i % 2], (math.sin(a) * .085, .745, math.cos(a) * .085), (math.sin(a) * .7, 1, math.cos(a) * .7), .18, .055) for i, a in enumerate([i / 8 * TAU for i in range(8)])]; lat(k, [(.121, .69), (.123, .735)], T, 8, ph=PI / 8, cap=False)
 def spechthaube(k):
-    """Spechtkopf: roter Schopf in Spielerfarbe nach hinten, Schnabel aus Dorn"""
-    kopf46(k, RI2, nase=None); k.ball(BIR2, (0, .55, -.01), (.1, .065, .1), 0, 0, (0, 0, 0)); k.cone(DORN, (0, .56, .08), .026, .13, 4, (PI / 2 + .2, 0, 0)); [blatt(k, BIR, (s * .06, .55, .07), (s * .3, -.2, -1), .14, .024, (s, 0, 0)) for s in (1, -1)]; [blatt(k, T, (0, .585 - i * .018, .02 - i * .045), (0, .85 - i * .25, -1), .2 - i * .015, .045, (1, 0, 0), .5) for i in range(4)]
-def federball(k, c=0xe9dcae): kopf46(k, RI3); k.ball(c, (0, .62, -.008), (.125, .1, .12), 1, .03, (0, 0, 0)); rohr(k, MUND, (0, .705, -.008), .03, .018, 6, 1.3, oben=True); [k.cone(tint(c, .8), (math.sin(a) * .1, .64 + .03 * (i % 2), math.cos(a) * .095 - .008), .014, .03, 3, (math.cos(a) * 1.2, 0, -math.sin(a) * 1.2)) for i, a in enumerate([i / 7 * TAU for i in range(7)])]; zacken(k, T, .09, .578, .14, .53, .03, 8, 1.)
-def nusshelm(k): kopf46(k, RI2, bart=MO2); lat(k, [(.125, .55), (.128, .585), (.1, .64), (.05, .672), (0, .68)], [T, 0xa87838, 0xc09048, 0xa87838], 8, (0, 0, -.006), jit=.12); kiste(k, 0x7a5222, (0, .562, -.006), (.022, .125, .235), ohne=(0,))
-def mooskopf(k): kopf46(k, RI2, GRUEN, nase=RI); k.ball(MO, (0, .57, -.018), (.115, .075, .11), 0, .06, (0, 0, 0)); [blatt(k, (MO, MO2, LB3)[i % 3], (math.sin(a) * .09, .565, math.cos(a) * .088 - .018), (math.sin(a), -1.1, math.cos(a)), .11 if math.cos(a) < .4 else .05, .036, (math.sin(a), .4, math.cos(a))) for i, a in enumerate([(i + .5) / 9 * TAU for i in range(9)])]; [k.ball(T, (x, .645, z), (.036, .02, .036), 0, 0, (0, 0, 0), m='t') or stange(k, PILZW, (x, .6, z), (x, .64, z), .011, 4) for x, z in ((-.04, .02), (.045, -.03))]
-V46 = Volk(46, RI, flinte=flinte46,
-    bein={'*': lambda k: wurzelbein(k), 'worker_1': lambda k: wurzelbein(k, RI3), 'sword_1': lambda k: wurzelbein(k, RI2, T, 1.06), 'spear_1': lambda k: wurzelbein(k, RI2), 'healer': lambda k: wurzelbein(k, BIR, None), 'banner': lambda k: wurzelbein(k, BIR, T), 'archer_1': lambda k: wurzelbein(k, RI2, T), 'skirm': lambda k: wurzelbein(k, RI2, MO2), 'keg': lambda k: wurzelbein(k, RI2, MO, 1.14), 'gren': lambda k: wurzelbein(k, RI, HERBST, 1.05), 'musk': lambda k: wurzelbein(k, RI2, T)},
-    arm={'*': arm46(), 'worker': arm46(laub=LB2, band=T), 'worker_1': arm46(RI3, RI3, laub=T), 'scout': arm46(RI3, RI3, laub=T), 'spear': arm46(laub=LB2, band=T), 'spear_1': arm46(RI2, RI2, .98, laub=T, band=LB2), 'sword': arm46(RI, RI, 1., laub=None, band=T), 'sword_1': arm46(RI2, RI2, 1.06, laub=None, band=T), 'archer': arm46(RI3, RI3, .86, laub=LB3, band=T), 'archer_1': arm46(RI2, RI2, .9, laub=T, band=LB2), 'xbow': arm46(laub=LB2), 'healer': arm46(BIR, BIR, .88, laub=T, dorn=BIR2), 'banner': arm46(BIR, BIR, .95, laub=T, dorn=BIR2),
-         'rider': arm46(laub=T), 'rider_1': arm46(RI3, RI3, laub=None, band=T), 'knight': arm46(RI2, RI2, 1.04, laub=None, band=T), 'gunner': arm46(RI3, RI3, laub=T), 'musk': arm46(RI2, RI2, laub=T, band=LB2), 'skirm': arm46(RI2, RI2, .86, laub=MO2, band=T), 'gren': arm46(laub=HERBST, band=T), 'drag': arm46(RI3, RI3, .9, laub=T), 'keg': arm46(RI2, RI2, 1.1, laub=MO2, band=T)},
-    rumpf={'*': lambda k: wesen(k), 'worker': lambda k: wesen(k, T, MO, RI, 1.), 'worker_1': lambda k: (wesen(k, MO2, LB, RI3, 1.02), blatt(k, T, (0, .29, .09), (0, -1, .22), .24, .1, (0, 0, 1)), strap(k, 1, T, .03, m='t')), 'scout': lambda k: (wesen(k, T, None, RI3, .95), mantel_(k, T, .92)), 'spear': lambda k: wesen(k, LB2, LB, RI, 1., T), 'spear_1': lambda k: (wesen(k, T, FARN, RI2, 1.03), borke(k, RI3, 1.02), rindenschulter(k, RI3, 1.)),
-           'sword': lambda k: (wesen(k, T, MO, RI, 1.06), schuppen(k, (RI3, RI), 1.08)), 'sword_1': lambda k: (wesen(k, T, RI2, RI2, 1.08), borke(k, RI, 1.1), rindenschulter(k, RI, 1.06, DORN, MO2)), 'archer': lambda k: (wesen(k, LB3, T, RI3, .92), strap(k, 1, T, .03, m='t')), 'archer_1': lambda k: wesen(k, T, FARN, RI2, .95, T, FARN), 'xbow': lambda k: wesen(k, T, 0x8fae3c, RI, 1.),
-           'healer': lambda k: wesen(k, PILZW, T, BIR, .96, T, None, T, True), 'banner': lambda k: wesen(k, T, PILZW, BIR, 1.02, PILZW, T, LB, True, T), 'rider': lambda k: wesen(k, T, None, RI, .98, LB2), 'rider_1': lambda k: (wesen(k, T, None, RI3, 1.), schuppen(k, (T, LB2), 1.02, reihen=2)), 'knight': lambda k: (wesen(k, T, None, RI2, 1.05), schuppen(k, w=1.08, reihen=2), rindenschulter(k, RI3, 1.04)),
-           'gunner': lambda k: (wesen(k, T, LB, RI3, 1.02), strap(k, 1, LB, .03), [k.ball(0xe9dcae, (x, .2, .125), .03, 0) for x in (-.05, .02)]), 'musk': lambda k: wesen(k, RI3, T, RI2, 1.02, T, None, LB2, True), 'skirm': lambda k: wesen(k, MO, T, RI2, .94, MO2, T), 'gren': lambda k: (wesen(k, T, HERBST, RI, 1.05), strap(k, 1, RI2, .034), [zapfchen(k, (x, .19, .125)) for x in (-.05, .05)]), 'drag': lambda k: (wesen(k, T, None, RI3, .95), strap(k, 1, LB, .024)), 'keg': lambda k: (wesen(k, T, MO, RI2, 1.12), rindenschulter(k, MO, 1.05, None))},
-    kopf={'*': lambda k: (kopf46(k), blattschopf(k)), 'worker': lambda k: (kopf46(k, bart=MO2), eichel(k)), 'worker_1': lambda k: (kopf46(k, RI3), pilzhut(k, T, .165)), 'scout': lambda k: (kopf46(k, RI3, GRUEN), blattschopf(k, (LB2, T), 6, .12), [blatt(k, LB3, (s * .08, .53, 0), (s, .55, -.3), .16, .045, (0, 0, 1)) for s in (1, -1)]), 'spear': lambda k: (kopf46(k), dornkrone(k)), 'spear_1': lambda k: (kopf46(k, RI2), farnkamm(k)),
-          'sword': lambda k: (kopf46(k, RI, bart=MO), stumpf46(k)), 'sword_1': lambda k: (kopf46(k, RI2, HARZ, bart=MO2, w=1.04), geweih(k, .585, -.01, .045, .92, RI3, LB2, 3, None), rohr(k, T, (0, .553, -.004), .103, .036, 8, .97, m='t', oben=True)), 'archer': lambda k: (kopf46(k, RI3, GRUEN), weide(k)), 'archer_1': lambda k: (kopf46(k, RI2, GRUEN), blattkapuze(k)), 'xbow': lambda k: (kopf46(k), husk(k)),
-          'healer': lambda k: (kopf46(k, BIR, GRUEN, brau=BIR2, nase=BIR2), glockenhut(k, PILZW, .578, .138, .15), bluete(k, (.07, .6, .085), .045, T, None, 5, .3, (.6, .3, 1))), 'banner': lambda k: (kopf46(k, BIR, brau=BIR2, nase=BIR2, bart=LB3), kelch(k, T, .56, .095, .17, 6, 1.6, 0xfff0c0, LB2, GLIM)), 'rider': lambda k: (kopf46(k), kelch(k, LB2, .56, .092, .1, 6, 1.5), kelchspitze(k)), 'rider_1': lambda k: (kopf46(k, RI3), zapfen(k, spitze=T), [blatt(k, T, (s * .09, .56, -.02), (s * .4, -.9, -.6), .16, .04, (s, 0, 0)) for s in (1, -1)]),
-          'knight': lambda k: (kopf46(k, RI2, HARZ), k.ball(RI3, (0, .565, -.01), (.105, .07, .105), 0, .04, (0, 0, 0)), [ast(k, [(s * .07, .59, 0), (s * .17, .64, .03), (s * .18, .78, .1)], [.026, .02, 0], DORN) for s in (1, -1)], farnkamm(k, (T, T), .63, 4, .15, None)), 'gunner': lambda k: federball(k), 'musk': lambda k: (kopf46(k, RI2, bart=MO2), hohlstamm(k)), 'skirm': mooskopf, 'gren': lambda k: (kopf46(k), zapfen(k, .55, .12, .22, spitze=HERBST), zacken(k, T, .09, .57, .14, .525, .03, 8, 1.)), 'drag': lambda k: (kopf46(k, RI3), glockenhut(k)), 'keg': nusshelm},
+    """Vom Specht durchlöcherter Stamm: zwei Löcher glimmen, die anderen sind leer; Schopf in Spielerfarbe"""
+    stamm(k, GRAU, [(.415, .096), (.48, .114), (.6, .108), (.68, .09)], 8, MO, .06, .03, KERN); augen(k, .53, .11, .42, .029, HARZ, (1.1, .9)); augen(k, .56, .106, 1.35, .022, MUND); [blatt(k, T, (0, .69 - i * .03, .04 - i * .045), (0, 1. - i * .28, -1 + .2 * (i == 0)), .24 - i * .015, .055, (1, 0, 0), .5) for i in range(4)]; [blatt(k, BIR, (s * .06, .655, -.02), (s * .5, .4, -1), .16, .035, (s, 0, 0)) for s in (1, -1)]
+def federball(k, c=0xf0e6cc):
+    """Kopf als Bovist: helle Kugel mit Staubloch, Blattkragen in Spielerfarbe"""
+    lat(k, [(.07, .405), (.13, .455), (.15, .535), (.125, .625), (.06, .672), (.035, .69), (.02, .665), (0, .665)], [tint(c, .84), c, c, tint(c, 1.05), tint(c, .8), MUND, MUND], 9, ph=PI / 9, jit=.04); augen(k, .52, .142, .4, .028); [k.cone(tint(c, .72), (math.sin(a) * .115, .615 + .02 * (i % 2), math.cos(a) * .115), .016, .03, 3, (math.cos(a) * .9, 0, -math.sin(a) * .9)) for i, a in enumerate([i / 7 * TAU for i in range(7)])]
+def nusskopf(k):
+    """Kopf als Walnuss, die Naht läuft längs, ein breiter Reif in Spielerfarbe"""
+    c = 0xa5964e; lat(k, [(.07, .405), (.128, .455), (.143, .53), (.122, .62), (.06, .668), (0, .675)], [tint(c, .8), c, tint(c, 1.12), c, tint(c, .9)], 9, jit=.16); schlauch(k, 0x8a6434, [(0, .57, .134), (0, .625, .12), (0, .672, .055), (0, .68, -.02), (0, .635, -.112), (0, .53, -.142), (0, .44, -.115)], [.013] * 7, 4); augen(k, .5, .134, .46, .028, HARZ); lat(k, [(.142, .572), (.134, .612)], T, 9, cap=False); [blatt(k, LB2, (0, .67, 0), (s, .9, -.2), .13, .04) for s in (1, -1)]
+def mooskopf(k):
+    """Kopf als Moosballen mit hängenden Polstern, darauf Blüten in Spielerfarbe"""
+    k.ball(MO, (0, .525, 0), (.142, .125, .136), 1, .05, (0, 0, 0)); augen(k, .515, .132, .4, .028, GRUEN); [blatt(k, (MO2, FARN, LB3)[i % 3], (math.sin(a) * .1, .6, math.cos(a) * .1), (math.sin(a), -.9, math.cos(a)), .17, .05, (math.sin(a), .4, math.cos(a))) for i, a in enumerate([.95 + (TAU - 1.9) * i / 7 for i in range(8)])]; [bluete(k, p, .06, T, GLIM, 5, .3, d) for p, d in (((-.05, .648, .03), (-.3, 1, .4)), ((.06, .64, -.02), (.4, 1, 0)), ((-.01, .635, -.075), (0, 1, -.6)))]
+def weidenkopf(k):
+    """Kopf als Kopfweide: Astknorren unter einem hängenden Rutenschopf"""
+    knorren(k, MOOSR, GRUEN, .95, .57, zack=0, innen=None)
+    with k.at((0, 0, 0), 0, 1.32): weide(k, y=.49, l=.19)
+def glockenkopf(k, c=T, **kw):
+    """Kopf als Glockenblume: aus dem dunklen Kelch glimmen nur die Augen"""
+    lat(k, [(.075, .41), (.098, .455), (.09, .58)], [LB, MUND], 8, ph=PI / 8, jit=0); augen(k, .492, .094, .44, .026, GRUEN); glockenhut(k, c, **kw)
+V46 = Volk(46, GRAU, flinte=flinte46,
+    bein={'*': lambda k: wurzelfuss(k), 'worker_1': lambda k: wurzelfuss(k, BIR), 'spear': lambda k: wurzelfuss(k, GRAU, MO), 'spear_1': lambda k: wurzelfuss(k, BUCHE), 'sword': lambda k: wurzelfuss(k, EICHE, None, 1.05), 'sword_1': lambda k: wurzelfuss(k, BUCHE, T, 1.06), 'archer': lambda k: wurzelfuss(k, MOOSR), 'xbow': lambda k: wurzelfuss(k, EICHE, knick=False), 'healer': lambda k: wurzelfuss(k, BIR, knick=False), 'banner': lambda k: wurzelfuss(k, BIR, knick=False), 'gunner': lambda k: wurzelfuss(k, BIR), 'skirm': lambda k: wurzelfuss(k, MOOSR), 'keg': lambda k: wurzelfuss(k, GRAU, MO, 1.12), 'gren': lambda k: wurzelfuss(k, BUCHE, None, 1.05), 'musk': lambda k: wurzelfuss(k, EICHE, T)},
+    arm={'*': arm46(laub=None), 'worker': arm46(laub=None, band=T), 'worker_1': arm46(BIR, laub=None, band=T), 'scout': arm46(MOOSR, laub=T), 'spear': arm46(laub=None, band=T), 'spear_1': arm46(BUCHE, .98, laub=None, band=LB2), 'sword': arm46(EICHE, 1., laub=None, band=T), 'sword_1': arm46(BUCHE, 1.06, laub=None, band=T), 'archer': arm46(MOOSR, .88, laub=LB3, band=T), 'archer_1': arm46(GRAU, .92, laub=None, band=T), 'xbow': arm46(EICHE, laub=None, band=LB3), 'healer': arm46(BIR, .9, laub=None), 'banner': arm46(BIR, .96, laub=None),
+         'rider': arm46(laub=T), 'rider_1': arm46(BUCHE, laub=None, band=T), 'knight': arm46(EICHE, 1.04, laub=None, band=T), 'gunner': arm46(BIR, laub=None, band=T), 'musk': arm46(EICHE, laub=None, band=T), 'skirm': arm46(MOOSR, .88, laub=None, band=T), 'gren': arm46(BUCHE, laub=HERBST, band=T), 'drag': arm46(MOOSR, .92, laub=T), 'keg': arm46(GRAU, 1.1, laub=None, band=T)},
+    rumpf={'*': lambda k: wesen(k), 'worker': lambda k: wesen(k, GRAU, 1., T, None, FARN, rueck=False), 'worker_1': lambda k: (wesen(k, BIR, 1.02, T, LB2, rueck=False), farnschulter(k, MO2)), 'scout': lambda k: wesen(k, MOOSR, .95, T, LB3, ritt=True), 'spear': lambda k: wesen(k, GRAU, 1., T, LB, FARN), 'spear_1': lambda k: (wesen(k, BUCHE, 1.03, T, FARN), borke(k, EICHE, 1.04), farnschulter(k, FARN, 1.05)),
+           'sword': lambda k: (wesen(k, EICHE, 1.06, T, MO), schuppen(k, (0xb08a50, 0x86643a), 1.1), farnschulter(k, MO2, 1.05)), 'sword_1': lambda k: (wesen(k, BUCHE, 1.08, T, None, rueck=False), borke(k, 0xb4745a, 1.12), rindenschulter(k, GRAU, 1.1, DORN, MO2)), 'archer': lambda k: (wesen(k, MOOSR, .93, T, LB3, rueck=False), strap(k, 1, LB3, .03, f=1.14)), 'archer_1': lambda k: wesen(k, GRAU, .95, T, FARN, FARN, rueck=False), 'xbow': lambda k: wesen(k, EICHE, 1., T, 0x9cba48, rueck=False, marken=3),
+           'healer': lambda k: wesen(k, BIR, .97, T, PILZW, moos=MO2, marken=3), 'banner': lambda k: wesen(k, BIR, 1.02, T, PILZW, moos=MO2), 'rider': lambda k: wesen(k, GRAU, .98, T, LB2, FARN, ritt=True, rueck=False), 'rider_1': lambda k: (wesen(k, BUCHE, 1., T, None, ritt=True), schuppen(k, (HERBST, 0xb4602c), 1.05, reihen=2)), 'knight': lambda k: (wesen(k, EICHE, 1.05, T, None, ritt=True, marken=0), schuppen(k, (0xb08a50, 0x86643a), 1.1, 5, 2), rindenschulter(k, GRAU, 1.08)),
+           'gunner': lambda k: (wesen(k, BIR, 1.02, T, 0xe0d2a4, rueck=False, moos=MO2), farnschulter(k, LB2)), 'musk': lambda k: (wesen(k, EICHE, 1.02, T, HERBST, rueck=False), farnschulter(k, HERBST)), 'skirm': lambda k: wesen(k, MOOSR, .94, T, MO2, FARN, rueck=False), 'gren': lambda k: (wesen(k, BUCHE, 1.05, T, HERBST, rueck=False), strap(k, 1, HERBST, .034, f=1.2), [zapfchen(k, (x, .17, .135)) for x in (-.05, .05)]), 'drag': lambda k: wesen(k, MOOSR, .95, LB2, T, ritt=True, rueck=False), 'keg': lambda k: (wesen(k, GRAU, 1.12, T, MO), rindenschulter(k, MO, 1.08, None))},
+    kopf={'*': lambda k: (knorren(k), blattschopf(k)), 'worker': eichel, 'worker_1': lambda k: pilzkopf(k, STEIN, y=.572), 'scout': lambda k: (knorren(k, MOOSR, GRUEN, .95), blattschopf(k, (T, LB3), 6, .15, .6), [blatt(k, T, (s * .1, .55, 0), (s, .5, -.3), .2, .06, (0, 0, 1)) for s in (1, -1)]), 'spear': lambda k: (knorren(k, GRAU, w=1.02, dx=.012), dornkrone(k, .592, .112, l=.12)), 'spear_1': lambda k: (knorren(k, BUCHE, HARZ, dx=-.012), farnkamm(k, (FARN, T), .64, 5, .22)),
+          'sword': lambda k: stumpf46(k), 'sword_1': lambda k: (knorren(k, BUCHE, HARZ, 1.05, moos=MO2), geweih(k, .6, -.01, .05, 1., EICHE, LB2, 3, None), lat(k, [(.129, .552), (.12, .595)], T, 8, ph=PI / 8, cap=False)), 'archer': weidenkopf, 'archer_1': lambda k: knospe(k), 'xbow': husk,
+          'healer': lambda k: (glockenkopf(k, PILZW, y=.565, r=.165, h=.16), bluete(k, (.1, .6, .09), .07, T, None, 5, .3, (.6, .5, 1))), 'banner': lambda k: (knorren(k, BIR, GLIM, zack=.02, moos=MO2), kelch(k, T, .585, .112, .19, 6, 1.6, 0xfff0c0, LB2, GLIM)), 'rider': lambda k: (knorren(k, GRAU, dx=.01), kelch(k, LB2, .585, .108, .12, 6, 1.5), bluete(k, (0, .67, 0), .13, T, GLIM, 6, 1.1)), 'rider_1': lambda k: zapfen(k),
+          'knight': lambda k: (knorren(k, EICHE, HARZ, 1.05, dx=-.01, marken=0), [ast(k, [(s * .09, .58, 0), (s * .19, .63, .03), (s * .2, .78, .1)], [.03, .022, 0], DORN) for s in (1, -1)], farnkamm(k, (T, T), .65, 3, .21, None)), 'gunner': federball, 'musk': lambda k: (knorren(k, EICHE, GLIM, h=.57, zack=0, innen=None), hohlstamm(k, .565, .108, .17, EICHE)), 'skirm': mooskopf, 'gren': lambda k: zapfen(k, (0xb4602c, 0x8a4224), HERBST), 'drag': lambda k: glockenkopf(k, T, y=.565, r=.165, h=.2), 'keg': nusskopf},
     ruecken={'*': NIX, 'worker': pilzkorb, 'worker_1': lambda k: ruecklast46(k), 'spear': moosbuckel, 'sword': moosbuckel, 'sword_1': lambda k: blattumhang(k, T, .3, .115), 'archer': koecher46, 'archer_1': lambda k: koecher46(k, RI3), 'xbow': lambda k: (k.ball(0x8fae3c, (0, .3, -.12), (.085, .1, .06), 0, .05), [rohr(k, LB3, (x, y, -.165), .013, .045, 3, 0, (-PI / 2, 0, 0)) for x, y in ((-.035, .33), (.04, .3), (0, .25), (.0, .36))], perle(k, KAST, (.0, .39, -.12), .038)), 'rider': lambda k: blattumhang(k, T, .24, .1, rippe=LB2), 'banner': NIX, 'gunner': lambda k: (lat(k, [(.02, .2), (.07, .25), (.075, .32), (.03, .39)], [0xe9dcae, 0xd8c890, 0xe9dcae], 6, (0, 0, -.13)), perle(k, HARZ, (0, .4, -.13), .022, 'g')),
              'musk': lambda k: (stange(k, RI3, (-.1, .4, -.115), (.1, .4, -.115), .036, 6, anfang=True, ende=True), stange(k, T, (-.03, .4, -.115), (.03, .4, -.115), .04, 6, m='t')), 'skirm': lambda k: blattumhang(k, MO, .3, .12, rippe=MO2), 'drag': koecher46, 'gren': lambda k: zapfchen(k, (0, .25, -.13), 1.7)},
     schild={'*': lambda k, p, ry: blattschild(k, p, ry, .1, .14), 'spear': lambda k, p, ry: blattschild(k, p, -.35), 'spear_1': lambda k, p, ry: scheibenschild(k, p, -.35), 'sword': lambda k, p, ry: borkenschild(k, p, -.35), 'sword_1': lambda k, p, ry: scheibenschild(k, p, -.35, .15, (KERN, T, HARZ)), 'knight': lambda k, p, ry: scheibenschild(k, p, ry, .125), 'rider_1': lambda k, p, ry: blattschild(k, p, ry, .105, .15, LB2, T, T)},
@@ -258,12 +312,13 @@ V46 = Volk(46, RI, flinte=flinte46,
 def zapfchen(k, p, s=1.):
     with k.at(p, 0, s): zacken(k, 0x8a5626, .008, .035, .034, .005, .012, 5, 1.); zacken(k, 0x6e411c, .02, .008, .03, -.03, .012, 5, 1., .6)
 def stumpf46(k):
-    """Kopf oben abgesägt: Jahresringe, zwei junge Triebe, Band in Spielerfarbe"""
-    rohr(k, RI, (0, .56, -.004), .098, .052, 8, 1.06); k.add([(math.sin(i / 8 * TAU) * .1, .613, math.cos(i / 8 * TAU) * .1 - .004) for i in range(8)], [tuple(range(8))], KERN, jit=0); k.add([(math.sin(i / 8 * TAU) * .055, .616, math.cos(i / 8 * TAU) * .055 - .004) for i in range(8)], [tuple(range(8))], RI3, jit=0); rohr(k, T, (0, .562, -.004), .106, .03, 8, 1, m='t'); [(zweig(k, (x, .6, z), (x * 1.6, .7, z), .012, LB), [blatt(k, LB2, (x * 1.5, .68, z), (d, .7, .2), .085, .03) for d in (1, -1)]) for x, z in ((.05, -.02), (-.045, .02))]
-def blattkapuze(k):
-    """Kapuze aus zwei großen Blättern, Spitze nach hinten"""
-    k.ball(T, (0, .55, -.034), (.112, .1, .1), 0, 0, (0, 0, 0), m='t'); k.cone(T, (0, .57, -.09), .075, .16, 5, (-1.1, 0, 0), m='t'); [blatt(k, LB2, (s * .03, .63, .05), (s * .8, -.75, -.1), .2, .05, (s, .5, .5)) for s in (1, -1)]
-def kelchspitze(k): bluete(k, (0, .64, -.006), .11, T, GLIM, 6, 1.1)
+    """Kopf als Baumstumpf: Jahresringe oben, zwei junge Triebe, Band in Spielerfarbe"""
+    stamm(k, EICHE, [(.415, .1), (.48, .118), (.57, .116), (.625, .126)], 8, MO, .05); S = lambda r, y: [(math.sin((i + .5) / 8 * TAU) * r, y, math.cos((i + .5) / 8 * TAU) * r) for i in range(8)]; [k.add(S(r, y), [tuple(range(8))], c, jit=0) for r, y, c in ((.121, .622, KERN), (.08, .626, 0xb08a50), (.045, .629, KERN))]; augen(k, .505, .115, .42, .028, GLIM, (.9, 1.15)); lat(k, [(.123, .553), (.127, .592)], T, 8, ph=PI / 8, cap=False)
+    [(zweig(k, (x, .61, z), (x * 1.4, .72, z), .014, LB), [blatt(k, LB2, (x * 1.35, .7, z), (d, .7, .2), .11, .038) for d in (1, -1)]) for x, z in ((.06, -.03), (-.05, .02))]
+def knospe(k):
+    """Kopf als geschlossene Knospe in Spielerfarbe, grüne Kelchblätter umfassen sie von unten"""
+    lat(k, [(.07, .405), (.12, .455), (.136, .53), (.105, .63), (.05, .715)], T, 8, ph=PI / 8); k.cone(T, (0, .7, -.0), .058, .13, 6, (-.45, 0, 0), m='t'); augen(k, .505, .127, .4, .03, GRUEN)
+    for i in range(6): a = .95 + (TAU - 1.9) * i / 5; blatt(k, (FARN, LB2)[i % 2], (math.sin(a) * .09, .41, math.cos(a) * .09), (math.sin(a) * .42, 1, math.cos(a) * .42), .24, .062, (math.sin(a), 0, math.cos(a)))
 def ruecklast46(k): [stange(k, c, (x, .17, -.125), (x * .8, .43 + dy, -.13), .026, 5, 1, anfang=True, ende=True) for x, c, dy in ((-.05, RI, 0), (.0, BIR, .04), (.05, RI3, -.02))]; stange(k, T, (-.085, .29, -.128), (.085, .29, -.128), .036, 5, m='t')
 G46 = globals()
 def neu46(rolle, von=None, **feld): return U(sparsam(figur(Neu(V46, von, **feld), rolle), G46))
@@ -301,7 +356,7 @@ def baumhirte(k, fest=False):
     for n_, s in (('armR', 1), ('armL', -1)):
         with k.part(n_, (s * .29, 1.38, 0)): hirtenarm(k, s)
 # ====================================================================== späte Zeit: Hainwächter, Spechtschütze, Geweihreiter
-u_guard = neu46('musk', {'*': 'sword_1', 'rumpf': 'sword_1', 'bein': 'sword_1'}, kopf=helm_eule, rumpf=lambda k: (wesen(k, T, PILZW, RI2, 1.05, None, None, LB2), borke(k, BIR, 1.06, HARZ), rindenschulter(k, BIR, 1.04, None, T), [strap(k, e, LB2, .026, f=1.24, o=.006) for e in (1, -1)]), arm=arm46(RI2, RI2, 1.02, laub=T, band=BIR), gewehr=dict(L=.76, r=.024, art='hohl', c=BIR, bay=True), ruecken=NIX)
-u_rep = neu46('skirm', {'*': 'gunner'}, kopf=spechthaube, rumpf=lambda k: (wesen(k, T, BIR2, RI2, .98), mantel_(k, BIR2, .95, T), strap(k, -1, RI3, .036, f=1.05), [perle(k, KAST, (x, y, .096), .016) for x, y in ((.05, .36), (.02, .32), (-.01, .28), (-.04, .245))]), arm=arm46(RI2, RI2, .92, laub=BIR, band=T), bein=lambda k: wurzelbein(k, RI2, T), gewehr=dict(L=.66, r=.026, art='specht'), ruecken=lambda k: (stange(k, KERN, (-.075, .28, -.12), (.075, .28, -.12), .06, 7, anfang=True, ende=True), stange(k, T, (-.03, .28, -.12), (.03, .28, -.12), .064, 7, m='t')))
-u_cuir = neu46('knight', {'*': 'knight'}, kopf=lambda k: (kopf46(k, RI2, HARZ), geweih(k, .59, -.01, .05, 1.0, RI3, None, 3, T), rohr(k, RI3, (0, .55, -.004), .106, .06, 7, .9, oben=True)), rumpf=lambda k: (wesen(k, T, None, RI2, 1.06), borke(k, KERN, 1.1), rindenschulter(k, KERN, 1.08, DORN)), arm=arm46(RI2, RI2, 1.06, laub=None, band=T), schild=NIX, lanze=lambda k, H: harzklinge(k, H, .6), ruecken=NIX, ross=lambda k: hirsch(k, 'gross', 0x4e3220, 0xd8b888, sattel='lang', blumen=False))
+u_guard = neu46('musk', {'*': 'sword_1', 'rumpf': 'sword_1', 'bein': 'sword_1'}, kopf=helm_eule, rumpf=lambda k: (wesen(k, BIR, 1.05, T, PILZW, moos=MO2), borke(k, 0xf2ecdc, 1.07, HARZ), farnschulter(k, T, 1.06), [strap(k, e, LB2, .026, f=1.26, o=.006) for e in (1, -1)]), bein=lambda k: wurzelfuss(k, BIR, T, 1.05), arm=arm46(BIR, 1.02, laub=None, band=T), gewehr=dict(L=.76, r=.024, art='hohl', c=BIR, bay=True), ruecken=NIX)
+u_rep = neu46('skirm', {'*': 'gunner'}, kopf=spechthaube, rumpf=lambda k: (wesen(k, GRAU, .98, T, BIR, rueck=False), farnschulter(k, BIR), strap(k, -1, RI3, .036, f=1.16), [perle(k, KAST, (x, y, .11), .016) for x, y in ((.05, .36), (.02, .32), (-.01, .28), (-.04, .245))]), arm=arm46(GRAU, .94, laub=None, band=T), bein=lambda k: wurzelfuss(k, GRAU, T), gewehr=dict(L=.66, r=.026, art='specht'), ruecken=lambda k: (stange(k, KERN, (-.075, .28, -.12), (.075, .28, -.12), .06, 7, anfang=True, ende=True), stange(k, T, (-.03, .28, -.12), (.03, .28, -.12), .064, 7, m='t')))
+u_cuir = neu46('knight', {'*': 'knight'}, kopf=lambda k: (knorren(k, GRAU, HARZ, 1.05), geweih(k, .6, -.01, .055, 1.1, EICHE, None, 3, T), lat(k, [(.13, .552), (.121, .595)], T, 8, ph=PI / 8, cap=False)), rumpf=lambda k: (wesen(k, GRAU, 1.06, T, None, ritt=True), borke(k, KERN, 1.1), rindenschulter(k, KERN, 1.08, DORN)), sitz=S_(GRAU), arm=arm46(GRAU, 1.06, laub=None, band=T), schild=NIX, lanze=lambda k, H: harzklinge(k, H, .6), ruecken=NIX, ross=lambda k: hirsch(k, 'gross', 0x4e3220, 0xd8b888, sattel='lang', blumen=False))
 ALL = {n: U(sparsam(figur(V46, r), G46)) for r in ROLLEN for n in [f"u_{r.replace('_1', '')}_f46{'_1' if r.endswith('_1') else ''}"]} | {'u_f46': U(lambda k: baumhirte(k)), 'u_f46_1': U(lambda k: baumhirte(k, True)), 'u_guard_f46': u_guard, 'u_rep_f46': u_rep, 'u_cuir_f46': u_cuir}
