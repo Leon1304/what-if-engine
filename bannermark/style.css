@@ -237,3 +237,5 @@ input:not([type]), input[type=number], select { width: 100%; height: 40px; paddi
 @media (max-width: 1080px), (max-height: 600px) { #hud .dbt { min-height: 34px; font-size: 14px; padding: 3px 11px 3px 8px } .dbt .ic { width: 21px; height: 21px } #dipb { gap: 3px } .dch { min-height: 26px; font-size: 12px } } @media (pointer: coarse) { #hud .dbt, #hud .dch, #dipw .seg button { min-height: 40px } }
 @media (max-width: 640px) and (orientation: portrait) { #dipb { grid-area: tools; justify-self: end; margin-top: 46px; flex-flow: row-reverse wrap; justify-content: flex-start } #hud:has(.al.ask:not(.dipa)):has(#info:not([hidden])) #dipb { display: none } #hud .dch span { display: none } #dipw { padding: 5px } #dipw .sheet { max-height: calc(100dvh - 10px) } .dterm .seg { min-width: 0; flex: 1 1 200px } } @media (max-height: 480px) { #dipb { flex-flow: row-reverse wrap; max-width: 46vw } .al.dipa q { display: none } }
 @media (max-height: 600px), (max-width: 760px) { .al.dipa .goods b { display: inline } }
+#evs .chip.sea.klein { position: fixed; z-index: 1; min-height: 40px; padding: 2px 9px; gap: 4px }
+#evs .chip.sea.klein span { display: none }

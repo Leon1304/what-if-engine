@@ -14,3 +14,10 @@ export function fitFeed(hud) {
 export function fitToast(T) { T.style.top = T.style.bottom = ''; if (!tight() || $('#hud').hidden || !$('#menu').hidden) return; T.style.top = Math.min(innerHeight - T.offsetHeight - 2, under(['#age', '#dipb', '#goals', '#task', '#evs', '#hint', '#hpick']) + 2) + 'px'; T.style.bottom = 'auto'; }
 // Reicht die Rohstoffleiste bis ans Banner oder über den Rand, rückt sie zusammen (ohne die kleinen Siedlerzahlen, hoch auch kleiner)
 export function fitRes(hud) { const E = hud.el.res; E.classList.remove('eng'); const a = seen('#age button'), r = seen('#res'); if (a && r && (E.scrollWidth > E.clientWidth + 1 || (r.top < a.bottom && r.bottom > a.top && r.right > a.left - 8 && r.left < a.left))) E.classList.add('eng'); }
+// Jahreszeitenschild am Handy: klein (Symbol und Restzeit) neben dem Zeitalter, damit es keine eigene Zeile braucht. Passt es dort nicht, bleibt es bei den Ereignissen
+export function fitSea() {
+  const e = $('#evs .sea'); if (!e) return; e.classList.remove('klein'); if (!tight()) return; const a = seen('#age button'), z = seen('#tools'); if (!a || !z) return; e.classList.add('klein');
+  const hoch = innerHeight > innerWidth, w = e.offsetWidth, h = e.offsetHeight, y = z.bottom + 4, g = hoch ? null : seen('#goals'), x = Math.max(a.right, g && g.top < y + h && g.bottom > y ? g.right : 0) + 6;
+  const zu = ['#dipb', '#goals', '#prod', '#res', '#steps', '#task'].some(s => { const r = seen(s); return r && r.left < x + w + 3 && r.right > x - 3 && r.top < y + h && r.bottom > y; });
+  if (zu || x + w > innerWidth - 4) e.classList.remove('klein'); else { e.style.left = x + 'px'; e.style.top = y + 'px'; }
+}

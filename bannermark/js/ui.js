@@ -6,7 +6,7 @@ import { TRAITS } from './persona.js'; import { talk } from './taunt.js';
 import { kit, unitName, unitDesc, techName, techDesc, buildName, buildDesc, workDesc, cardName, cardPic } from './nation.js';      // Truppen je Volk
 import { heroBtn, heroChoice, heroDo, heroCards, heroInfo, placeInfo, heroNews } from './heroui.js'; import { isPlace } from './places.js'; import { mercCards, mercInfo, mercNews } from './mercui.js'; import { sturmCards, sturmNews, flipCard } from './sturmui.js';
 import { dipDo, dipBar, dipDraw, dipNews, dipHide, dipOpen, won, wonWith } from './diploui.js';      // Diplomatie: Fenster, Knopf, Meldungen; dort liegt auch „Rohstoffe senden“
-import { fitFeed, fitToast, fitRes, under } from './room.js'; import { seasonChip, seasonNews } from './seasonui.js';
+import { fitFeed, fitToast, fitRes, fitSea, under } from './room.js'; import { seasonChip, seasonNews } from './seasonui.js';
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), mmss = s => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`, coarse = () => matchMedia('(pointer:coarse)').matches; export { esc, mmss };
 // Inhalt austauschen, ohne gleich gebliebene Knöpfe neu zu bauen: Fortschrittsbalken und Zeiten werden in den alten Knöpfen nachgetragen. Sonst verliert ein Klick sein Ziel,
 // wenn die Leiste zwischen Drücken und Loslassen neu gezeichnet wird (Heimat-Fenster und Leiste zeichnen alle 0,16 s). Ein Knopf mit anderem data-a, data-h, data-m oder aria-label gilt als neu
@@ -180,7 +180,7 @@ export class Hud {
     drawTask(this);
     this.put('evs', seasonChip(W) + unruhe(this) + W.E.cur.filter(e => e.k !== 'herd' || W.t - (e.t1 || 0) < 0).slice(0, 4).map(e => { const bad = ['storm', 'flood', 'fire', 'wolves', 'raid', 'thaw', 'lava', 'tide', 'aval', 'dam', 'sand', ...RBAD].includes(e.k), at = e.k === 'lava' ? nearBed(W, e.ring, a.me) : e.z != null && W.wan ? nearZone(W, a.me, e.k) : [e.x, e.y], me = e.p == null || e.p === a.me, s = Math.max(0, ((e.st ? e.t1 : e.t0) - W.t) / HZ); return `<button class="chip${bad && me ? ' warn' : ''}" ${e.all ? '' : `data-a="at:${at[0]},${at[1]}"`} data-t="${this.evText(e.k, e.st, e.p, Math.round(s))}">${svg(EV[e.k] || 'star')}<span>${t('n_' + e.k)}</span><b>${e.st ? '' : t('soon', '').trim() + ' '}${mmss(s)}</b></button>`; }).join(''));
     for (const k of ['see', 'fast', 'god', 'pop']) this.el.cheat.querySelector(`[data-c=${k}]`)?.classList.toggle('act', !!p.ch?.[k]); this.giveP(); dipBar(this); dipDraw(this); this.drawInfo(); this.drawCards(); this.drawGroups(); this.drawProd(); this.guide(); if (a.home.open) a.home.draw(); for (const x of this.al) if (now > x.t && !x.gone) { x.gone = 1; x.el.classList.add('bye'); setTimeout(() => x.el.remove(), 500); }
-    fitFeed(this); this.tipFresh();
+    fitSea(); fitFeed(this); this.tipFresh();
   }
   evText(k, st, p, s) { const who = p === this.a.me ? t('e_me') : this.W.P[p] ? esc(this.nm(p)) : ''; return t(!st && (k === 'storm' || k === 'flood' || k === 'thaw' || k === 'lava' || k === 'sand' || WANE.includes(k)) ? `e_${k}0` : 'e_' + k, k === 'lava' || k === 'sand' || WANE.includes(k) ? s : who); }
   // Riese fällt, Stollen gehalten, Grab geplündert, Sandsturm, Strandgut, Räuberkönig, gereizte Mammuts: Was weit weg geschieht, meldet das Spiel nur, wenn man es sieht oder es einen betrifft
