@@ -35,7 +35,9 @@ def koralle(k, p, h=.3, c=KOR, r=.03, n=4, ry=0., s=1., zweige=3):
         zweige > 2 and stange(k, c, (h * .1, h * .68, 0), (-h * .02, h * 1.05, -h * .1), r * .65, n, .75, ende=True); zweige > 3 and stange(k, c, (0, h * .25, 0), (h * .32, h * .55, -h * .1), r * .7, n, .75, ende=True)
 def kristall(k, p, r, h, c=KRI, n=5, rz=0., rx=0., fuss=.18, ry=0.):
     """Leuchtender Kristall: sechseckige Säule mit Spitze"""
-    with k.at(p, ry, 1, rx, rz): lat(k, [(r * .55, 0), (r, h * fuss), (r * .92, h * .66), (0, h)], [c, c, KRI2 if c == KRI else tint(c, 1.2)], n, m='g', cap=False, jit=.1)
+    with k.at(p, ry, 1, rx, rz):
+        R = ((r * .55, 0), (r, h * fuss), (r * .9, h * .68)); g = lambda i, j: (math.sin(i / n * TAU) * R[j][0], R[j][1], math.cos(i / n * TAU) * R[j][0])
+        for i in range(n): f = (.8, 1.06, .92, .72, 1., .86)[i % 6]; k.add([g(i, 0), g(i + 1, 0), g(i + 1, 1), g(i, 1), g(i + 1, 2), g(i, 2)], [(0, 1, 2, 3), (3, 2, 4, 5)], tint(c, f), 'g', jit=.04); k.add([g(i, 2), g(i + 1, 2), (0, h, 0)], [(0, 1, 2)], tint(KRI2 if c == KRI else c, min(1.05, f + .1)), 'g', jit=.04)
 def fischlein(k, p, ry=0., s=1., c=KOR2, rz=0., rx=0.):
     with k.at(p, ry, s, rx, rz): k.add([(0, 0, .09), (.028, 0, .02), (0, .035, .02), (-.028, 0, .02), (0, -.03, .02), (0, 0, -.06), (0, .035, -.11), (0, -.035, -.11)], [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 1), (5, 2, 1), (5, 3, 2), (5, 4, 3), (5, 1, 4), (5, 6, 7), (7, 6, 5)], c, mt(c), jit=.06)
 def dreizack_zeichen(k, w=.3, z=0., c=PERL):
@@ -75,8 +77,8 @@ def seeigelhelm(k, c=TIEF, st=KOR2, band=T):
     kopf48(k, TANG, KOR2, None, 1.15); lat(k, [(.1, .55), (.118, .59), (.095, .64), (0, .668)], [band, c, c], 8, (0, 0, -.006), PI / 8, cap=False); [rohr(k, st, (math.sin(a) * r, y, math.cos(a) * r - .006), .017, .11, 3, 0, (math.cos(a) * e, 0, -math.sin(a) * e)) for a, r, y, e in [(i / 7 * TAU + .45, .1, .6, 1.15) for i in range(7)] + [(i / 4 * TAU, .05, .645, .5) for i in range(4)]]
 def quallenhaube(k):
     """Heilerin: durchscheinende Qualle als Haube, Tentakelbänder in Weiß und Spielerfarbe"""
-    kopf48(k, KOR2, ROSE, 'welle'); lat(k, [(.1, .565), (.152, .575), (.15, .61), (.105, .665), (0, .69)], [ROSE, T, PERL, PERL], 10, (0, 0, -.012), cap=False)
-    for i, a in enumerate((1.35, 1.95, 2.55, PI + .05, -2.45, -1.85, -1.3)): s = P2(a, .125, .58); e = P2(a, .165, .34 + .03 * (i % 2)); w = V3((math.cos(a), 0, -math.sin(a))) * .02; m = V3(P2(a + .12, .14, .46)); two(k, [tuple(V3(s) - w), tuple(V3(s) + w), tuple(m + w * .8), tuple(m - w * .8), e], [(0, 1, 2, 3), (3, 2, 4)], (PERL, T, ROSE)[i % 3], mt((PERL, T, ROSE)[i % 3]))
+    kopf48(k, KOR2, ROSE, 'welle'); lat(k, [(.1, .565), (.152, .575), (.15, .61), (.105, .665), (0, .69)], [ROSE, T, PERL, PERL], 8, (0, 0, -.012), cap=False)
+    for i, a in enumerate((1.4, 2.25, PI + .05, -2.2, -1.35)): s = P2(a, .125, .58); e = P2(a, .165, .34 + .03 * (i % 2)); w = V3((math.cos(a), 0, -math.sin(a))) * .025; m = V3(P2(a + .12, .14, .46)); two(k, [tuple(V3(s) - w), tuple(V3(s) + w), tuple(m + w * .8), tuple(m - w * .8), e], [(0, 1, 2, 3), (3, 2, 4)], (PERL, T, ROSE)[i % 3], mt((PERL, T, ROSE)[i % 3]))
 def seegrashut(k, c=0xc9c07a, band=T): kopf48(k, TANG, KOR2, 'welle'); krempe(k, .568, .175, c, band, .07, .092, None, 9, -.02); stern(k, (0, .605, .092), .04, KOR, 0, -.15)
 def korallenkrone(k, c=MESS, st=KOR):
     kopf48(k, PERL2, KOR2, 'welle'); lat(k, [(.1, .575), (.106, .625)], c, 8, (0, 0, -.006), cap=False); [koralle(k, P2(a, .1, .615), .15 + .05 * (i % 2), (T, st)[i % 2], .017, 4, -a, 1., 2) for i, a in enumerate((.5, 2.6, -1.6))]
@@ -166,8 +168,8 @@ def fernrohr48(k, H):
     with k.at(H, 0, 1, .95): lat(k, [(.018, -.06), (.02, .06), (.026, .065), (.026, .16), (.035, .165), (.035, .21)], [MESS, PERL, T, PERL, MESS], 6, cap=WASS2)
 def heilstab48(k, H):
     """Korallenstab, oben das Heilerlicht in einer offenen Muschel"""
-    x, y, z = stab_(k, H, .62, c=KOR2, r=.0145); licht(k, (x, y + .055, z), .05); muschel(k, (x, y - .015, z - .02), .12, 3, 1.35, (PERL, T, PERL), rx=-.1, tief=.25, ohren=False); [stange(k, KOR, (x, y - .16 + i * .06, z), (x + s * .055, y - .09 + i * .06, z + .01), .009, 3, .7, ende=True) for i, s in enumerate((1, -1))]
-def schale48(k, H): x, y, z = H; muschel(k, (x, y - .005, z - .045), .11, 3, 1.35, (PERL, ROSE), rx=PI / 2 - .12, tief=-.3, ohren=False); lat(k, [(.045, 0), (0, .006)], HEIL, 6, (x, y + .004, z + .03), m='g')
+    x, y, z = stab_(k, H, .62, c=KOR2, r=.0145); licht(k, (x, y + .055, z), .05); muschel(k, (x, y - .015, z - .02), .12, 2, 1.25, (PERL, T), rx=-.1, tief=.25, ohren=False); [stange(k, KOR, (x, y - .16 + i * .06, z), (x + s * .055, y - .09 + i * .06, z + .01), .009, 3, .7, ende=True) for i, s in enumerate((1,))]
+def schale48(k, H): x, y, z = H; muschel(k, (x, y - .005, z - .045), .11, 2, 1.35, (PERL, ROSE), rx=PI / 2 - .12, tief=-.3, ohren=False); lat(k, [(.045, 0), (0, .006)], HEIL, 6, (x, y + .004, z + .03), m='g')
 def fahne48(k, H):
     """Banner in Spielerfarbe mit Dreizack, unten Muschelbogen, Mastspitze mit Kammmuschel"""
     x, y, z = mast_(k, H, 1.2, c=TIEF, knauf=None); muschel(k, (x, y - .01, z), .1, 3, 1.4, (PERL, T, PERL), tief=.2); y -= .07; stange(k, MESS, (x - .5, y + .012, z + .03), (x + .06, y + .012, z + .03), .012, 4, anfang=True, ende=True); h = .52
