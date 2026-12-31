@@ -117,8 +117,8 @@ def pavese40(k, w=.62, h=.95, fein=False, c=T):
 def p_pavese(k):
     """Aufgestellter Setzschild mit Stütze; Unterkante y 0, bemalte Seite +z"""
     k.cull = False
-    with k.at((0, 0, .05), 0, 1, -.13): pavese40(k, .62, .95, True)
-    k.beam(HO, (0, .68, -.09), (0, .012, -.36), .04, .035, 0); k.rod(ROPE, (0, .2, -.06), (0, .2, -.29), .008, 3); [k.beam(HO, (s * .24, .0, -.085), (s * .24, .13, -.07), .035, .03, 0) for s in (1, -1)]
+    with k.at((0, 0, .23), 0, 1, -.13): pavese40(k, .62, .95, True)      # w1view.js stellt ihn .36 vor den Schützen, dessen Bogen reicht bis z .45
+    k.beam(HO, (-.24, .62, .07), (-.24, .012, -.13), .04, .035, 0); k.rod(ROPE, (-.24, .2, .12), (-.24, .2, -.06), .008, 3); [k.beam(HO, (q * .24, .0, .095), (q * .24, .13, .11), .035, .03, 0) for q in (1, -1)]
 # ---------- Reittiere ----------
 def ross40(k, c=0x8a5a38, mane=0x2a1a14, lang=False, federn=True, **kw):
     """Leichtes Pferd mit Quastengeschirr; lang = Prunkdecke mit Löwen"""
