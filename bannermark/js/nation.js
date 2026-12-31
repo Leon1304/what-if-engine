@@ -258,7 +258,10 @@ export const kit = (t, f) => K[f]?.[t] || UNITS[t];
 // Trägt die Truppe t beim Volk f einen Schild? Wer ihn beim Volk nicht in der Hand hat (Hellebarde, Hammer, Naginata), kann keine Schildformation
 const BARE = { 0: ['sword'], 3: ['sword'], 10: ['spear', 'sword'], 20: ['spear', 'sword'] };
 export const shield = (t, f) => !!UNITS[t].sh && !BARE[f]?.includes(t);
-export const poseOf = (t, f) => K[f]?.[t]?.pose || UNITS[t]?.pose || t, shotOf = (t, f) => K[f]?.[t]?.shot || UNITS[t]?.shot || null;      // Bild und Ton: Haltung, Geschoss
+// Völker ohne Reittiere: Ihr Späher läuft selbst. Er zählt als Fußvolk, Reiterboni gegen ihn gelten nicht, und er bewegt sich wie ein Läufer
+const LAUF = new Set([59, 67]), ZUFUSS = ['inf', 'light', 'scout'];
+export const tagsOf = (t, f) => (t === 'scout' && LAUF.has(f) ? ZUFUSS : UNITS[t].tags);
+export const poseOf = (t, f) => (t === 'scout' && LAUF.has(f) ? 'run' : K[f]?.[t]?.pose || UNITS[t]?.pose || t), shotOf = (t, f) => K[f]?.[t]?.shot || UNITS[t]?.shot || null;      // Bild und Ton: Haltung, Geschoss
 export const swap = (t, f) => { const s = SWAP[f]; return s && t in s ? s[t] : t; };
 // Was in einer Lieferung oder im Wirtshaus statt t kommt: immer eine Truppe
 export const instead = (t, f) => { if (UNITS[t]?.art && UNITS[t].f !== f) return t[0] === 'f' ? FACTIONS[f].unit : spezOf(f)[t.at(-1) === 'a' ? 0 : 1] || FACTIONS[f].unit; const s = swap(t, f); if (s) return s; const q = LATER[f]?.[t] || STAND[t]; return q ? instead(q, f) : t; };
