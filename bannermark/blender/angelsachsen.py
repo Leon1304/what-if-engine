@@ -60,7 +60,7 @@ def stroh(k, B, L, h, dh, ov=.26, oz=.2, n=4, band=(), first=T, brett=T, kopf='e
             for i in range(m):
                 za, zb = Zs[i], Zs[i + 1]; g = f or (STR, STR2, STR3)[(i * 2 + j + (k.R() < .4)) % 3]; (xa, ya), (xb, yb), (xc, yc), (xd, yd) = pt(t0 + J[i], oa), pt(t0 + J[i + 1], oa), pt(t1, ob), pt(t1, ob); F(g, [(xa, ya, za), (xc, yc, za), (xd, yd, zb), (xb, yb, zb)])
                 (x0, y0), (x1, y1) = pt(t0 + J[i], 0), pt(t0 + J[i + 1], 0); F(tint(g, .68), [(x0, y0, za), (xa, ya, za), (xb, yb, zb), (x1, y1, zb)], mt(g))
-            (xa, ya), (xc, yc), (x0, y0), (x1, y1) = pt(t0, oa), pt(t1, ob), pt(t0, 0), pt(t1, 0); F(STR2, [(x0, y0, Z), (xa, ya, Z), (xc, yc, Z), (x1, y1, Z)]); F(STR2, [(x1, y1, -Z), (xc, yc, -Z), (xa, ya, -Z), (x0, y0, -Z)])
+            (xa, ya), (xc, yc), (x0, y0), (x1, y1) = pt(t0, oa), pt(t1, ob), pt(t0, 0), pt(t1, 0); ze = Z + .0025 * (j % 2); F(STR2, [(x0, y0, ze), (xa, ya, ze), (xc, yc, ze), (x1, y1, ze)]); F(STR2, [(x1, y1, -ze), (xc, yc, -ze), (xa, ya, -ze), (x0, y0, -ze)])
         F(STRD, [(X, Y0, -Z), (X, Y0, Z), (0, H, Z), (0, H, -Z)])
         # Firstmatte: dicke Lage mit Zackenkante
         o = dick * .98; tm = 1 - .17 * (1 if n > 2 else 1.3); (xa, ya), (xb, yb), (xt, yt) = pt(tm, o), pt(tm - .075, o), pt(1, o); top = H + o * 1.25; mz = max(3, round(2 * Z / .24)); W = 2 * Z + .04; f = first or STR3
@@ -104,7 +104,7 @@ def giebel(k, B, h, dh, z, e, c=(EI3, EI), schmuck='band', w=.16):
     m = max(4, round(B / w)); m += m % 2; H = lambda x: h + dh * (1 - abs(x) / (B / 2))
     for i in range(m):
         a, b = -B / 2 + B * i / m, -B / 2 + B * (i + 1) / m; P = [(a, h, z), (b, h, z), (b, H(b), z), (a, H(a), z)]; P = [p for j, p in enumerate(P) if not (j == 2 and H(b) - h < 1e-4) and not (j == 3 and H(a) - h < 1e-4)]; fl(k, c[i % 2], P if e > 0 else P[::-1])
-    ry = 0 if e > 0 else PI; bx(k, EI2, (0, h - .04, z + e * .02), (B + .02, .08, .06), ohne=()); flechtband(k, (0, h, z + e * .054), B * .94, .062, ry)
+    ry = 0 if e > 0 else PI; bx(k, EI2, (0, h - .044, z + e * .02), (B + .02, .084, .068), ohne=()); flechtband(k, (0, h, z + e * .058), B * .94, .062, ry)
     if schmuck == 'schild': rundschild(k, (0, h + dh * .36, z + e * .012), min(.2, dh * .2), ry)
     elif schmuck == 'eber': eber58(k, (0, h + dh * .27, z + e * .012), min(.27, dh * .26), GO2, ry)
     elif schmuck == 'drache': drache(k, (0, h + dh * .36, z + e * .012), min(.26, dh * .27), CR, ry)
@@ -282,7 +282,7 @@ def speerst(k, p, ry=0, n=4): stand_(k, p, ry, .9, 'spear', n)
 def schildwand(k, p, n=4, ry=0, r=.15):
     """Gestell mit Rundschilden"""
     with k.at(p, ry): L = n * .34; [bx(k, EI2, (q * L / 2, 0, 0), (.06, .55, .06)) for q in (1, -1)]; [bx(k, EI, (0, y, 0), (L, .045, .035), ohne=()) for y in (.14, .42)]; [rundschild(k, ((i + .5) / n * L - L / 2, .3, .024), r, 0, (T, GRA, T, BLA)[i % 4], (CR, GO, GO, CR)[i % 4]) for i in range(n)]
-def platz(k, p, w, d): sand(k, p, w, d, WEG)
+def platz(k, p, w, d, y=.06): sand(k, p, w, d, WEG, y)
 def hallentisch(k, p, ry=0, L=.8):
     """Tafel mit Trinkhorn, Brot und Krug"""
     with k.at(p, ry): bx(k, EI3, (0, .26, 0), (L, .045, .3), ohne=()); [bx(k, EI2, (q * L * .38, 0, 0), (.05, .26, .24)) for q in (1, -1)]; [bx(k, EI, (0, .14, e * .28), (L, .035, .12), ohne=()) for e in (1, -1)]; [bx(k, EI2, (q * L * .38, 0, e * .28), (.05, .14, .1)) for q in (1, -1) for e in (1, -1)]; jug(k, (-L * .3, .305, 0), .5, 0xa8683a, CR); k.blob(0xc58a4a, (0, .33, .03), (.08, .04, .06), 0, .05); k.tube(CR, [(L * .2, .32, 0), (L * .3, .33, .03), (L * .36, .39, .04)], [.034, .024, .008], 5)
@@ -322,7 +322,7 @@ def fhome_58_0_b(k):                                                    # b: Bau
 def fhome_58_0_c(k):                                                    # c: Imkerhof: Haus, Reihe Bienenkörbe, Apfelbaum
     bod(k, 2.85, 2.85, GND); haus(k, (-.55, 0, -.25), .98, 1.75, .64, .85, 0, 3, (), 'eber', 'luke', tv=0, fr=(.35, -.35), fl_=(-.35, .35), rauch=-.45, kopf='ross'); apfel(k, (.95, 0, -.8), 1.05); bienenk(k, (.85, 0, .35), 3, -.25); lt(k, (.35, 0, .85), .9, 0xe8dcc0, 'frau', 1, HAUT3); jug(k, (.15, 0, 1.05), .9, 0xa8683a, CR); [gans58(k, (x, 0, z), a) for x, z, a in ((.8, .95, .4), (1.05, 1.1, 1.4))]; fahne58(k, (-1.25, 0, 1.1), 1.3, .44, .32)
 def fhome_58_1(k):                                                      # a: Hof mit Laube, Grubenhaus und Brunnen
-    bod(k, 2.9, 2.9, GND); haus(k, (0, 0, -.65), 1.12, 2.2, .8, 1.0, -PI / 2, 4, (), 'schild', 'schild', pr=(-.45,), fr=(.35, .8), fl_=(-.5, .5), fv=(0,), fh=(0,)); haus(k, (.92, 0, .65), .72, .85, .4, .62, 0, 3, (), 'luke', None, stuetz=False, kopf='ross', ov=.17, oz=.12); tuer58(k, (.92, 0, 1.095), .24, .4); brunnen58(k, (-.95, 0, .75), .72, .3); lt(k, (-.35, 0, .85), -.5, T, 'frau', 1, HAUT3); lt(k, (.2, 0, .55), .5, 0x9a7a4e, 'kappe', 1, HAUT2); fahne58(k, (-1.3, 0, .1), 1.5, .46, .34)
+    bod(k, 2.9, 2.9, GND); haus(k, (0, 0, -.65), 1.12, 2.2, .8, 1.0, -PI / 2, 4, (), 'schild', 'schild', pr=(-.45,), fr=(.35, .8), fl_=(-.5, .5), fv=(0,), fh=(0,)); haus(k, (.92, 0, .65), .72, .85, .4, .62, 0, 3, (), 'luke', None, stuetz=False, kopf='ross', ov=.17, oz=.12); tuer58(k, (.92, 0, 1.107), .24, .4); brunnen58(k, (-.95, 0, .75), .72, .3); lt(k, (-.35, 0, .85), -.5, T, 'frau', 1, HAUT3); lt(k, (.2, 0, .55), .5, 0x9a7a4e, 'kappe', 1, HAUT2); fahne58(k, (-1.3, 0, .1), 1.5, .46, .34)
 def fhome_58_1_b(k):                                                    # b: Haus des Töpfers mit offenem Schuppen und Brennofen
     bod(k, 2.9, 2.9, GND); haus(k, (-.62, 0, -.3), 1.05, 1.9, .78, .95, 0, 4, (), 'eber', 'luke', tv=0, fr=(-.5, .5), fl_=(-.5, .1, .6), rauch=-.4); schuppen(k, (.8, 0, .5), .95, .8, .66); [bx(k, EI, (.8, y, .42), (.78, .035, .24), ohne=()) for y in (.2, .44)]; [jug(k, (.52 + i * .19, y + .035, .42), .5, (0xa8683a, 0x7a4630, 0xc08a52, 0xa8683a)[(i + j) % 4], CR) for i in range(4) for j, y in enumerate((.2, .44))]; lat(k, [(.38, 0), (.4, .26), (.28, .5), (.12, .62), (.11, .8)], [LEHM, tint(LEHM, 1.06), LEHM, STE2], 9, (.85, 0, -.75), cap=DU); bx(k, EMBER, (.85, .05, -.375), (.16, .16, .05), m='g'); k.mark('smoke', (.85, .88, -.75)); k.mark('fire', (.85, .2, -.32)); lt(k, (.2, 0, .95), .8, T, 'bauer', 1, HAUT2); fahne58(k, (1.3, 0, -.15), 1.5, .46, .34)
 def fhome_58_1_c(k):                                                    # c: Weberei: Langhaus, zwei Webstühle, Wollkarren und Schafe
@@ -344,7 +344,7 @@ def fhome_58_2_c(k):                                                    # c: Met
     k.rod(EI2, (-1.2, 0, .95), (-1.2, 1.15, .95), .03, 5); k.rod(EI2, (-1.25, 1.1, .95), (-.78, 1.1, .95), .02, 4); schlauch(k, [CR, CR, GO], [(-.82, .98, .95), (-.95, .82, .95), (-1.08, .86, .95), (-1.12, .98, .95)][::-1], [.012, .035, .055, .068], 6, ende=True); k.rod(ROPE, (-.86, 1.1, .95), (-.86, .95, .95), .008, 3); lt(k, (.75, 0, .5), .1, T, 'bar', 1, HAUT); lt(k, (.95, 0, 1.28), PI, GRA, 'kappe', 1, HAUT4); lt(k, (-.35, 0, 1.0), .2, 0xe8dcc0, 'frau', 1, HAUT3); fahne58(k, (.35, 0, 1.3), 1.45, .46, .34)
 # ====================================================================== Volksbau: Burh
 def uniq_58(k):                                                         # Burh nach dem Plan König Alfreds: quadratischer Erdwall mit Palisade und Wehrgang, Torhaus nach vorn, darin Halle, Häuser, Brunnen, Marktstand
-    bod(k, 4.45, 4.45, GND); platz(k, (0, 0, .55), 1.0, 2.7); platz(k, (0, 0, -.1), 2.5, .8); A, h, w = 1.86, .5, .66
+    bod(k, 4.45, 4.45, GND); platz(k, (0, 0, .55), 1.0, 2.7); platz(k, (0, 0, -.1), 2.5, .8, .068); A, h, w = 1.86, .5, .66
     for a, b in (((-A, -A), (A, -A)), ((A, -A), (A, A)), ((A, A), (.52, A)), ((-.52, A), (-A, A)), ((-A, A), (-A, -A))): wall(k, a, b, h, w, .4, True)
     for a, b in ((1, 1), (1, -1), (-1, 1), (-1, -1)):                    # Eckbastionen
         with k.at((a * A, 0, b * A)): lat(k, [(.44, 0), (.34, h + .02)], [WAL2], 8, cap=WEG, ph=PI / 8); P = [(math.sin(t) * .3, math.cos(t) * .3) for t in [math.atan2(a, b) + (i - 2.5) * .5 for i in range(6)]]; [pfahl(k, (EI, EI3)[i % 2], x, z, .46, .15, h) for i, (x, z) in enumerate(P)]; fahne58(k, (0, h, 0), 1.05, .4, .3, d=-a) if b < 0 else rundschild(k, (a * .27, h + .26, b * .27), .13, math.atan2(a, b))
@@ -394,13 +394,13 @@ def n58_market_1(k):                                                    # Markt 
 def n58_temple_0(k):                                                    # Heilerhof: Halle der Kräuterfrau, Beete mit Heilpflanzen, Kessel unter Stroh
     bod(k, 4.45, 4.45, GND); haus(k, (-.55, 0, -.95), 1.3, 2.4, .88, 1.08, 0, 4, (), None, 'schild', tv=0, fv=(-.42, .42), fr=(-.8, 0, .8), fl_=(-.8, 0, .8), rauch=-.5, reich=True); heil(k, (-.55, 1.3, .27), .15); garten(k, (-1.25, 0, 1.2), 1.2, .5, 0, (0x8e6bd8, GRU, GO2)); garten(k, (1.4, 0, -1.1), 1.1, .55, PI / 2, (GRU, 0xe8e0f0, 0x8e6bd8)); schuppen(k, (1.35, 0, .7), 1.2, .9, .8); kessel(k, (1.35, 0, .7), .8); k.mark('fire', (1.35, .15, .7)); [k.cone(c, (.95 + i * .2, .78, 1.12), .05, -.2, 5) for i, c in enumerate((GRU, 0x8e6bd8, GRU, 0x7a9a55, GRU))]; lt(k, (.7, 0, 1.05), 1., 0xe8dcc0, 'frau', 1, HAUT3); lt(k, (.1, 0, 1.2), .2, T, 'frau', 1, HAUT4); bienenk(k, (-1.75, 0, .35), 2, PI / 2); [fahne58(k, (q * 2.0, 0, 2.0), 1.5) for q in (1, -1)]; k.mark('spots', (.1, 0, 1.8), PI)
 def n58_temple_1(k):                                                    # Heilerhaus der Stadt: Steinhalle im Streifenmuster mit Turm und Rautenhelm, Kräutergarten, Heilbrunnen
-    bod(k, 4.45, 4.45, GND); pfl(k, (0, 0, 1.0), 1.3, 2.0, STE3, STE2, .36); B, L, h, dh = 1.35, 2.7, 1.15, 1.1
-    with k.at((.55, 0, -.95), PI / 2):
-        stein(k, (0, 0, 0), B, h, L, 0, 3, 5); [giebel(k, B, h + .07, dh - .07, e * L / 2, e, (LIS, STE3), None) for e in (1, -1)]; stroh(k, B, L, h + .07, dh, .18, .18, 4, (), T, T, 'eber', .24); [bogenf(k, (s * (B / 2 + .012), .38, (i + .5) / 5 * L - L / 2), .2, .42, s * PI / 2) for s in (1, -1) for i in range(5) if not (s < 0 and i == 1)]; [bogenf(k, (0, .5, e * (L / 2 + .012)), .26, .48, 0 if e > 0 else PI, True) for e in (1, -1)]
+    bod(k, 4.45, 4.45, GND); pfl(k, (0, 0, 1.0), 1.3, 2.0, STE3, STE2, .36); B, L, h, dh = 1.35, 2.35, 1.15, 1.1
+    with k.at((.78, 0, -.95), PI / 2):
+        stein(k, (0, 0, 0), B, h, L, 0, 3, 5); [giebel(k, B, h + .07, dh - .07, e * L / 2, e, (LIS, STE3), None) for e in (1, -1)]; stroh(k, B, L, h + .07, dh, .18, .12, 4, (), T, T, 'eber', .24); [bogenf(k, (s * (B / 2 + .012), .38, (i + .5) / 5 * L - L / 2), .2, .42, s * PI / 2) for s in (1, -1) for i in range(5) if not (s < 0 and i == 1)]; [bogenf(k, (0, .5, e * (L / 2 + .012)), .26, .48, 0 if e > 0 else PI, True) for e in (1, -1)]
     steinturm(k, (-1.15, 0, -.75), 1.0, 2.1, .6, 1.45, T, True, 3); heil(k, (-1.15, .98, -.2), .15); haus(k, (1.55, 0, .75), .85, 1.6, .7, .8, 0, 3, (), 'schild', None, tv=0, fr=(-.4, .4), fl_=(-.4, .4), ov=.17, stuetz=False, kopf='ross')
     garten(k, (-1.45, 0, 1.45), 1.1, .5, 0, (0x8e6bd8, GRU, GO2)); lat(k, [(.36, 0), (.34, .2), (.27, .2), (.27, .12)], [STE2, LIS, 0x6fc0c8], 8, (.15, 0, .95), cap=0x7fd0d4); [k.ball(0xe8f4f2, (.15 + x, .36 + y, .95 + z), r, 0) for x, y, z, r in ((0, 0, 0, .06), (.08, .1, .04, .05))]; lt(k, (.6, 0, 1.4), -.6, 0xe8dcc0, 'frau', 1, HAUT3); lt(k, (-.5, 0, .75), .9, T, 'frau', 1, HAUT2); [fahne58(k, (q * .72, 0, 2.05), 1.6) for q in (1, -1)]; k.mark('spots', (0, 0, 1.8), PI)
 def n58_tower_0(k):                                                     # Wachturm: Bohlenturm auf Erdhügel mit Signalfeuer
-    bod(k, 2.85, 2.85, GND); lat(k, [(1.12, 0), (.82, .38)], [WAL2], 12, (0, 0, -.2), cap=WAL); [bx(k, STE3, (0, .02 + i * .1, .92 - i * .1), (.42, .06, .14), ohne=()) for i in range(4)]; turmholz(k, (0, .38, -.2), .82, 1.35, 1.0, 0, .5); lt(k, (.12, 1.8, -.1), .3, T, 'krieger', .85); [pfahl(k, (EI, EI3)[i % 2], math.sin(a) * 1.02, -.2 + math.cos(a) * 1.02, .62, .16) for i, a in enumerate([.62 + j * .16 for j in range(32)]) if a < TAU - .55]; feuerstelle(k, (-.95, 0, 1.0), .7); k.mark('fire', (-.95, .18, 1.0)); fahne58(k, (1.18, 0, 1.0), 1.4, .44, .34); k.mark('spots', (0, 0, 1.2), PI)
+    bod(k, 2.85, 2.85, GND); lat(k, [(1.12, 0), (.82, .38)], [WAL2], 12, (0, 0, -.2), cap=WAL); [bx(k, STE3, (0, .028 + i * .1, .92 - i * .1), (.42, .06, .14), ohne=()) for i in range(4)]; turmholz(k, (0, .38, -.2), .82, 1.35, 1.0, 0, .5); lt(k, (.12, 1.8, -.1), .3, T, 'krieger', .85); [pfahl(k, (EI, EI3)[i % 2], math.sin(a) * 1.02, -.2 + math.cos(a) * 1.02, .62, .16) for i, a in enumerate([.62 + j * .16 for j in range(32)]) if a < TAU - .55]; feuerstelle(k, (-.95, 0, 1.0), .7); k.mark('fire', (-.95, .18, 1.0)); fahne58(k, (1.18, 0, 1.0), 1.4, .44, .34); k.mark('spots', (0, 0, 1.2), PI)
 def n58_tower_1(k):                                                     # Turm der Stadt: Steinsockel im Langwerk, Wehrgeschoss aus Eiche, hohes Strohdach
     bod(k, 2.85, 2.85, GND)
     with k.at((0, 0, -.2)):
@@ -434,7 +434,7 @@ def steinmauer(k, a, b, h=1.0, t=.3):
         bx(k, STE2, (0, 0, 0), (L, .16, t + .12)); bx(k, STE, (0, .16, 0), (L, h - .16, t)); m = max(2, round(L / .42)); [[qd(k, LIS, ((i + .5) / m * L - L / 2, .16, t / 2 + .005), (.06, h - .16)) for i in range(m)]]; k.st.append(k.st[-1] @ Matrix.Rotation(PI, 4, 'Y')); [qd(k, LIS, ((i + .5) / m * L - L / 2, .16, t / 2 + .005), (.06, h - .16)) for i in range(m)]; k.st.pop(); bx(k, EI2, (0, h, 0), (L, .06, t + .16), ohne=())
     palisade(k, a, b, .3, h + .04, .16)
 def n58_castle_0(k):                                                    # Königsburg: Steinmauer im Streifenmuster auf Erdwall, vier Ecktürme mit Rautenhelm, Torturm, Königshalle, hoher Turm
-    bod(k, 6.0, 6.0, GND); A = 2.32; platz(k, (0, 0, 1.0), 1.4, 3.4); platz(k, (0, 0, -.1), 3.4, 1.0)
+    bod(k, 6.0, 6.0, GND); A = 2.32; platz(k, (0, 0, 1.0), 1.4, 3.4); platz(k, (0, 0, -.1), 3.4, 1.0, .068)
     for a, b in (((-A, -A), (A, -A)), ((A, -A), (A, A)), ((A, A), (.7, A)), ((-.7, A), (-A, A)), ((-A, A), (-A, -A))): wall(k, a, b, .3, .95, .5); steinmauer(k, a, b, .95, .28)
     [steinturm(k, (q * A, 0, z), .84, 1.6 if z > 0 else 1.9, .46, 1.12, T, False, 2, (0, 1, 2, 3)) for q in (1, -1) for z in (A, -A)]
     with k.at((0, 0, A)):                                                # Torturm
