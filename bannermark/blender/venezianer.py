@@ -400,7 +400,7 @@ def bovolo(k, p, r=.4, h=2.1, n=12):
         lat(k, [(r * 1.08, 0), (r * 1.06, .1), (r * .8, .1), (r * .8, h)], [IS3, IS3, ZB2], n, cap=ZB2); st = 3; H = (h - .3) / st; a = lambda i: i / n * TAU; q = lambda i, rr, y: (math.sin(a(i)) * rr, y, math.cos(a(i)) * rr)
         for s in range(st):
             for i in range(n):
-                y0 = .1 + H * (s + i / n); y1 = .1 + H * (s + (i + 1) / n); k.add([q(i, r, y0), q(i + 1, r, y1), q(i + 1, r, y1 + .13), q(i, r, y0 + .13)], [(0, 1, 2, 3)], IS, jit=.02); k.add([q(i, r, y0 + .13), q(i + 1, r, y1 + .13), q(i + 1, r * .8, y1 + .13), q(i, r * .8, y0 + .13)], [(0, 1, 2, 3)], T if s % 2 == 0 or True else IS, 't', jit=.02)
+                y0 = .1 + H * (s + i / n); y1 = .1 + H * (s + (i + 1) / n); k.add([q(i, r, y0), q(i + 1, r, y1), q(i + 1, r, y1 + .13), q(i, r, y0 + .13)], [(0, 1, 2, 3)], IS, jit=.02); k.add([q(i, r, y0 + .13), q(i + 1, r, y1 + .13), q(i + 1, r * .8, y1 + .13), q(i, r * .8, y0 + .13)], [(0, 1, 2, 3)], T, 't', jit=.02)
                 yt = min(h, y0 + H - .13), min(h, y1 + H - .13); k.rod(IS, q(i, r * .97, y0 + .1), q(i, r * .97, yt[0] + .02), .022, 4)
                 k.add([q(i, r, yt[0]), q(i, r, yt[0] + .14 if s < st - 1 else h), q(i + 1, r, yt[1] + .14 if s < st - 1 else h), q(i + 1, r, yt[1]), q(i + .5, r, (yt[0] + yt[1]) / 2 + .1)], [(4, 1, 0), (4, 3, 2), (4, 2, 1)], ZB, jit=.03) if yt[1] < h - .01 else None
         lat(k, [(r * 1.12, h), (r * 1.12, h + .07)], IS, n, cap=IS2); lat(k, [(r * 1.02, h + .07), (r * .98, h + .16), (r * .7, h + .36), (r * .25, h + .47), (0, h + .5)], [T, BL, BL2, BL], n); k.rod(GOLD, (0, h + .48, 0), (0, h + .68, 0), .012, 4); k.ball(GOLD, (0, h + .68, 0), .035, 0)
