@@ -27,7 +27,7 @@ def turban36(k, c=WE, c2=None, ende=True, hoch=0., spitze=None, bart_=True):
     kopf36(k, bart_); c2 = c2 or c; h = hoch; lat(k, [(.095, .528), (.124, .558), (.128, .592 + h * .4), (.104, .635 + h), (.05, .66 + h)], [c, c2, c, c], 8, (0, 0, -.006), cap=spitze or c, m=None)
     spitze and lat(k, [(.052, .655 + h), (.036, .7 + h), (0, .735 + h)], spitze, 6, (0, 0, -.006), m=mt(spitze))
     if ende: two(k, [(.02, .56, -.12), (.07, .56, -.11), (.09, .41, -.135), (.035, .4, -.145)], [(0, 1, 2, 3)], c2, mt(c2))
-    two(k, [(-.06, .548, .108), (-.02, .543, .117), (.07, .622 + h * .6, .1), (.03, .632 + h * .7, .1)], [(0, 1, 2, 3)], tint(c, .86) if c != T else WE)
+    R = [(-.055, .56, .124), (-.01, .592 + h * .4, .128), (.045, .636 + h, .104)]; two(k, [(x + q, y, math.sqrt(r * r - (x + q) ** 2) + .005) for x, y, r in R for q in (-.02, .02)], [(0, 1, 3, 2), (2, 3, 5, 4)], tint(c, .86) if c != T else WE)
 def kufija(k, c=WE, kordel=SW, bart_=True):
     """Kopftuch mit doppelter Kordel, fällt bis auf die Schultern"""
     kopf36(k, bart_); glocke(k, [(.098, .55), (.1, .6), (.068, .64), (0, .652)], c, 8); nackentuch(k, c, .59, .2, .1, .145, .04, 6, .75); lat(k, [(.104, .578), (.108, .602)], kordel, 8, (0, 0, -.004), cap=False, m=mt(kordel))
@@ -95,7 +95,7 @@ def wurfsaebel(k, L=.5):
     """Wurfsäbel liegend, Spitze nach +z, Mitte im Ursprung"""
     z0, z1 = -L * .27, L * .5; P = [(-.017, z0), (.017, z0), (.034, z0 + L * .3), (.024, z0 + L * .52), (-.032, z1), (-.02, z0 + L * .55), (-.004, z0 + L * .3)]; n = len(P); V = [(x, y, z) for y in (.007, -.007) for x, z in P]
     k.add(V, [tuple(reversed(range(n))), tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], 0xe2e7ec, jit=.01); k.box(GO, (0, -.012, z0 - .004), (.1, .024, .02), b=0); k.rod(T, (0, 0, z0), (0, 0, -L * .47), .013, 5, m='t'); k.ball(GO, (0, 0, -L * .48), .02, 0)
-def p_sabel(k): wurfsaebel(k)
+def p_sabel(k): k.cull = False; wurfsaebel(k)      # sonst entfernt kit.py die Unterseite (Bodenflächen), die man im Flug sieht
 def kamelross(k):
     """Rennkamel mit langer Decke, Satteltaschen, Quasten und zwei Wurfsäbeln in Scheiden"""
     h = kamel(k, 0xd3a970); decke(k, [(-.25, .108), (-.05, .118), (.17, .112)], .34, T, GE, WE); [k.box(c, (q * .16, .42, -.2), (.045, .13, .13), b=0) for q, c in ((1, ROT), (-1, KOB))]; k.box(ROT, (0, .715, -.03), (.18, .035, .2), b=0); k.cyl(GO, (0, .71, .09), .016, .1, 5); k.cyl(GO, (0, .71, -.13), .016, .08, 5)

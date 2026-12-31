@@ -42,7 +42,7 @@ V14 = Volk(14, H14,
     bogen=dict(L=.32, wood=HO14, tip=None), armbrust=xbow, signal=horn, stab=seherstab, linke={'healer': lambda k, H: [k.rod(0x6a9a4a, (H[0] + a, H[1] - .02, H[2] + .03), (H[0] + a * 2.5, H[1] + .1, H[2] + .06), .008, 3) for a in (-.02, 0, .02)], '*': lambda k, H: None}, fahne=rabenfahne, bombe=topf14,
     gewehr={'gunner': dict(L=.52, r=.022, lunte=True, stock=HO14), 'musk': dict(L=.62, r=.016, bay=True, stock=HO14), 'skirm': dict(L=.78, r=.012, stock=HO14), 'drag': dict(L=.44, r=.016, stock=HO14)},
     fass=lambda k: (lat(k, [(.1, 0), (.125, .06), (.13, .14), (.12, .22), (.1, .25)], [0x7a5232, 0x6a4a2e, 0x7a5232, 0x6a4a2e], 9, cap=0x3a2a1c), [k.cyl(IRN, (0, y, 0), .132, .02, 9) for y in (.05, .19)], k.cyl(T, (0, .12, 0), .135, .03, 9, m='t'), funke(k, LUNTE)),
-    ross={'scout': lambda k: pony14(k, 0xd8b884, saum=WO2), 'rider': lambda k: pony14(k), 'rider_1': lambda k: pony14(k, 0x8a5a38, 0x2a1d16, LEIN, [(-.24, .11), (.15, .12)], .3), 'knight': lambda k: (pferd(k, 0x4a3a30, 0x1c1512, maehne='kurz', sock=0xeee4d0), decke(k, [(-.3, .09), (-.2, .13), (.16, .13)], .24, T, GOLD, 0x2a2420), brust(k, IRN, .32, beide=False), zaum(k, LEA2, GOLD))[0], 'drag': lambda k: pony14(k, 0xb58a5a, saum=IRN)},
+    ross={'scout': lambda k: pony14(k, 0xd8b884, saum=WO2), 'rider': lambda k: pony14(k), 'rider_1': lambda k: pony14(k, 0x8a5a38, 0x2a1d16, LEIN, [(-.24, .11), (.15, .12)], .3), 'knight': lambda k: (pferd(k, 0x4a3a30, 0x1c1512, maehne='kurz', sock=0xeee4d0), decke(k, LANG[:4], .24, T, GOLD, 0x2a2420), brust(k, IRN, .32, beide=False), zaum(k, LEA2, GOLD))[0], 'drag': lambda k: pony14(k, 0xb58a5a, saum=IRN)},
     sitz={'*': (WO2, LEA2), 'knight': (IRN, LEA2)})
 # ====================================================================== 15 Steppenreiter: Filz und Seide, Lamellenpanzer, Helme mit Spitze und Busch, Pelzmützen, Kompositbögen, Steppenponys
 H15 = 0xd9a27a; HA15 = 0x1c1512; DEEL2, FILZ, SEIDE = 0x3a4a6a, 0xe8dfcc, 0xc0392b
@@ -83,7 +83,7 @@ V15 = Volk(15, H15,
     bogen=dict(L=.3, wood=0x6a4024, rec=True, tip=GOLD), armbrust=xbow, signal=horn, stab=schamane, linke={'healer': trommel, '*': lambda k, H: None}, fahne=tug15, bombe=topf15,
     gewehr={'gunner': dict(L=.5, r=.022, lunte=True, stock=0x6a4628), 'musk': dict(L=.62, r=.016, bay=True, stock=0x6a4628), 'skirm': dict(L=.76, r=.012, stock=0x6a4628), 'drag': dict(L=.42, r=.016, stock=0x6a4628)},
     fass=lambda k: (lat(k, [(.06, 0), (.13, .07), (.13, .17), (.07, .24), (.05, .27)], [0x8a6a48, T, 0x8a6a48, 0x8a6a48], 9, cap=0x3a2a1c), [k.cyl(SEIDE, (0, y, 0), .134, .02, 9) for y in (.06, .17)], funke(k, LUNTE)),
-    ross={'scout': lambda k: pony15(k, 0xc9a06a, saum=FILZ), 'rider': lambda k: pony15(k), 'rider_1': lambda k: pony15(k, 0x6b4630, 0x1c1512, FILZ, [(-.24, .11), (.15, .12)], .3, sock=0xeee4d0), 'knight': lambda k: (pferd(k, 0x8a8a8a, 0x2a2420, maehne='kurz', dick=1.08), decke(k, [(-.3, .09), (-.2, .13), (.16, .13)], .24, T, GOLD, SEIDE), brust(k, 0x6a4a3a, .32), rossstirn(k, IRN), zaum(k, SEIDE, GOLD))[0], 'drag': lambda k: pony15(k, 0xe8e0d0, 0xb5a98f, SEIDE)},
+    ross={'scout': lambda k: pony15(k, 0xc9a06a, saum=FILZ), 'rider': lambda k: pony15(k), 'rider_1': lambda k: pony15(k, 0x6b4630, 0x1c1512, FILZ, [(-.24, .11), (.15, .12)], .3, sock=0xeee4d0), 'knight': lambda k: (pferd(k, 0x8a8a8a, 0x2a2420, maehne='kurz', dick=1.08), decke(k, LANG[:4], .24, T, GOLD, SEIDE), brust(k, 0x6a4a3a, .32), rossstirn(k, IRN), zaum(k, SEIDE, GOLD))[0], 'drag': lambda k: pony15(k, 0xe8e0d0, 0xb5a98f, SEIDE)},
     sitz={'*': (DEEL2, 0x2a2420), 'knight': (IRN, 0x2a2420)})
 # ====================================================================== 18 Ägypter: weißes Leinen, breite Halskragen, Kopftuch und Perücke, Schuppenpanzer, Sichelschwert, Schilde mit rundem Oberteil, Federfächer
 H18 = 0xb57a4c; HA18, LAP, KAR18 = 0x1a1410, 0x2a64b0, 0xb8412e
@@ -129,7 +129,7 @@ V18 = Volk(18, H18,
     bogen=dict(L=.32, wood=0x6a4024, rec=True, tip=GOLD), armbrust=xbow, signal=trompete18, stab=anch18, linke={'healer': lambda k, H: lat(k, [(.02, -.02), (.05, .02), (.04, .07), (.02, .09)], [0xb5603a, 0xb5603a, LAP], 6, (H[0], H[1] - .02, H[2] + .03)), '*': lambda k, H: None}, fahne=faecher18, bombe=topf18,
     gewehr={'gunner': dict(L=.5, r=.022, lunte=True, stock=0x8a6038, metal=BRONZE), 'musk': dict(L=.62, r=.016, bay=True, stock=0x8a6038), 'skirm': dict(L=.76, r=.012, stock=0x8a6038), 'drag': dict(L=.42, r=.016, stock=0x8a6038)},
     fass=lambda k: (lat(k, [(.05, 0), (.13, .08), (.13, .16), (.07, .25), (.05, .28)], [0xb5603a, T, 0xb5603a, 0xb5603a], 9, cap=0x3a2a1c), lat(k, [(.131, .1), (.131, .125)], LAP, 9, cap=False), funke(k, LUNTE)),
-    ross={'scout': lambda k: ross18(k, 0xc9a06a, saum=LEIN, busch_=False), 'rider': lambda k: ross18(k), 'rider_1': lambda k: ross18(k, 0xe8e0d0, 0xb5a98f, LAP, [(-.24, .11), (.15, .12)], .3), 'knight': lambda k: (pferd(k, 0x6b4630, 0x1c1512, maehne='kurz', sock=0xeee4d0), decke(k, [(-.3, .09), (-.2, .13), (.16, .13)], .24, T, GOLD, LAP), brust(k, GOLD, .32, beide=False), zaum(k, LAP, GOLD), busch(k, (0, .76, .33), .2, .05, T))[0], 'drag': lambda k: ross18(k, 0x8a5a38, saum=LAP)},
+    ross={'scout': lambda k: ross18(k, 0xc9a06a, saum=LEIN, busch_=False), 'rider': lambda k: ross18(k), 'rider_1': lambda k: ross18(k, 0xe8e0d0, 0xb5a98f, LAP, [(-.24, .11), (.15, .12)], .3), 'knight': lambda k: (pferd(k, 0x6b4630, 0x1c1512, maehne='kurz', sock=0xeee4d0), decke(k, [LANG[0], LANG[1], LANG[3]], .24, T, GOLD, LAP), brust(k, GOLD, .32, beide=False), zaum(k, LAP, GOLD), busch(k, (0, .76, .33), .2, .05, T))[0], 'drag': lambda k: ross18(k, 0x8a5a38, saum=LAP)},
     sitz={'*': (H18, 0xc8a060), 'knight': (H18, GOLD)})
 # ====================================================================== eigene Einheiten
 def u_f15(k):                                                           # berittener Bogenschütze: Steppenpony, Lamellen über dem Mantel, Spitzhelm, Kompositbogen; Teile leg0–leg3, armR, armL
@@ -147,7 +147,7 @@ def leib(k, c, mane, x=0.):
     with k.at((x, 0, 0)):
         loft(k, c, [(0, .47, -.3, .05, .07), (0, .46, -.24, .115, .12), (0, .44, -.06, .115, .118), (0, .46, .18, .112, .128), (0, .5, .29, .05, .07)], 7); k.rod(c, (0, .5, .2), (0, .7, .36), .085, 6, .7); k.rod(c, (0, .735, .33), (0, .655, .52), .062, 6, .66); [k.cone(c, (q * .035, .765, .33), .022, .06, 4) for q in (1, -1)]
         two(k, [(0, .56, .13), (0, .67, .19), (0, .835, .31), (0, .825, .37), (0, .72, .32)], [(0, 1, 2, 3, 4)], mane); k.tube(mane, [(0, .53, -.28), (0, .46, -.37), (0, .2, -.36)], [.035, .042, .014], 4)
-        decke(k, [(-.22, .11), (.16, .12)], .32, T, GOLD, LAP); zaum(k, LAP, GOLD); busch(k, (0, .76, .33), .18, .045, T)
+        decke(k, [(-.22, .137, .606), (.17, .136, .604)], .32, T, GOLD, LAP); zaum(k, LAP, GOLD); busch(k, (0, .76, .33), .18, .045, T)
 def stehend(k, p, rumpf, kopf, beine=H18, schurz=LEIN):
     """Stehende Figur ohne Teile (Beine fest)"""
     with k.at(p): [(k.rod(beine, (q * .052, .2, 0), (q * .052, .02, 0), .04, 5, .85), k.box(0xc8a060, (q * .052, -.005, .016), (.06, .035, .1), b=0)) for q in (1, -1)]; rumpf(k); kopf(k)

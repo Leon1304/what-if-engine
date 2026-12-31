@@ -3,6 +3,7 @@
 from volk_schweiz import *
 from franzosen import lilie, KBL, KBL2, WEIN
 from sea import widehat, tricorn, bootlegs
+from schlank import stange, kiste, perle
 H28, HA28 = 0xeec2a0, 0x5c3d26
 LEI, GRAU, STI, POL = 0xd9c7a0, 0x8b8f94, 0x4a3222, 0xd0d6dc
 # ---------- Schmuck ----------
@@ -18,10 +19,10 @@ def federhut(k, c=0x3a2c24, F=(WEIS, T), band=GEL, r=.175, haar=HA28, schn=True)
 def chaperon(k, c=T, c2=None, lang=True):
     """Gewickelter Wulst mit seitlich fallendem Tuch"""
     c2 = c2 or c; kopf28(k); lat(k, [(.088, .548), (.122, .565), (.12, .597), (.08, .612)], c, 9, (0, 0, -.006), m=mt(c)); glocke(k, [(.08, .608), (.05, .635), (0, .64)], c2, 7, cap=False, m=mt(c2)); two(k, [(-.1, .59, .03), (-.1, .585, -.05), (-.14, .43 if lang else .5, -.06), (-.145, .41 if lang else .49, .0)], [(0, 1, 2, 3)], c2, mt(c2)); two(k, [(.02, .63, .03), (.1, .66, .0), (.12, .61, -.05), (.03, .62, -.05)], [(0, 1, 2, 3)], c2, mt(c2))
-def bundhaube(k, c=WEIS, hut=None, band=T): kopf28(k); glocke(k, [(.095, .52), (.096, .575), (.07, .618), (0, .632)], c, 8, cap=False, m=mt(c)); hut and krempe(k, .578, .15, hut, band, .06, .088, None, 9, -.01)
+def bundhaube(k, c=WEIS, hut=None, band=T): kopf28(k); glocke(k, [(.101, .548), (.099, .585), (.07, .625), (0, .638)], c, 8, cap=False, m=mt(c)); hut and krempe(k, .578, .15, hut, band, .06, .088, None, 9, -.01)
 def fluegelhaube(k):
     """Weiße Flügelhaube der Barmherzigen Schwestern"""
-    kopf28(k); glocke(k, [(.1, .5), (.099, .58), (.07, .628), (0, .64)], WEIS, 8, cap=False)
+    kopf28(k); glocke(k, [(.101, .55), (.1, .59), (.07, .628), (0, .64)], WEIS, 8, cap=False)
     for q in (1, -1): two(k, [(0, .628, .08), (0, .632, -.08), (q * .13, .66, -.1), (q * .235, .735, -.03), (q * .19, .64, .075), (q * .09, .59, .09)], [(0, 1, 2, 5), (2, 3, 4, 5)], WEIS)
     lat(k, [(.13, .4), (.075, .47)], WEIS, 8, cap=False)
 def bruenne(k, c=EIS2, saum=GEL): lat(k, [(.15, .36), (.13, .41), (.1, .47), (.098, .55)], [c, tint(c, .85), c], 8, (0, 0, -.004), PI / 8, cap=False, jit=.1); saum and lat(k, [(.153, .355), (.147, .372)], saum, 8, (0, 0, -.004), PI / 8, cap=False)
@@ -32,7 +33,7 @@ def beckenhaube(k, c=EIS, visier=True, F=None, band=T, offen=False):
     F and busch(k, (0, .7, -.01), .2, .05, F, 6)
 def topfhelm(k, c=EIS, zier=True):
     """Topfhelm des Ritters mit Helmwulst und goldener Lilie als Zier"""
-    kopf28(k); bruenne(k, EIS2, None); glocke(k, [(.095, .455), (.112, .49), (.112, .585), (.1, .63), (0, .645)], c, 8, cap=False); k.box(SCHW, (0, .555, .1), (.15, .013, .03), b=0); k.box(GEL, (0, .54, .11), (.018, .15, .012), b=0); [k.box(SCHW, (q * .035, .5, .1), (.012, .03, .014), b=0) for q in (1, -1)]; lat(k, [(.105, .61), (.125, .628), (.1, .65)], [T, WEIS], 8, (0, 0, -.004), PI / 8, m=None)
+    lat(k, [(.15, .36), (.13, .41), (.1, .47)], [EIS2, tint(EIS2, .85)], 8, (0, 0, -.004), PI / 8, cap=False, jit=.1); glocke(k, [(.095, .455), (.112, .49), (.112, .585), (.1, .63), (0, .645)], c, 8, cap=False); kiste(k, SCHW, (0, .555, .1), (.15, .013, .03), ohne=(0, 1, 3)); kiste(k, GEL, (0, .54, .11), (.018, .15, .012), ohne=(0, 1, 3)); [kiste(k, SCHW, (q * .035, .5, .1), (.012, .03, .014), ohne=(0, 1, 3)) for q in (1, -1)]; lat(k, [(.105, .61), (.125, .628), (.1, .65)], [T, WEIS], 8, (0, 0, -.004), PI / 8, m=None)
     if zier: lil(k, (0, .64, .0), .2); lil(k, (0, .64, -.012), .2, PI)
 def armet(k, c=POL, F=(T, WEIS, T)):
     """Geschlossener Visierhelm des Gendarmen: runde Glocke, Grat, spitzes Visier, großer Federbusch"""
@@ -41,7 +42,7 @@ def armet(k, c=POL, F=(T, WEIS, T)):
 def baerenmuetze(k, F=T, schild_=GEL):
     """Bärenfellmütze der Grenadiere mit Messingschild und Federstutz"""
     kopf28(k); schnauz(k); glocke(k, [(.108, .545), (.122, .63), (.115, .72), (.07, .765), (0, .775)], 0x2c241f, 8, cap=False, jit=.12); zeichen(k, [(-.055, .56), (.055, .56), (.045, .64), (0, .675), (-.045, .64)], schild_, .119); lil(k, (0, .57, .125), .075, 0, KBL); k.tube(F, [(-.115, .6, .02), (-.13, .74, .01), (-.12, .84, .0)], [.014, .03, .014], 5, mt(F)); k.box(SCHW, (0, .458, .07), (.09, .012, .02), b=0)
-def dreispitz(k, c=0x2a2826, trim=GEL, kok=T, haar=0xe4ded2, z=True): kopf28(k, haar); schnauz(k, HA28) if z else None; k.rod(haar, (0, .5, -.09), (0, .36, -.115), .022, 5, .5); k.box(SCHW, (0, .475, -.1), (.05, .02, .02), b=0); tricorn(k, .56, c, trim, .15); k.ball(kok, (-.075, .615, .07), .026, 0, m=mt(kok))
+def dreispitz(k, c=0x2a2826, trim=GEL, kok=T, haar=0xe4ded2, z=True): kopf28(k, haar); schnauz(k, HA28) if z else None; k.rod(haar, (0, .5, -.09), (0, .36, -.115), .022, 5, .5); k.box(SCHW, (0, .47, -.114), (.056, .024, .034), b=0); tricorn(k, .56, c, trim, .15); k.ball(kok, (-.075, .615, .07), .026, 0, m=mt(kok))
 def zipfel(k, c=T, rand=WEIS): kopf28(k); schnauz(k); glocke(k, [(.1, .55), (.102, .582)], rand, 8, cap=False, m=mt(rand)); glocke(k, [(.097, .58), (.075, .635), (.03, .66)], c, 7, m=mt(c)); k.tube(c, [(0, .64, -.02), (-.07, .63, -.09), (-.1, .53, -.12)], [.05, .035, .012], 5, mt(c)); k.ball(GEL, (-.1, .515, -.12), .02, 0)
 def tschako(k, c=0x2c2a2c, F=T): kopf28(k); schnauz(k); lat(k, [(.1, .555), (.098, .6), (.112, .7)], [T, c], 8, (0, 0, -.004), PI / 8, cap=tint(c, .8)); two(k, [(-.075, .56, .06), (.075, .56, .06), (.05, .545, .135), (-.05, .545, .135)], [(0, 1, 2, 3)], SCHW); lil(k, (0, .6, .102), .085); k.tube(F, [(0, .69, .085), (0, .77, .085), (0, .86, .075)], [.014, .032, .014], 5, mt(F))
 # ---------- Rumpf ----------
@@ -62,7 +63,7 @@ def casaque(k, c=T, kreuz_=WEIS, w=1.):
 def spitzen(k): lat(k, [(.105, .398), (.062, .45)], WEIS, 8, ph=PI / 8, s=(1, 1, .9), cap=False)
 def justaucorps(k, c=T, auf=GEL, w=1.03, weste=WEIS, schaerpe=None):
     """Langer Uniformrock, vorn offen über der Weste, Litzen"""
-    torso(k, c, mt(c), c, mt(c), LED27, w, True); k.box(weste, (0, .33, .079 * w), (.045, .15, .012), b=0, m=mt(weste)); two(k, [(-.02, .2, .108 * w), (.02, .2, .108 * w), (.035, .06, .128 * w), (-.035, .06, .128 * w)], [(0, 1, 2, 3)], weste, mt(weste)); [k.box(auf, (q * .045, y, .078 * w), (.03, .01, .01), b=0, m=mt(auf)) for q in (1, -1) for y in (.28, .32, .36)]; schaerpe and lat(k, [(.112 * w, .208), (.108 * w, .245)], schaerpe, 8, s=(1, 1, .8), cap=False, m=mt(schaerpe))
+    torso(k, c, mt(c), c, mt(c), LED27, w, True); k.box(weste, (0, .255, .079 * w), (.045, .15, .012), b=0, m=mt(weste)); two(k, [(-.02, .2, .108 * w), (.02, .2, .108 * w), (.035, .06, .128 * w), (-.035, .06, .128 * w)], [(0, 1, 2, 3)], weste, mt(weste)); [k.box(auf, (q * .045, y, .078 * w), (.03, .01, .01), b=0, m=mt(auf)) for q in (1, -1) for y in (.28, .32, .36)]; schaerpe and lat(k, [(.112 * w, .208), (.108 * w, .245)], schaerpe, 8, s=(1, 1, .8), cap=False, m=mt(schaerpe))
 def platte(k, w=1.08, zier=True):
     """Voller Plattenharnisch: Brust mit Grat, Bauchreifen, große Schultern"""
     lat(k, [(.13 * w, .15), (.12 * w, .2), (.1 * w, .235)], [EIS2, POL], 8, ph=PI / 8, s=(1, 1, .86), cap=False); lat(k, [(.1 * w, .225), (.12 * w, .29), (.114 * w, .365), (.06, .425)], [POL, POL, tint(POL, 1.05)], 8, ph=PI / 8, s=(1, 1, .9), cap=False); schulter(k, POL, (.07, .05, .078), w); lat(k, [(.104 * w, .222), (.104 * w, .245)], T, 8, ph=PI / 8, s=(1, 1, .88), cap=False); zier and lil(k, (0, .275, .108 * w), .11)
@@ -81,7 +82,7 @@ def dreieck(k, p, ry, s=1., c=T, n=1, rand=GEL):
     with k.at(p, ry): [lil(k, (x * s, y * s, .026), h * s) for x, y, h in (((0, -.075, .16),) if n == 1 else ((-.045, .02, .085), (.045, .02, .085), (0, -.09, .085)))]
 def lanze28(k, H, L=1.45, d=1., lean=.13, fahne_=True):
     """Schwere Turnierlanze, schraubig in Spielerfarbe und Weiß, Brechscheibe und Fähnlein"""
-    P = lambda t: (H[0], H[1] + t, H[2] + t * lean); k.rod(HOL27, P(-.26), P(.07), .019 * d, 5); k.rod(EIS, P(.05), P(.12), .062 * d, 7, .35); n = 6; a, b = .1, L - .3; [k.rod(T if i % 2 == 0 else WEIS, P(a + (b - a) * i / n), P(a + (b - a) * (i + 1) / n), (.027 - .0022 * i) * d, 5, .92, m=mt(T if i % 2 == 0 else WEIS)) for i in range(n)]; klinge_(k, P(b), math.atan(lean), [(-.02, 0), (.02, 0), (.026, .05), (0, .15), (-.026, .05)], KL, .02)
+    P = lambda t: (H[0], H[1] + t, H[2] + t * lean); stange(k, HOL27, P(-.26), P(.07), .019 * d, 5, anfang=True); stange(k, EIS, P(.05), P(.12), .062 * d, 6, .35, anfang=True); n = 5; a, b = .1, L - .3; [stange(k, T if i % 2 == 0 else WEIS, P(a + (b - a) * i / n), P(a + (b - a) * (i + 1) / n), (.027 - .0026 * i) * d, 5, .92, m=mt(T if i % 2 == 0 else WEIS)) for i in range(n)]; klinge_(k, P(b), math.atan(lean), [(-.02, 0), (.02, 0), (.026, .05), (0, .15), (-.026, .05)], KL, .02)
     if fahne_: u, v = P(b - .04), P(b - .22); two(k, [u, v, (v[0] - .24, v[1] + .0, v[2] - .06), (u[0] - .17, (u[1] + v[1]) / 2, u[2] - .06), (u[0] - .26, u[1] - .01, u[2] - .06)], [(0, 1, 2, 3), (0, 3, 4)], T, 't'); [lil(k, (u[0] - .075, v[1] + .045, u[2] - .035 + e * .012), .095, 0 if e > 0 else PI) for e in (1, -1)]
 def voulge(k, H, L=1.12, s=1.15, low=-.26, lean=.13):
     """Voulge: breites Hackmesser am Schaft, Rückendorn, Spitze"""
@@ -101,8 +102,8 @@ def granate(k, H): k.ball(0x33373c, (H[0], H[1] - .03, H[2] + .045), .054, 1); k
 def ross28(k, c=0x7a4e30, mane=0x2a1d16, sock=None, dk=T): pferd(k, c, mane, sock, maehne='kurz', dick=1.04); decke(k, SATTEL, .32, dk, GEL, None); [lil(k, (q * .158, .35, -.025), .11, q * PI / 2) for q in (1, -1)]; zaum(k, LED27, GEL); return SY
 def schabracke(k, c=0xe6dfd2, mane=0xb8b0a4):
     """Ritterpferd ganz in der Lilienschabracke"""
-    pferd(k, c, mane, maehne=None, dick=1.02); decke(k, LANG, .2, T, GEL, None); brust(k, T, .24, .318, True); k.rod(T, (0, .5, .2), (0, .72, .37), .1, 6, .74, m='t'); rossstirn(k, T, None); k.rod(T, (0, .742, .33), (0, .668, .5), .071, 6, .7, m='t'); [k.ball(SCHW, (q * .058, .735, .39), .016, 0) for q in (1, -1)]; busch(k, (0, .78, .35), .12, .034, WEIS, 5)
-    [lil(k, (q * x, y, z), .11, q * PI / 2) for q in (1, -1) for x, y, z in ((.166, .27, -.12), (.168, .27, .12), (.166, .38, .0))]; lil(k, (0, .36, .323), .13); return SY
+    pferd(k, c, mane, maehne=None, dick=1.02); decke(k, LANG, .2, T, GEL, None); brust(k, T, .24, .318, True); k.rod(T, (0, .5, .2), (0, .72, .37), .1, 6, .74, m='t'); k.rod(T, (0, .742, .33), (0, .668, .5), .071, 6, .7, m='t'); [perle(k, SCHW, (q * .058, .735, .39), .016) for q in (1, -1)]; busch(k, (0, .78, .35), .12, .034, WEIS, 4)
+    [lil(k, (q * x, y, z), .11, q * PI / 2) for q in (1, -1) for x, y, z in ((.169, .27, -.12), (.17, .27, .12))]; lil(k, (0, .36, .323), .13); return SY
 V28 = Volk(28, H28,
     bein={'*': lambda k: geteilt(k, T, WEIS, LED27), 'worker': lambda k: hose(k, LEI, HOL27, 1., WEIS), 'worker_1': lambda k: hose(k, BRA, SCHW, 1., WEIS), 'spear': lambda k: geteilt(k, KBL, LEI, LED27), 'spear_1': lambda k: hose(k, EIS2, SCHW, 1., EIS), 'sword': lambda k: geteilt(k, WEIN, T, LED27), 'sword_1': beinzeug, 'archer': lambda k: hose(k, LEI, LED27, 1., BRA), 'archer_1': lambda k: geteilt(k, T, KBL, LED27), 'xbow': lambda k: geteilt(k, KBL, T, LED27), 'healer': lambda k: hose(k, GRAU, SCHW), 'banner': lambda k: geteilt(k, WEIS, T, SCHW, 1.05, None, GEL),
           'gunner': lambda k: geteilt(k, WEIN, WEIS, SCHW), 'musk': lambda k: stiefel(k, WEIN), 'skirm': lambda k: gamasche(k, WEIS, SCHW), 'gren': lambda k: gamasche(k, WEIS, WEIS), 'keg': lambda k: hose(k, BRA, SCHW, 1.04)},
@@ -114,7 +115,7 @@ V28 = Volk(28, H28,
            'gren': lambda k: (justaucorps(k, KBL, T, 1.05, WEIS, T), strap(k, 1, WEIS, .032), tasche(k, LED27, -1)), 'drag': lambda k: (justaucorps(k, T, WEIS, 1.02, LEI, GEL), strap(k, 1, LED27, .026)), 'keg': lambda k: (wams(k, KBL, None, KBL, 1.05), schuerze(k, LEI, .15, .2, .085, .125), schuerze(k, LEI, .1, .13, .26, .094), strap(k, 1, T, .03))},
     kopf={'*': lambda k: chaperon(k), 'worker': lambda k: strohhut(k), 'worker_1': lambda k: bundhaube(k, WEIS), 'scout': lambda k: (kopf28(k), krempe(k, .56, .135, KBL, GEL, .08, .09, None, 9, .02), federn(k, (T, WEIS), .6, .08, .14)), 'spear': lambda k: eisenhut27(k, EIS, T, .15), 'spear_1': lambda k: beckenhaube(k, EIS, False), 'sword': lambda k: schaller(k, EIS2, T), 'sword_1': lambda k: beckenhaube(k, POL, True, T, GEL), 'archer': lambda k: gugel(k, T, True), 'archer_1': lambda k: schaller(k, EIS, KBL), 'xbow': lambda k: chaperon(k, T, KBL), 'healer': fluegelhaube, 'banner': lambda k: (barett(k, KBL, (T, WEIS, T), .15, GEL, HA28)),
           'knight': lambda k: topfhelm(k), 'rider': lambda k: chaperon(k, WEIN, T, False), 'rider_1': lambda k: beckenhaube(k, EIS2, False, None, KBL), 'gunner': lambda k: barett(k, T, (WEIS,), .14, WEIN, HA28, .05), 'musk': lambda k: federhut(k), 'skirm': lambda k: tschako(k), 'gren': lambda k: baerenmuetze(k), 'drag': lambda k: zipfel(k), 'keg': lambda k: (kopf28(k, HA28, .1), krempe(k, .56, .13, 0x2a2826, T, .08, .09, None, 8, .01))},
-    ruecken={'*': lambda k: None, 'worker': hotte, 'worker_1': lambda k: ruecklast(k, HOL27, (.15, .14, .06), .24), 'archer': lambda k: pfeile27(k, 3), 'archer_1': lambda k: pfeile27(k, 4), 'skirm': lambda k: ruecklast(k, LED27, (.14, .12, .06), .26), 'musk': lambda k: None, 'scout': lambda k: cape(k, T, 't', .22, .11), 'gren': lambda k: ruecklast(k, LED27, (.14, .11, .06), .27)},
+    ruecken={'*': lambda k: None, 'worker': hotte, 'worker_1': lambda k: ruecklast(k, HOL27, (.15, .14, .06), .24), 'archer': lambda k: pfeile28(k, 3), 'archer_1': lambda k: pfeile28(k, 4), 'skirm': lambda k: ruecklast(k, LED27, (.14, .12, .06), .26), 'musk': lambda k: None, 'scout': lambda k: cape(k, T, 't', .22, .11), 'gren': lambda k: ruecklast(k, LED27, (.14, .11, .06), .27)},
     schild={'*': lambda k, p, ry: dreieck(k, p, ry, .85), 'spear': lambda k, p, ry: dreieck(k, p, -.35, 1.), 'spear_1': lambda k, p, ry: dreieck(k, p, -.35, 1.15, T, 3), 'sword': lambda k, p, ry: buckler(k, p, -.3), 'sword_1': lambda k, p, ry: dreieck(k, p, -.3, 1.08, KBL, 1, POL), 'rider': lambda k, p, ry: buckler(k, p, ry, .085), 'rider_1': lambda k, p, ry: dreieck(k, p, ry, .95), 'knight': lambda k, p, ry: dreieck(k, p, ry, 1.05, T, 3)},
     speer={'*': lambda k, H: spearw(k, H, 1.0, -.24, KL, .012, HOL27, 1.05), 'spear_1': lambda k, H: spearw(k, H, 1.12, -.26, KL, .013, KBL, 1.25), 'rider_1': lambda k, H: spearw(k, H, 1.25, -.28, KL, .013, HOL27, 1.15, True)}, klinge={'*': lambda k, H: schwert28(k, H, .32, .038), 'sword_1': lambda k, H: schwert28(k, H, .42, .046)}, lanze=lambda k, H: lanze28(k, H, 1.35, .9),
     bogen=dict(L=.31, wood=0x9a6a3a, tip=T, rec=False), armbrust=armbrust27, signal=olifant, stab=stab28, linke={'healer': kraut27, '*': lambda k, H: None}, fahne=fahne28f, bombe=granate,

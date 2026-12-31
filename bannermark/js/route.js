@@ -34,7 +34,7 @@ export function lay(M, sm) {
   const at = (x, y) => y * N + x, deck = new Uint8Array(N * N), K = new Float64Array(N * N), land = c => (ter[c] === 0 || (ter[c] === 2 && !M.ex?.ice) || deck[c]);      // auf Eis fährt niemand: es bricht
   for (const [x, y, w, h] of M.bridges) for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) deck[at(i, j)] = w > h ? 1 : 2;
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const c = at(x, y); if (x < 4 || y < 4 || x > N - 5 || y > N - 5 || !land(c) || M.land?.bed?.[c]) { K[c] = INF; continue; }
+    const c = at(x, y); if (x < 4 || y < 4 || x > N - 5 || y > N - 5 || !land(c) || M.land?.bed?.[c] || M.land?.quart?.[c]) { K[c] = INF; continue; }
     let k = deck[c] ? 1.2 : ter[c] === 2 ? 2.4 : 1; const r = res[c]; k += r === 1 ? .7 : r && r < 5 ? 9 : 0; k += noise(x * .11, y * .11, (M.seed | 0) + 71) * 1.1;      // sanfte Bögen statt schnurgerader Striche
     if (!deck[c]) for (const d of near4(N)) if (!land(c + d)) k += .5; for (const [bx, by] of M.bases) { const d = Math.sqrt((x - bx) * (x - bx) + (y - by) * (y - by)); if (d < 17) k += (17 - d) * 1.3; } if (M.land?.fast?.[c]) k *= .45; K[c] = k;
   }
@@ -100,7 +100,7 @@ export function ride(W) {
   // Steht der Wagen auf einer Brücke, die gerade einstürzt, fährt er bis zur letzten heilen Zelle zurück und wartet dort
   for (const l of W.lines) {
     if (l.up && W.t >= l.up) { l.up = 0; l.lv = 1; const c = l.cars[0], x = c.x; l.cars = [{ ...seat(l, x), w: c.w }]; W.ev.push(['railed', W.marks[l.by]?.own ?? -1, W.lines.indexOf(l)]); l.by = -1; }
-    const v = SPEED[l.lv] / HZ; for (const c of l.cars) {
+    if (l.kind === 'sea' && W.jz?.st && W.fz[l.cells[0]]) continue; const v = SPEED[l.lv] / HZ; for (const c of l.cars) {
       if (c.w > 0) { c.w--; continue; } const s = l.stops[c.i]; let d = s[0] - c.x; if (d < -.001) d += l.len; let x = d <= v ? s[0] : c.x + v; if (x >= l.len) x -= l.len;
       if (l.kind === 'land') { const q = l.cells[(leg(l, x) + 1) % l.cells.length]; if (!open(W, l, q) && !(d <= v)) { let k = leg(l, c.x); for (let n = l.cells.length; n-- && !open(W, l, l.cells[k]);) c.x = l.L[k = (k || l.cells.length) - 1]; if (++c.b >= MEND) { mend(W, q); c.b = 0; } continue; } } c.b = 0; c.x = x;
       if (d <= v) { c.w = WAIT[l.lv]; c.i = (c.i + 1) % l.stops.length; drop(W, l, s[1]); }
