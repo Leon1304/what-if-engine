@@ -120,7 +120,7 @@ export function guard(W, e, a, c, siege) {
 export function edge(W, u, e, d, at) {
   if (u.fm > 63) return edgeW2(u.fm, d, at, still(W, u)); if (u.fm > 55) return edgeW1(W, u, e, d, at, still(W, u));
   switch (u.fm) {
-    case 18: if (e.k === 'u' && pike(u.t) && UNITS[e.t].tags[0] === 'cav' && still(W, u)) at.atk += 8 * at.k; return;
+    case 18: if (e.k === 'u' && pike(u.t) && W.tags(e)[0] === 'cav' && still(W, u)) at.atk += 8 * at.k; return;
     case 19: if (d.rng && still(W, u)) at.atk *= 1.2; return;
     case 20: case 23: at.atk *= .9; return;
     case 24: if (e.k === 'u') { const fx = e.fx ?? e.vx ?? 0, fy = e.fy ?? e.vy ?? 0, x = u.x - e.x, y = u.y - e.y, D = Math.sqrt((x * x + y * y) * (fx * fx + fy * fy)); if (D > .01 && (x * fx + y * fy) / D < .2) at.atk *= 1.15; } return;
@@ -142,7 +142,7 @@ export function edge(W, u, e, d, at) {
 }
 // Ansturm aus dem Anlauf (u.run > 5 m): Sturmkeil verstärkt ihn, ein stehender Speerwall fängt ihn ab
 export function rush(W, u, e, d, at) {
-  if (e.k === 'u' && (e.fm === 44 || UNITS[e.t].stakes) && !d.rng && d.tags[0] === 'cav' && front(u, e) && staked(W, e)) { at.atk *= .6; W._harm(u, 6, e.p); }
+  if (e.k === 'u' && (e.fm === 44 || UNITS[e.t].stakes) && !d.rng && W.tags(u)[0] === 'cav' && front(u, e) && staked(W, e)) { at.atk *= .6; W._harm(u, 6, e.p); }
   const cav = d.tags[0] === 'cav' && !d.rng, v = u.fm === 22 && cav, n = (d.charge || 0) + (v ? 12 : 0) + (u.fm === 36 && cav ? 8 : u.fm === 38 && cav ? 10 : u.fm === 47 && cav ? 9 : u.fm === 52 && cav ? 8 : u.fm > 63 && cav ? chargeW2(u.fm) : u.fm > 55 && cav ? chargeW1(u.fm) : 0); if (!n || (u.run || 0) <= 5) return; if (cav && e.k === 'u' && !e.on && ((e.fm === 18 && pike(e.t) && still(W, e)) || staked(W, e))) { W._harm(u, 10, e.p); W.ev.push(['block', e.id, u.x, u.y]); return; }
   at.atk += n; W.ev.push(['charge', u.id]); if (v && e.k === 'u' && !e.on && !e.fp && UNITS[e.t].r < .6) { const x = e.x - u.x, y = e.y - u.y, D = Math.sqrt(x * x + y * y) || 1; W._shift(e, x / D * .7, y / D * .7, W.pt(e)); e.slow = W.t + 12; e.cd = Math.max(e.cd, 0) + .5; }
 }
