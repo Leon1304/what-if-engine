@@ -100,7 +100,7 @@ export function ride(W) {
   // Steht der Wagen auf einer Brücke, die gerade einstürzt, fährt er bis zur letzten heilen Zelle zurück und wartet dort
   for (const l of W.lines) {
     if (l.up && W.t >= l.up) { l.up = 0; l.lv = 1; const c = l.cars[0], x = c.x; l.cars = [{ ...seat(l, x), w: c.w }]; W.ev.push(['railed', W.marks[l.by]?.own ?? -1, W.lines.indexOf(l)]); l.by = -1; }
-    const v = SPEED[l.lv] / HZ; for (const c of l.cars) {
+    if (l.kind === 'sea' && W.jz?.st && W.fz[l.cells[0]]) continue; const v = SPEED[l.lv] / HZ; for (const c of l.cars) {
       if (c.w > 0) { c.w--; continue; } const s = l.stops[c.i]; let d = s[0] - c.x; if (d < -.001) d += l.len; let x = d <= v ? s[0] : c.x + v; if (x >= l.len) x -= l.len;
       if (l.kind === 'land') { const q = l.cells[(leg(l, x) + 1) % l.cells.length]; if (!open(W, l, q) && !(d <= v)) { let k = leg(l, c.x); for (let n = l.cells.length; n-- && !open(W, l, l.cells[k]);) c.x = l.L[k = (k || l.cells.length) - 1]; if (++c.b >= MEND) { mend(W, q); c.b = 0; } continue; } } c.b = 0; c.x = x;
       if (d <= v) { c.w = WAIT[l.lv]; c.i = (c.i + 1) % l.stops.length; drop(W, l, s[1]); }

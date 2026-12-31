@@ -153,7 +153,7 @@ export class Nature {
       else if (e[0] === 'hit' && W.t % 3 === 0) { const u = W.id.get(e[1]); if (u && near(u.x, u.y)) this.stir.push([u.x, u.y]); }
     }
     // Heer auf dem Marsch: sechs und mehr Truppen in Bewegung auf einem Fleck von 6 × 6 Feldern
-    const snow = baseLook(W.cfg.look) === 2, march = W.t % 10 === 0 ? new Map() : null, P = this.prints, dense = v.zoom < 62;
+    const snow = baseLook(W.cfg.look) === 2 || v.jahr?.now?.snow > .6, march = W.t % 10 === 0 ? new Map() : null, P = this.prints, dense = v.zoom < 62;
     for (const u of W.U) {
       if (u.dead || u.in || u.mvd !== W.t || has(u.t, 'ship')) continue; const foot = !has(u.t, 'cav') && !has(u.t, 'beast') && !has(u.t, 'siege') && u.t !== 'trader' && u.t !== 'yurt' && u.t !== 'wagon';
       if (u.t !== 'worker' && foot && W.t % 8 === 0) ter.roads?.tread(W.pf.cell(u.x, u.y), 1);
@@ -192,7 +192,7 @@ export class Nature {
   // ---------- Fische springen in Seen, Flüssen und Fischgründen ----------
   _fish(on) {
     const v = this.v, W = this.W, fx = v.fx, t = fx.t, N = W.N, T = v.ter; this.jumps = this.jumps.filter(q => t - q.t0 < q.d);
-    if (t > this.fishT && v.zoom < 60) { this.fishT = t + (this.lo ? fx.r(4, 8) : fx.r(1.2, 3.2)); if (this.jumps.length < this.cap('fish')) for (let k = 0; k < 14; k++) {
+    if (t > this.fishT && v.zoom < 60 && !W.jz?.st) { this.fishT = t + (this.lo ? fx.r(4, 8) : fx.r(1.2, 3.2)); if (this.jumps.length < this.cap('fish')) for (let k = 0; k < 14; k++) {
       const x = v.tx + fx.r(-1, 1) * v.span, z = v.tz + fx.r(-.9, .5) * v.zoom, c = W.pf.cell(x, z); if (x < 2 || z < 2 || x > N * C - 2 || z > N * C - 2 || W.ter[c] !== 1 || W.deck[c] || !on(x, z) || !v.sees(x, z)) continue; if (T.seaC?.[c] && W.res[c] !== 6) continue; if (![1, -1, N, -N, N + 1, N - 1, -N + 1, -N - 1].every(d => W.ter[c + d] === 1 && !W.deck[c + d])) continue;
       const a = fx.rnd() * 6.283, s = .9 + fx.rnd() * .5; this.jumps.push({ x, z, a, s, t0: t, d: .7 + s * .12, h: .32 + fx.rnd() * .28, l: .55 + fx.rnd() * .35, id: c }); fx.splash(x - Math.sin(a) * .3, WATER, z - Math.cos(a) * .3, .2); break; } }
     for (const q of this.jumps) {
