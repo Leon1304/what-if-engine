@@ -3,7 +3,6 @@
 // M.land.wan = 1 · bed = Zone der Zelle: 1 Spalten in der Brustmitte · 2 Spalten an den Flanken · 3 linke Hand, 4 rechte Hand (Watt zwischen Unterarm und Knie sowie der Durchgang an der Hüfte) · 5 unter den Fingern: nie gesperrt, aber kein Baugrund
 // M.land.riese = { heart [x, y], face [x, y], cuts [[Zone, x0, y0, x1, y1, halbe Breite]], ribs [[[x, y], …]], belt, hands [[Handgelenk x, y, Richtung Wall, Richtung Brücke (Einheitsvektoren), Länge, Seite]], up } in Zellen
 import { noise, fbm, TAU, dist, clamp, smooth, lerp } from './num.js'; import { FOOT, kit, turnTo } from './maps_b.js';
-const Q = 1 / Math.sqrt(2);
 // Startplätze je Spielerzahl, reihum um den Körper: Nachbarn in der Liste sind Nachbarn am Körper, Verbündete sitzen also beieinander. [x, y, Winkel nach außen]; Winkel als Bruchteil einer Drehung
 const L = (x, y, a) => [[x, y, a * TAU], [-x, y, (.5 - a + 1) % 1 * TAU]], S1 = L(.272, -.212, .9), A1 = L(.368, .005, 0), A2 = L(.372, .035, 0), B1 = L(.205, .345, .14), B2 = L(.235, .372, .14), U = [0, .235, .25], V = [0, .205, .25], W2 = L(.115, .2, .25), pair = (...P) => [...P.map(p => p[0]), ...P.map(p => p[1]).reverse()], one = (m, ...P) => [...P.map(p => p[0]), m, ...P.map(p => p[1]).reverse()];
 export const SEATS = [null, [U], pair(A1), one(U, A1), pair(A1, B1), one(V, A1, B2), pair(S1, A2, B1), one(V, S1, A2, B2), pair(S1, A2, B2, W2)];
@@ -23,7 +22,7 @@ export function leib(x, y, thick = 0) {
 export const FORM_RIESE = {
   giant(g) {
     const { N, n, mid, ter, at, inn, seed, dBase, bases } = g, K = kit(g, 'giant'), { L } = K, S = N, X = u => mid + u * S, eng = N < 110 && n > 4, thick = Math.max(0, (eng ? 13.4 : 11.2) / N - .078), F = (x, y) => leib((x - mid) / S, (y - mid) / S, thick) * S, Z = new Uint8Array(N * N), each = (x, y, r, fn) => { for (let j = Math.floor(y - r - 1); j <= y + r + 1; j++) for (let i = Math.floor(x - r - 1); i <= x + r + 1; i++) if (inn(i, j)) fn(at(i, j), i + .5, j + .5); }, seg = (P, r, fn) => { for (let i = 0; i < P.length - 1; i++) { const [a, b] = [P[i], P[i + 1]], m = Math.max(1, Math.ceil(dist(a[0], a[1], b[0], b[1]) * 2)); for (let k = 0; k <= m; k++) { const x = lerp(a[0], b[0], k / m), y = lerp(a[1], b[1], k / m), q = (i + k / m) / (P.length - 1); each(x, y, r + 1, (c, u, v) => fn(c, u, v, dist(u, v, x, y), q)); } } };
-    L.wan = 1; g.IR = 19; const [hx, hy] = [X(HERZ[0]), X(HERZ[1])], R = L.riese = { heart: [hx, hy], face: [X(KOPF[0]), X(KOPF[1])], cuts: [], ribs: [], belt: [], hands: [], thick, small: N < 110 ? 1 : 0 };
+    L.wan = 1; g.IR = 19; const [hx, hy] = [X(HERZ[0]), X(HERZ[1])]; g.frei = [hx, hy, Math.max(12, N * .1)]; const R = L.riese = { heart: [hx, hy], face: [X(KOPF[0]), X(KOPF[1])], cuts: [], ribs: [], belt: [], hands: [], thick, small: N < 110 ? 1 : 0 };
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const f = F(x + .5, y + .5) + (fbm(x / 7, y / 7, seed + 301, 2) - .5) * Math.min(2.6, 1.2 + N / 150); ter[at(x, y)] = f > 0 && inn(x, y) || inn(x, y) && dBase(x, y) < 10.2 ? 0 : 1; }
     for (const s of [1, -1]) seg([[X(.254 * s), X(-.046)], [X(.262 * s), X(.0)], [X(.25 * s), X(.06)]], Math.max(1.6, N * .013), (c, x, y, d) => { if (d < Math.max(1.6, N * .013) && dBase(x, y) > 10.2) ter[c] = 1; });      // zwischen Arm und Brust steht immer Wasser
     // Was fest zum Körper gehört: Fels mit eigenem Modell. Kein Fels nah an einem Startplatz
@@ -44,6 +43,10 @@ export const FORM_RIESE = {
       // Brücke: Hand von der Spitze des Unterarms bis ans Knie. Im Wasser Zone, an Land nur Auflage (5)
       seg([W, [W[0] + b[0] * len, W[1] + b[1] * len]], hw, (c, x, y, d, q) => { if (d < hw + 1.5) still(c); if (d >= hw || dBase(x, y) < 7.7) return; if (ter[c] === 1) Z[c] = z; else if (q > .1 && !Z[c]) Z[c] = 5; });
     }
+    // Zehen und Ohren: Fels am Ufer, der die Gestalt schließt. Wo ein Startplatz zu nah wäre, fehlt der ganze Satz auf beiden Seiten
+    R.toes = []; R.ears = []; { const fern = (x, y, d) => bases.every(b => dist(b.x, b.y, x, y) > d), z = [-2, -1, 0, 1, 2].map(i => [X(.243 + i * .0305), X(.463 - Math.abs(i - .4) * .0065), S * (i === -2 ? .0155 : .0128)]), q = [X(.1125), X(KOPF[1] + .012), S * .0125]; for (const [L, P] of [[R.toes, z], [R.ears, [q]]]) if (P.every(([x, y, r]) => fern(x, y, r + 7.5) && fern(2 * mid - x, y, r + 7.5))) for (const s of [1, -1]) for (const [x, y, r] of P) { const u = mid + (x - mid) * s; L.push([u, y, s, r]); each(u, y, r * 1.6, (c, a, b) => { const e = ((a - u) / r) ** 2 + ((b - y) / (r * (P.length > 1 ? 1.35 : 1.5))) ** 2; if (e < 1) { ter[c] = 3; K.L.cov[c] = 1; g.keep[c] = 1; K.ban[c] = 1; } }); } }
+    // Auch wo die Hand als Wall auf dem Unterarm liegt, wird nicht gebaut
+    for (const [x, y, dx, dy, , , len] of R.hands) seg([[x + dx * len * .12, y + dy * len * .12], [x + dx * len * .6, y + dy * len * .6]], Math.max(2.4, N * .026), (c, u, v, d) => { if (d < Math.max(2.4, N * .026) && ter[c] === 0 && !Z[c] && dBase(u, v) > 7.7) { Z[c] = 5; still(c); } });
     // Rund um das Herz bleibt der Boden frei
     each(hx, hy, N * .06, (c, x, y) => { if (dist(x, y, hx, hy) < Math.max(5.5, N * .055)) still(c, 2); });
     // Handelsposten: am Hals, dazu Paare an Knien, Schultern oder Bauch, wo niemand sitzt
