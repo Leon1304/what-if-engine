@@ -56,5 +56,6 @@ export const sturmView = {
   $ladfall([, id, x, z], T, fx) { if (!this.sees(x, z)) return; const l = this.W.LD.find(q => q.id === id), q = l && D4[l.d]; if (q) for (let i = 0; i < 4; i++) fx.dust(x + q[0] * (.3 + i * .3), fx.gy(x, z), z + q[1] * (.3 + i * .3), .3, 3, 0xc4b08a, .6); fx.burst(x, fx.gy(x, z) + .4, z, 0x9a6d3e, 4, 2, .07); },
   $ladup([, id, x, z], T, fx) { if (this.sees(x, z)) fx.dust(x, fx.gy(x, z), z, .3, 4, 0xc4b08a, .5); },
   $sturz([, id], T, fx) { const u = this.us.get(id)?.u; if (u && this.sees(u.x, u.y)) fx.dust(u.x, fx.gy(u.x, u.y), u.y, .3, 5, 0xc4b08a, .6); },
+  $stein([, id, to], T, fx) { const v = this.us.get(to), q = v?.p3; if (q && this.sees(q[0], q[2])) fx.burst(q[0], q[1] + .75, q[2], 0x8d877c, 3, 1.6, .08); },
   $tor([, id], T, fx) { const b = this.W.id.get(id); if (b && this.seesB(b)) fx.dust(b.cx, fx.gy(b.cx, b.cy), b.cy, .9, 9, 0xd8c8a8, .7); }
 };
