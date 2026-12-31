@@ -50,7 +50,7 @@ def u_war_v48(k):                                                       # Walkam
     for s in (1, -1): [platte(k, z0, z1, *sorted((s * .8, s * 1.6)), c, n=3, niet=False) for z0, z1, c in ((.4, .8, T), (-.06, .36, PERL), (-.54, -.1, T))]
     for s in (1, -1): [stern(k, W_(z, s * 1.22, .05), .085, c, s * PI / 2, -.25) for z, c in ((.6, PERL), (.15, KOR), (-.32, PERL))]
     schlauch(k, [KALK, PERL2, KALK, PERL2, KALK, PERL2], [(0, .16 + .01 * i, 2.14 + .105 * i) for i in range(7)], [.085, .075, .064, .052, .038, .022, 0], 7); lat(k, [(.13, 0), (.15, .03), (.1, .09)], MESS, 9, (0, .16, 2.12), cap=False, rx=PI / 2 - .1)      # Rammhorn in Bronzefassung
-    [schlauch(k, WASS2, [(0, .42, 1.42), (s * .05, .72, 1.4), (s * .18, .84, 1.37), (s * .27, .74, 1.34)], [.03, .034, .036, .0], 5, 'g') for s in (1, -1)]; [k.ball(0xf2fdff, (x, y, z), .026, 0, 0, (0, 0, 0), m='g') for x, y, z in ((.05, .92, 1.4), (-.1, .95, 1.35), (.29, .66, 1.3))]      # Blas
+    [schlauch(k, 0xc4ecf6, [(0, .42, 1.42), (s * .05, .72, 1.4), (s * .18, .84, 1.37), (s * .27, .74, 1.34)], [.026, .03, .032, .0], 5) for s in (1, -1)]; [k.ball(0xf2fdff, (x, y, z),   .026, 0, 0, (0, 0, 0)) for x, y, z in ((.05, .92, 1.4), (-.1, .95, 1.35), (.29, .66, 1.3))]      # Blas
     for z in (.6, -.6): R = [W_(z, -1.75 + 3.5 * i / 10, .035) for i in range(11)]; schlauch(k, HO3, R, [.034] * 11, 4)      # Gurte
     # Turm: Unterbau, zwei Seitenbalkone vorn und hinten, Obergeschoss mit Muschelzinnen
     [k.beam(HO3, (s * .36, .5, -.66), (s * .36, .5, .66), .09, .14, 0) for s in (1, -1)]; deck_(k, .47, -.64, .64, .6, 6); X, Z, Y = .4, .5, 1.3

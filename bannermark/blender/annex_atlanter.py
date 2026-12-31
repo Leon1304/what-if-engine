@@ -9,8 +9,8 @@ from annex_schweiz import ohne_uhr
 def licht48(k, p, s=1.):
     """Laterne: Muschelkalksäule mit Farbband, oben Bronzeschale, Fächermuschel und Leuchtperle"""
     with k.at(p, 0, s):
-        P.lat(k, [(.13, 0), (.12, .07), (.055, .11), (.05, .3), (.062, .32), (.062, .42), (.045, .44), (.042, .62), (.12, .7), (.125, .74)], [P.KALK3, P.KALK2, P.KALK, P.KALK2, T, P.KALK2, P.KALK, P.MESS, P.MESS], 7, cap=P.KALK2, m=None)
-        P.muschel(k, (0, .72, -.05), .24, 4, 1.4, (T, P.PERL), rx=-.2, tief=.3, ohren=False); k.ball(P.KRI2, (0, .83, .02), .092, 1, 0, (0, 0, 0), m='g')
+        P.lat(k, [(.13, 0), (.055, .1), (.05, .3), (.062, .32), (.062, .42), (.042, .62), (.12, .71)], [P.KALK3, P.KALK2, P.KALK, T, P.KALK, P.MESS], 6, cap=P.KALK2, m=None)
+        P.muschel(k, (0, .7, -.05), .24, 3, 1.4, (T, P.PERL, T), rx=-.2, tief=.3, ohren=False); k.ball(P.KRI2, (0, .81, .02), .092, 1, 0, (0, 0, 0), m='g') if s > .95 else k.ball(P.KRI2, (0, .81, .02), .095, 0, 0, (0, 0, 0), m='g')
 def esse48(k, p, h, r=.16, rauch=True, n=9):
     """Schlot wie eine Turmschnecke: ein Wulst läuft um den Schaft, Farbband, Bronzekranz"""
     with k.at(p):
@@ -58,10 +58,9 @@ def schlicht(n):
         alt = AN.spitze; AN.spitze = lambda *a, **w: None
         try: f(k)
         finally: AN.spitze = alt
-        n[4:] in ('range_1', 'stable_1', 'temple_1', 'know_0', 'siege_0', 'arms_0') and kette(k, AN.bau(n))
     ALL['l4_' + n] = g
 def turm4(k): [licht48(k, (x, 0, z), .9) for x, z in ((.55, 1.2), (-.55, 1.2))]; q = [(s * 1.2, 0, 1.05) for s in (1, -1)]; [(P.stange(k, P.KOR, p, (p[0], 1.2, p[2]), .035, 5, .8), P.muschel(k, (p[0], 1.18, p[2]), .15, 3, 1.35, (T, P.PERL, T), tief=.25)) for p in q]; wimpel(k, (-1.2, 1.15, 1.05), (1.2, 1.15, 1.05), 9, .16)
-def turm5(k): esse48(k, (-.7, 0, -1.1), 2.9, .15); tank48f(k, (1.04, -.9), .9)
+def turm5(k): esse48(k, (-.7, 0, -1.1), 2.9, .15)
 for l in (0, 1, 2):
     for v in ('', '_b', '_c'):
         n = f'fhome_48_{l}{v}'; s = 1 if n[9:] in ('0', '2', '2_b', '2_c') else -1; schlicht(n); setze(n, (s * .72, -1.17), (1.08, -.52) if n[9:] == '1' else (-s * .74, -1.15))
