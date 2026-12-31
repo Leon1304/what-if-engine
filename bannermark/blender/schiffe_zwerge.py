@@ -41,7 +41,7 @@ def u_war_v53(k):
     for f, z, q in ((1, z1, 0), (-1, z0, PI)): k.st.append(k.st[-1] @ Matrix.Translation((0, .6, z - f * t * .476)) @ Matrix.Rotation(q, 4, 'Y') @ Matrix.Rotation(-math.atan2(t, .63), 4, 'X')); schild(k, (0, .04, .02), .16); [bx(k, FEN, (x, -.02, .0), (.1, .06, .02), m='g') for x in (-.3, .3)]; k.st.pop()
     # Dach: Luke, Schlot
     bx(k, EIS2, (0, y1, -.33), (.72, .03, 1.1), ohne=()); bx(k, EI3, (0, y1 + .03, -.02), (.3, .05, .24), ohne=()); [bx(k, FEN, (x, y1 + .075, -.02), (.05, .012, .17), m='g') for x in (-.08, 0, .08)]
-    with k.at((0, y1, -.72)): lat(k, [(.17, 0), (.165, .06), (.13, .08), (.12, .5), (.165, .53), (.165, .6), (.1, .6)], [EI3, EI3, EIS2, EI3, EIS2, EIS2], 8, ph=PI / 8, cap=0x15110e); lat(k, [(.1285, .24), (.1255, .38)], T, 8, ph=PI / 8, cap=False)
+    with k.part('schlot', (0, y1 + .02, -.72)): lat(k, [(.17, 0), (.165, .06), (.13, .08), (.12, .5), (.165, .53), (.165, .6), (.1, .6)], [EI3, EI3, EIS2, EI3, EIS2, EIS2], 8, ph=PI / 8, cap=0x15110e); lat(k, [(.1285, .24), (.1255, .38)], T, 8, ph=PI / 8, cap=False)
     # Heck: Steuerrad, Bug: Kugelstapel und Fass
     ruder(k, z=-1.7, x=.6, c=EIS2, beide=False); [k.ball(EIS2, p, .055, 1) for p in ((.33, .3, .62), (.44, .3, .66), (.38, .3, .75), (.385, .385, .675))]; cask(k, (.2, .25, .88), .55, HO, HO2)
     riemen(k, .6, .36, 5, -.98, .42, EI3, tip=None, l=.5, lo=-.36)
