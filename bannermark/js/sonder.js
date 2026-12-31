@@ -67,7 +67,7 @@ const TICK = {
   tunnels(W, s, d) {
     if (!s.tr.length || W.t % 2) return; const keep = []; for (const q of s.tr) {
       const u = W.id.get(q.u); if (!u || u.dead) continue; if (W.t < q.t) { keep.push(q); continue; } const b = W.id.get(q.b), T = W.P[u.p].team;
-      if (b.own >= 0 && W.P[b.own].team !== T && !q.r) { [q.a, q.b] = [q.b, q.a]; q.t += q.t - q.t0; q.r = 1; keep.push(q); if (W.t - (s.tb || -999) > 100) { s.tb = W.t; say(W, 'adit', 2, b.cx, b.cy, 0, u.p); } continue; }
+      if (b.own >= 0 && W.war(T, W.P[b.own].team) && !q.r) { [q.a, q.b] = [q.b, q.a]; q.t += q.t - q.t0; q.r = 1; keep.push(q); if (W.t - (s.tb || -999) > 100) { s.tb = W.t; say(W, 'adit', 2, b.cx, b.cy, 0, u.p); } continue; }
       const [, , dx, dy] = W.land.adits[b.ad], c = W.pf.near(Math.floor(b.cx / C + dx * 2.6), Math.floor(b.cy / C + dy * 2.6), T), k = hash(u.id, 5, 3), l = hash(u.id, 6, 3); if (c < 0) { q.t = W.t + 10; keep.push(q); continue; } u.in = 0; u.x = (c % W.N + .2 + k * .6) * C; u.y = (((c / W.N) | 0) + .2 + l * .6) * C; u.vx = dx; u.vy = dy; u.mv = null; W._next(u); u.hx = u.x + dx * 2 + (k - .5) * 3; u.hy = u.y + dy * 2 + (l - .5) * 3; W.ev.push(['so', 'out', b.id]);
     } s.tr = keep;
   },
@@ -103,7 +103,7 @@ export function soDie(W, u, by) { if (u.t !== 'mammut' || !W.so?.H) return; cons
 // ---------- Stollen ----------
 // Befehl {c:'stol', b, u}: Fußtruppen durch den Stollen schicken. Antwort null = gut, sonst der Grund
 export const other = (W, b) => W.id.get(W.so.a[b.ad ^ 1]), stolT = (W, b) => SO.tunnels.base + W.land.stol[b.ad >> 1] * SO.tunnels.cell;      // Sekunden für den Weg
-const bar = (W, b, T) => b.own >= 0 && W.P[b.own].team !== T;
+const bar = (W, b, T) => b.own >= 0 && W.war(T, W.P[b.own].team);
 export function stol(W, pi, b, L, q) { if (!b || b.t !== 'adit' || !W.so?.a) return 'no'; const T = W.P[pi].team; if (bar(W, b, T) || bar(W, other(W, b), T)) return 'aditHeld'; let k = 0; for (const u of L) if (W.fits(u) || u.t === 'worker') { W._order(u, { k: 'stol', id: b.id }, q); k++; } return k ? null : 'aditFoot'; }
 export function stolStep(W, u, o, spd) { const b = W.id.get(o.id), T = W.P[u.p].team; if (!b || !W.so?.a || bar(W, b, T)) return W._next(u); if (!W.go(u, b.cx, b.cy, 1.1, [b.x, b.y, b.x + 1, b.y + 1], spd)) return; if (u.jam === W.t) return W._next(u); u.in = b.id; u.act = 0; u.tgt = 0; u.mv = null; W.so.tr.push({ u: u.id, a: b.id, b: other(W, b).id, t0: W.t, t: W.t + Math.round(stolT(W, b) * HZ) }); W.ev.push(['so', 'in', b.id]); }
 
