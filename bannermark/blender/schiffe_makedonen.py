@@ -19,7 +19,7 @@ def auge38(k, h, u, y, r=.1):
     for s in (1, -1):
         O = lambda a, b, o: h.q(u + a, y + b, o, s); fq(k, [O(-r * .62, 0, .034), O(0, r * .62, .034), O(r * .72, 0, .034), O(0, -r * .62, .034)], (s, 0, 0), WE, jit=0); fq(k, [O(-r * .22, 0, .042), O(0, r * .36, .042), O(r * .24, 0, .042), O(0, -r * .36, .042)], (s, 0, 0), OBSI, jit=0)
 def u_war_v38(k):
-    h = rumpf(k, 4.2, .52, .46, .2, .34, -.33, (.1, .3), streif_(KIE, KIE2, lambda i: (T, 't')), rail=GE); decks(k, h, (0xe0c08a, 0xb98a56)); stem(k, h, 1, KIE2, .05, .3, curl=.18); auge38(k, h, .84, .27, .1)
+    h = rumpf(k, 4.2, .52, .46, .2, .34, -.33, (.1, .3), streif_(KIE, KIE2, lambda i: (T, 't')), rail=GE); decks(k, h, (0xe0c08a, 0xb98a56)); stem(k, h, 1, KIE2, .05, .3, curl=.18); k.ball(GE, bug(h, 1, .33, .18), .075, 0); auge38(k, h, .84, .27, .1)
     sporn(k, 2.02, BRONZE, .56, drei=True)
     # Heckschweif: fünf gefächerte Hölzer, goldener Schild davor
     for a, m, c in ((-.5, .84, GE), (-.24, .95, T), (0, 1.03, GE), (.24, .95, T), (.5, .84, GE)): pipe(k, c, [(0, .7, -2.12), (a * .14, 1.02, -2.32), (a * .42, 1.34 * m, -2.2), (a * .56, 1.46 * m, -1.9)], [.05, .042, .032, .01], 5, 't' if c is T else None)
@@ -40,13 +40,13 @@ def u_war_v38(k):
 def schwan(k, p, s=1.):
     """Heckzier: Schwanenhals, zurück zum Schiff gebogen"""
     with k.at(p, 0, s): pipe(k, WE, [(0, -.34, .02), (0, .12, -.08), (0, .46, -.12), (0, .66, .02), (0, .6, .16)], [.1, .075, .055, .05, .045], 6); k.ball(WE, (0, .6, .17), (.055, .06, .075), 0, 0, (0, 0, 0)); k.cone(GE, (0, .58, .22), .035, .13, 5, (PI / 2 + .3, 0, 0)); [k.ball(OBSI, (q * .045, .62, .2), .013, 0) for q in (1, -1)]; k.cyl(T, (0, .1, -.08), .09, .07, 7, .95, m='t')
-def amphore(k, x, y, z, s=1.): lat(k, [(.02, 0), (.09, .16), (.095, .24), (.035, .32), (.045, .38)], [0xb8643a, 0xc87a4c, 0xb8643a], 6, (x, y, z), cap=0x3a2418, s=s)
+def amphore(k, x, y, z, s=1.): lat(k, [(.02, 0), (.09, .16), (.095, .24), (.035, .32), (.045, .38)], [0xb8643a, 0xc87a4c, 0xb8643a, 0xc87a4c], 6, (x, y, z), cap=0x3a2418, s=s)
 def holkas(big):
     """Rundes Frachtschiff: groß = Truppenschiff (Deck .5), sonst Lastkahn (Deck .32); gleiche Maße wie schiffe.fracht"""
     L, W, D = (5.5, 1.0, .5) if big else (3.96, .76, .32); H = 2.9 if big else 2.4; s = 1.35 if big else 1.; zb = -L / 2 * .72
     def g(k):
         h = Hull(L, lambda u: W * (1 - .66 * max(0, u) ** 3.2) * (1 - .5 * max(0, -u) ** 3.4), lambda u: (.6 if not big else .82) + .34 * max(0, u) ** 4 + .4 * max(0, -u) ** 4, lambda u: -.38 + .3 * abs(u) ** 4, .42, (.3, .3)); shell(k, h, streif_(0x9a6238, 0x7a4a2a, lambda i: (T, 't') if i % 4 else (WE, 'v')), 12, 4, D, .055, .02, strips=5, rail=BL, ends=(0x7a4a2a, 0x7a4a2a)); auge38(k, h, .84, .36 if not big else .54, .11)
-        stem(k, h, 1, 0x7a4a2a, .06, .24, curl=.1); x, y, z = bug(h, 1, .06, .1); sternbild(k, (x, y, z + .1), .13 * s, 0, GE, 8); schwan(k, bug(h, -1, .1, -.04), 1.05 * s ** .6)
+        stem(k, h, 1, 0x7a4a2a, .06, .24, curl=.1); x, y, z = bug(h, 1, .24, .1); k.ball(GE, (x, y + .02, z + .04), .085, 0); schwan(k, bug(h, -1, .1, -.04), 1.05 * s ** .6)
         # Achterhütte mit bemaltem Fries und Ziegeldach in Spielerfarbe
         z = zb + .1; w = W * .9; k.box(WE, (0, D, z), (w, .42, .6), b=0); k.box(KR, (0, D, z), (w + .02, .12, .62), b=0); k.box(BL, (0, D + .34, z), (w + .03, .09, .63), b=0); k.box(0x3a2418, (0, D, z + .312), (.2, .32, .012), b=0); [k.box(WE, (q * w * (.28 + .16 * i), D + .355, z + .317), (.04, .06, .008), b=0) for q in (1, -1) for i in range(2)]
         y = D + .43; a, b = w / 2 + .09, .39; k.add([(-a, y, z + b), (a, y, z + b), (a, y, z - b), (-a, y, z - b), (-a, y + .2, z), (a, y + .2, z)], [(0, 1, 5, 4), (2, 3, 4, 5), (3, 2, 1, 0)], T, 't'); k.add([(-a, y, z + b), (a, y, z + b), (a, y, z - b), (-a, y, z - b), (-a, y + .2, z), (a, y + .2, z)], [(1, 2, 5), (3, 0, 4)], BL); k.rod(WE, (-a - .02, y + .21, z), (a + .02, y + .21, z), .03, 5); [k.beam(WE, (-a + 2 * a * i / 5, y + .004, z + b), (-a + 2 * a * i / 5, y + .204, z), .03, .025, 0) for i in range(6)]
