@@ -74,8 +74,8 @@ def ptuer(k, p, w=.34, h=.6, ry=0, c=T, n=6, zier=True):
     """Parabeltür: Rahmen aus hellem Stein, Blatt in Farbe mit Mittelfuge, Bronzebuckeln und Webstreifen"""
     P, O = parab(w, h, n), [(x * (w + .15) / w, y * (h + .075) / h) for x, y in parab(w, h, n)]
     with k.at(p, ry):
-        for i in range(n): a, b, o, u = P[i], P[i + 1], O[i], O[i + 1]; g = tint(STH, k.R(.94, 1.05)); k.add([(*a, .05), (*o, .05), (*u, .05), (*b, .05), (*o, -.01), (*u, -.01), (*a, .0), (*b, .0)], [(0, 1, 2, 3), (1, 4, 5, 2), (0, 3, 7, 6)], g, jit=.03)
-        fl(k, c, [(x, y, .012) for x, y in P]); qd(k, HO2, (0, 0, .016), (.018, h * .97)); zier and ([qd(k, OCK if c == T else ROT, (0, h * u, .018), (w * math.cos(math.asin((u + .05) ** (1 / 1.3))) * .97, h * .05)) for u in (.16, .62)], [k.cone(BRZ, (q * w * .13, h * .5, .012), .02, .02, 5, (PI / 2, 0, 0)) for q in (1, -1)])
+        for i in range(n): a, b, o, u = P[i], P[i + 1], O[i], O[i + 1]; g = tint(STH, k.R(.94, 1.05)); k.add([(*a, .066), (*o, .066), (*u, .066), (*b, .066), (*o, -.01), (*u, -.01), (*a, .0), (*b, .0)], [(0, 1, 2, 3), (1, 4, 5, 2), (0, 3, 7, 6)], g, jit=.03)
+        fl(k, c, [(x, y, .03) for x, y in P]); qd(k, HO2, (0, 0, .034), (.018, h * .97)); zier and ([qd(k, OCK if c == T else ROT, (0, h * u, .037), (w * math.cos(math.asin((u + .05) ** (1 / 1.3))) * .97, h * .05)) for u in (.16, .62)], [k.cone(BRZ, (q * w * .13, h * .5, .03), .02, .02, 5, (PI / 2, 0, 0)) for q in (1, -1)])
 def fen(k, p, w=.17, h=.24, ry=0, c=T):
     """Kleines Fenster im Holzrahmen mit Gitterstab, darunter ein Tuch in Spielerfarbe"""
     with k.at(p, ry): qd(k, HO2, (0, -.03, .004), (w + .07, h + .06)); qd(k, DU, (0, 0, .009), (w, h)); qd(k, HOH, (0, 0, .013), (.02, h)); c and bx(k, c, (0, -.015, .012), (w, h * .42, .012), ohne=(0, 3))
@@ -188,7 +188,7 @@ def turm(k, p, w, h, ry=0, s=.6, rows=2, tuer_=None, fe=(0, 1, 2, 3), d=None, bi
     """Gedrungener Turm: hoher Blocksockel, Lehmgeschoss, vorkragender Zinnenkranz; Standfläche bei h + .13"""
     d = d or w
     with k.at(p, ry):
-        fels(k, (0, 0, 0), w, d, s, 0, rows, .4, .04); W, D = w - .07, d - .07; bx(k, PU, (0, s, 0), (W, h - s, D), ohne=(0, 1)); bx(k, HO2, (0, s, 0), (W + .05, .055, D + .05), ohne=()); posten and [bx(k, HO, (a * (W / 2 - .02), s + .05, b * (D / 2 - .02)), (.09, h - s - .05, .09), ohne=(0, 1)) for a in (1, -1) for b in (1, -1)]
+        fels(k, (0, 0, 0), w, d, s, 0, rows, .4, .04); W, D = w - .07, d - .07; bx(k, PU, (0, s, 0), (W, h - s, D), ohne=(0, 1)); bx(k, HO2, (0, s, 0), (W + .064, .055, D + .064), ohne=()); posten and [bx(k, HO, (a * (W / 2 - .02), s + .05, b * (D / 2 - .02)), (.09, h - s - .05, .09), ohne=(0, 1)) for a in (1, -1) for b in (1, -1)]
         for q in range(4):
             L, E = ((W, D), (D, W))[q % 2]; m = max(2, round(L / .28))
             with k.at((0, 0, 0), q * PI / 2): [bx(k, HO2, ((i + .5) / m * L - L / 2, h - .07, E / 2 + .045), (.055, .07, .1), ohne=(3,)) for i in range(m)]; q in fe and fen(k, (0, s + (h - s) * .32, E / 2), .16, .26)
@@ -199,7 +199,7 @@ def mauer(k, a, b, h=1.05, t=.3, s=.45, y=0., rows=1):
     with k.at(((a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2), ry): fels(k, (0, 0, 0), L, t, s, 0, rows, .4, .035, (0, 2)); bx(k, PU, (0, s, 0), (L, h - s, t - .06), ohne=(0, 1)); bx(k, T, (0, h, 0), (L, .08, t + .03), ohne=(1,)); flach(k, DA, [(-L / 2, t / 2 + .015), (L / 2, t / 2 + .015), (L / 2, -t / 2 - .015), (-L / 2, -t / 2 - .015)], h + .08); n = max(1, round(L / .33)); [zinne(k, ((i + .5) / n * L - L / 2, h + .08, t / 2 - .03), .18, .18, .08) for i in range(n)]
 def zaun(k, P, h=.3):
     """Niedrige Feldsteinmauer entlang P [(x, z), …]"""
-    for a, b in zip(P, P[1:]): L = math.hypot(b[0] - a[0], b[1] - a[1]); fels(k, ((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2), L, .15, h, -math.atan2(b[1] - a[1], b[0] - a[0]), 1, .3, .03)
+    for i, (a, b) in enumerate(zip(P, P[1:])): L = math.hypot(b[0] - a[0], b[1] - a[1]); fels(k, ((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2), L, .15, h + .014 * (i % 2), -math.atan2(b[1] - a[1], b[0] - a[0]), 1, .3, .03)
 def karren(k, p, ry=0, s=1., last='korn'):
     """Zweirädriger Lastkarren"""
     with k.at(p, ry, s):
@@ -237,7 +237,7 @@ def hall_0_57(k):                                                       # Lager:
     [pithos(k, (x, .03, z), s) for x, z, s in ((1.35, 1.35, 1.), (1.85, 1.3, .9), (1.6, 1.75, 1.05))]; deckel(k, (1.85, .03, 1.3), .9); ofen(k, (-1.05, 0, 1.75), .5, .85); [schaf(k, (x, 0, z), a) for x, z, a in ((-2.2, 1.75, 1.), (-1.85, 2.15, 2.4))]; klippe(k, (2.4, 0, -2.3), 1.1); klippe(k, (-2.35, 0, -2.0), 1.); kiefer(k, (-2.45, 0, -1.35), .95); kiefer(k, (2.5, 0, -1.55), .85)
     lt(k, (-.35, 0, .2), .3, T, 'helm'); lt(k, (.55, 0, 1.55), -.8, LEI, 'frau', 1, HAUT3); lt(k, (.4, 0, .1), 1., OCK, 'kappe', 1, HAUT2); banner57(k, (-1.0, 0, -.45), 1.75); banner57(k, (1.0, 0, -.45), 1.75, 0, 'loewe'); k.mark('spots', (0, 0, 2.1), PI)
 def hall_1_57(k):                                                       # Bergfestung: zweistöckiges Fürstenhaus, zwei Flügel um einen Hof, Eckturm, Löwen am Eingang
-    bod(k, 5.88, 5.88, GND); platz(k, (0, 0, .95), 2.3, 3.2); haus(k, (0, 0, -1.7), 3.3, 1.6, 1.85, 0, .5, (0,), (-1.15, 1.15), (-1.1, 0, 1.1), (0,), (), 2, (.7, .1, 1.3, .85), (-.85, -.15, 0), tw=.52, th=.86, stock=True); turm(k, (-2.12, 0, -1.95), 1.15, 2.5, 0, .9, 2)
+    bod(k, 5.88, 5.88, GND); platz(k, (0, 0, .95), 2.3, 3.2); haus(k, (0, 0, -1.7), 3.3, 1.6, 1.85, 0, .5, (0,), (-1.15, 1.15), (-1.1, 0, 1.1), (0,), (), 2, (.7, .1, 1.3, .85), (-.85, -.15, 0), tw=.52, th=.86, stock=True); turm(k, (-2.16, 0, -1.95), 1.15, 2.5, 0, .9, 2)
     for q in (1, -1): haus(k, (q * 2.02, 0, .6), 2.2, 1.2, 1.05, -q * PI / 2, .36, (0,), (-.7, .7), (-.6, .6), (0,), (0,), teppich_=(0, 0, 1.0, .6), luke=(.75, 0, 0) if q > 0 else None, tw=.36)
     [(bx(k, ST[0], (q * .62, 0, -.62), (.5, .18, .55)), steinloewe(k, (q * .62, .18, -.72), 0, .72)) for q in (1, -1)]; [pithos(k, (x, .03, z), .9) for x, z in ((-1.95, 2.2), (-1.5, 2.3), (-2.35, 2.35))]; deckel(k, (-1.5, .03, 2.3), .9); topf(k, (1.45, 0, 2.2), 1.2, TON); kanne(k, (1.75, 0, 2.3), 1., 2.); ofen(k, (2.1, 0, 2.2), -.3, .8); klippe(k, (2.35, 0, -2.2), 1.15); kiefer(k, (2.45, 0, -1.35), .9)
     lt(k, (-.3, 0, .8), .4, T, 'helm'); lt(k, (-.75, 0, 1.9), 1.4, LEI, 'frau', 1, HAUT3); lt(k, (.75, 0, .95), -.4, OCK, 'kappe', 1, HAUT2); [banner57(k, (q * .9, 0, 2.55), 1.8, 0, a) for q, a in ((1, 'hirsch'), (-1, 'loewe'))]; k.mark('spots', (0, 0, 2.3), PI)

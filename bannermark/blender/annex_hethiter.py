@@ -26,7 +26,7 @@ def schlot(k, p, h, r=.15):
         f = h * .22; w = lambda y: 2 * r * (1.12 - .34 * (y - f) / (h - f)); P.fels(k, (0, 0, 0), 2.7 * r, 2.7 * r, f, 0, 2 if r > .11 else 1, 2 * r, .03); st = P.stumpf; Y = [f, h * .56, h * .7, h - .1]; [st(k, c, (0, a, 0), w(a) + e, w(a) + e, w(b) + e, w(b) + e, b - a) for a, b, c, e in ((Y[0], Y[1], PU2, 0), (Y[1], Y[2], T, .015), (Y[2], Y[3], PU, 0))]
         for y in (h * .33, h * .45, h * .82): bx(k, HO2, (0, y, 0), (w(y) + .02, .03, w(y) + .02), ohne=())
         a = w(h) + .09; bx(k, HO2, (0, h - .1, 0), (a, .05, a), ohne=()); bx(k, T, (0, h - .05, 0), (a + .04, .07, a + .04), ohne=()); bx(k, DU, (0, h + .021, 0), (a * .6, .004, a * .6)); z = a / 2 - .015; zw = a * .36; [P.zinne(k, (math.sin(q) * z, h + .02, math.cos(q) * z), zw, zw * .95, .045, q) for q in (0, PI / 2, PI, -PI / 2)]
-        Q = P.parab(1.3 * r, f * .62, 6, 1.4); z = 1.35 * r + .034; fl(k, EI2, [(x * 1.35, y * 1.2, z) for x, y in Q]); fl(k, EMBER, [(x, y + .02, z + .004) for x, y in Q], 'g'); k.mark('smoke', (0, h + .12, 0))
+        Q = P.parab(1.3 * r, f * .62, 6, 1.4); z = 1.35 * r + .044; fl(k, EI2, [(x * 1.35, y * 1.2, z) for x, y in Q]); fl(k, EMBER, [(x, y + .02, z + .004) for x, y in Q], 'g'); k.mark('smoke', (0, h + .12, 0))
 def rad(k, p, r, w=.05, c=T):
     """Speichenrad, Achse entlang x"""
     x, y, z = p; lat(k, [(r * .8, -w / 2), (r, -w / 2), (r, w / 2), (r * .8, w / 2), (r * .8, -w / 2)], [EI2, EI, EI2, EI2], 9, p, rz=-PI / 2, cap=False); [k.beam(c, (x, y - math.cos(a) * r * .9, z - math.sin(a) * r * .9), (x, y + math.cos(a) * r * .9, z + math.sin(a) * r * .9), w * .7, w * .7, 0, m=mt(c)) for a in (0, PI / 3, -PI / 3)]
