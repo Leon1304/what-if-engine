@@ -31,4 +31,7 @@ export const ICONS_W2A = {
   grabhuegel: '<path d="M1.500 20L9 7h6l7.500 13z" fill="#7a8a4e" stroke="#2a1b10" stroke-width=".7"/><path d="M9.500 20v-5a2.500 2.500 0 0 1 5 0v5z" fill="#3a2a1c"/><circle cx="12" cy="4" r="2.200" fill="#c98a62"/>',
   welle: '<path d="M2 18C2 9 8 4 15 5c4 .6 6 4 5 7-1 2.500-4 3-5.500 1 3-3-3-5-6 0-1.500 2.500-1 4 0 5z" fill="#5fb4e8"/><path d="M1 21h22" stroke="#3f8fc0" stroke-width="2"/>',
 };
-export const ICONS_W2B = {};
+export const ICONS_W2B = {
+  tunnel: '<path d="M1 21c1-8 5-13 11-13s10 5 11 13z" fill="#8a6a48"/><path d="M6 21c0-5 2-8.500 6-8.500s6 3.500 6 8.500z" fill="#1c1410"/><path d="M5.500 21v-6l1.800-2.500M18.500 21v-6l-1.800-2.500M6 13.500h12" fill="none" stroke="#c98f52" stroke-width="1.800"/><circle cx="4" cy="18" r="1.300" fill="#a88a64"/><circle cx="20.500" cy="17.500" r="1.200" fill="#a88a64"/><path d="M12 1v5M9.500 3.800L12 6.500l2.500-2.700" fill="none" stroke="#ffe2a0" stroke-width="1.800"/>',
+  uhr: '<circle cx="12" cy="12" r="10.500" fill="#b98a34"/><circle cx="12" cy="12" r="8" fill="#f4e6c4"/><path d="M12 4.800v1.800M12 17.400v1.800M4.800 12h1.800M17.400 12h1.800" stroke="#5d3a1d" stroke-width="1.500"/><path d="M12 12V6.500M12 12l3.800 2.200" stroke="#3a2414" stroke-width="1.800" stroke-linecap="round"/><circle cx="12" cy="12" r="1.300" fill="#b5402f"/>',
+};
