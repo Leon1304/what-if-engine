@@ -4,6 +4,7 @@
 # Spielerfarbe im breiten Tuchring der Strohdächer, in Kuppelbändern, Zeremonienschirmen, Türvorhängen und Fahnen.
 # Haupthallen, Wohnhäuser (je Stufe drei Fassungen), Volksbau Felsenhalle, alle Bauten, Mauern, Tor.
 from contextlib import contextmanager
+from mathutils import Vector
 from imm import *
 from schlank import kiste, schlauch, stange, perle
 from berber import pol, rau
@@ -47,6 +48,7 @@ def seg(k, p, r, a, n=14):
 def fen(k, p, w=.13, h=.2, ry=0, art=0, licht=True):
     """Fenster; art 0 Aksum: Balkenrahmen mit vier Eckköpfen · 1 Gondar: Rundbogen mit rotem Tuffrahmen"""
     with k.at(p, ry):
+        offen(k, w * 1.6, h + .08)
         if art: pol(k, TU2, bogP(w + .09, h + .07), .01); pol(k, GLOW if licht else DUNK, [(x, y + .015) for x, y in bogP(w, h)], .017, 'g' if licht else None); bx(k, TU4, (0, -.025, .02), (w + .13, .03, .045), ohne=(3,))
         else:
             pol(k, HO2, [(-w * .78, -.04), (w * .78, -.04), (w * .78, h + .04), (-w * .78, h + .04)], .01); pol(k, GLOW if licht else DUNK, [(-w / 2, 0), (w / 2, 0), (w / 2, h), (-w / 2, h)], .017, 'g' if licht else None); [bx(k, HO, (x * w * .72, y, .018), (.045, .045, .035), ohne=(3,)) for x in (1, -1) for y in (-.045, h + .005)]
@@ -54,6 +56,7 @@ def fen(k, p, w=.13, h=.2, ry=0, art=0, licht=True):
 def tuer(k, p, w=.32, h=.6, ry=0, c=HO, vorhang=T, art=0):
     """Tür: Balkenrahmen mit Eckköpfen (0) oder Tuffbogen (1); halber Vorhang in Spielerfarbe, Trittstein"""
     with k.at(p, ry):
+        offen(k, w + .2, h + .09)
         if art: pol(k, TU2, bogP(w + .14, h + .09), .012); pol(k, TU4, bogP(w + .07, h + .045), .018); pol(k, c, bogP(w, h), .024); pol(k, HOD, [(-.008, 0), (.008, 0), (.008, h * .9), (-.008, h * .9)], .03)
         else:
             bx(k, HO2, (0, h, .025), (w + .2, .07, .07), ohne=()); [bx(k, HO2, (e * (w / 2 + .035), 0, .02), (.07, h, .06)) for e in (1, -1)]; pol(k, c, [(-w / 2, 0), (w / 2, 0), (w / 2, h), (-w / 2, h)], .02); [bx(k, HO, (e * (w / 2 + .05), y, .06), (.075, .075, .075), ohne=(3,)) for e in (1, -1) for y in (.05, h + .0)]
@@ -92,7 +95,19 @@ def rund(k, p, r, h, dach=.95, tuer_=0., fenster=(), c=GS, putz=False, n=14, ban
         dach and kegel(k, (0, h - .06, 0), r + over, dach, n + 2, lagen, band, spitze)
 def koepfe(k, w, y, n, z=0., r=.034, l=.09, c=HO):
     """Reihe runder Balkenköpfe in einer Wandebene"""
-    for i in range(n): x = -w / 2 + w * (i + .5) / n; stange(k, c, (x, y, z - .01), (x, y, z + l), r, 6, ende=True)
+    for i in range(n): x = -w / 2 + w * (i + .5) / n; KOEPFE.append((k.st[-1].copy(), c, x, y, z, l, r))
+def offen(k, w, h, ry=0): LOCH.append((k.st[-1].copy(), w, h))                 # Öffnung: hier sitzt kein Balkenkopf
+def fertig(f):
+    """Setzt die Balkenköpfe erst am Schluss, wenn alle Türen und Fenster stehen, und lässt die in einer Öffnung weg"""
+    def g(k, *a, **q):
+        KOEPFE.clear(); LOCH.clear(); f(k, *a, **q); auf = [(m.inverted(), w, h) for m, w, h in LOCH]
+        for m, c, x, y, z, l, r in KOEPFE:
+            p = m @ Vector((x, y, z + l)); L = [(i @ p, w, h) for i, w, h in auf]
+            if any(abs(v.x) < w / 2 + r and -r < v.y < h + r and abs(v.z) < .2 for v, w, h in L): continue
+            k.st.append(m); stange(k, c, (x, y, z - .01), (x, y, z + l), r, 6, ende=True); k.st.pop()
+        KOEPFE.clear(); LOCH.clear()
+    g.__name__ = f.__name__; g.__doc__ = f.__doc__; return g
+KOEPFE, LOCH = [], []
 def aksum(k, p, w, h, d, ry=0, lagen=3, sockel=.2, eck=.24, vor=.07, fenster=None, hinten=2, dach=True, band=T, kopf=True, c=GS):
     """Bau in der Art von Aksum: Stufensockel, vorspringende Ecken, Lagen aus Balken und Kalkputz, runde Balkenköpfe, Flachdach mit Brüstung"""
     with k.at(p, ry):
@@ -123,8 +138,9 @@ def stele(k, p, h=2.2, w=.34, ry=0, c=TU, stock=4, d=None):
 def mauer(k, a, b, h=.5, d=.22, c=GS, krone=False, dicht=.45):
     """Bruchsteinmauer mit unregelmäßiger Krone; krone = Zinnen wie in Gondar"""
     L = math.dist(a, b); r = -math.atan2(b[1] - a[1], b[0] - a[0])
+    q = .005 if abs(b[0] - a[0]) > abs(b[1] - a[1]) else 0; h += q      # Mauern über Eck: Kronen und Sockel nie auf genau gleicher Höhe
     with k.at(((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2), r):
-        bx(k, GS3, (0, 0, 0), (L + .02, .08, d + .05)); bx(k, c, (0, .08, 0), (L, h - .08, d))
+        bx(k, GS3, (0, 0, 0), (L + .02, .08 + q, d + .05)); bx(k, c, (0, .08, 0), (L, h - .08, d))
         for q in 'vh':
             with wand(k, q, L, d): bruch(k, L * .97, h * .97, c, .1, .006, dicht)
         if krone: bx(k, TU2, (0, h, 0), (L + .01, .045, d + .05), ohne=()); n = max(1, round(L / .3)); [zinne(k, (-L / 2 + L * (i + .5) / n, h + .045, 0), .16, .17, d * .8) for i in range(n)]
@@ -238,6 +254,7 @@ def kaffeerunde(k, p, ry=0, s=1., leute=3, sch=True):
 def rschild(k, p, r=.2, ry=0, rx=-.15, c=T):
     """Runder gewölbter Fellschild mit Messingbeschlag, Rückseite Leder"""
     n = 10
+    with k.at(p, ry), k.at((0, 0, 0)): offen(k, r * 2, r * 2)
     with k.at(p, ry, 1, rx), k.at((0, r, 0), 0, 1, PI / 2): lat(k, [(r * 1.05, -.02), (r, .012), (r * .62, .05), (r * .22, .085), (0, .1)], [GOLD, c, FELL, GOLD], n, cap=False)
     with k.at(p, ry, 1, rx), k.at((0, r, 0)): k.add([(math.sin(i / n * TAU) * r * 1.05, math.cos(i / n * TAU) * r * 1.05, -.02) for i in range(n)], [tuple(range(n))], HO2)
 def krug(k, p, s=1.): topf(k, p, s, 0x9a4f38, 0x7a3c2c, 1)
@@ -266,7 +283,7 @@ def hall_1_55(k):                                                       # Palast
     bod(k, 5.85, 5.85, GND); pflaster(k, (0, 0, 1.2), 2.2, 2.3); bx(k, GS2, (0, 0, -1.1), (4.5, .16, 2.75)); bx(k, GS4, (0, .16, -1.1), (4.3, .12, 2.55)); aksum(k, (0, .28, -1.15), 2.5, 1.55, 1.7, sockel=0, lagen=4, hinten=3)
     for e in (1, -1):
         for z, h in ((-.3, 1.75), (-1.95, 2.05)): aksum(k, (e * 1.6, .28, z), .92, h, .86, sockel=0, lagen=3, eck=.2, hinten=1 if z < -1 else 0); fen(k, (e * 1.6, .28 + h * .62, z + .367), .15, .24); fen(k, (e * 1.99, .28 + h * .6, z), .13, .22, e * PI / 2); ei(k, (e * 1.6, .28 + h + .17, z), .27, .34, T, 8)
-    aksum(k, (0, 1.98, -1.25), 1.35, .72, .95, sockel=0, lagen=2, eck=.18, hinten=2); [fen(k, (x, 2.22, -.838), .15, .22) for x in (-.3, .3)]; tuer(k, (0, .28, -.375), .5, .82); [fen(k, (x, .85, -.365), .16, .28) for x in (-.66, .66)]; stu(k, (0, 0, .175), 1.1, 3, .17, .094, GS4)
+    aksum(k, (0, 1.98, -1.25), 1.35, .72, .95, sockel=0, lagen=2, eck=.18, hinten=2); [fen(k, (x, 2.22, -.838), .15, .22) for x in (-.3, .3)]; tuer(k, (0, .28, -.362), .5, .82); [fen(k, (x, .85, -.365), .16, .28) for x in (-.66, .66)]; stu(k, (0, 0, .175), 1.1, 3, .17, .094, GS4)
     [stele(k, (e * 1.15, 0, 1.0), 2.1, .32) for e in (1, -1)];  rund(k, (-2.0, 0, 1.45), .5, .6, .55, .7, lagen=2, spitze=.75, over=.2); kaffeerunde(k, (1.9, 0, .72), -.6, .95, 1); [kreihe(k, (e * .95, 1.75), (e * .95, 2.35), 2, .95) for e in (1, -1)]; schirm(k, (.62, 0, .85), 1.4, .4); ae(k, (.62, 0, 1.05), 0, WE, 1.1, None, 1); ae(k, (-.5, 0, 1.0), .3); enset(k, (-2.45, 0, .5), 1.); kandelaber(k, (2.45, 0, 1.75), .85)
     [mauer(k, a, b, .34, .18) for a, b in (((-2.6, 2.4), (-1.1, 2.5)), ((1.1, 2.5), (2.6, 2.4)))]; [fahne(k, (e * 1.3, 0, 2.15), 1.8) for e in (1, -1)]; k.mark('spots', (0, 0, 2.6), PI)
 def hall_2_55(k):                                                       # Schloss von Gondar: Wohnburg mit vier Eikuppeln, hoher Wachtturm, Freitreppe, Ringmauer, Kaffeegarten
@@ -439,7 +456,7 @@ def tankwa(k, p, ry=0, s=1.):
     with k.at(p, ry, s): [schlauch(k, (ST, ST2)[i % 2], [(x * .5, .1, -.75), (x, .08, -.4), (x, .08, .3), (x * .7, .2, .7), (x * .2, .55, 1.0)], [.03, .075, .075, .06, .02], 5, anfang=True) for i, x in enumerate((-.21, -.07, .07, .21))]; [bx(k, HO2, (0, .13, z), (.5, .025, .03), ohne=()) for z in (-.35, .0, .32)]; bx(k, T, (0, .16, -.45), (.34, .1, .3))
 def n55_harbor_0(k):                                                    # Hafen von Adulis: Zollhaus im Stil von Aksum, Feuerturm mit Eikuppel, Schilfboote, Elfenbeinfreie Fracht: Kaffee und Krüge
     with k.at((0, 0, -1.55)): bod(k, 4.35, 2.85, GND)
-    see(k); bx(k, GS3, (0, -.45, -.25), (4.35, .65, 1.05)); pfl(k, (0, 0, -.25), 4.25, 1.0, KA2, 0xc6a78c, .36, .205); [steg(k, x, .7, .25, 2.7, (HO, HO2), HOD) for x in (-1.45, .45)]; stu(k, (1.45, -.45, .55), .5, 5, .1, .13, KA2)
+    see(k); bx(k, GS3, (0, -.45, -.25), (4.35, .65, 1.05)); pfl(k, (0, 0, -.25), 4.25, 1.0, KA2, 0xc6a78c, .36, .205); [steg(k, x, .7, .25, 2.7, (HO, HO2), HOD) for x in (-1.45, .45)]; stu(k, (1.45, -.45, .27), .5, 5, .1, .13, KA2)
     aksum(k, (-.95, 0, -1.9), 2.1, 1.2, .95, lagen=3, hinten=3); tuer(k, (-.95, .2, -1.49), .36, .64); [fen(k, (-.95 + x, .65, -1.488), .15, .24) for x in (-.6, .6)]; rturm(k, (1.35, 0, -1.85), .55, 1.55, kup=False, fe=(0., PI / 2, PI)); [stange(k, TU2, (1.35 + math.cos(a) * .24, 1.64, -1.85 + math.sin(a) * .24), (1.35 + math.cos(a) * .24, 2.1, -1.85 + math.sin(a) * .24), .03, 5) for a in (.8, 2.4, 3.9, 5.5)]; k.ball(GLOW, (1.35, 1.86, -1.85), .13, 1, m='g'); lat(k, [(.33, 2.08), (.33, 2.13)], TU2, 10, (1.35, 0, -1.85), cap=True); ei(k, (1.35, 2.12, -1.85), .28, .4, T, 10); k.mark('fire', (1.35, 1.86, -1.85))
     tankwa(k, (-.5, -.1, 1.5), .05, 1.1); tankwa(k, (1.35, -.1, 1.95), -.05, 1.); ladung(k, (-.6, .2, -.4), 4); [krug(k, (x, .2, z), 1.25) for x, z in ((1.6, -.35), (1.8, -.2), (1.65, -.05))]; feldkorb(k, (.75, .2, -.4), 1.2); net(k, (-1.75, .2, -.5), .75, .55, 0, 0xc9b07a, T); [mast(k, (x, .2, .1), 1.6, .62, .42) for x in (-2.0, 2.0)]; ae(k, (.45, .22, .3), 0, WE, 1., None, 1); ae(k, (-1.1, .22, -.1), .5, WE); k.mark('spots', (-.4, .2, .1), PI)
 # ====================================================================== Mauern und Tor
@@ -463,4 +480,4 @@ def n55_gates(k):                                                       # Stadtt
     with k.part('door', (0, 0, 0)): [bx(k, mix(HO, HO2, k.R()), (-.595 + i * .17, .04, 0), (.155, .62 + .56 * math.sin((i + .5) / 8 * PI), .08), ohne=()) for i in range(8)]; [bx(k, BRONZE, (0, y, 0), (1.36, .06, .11), ohne=()) for y in (.22, .52)]; [k.ball(GOLD, (x, y, e * .06), .024, 0) for x in (-.42, -.14, .14, .42) for y in (.25, .55) for e in (1, -1)]; bx(k, T, (0, .7, 0), (1.1, .14, .1), ohne=())
 # ====================================================================== Verzeichnis
 _G = dict(globals())
-ALL = {n: _G[n] for n in _G if callable(_G[n]) and re.match(r'(hall_\d_55|fhome_55_\d(_[bc])?|uniq_55|n55_\w+)$', n)}
+ALL = {n: fertig(_G[n]) for n in _G if callable(_G[n]) and re.match(r'(hall_\d_55|fhome_55_\d(_[bc])?|uniq_55|n55_\w+)$', n)}
