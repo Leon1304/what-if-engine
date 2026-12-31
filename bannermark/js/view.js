@@ -261,6 +261,7 @@ export class View {
     if (b.t === 'gtower' || (b.t === 'tower' && b.lv > 1) || n === 'uniq_7') { const a = t - (s.shot ?? -9), aim = s.yaw == null ? 0 : s.yaw - yaw(b); let q = aim - (s.y0 || 0); q -= Math.round(q / 6.2832) * 6.2832; s.y0 = (s.y0 || 0) + q * Math.min(1, dt * 9); const k = -.28 * (a < .06 ? a / .06 : a < 1.3 ? 1 - ease((a - .06) / 1.24) : 0); J[0] = J[2] = s.y0; J[1] = J[3] = k; }
     else if (b.t === 'windmill') J[0] = s.ang = (s.ang || 0) + dt * (W.rain ? 3.4 : 1.1 + Math.sin(t * .11) * .4);
     else if (b.done && n.includes('42') && LIB[n].parts?.some(q => q.name === 'sails')) J[0] = s.ang = (s.ang || b.id) + dt * (W.rain ? 2.2 : .8 + Math.sin(t * .11) * .25);      // Schleuse und Sägemühle der Niederländer mahlen
+    else if (n === 'uniq_52' && b.done) J[0] = -(W.t + this.mix) % 1200 / 1200 * 6.2832;      // Minutenzeiger der Großen Uhr: oben schlägt sie (CHIME in w2b.js)
     if (b.sp) return this._sprung(b, s, x, y, z, t, col);
     if (b.t === 'spikes' && b.dir == null) { const N = W.N, at = (i, j) => W.id.get(W.occ[(b.y + j) * N + b.x + i])?.t === 'spikes'; if (at(0, 1) || at(0, -1) ? !(at(1, 0) || at(-1, 0)) : false) M.compose(V.set(x, y, z), Q.setFromAxisAngle(YA, Math.PI / 2), one()); }
     if (isPlace(b.t)) return this._place(b, s, n, M, col, dt, live);

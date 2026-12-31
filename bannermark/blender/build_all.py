@@ -65,7 +65,7 @@ def make(n, coll):
     k = Kit(zlib.crc32(n.encode()) % 9973); M[n](k); solo(k); return k, k.build(n, coll)
 WELLE1 = {'u_khanzelt': 'n39', 'u_sp41b_v41_1': 'v41', 'p_rakete': 'v37', 'p_lasso': 'v39', 'p_pavese': 'v40', 'p_grube_0': 'v44', 'p_grube_1': 'v44', 'p_pfahl': 'm44', **{f'k_eleh_{i}': 'v37' for i in range(1, 6)}}
 # Welle 2 (45–53): Geschosse, Zubehör und Zusatzmodelle, die der Name allein nicht zuordnet
-WELLE2 = {'p_phiole': 'v45', 'p_ratten': 'v45', 'p_irrlicht': 'v46', 'p_wurzel': 'v46', 'p_schoessling': 'v46', 'p_schatten': 'v47', 'p_strahl': 'v48', 'p_welle': 'v48', 'p_scherben': 'v49', 'u_sp51b_v51_1': 'v51', 'p_erdhaufen': 'v53'}
+WELLE2 = {'p_phiole': 'v45', 'p_ratten': 'v45', 'p_irrlicht': 'v46', 'p_wurzel': 'v46', 'p_schoessling': 'v46', 'p_schatten': 'v47', 'p_strahl': 'v48', 'p_welle': 'v48', 'p_scherben': 'v49', 'u_sp51b_v51_1': 'v51', 'p_schrott': 'v52', 'p_erdhaufen': 'v53'}
 def group(n):
     if n.startswith('hi_'): return 'hi' + (re.search(r'_[fv](\d+)(?:_1)?$', n) or ('', 'held'))[1]      # Nahmodelle (fein.py)
     if n in NEU2: return 'soeldner'                              # Söldner mit Fähigkeit und ihr Zubehör (merc2.py, js/mercs.js)
