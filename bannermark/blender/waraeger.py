@@ -315,14 +315,14 @@ def hall_0_62(k):                                                       # Lager 
     [k.beam(BO2, (-1.6 + e * .36, 0, z), (-1.6 - e * .36, .5, z), .07, .07, 0) for e in (1, -1) for z in (.8, 1.75)]; rumpfb(k, (-1.6, .28, 1.27), 0, .98, True, False); lt(k, (-.95, 0, 1.35), -PI / 2, 0x8a6a48, 'bar', 1, HAUT2); pelze(k, (1.95, 0, .75), -.35, 3); bank(k, (1.95, 0, 1.75), .15, .95); feuerstelle(k, (1.25, 0, 1.2), .85); fichte(k, (2.45, 0, -.65), 1.15); fichte(k, (2.5, 0, .1), .85)
     lt(k, (.3, 0, 1.75), .2, T, 'helm'); lt(k, (1.5, 0, 2.1), 2.6, T, 'pelz', 1, HAUT4); lt(k, (.75, 0, .95), -.6, WS, 'frau', 1, HAUT3); fahne62(k, (-2.3, 0, 2.55), 1.9); fahne62(k, (2.6, 0, 2.5), 1.8); k.mark('spots', (.35, 0, 2.2), PI)
 def hall_1_62(k):                                                       # Fürstenhof: Terem mit zwei Türmen, hoher Halle und großer Freitreppe, Speicher, Bohlenplatz
-    bod(k, 5.88, 5.88, GND); weg(k, (0, 0, 1.55), 1.25, 2.5, 0, .22); weg(k, (0, .014, .62), 3.4, .55, 0, .3)
+    bod(k, 5.88, 5.88, GND); weg(k, (0, 0, 1.55), 1.25, 2.5, 0, .22); weg(k, (0, .032, .62), 3.4, .55, 0, .3)
     haus(k, (.35, 0, -1.45), 1.75, 2.9, 9, 1.3, -PI / 2, .72, (1, 2), 6, fv=(-.4, .4), fh=(-.4, .4), fr=(-1.0, 1.0), fl_=(-1.0, 0, 1.0), tr=0., rauch=.7, u=.155, tl=1.1)
     terem(k, (-1.85, 0, -1.45), 1.25, 13, 1.9, .62, .17, 0, 6, (1,), .155, True); terem(k, (2.3, 0, -1.55), .82, 7, 1.15, .45, .12, 0, 5, (1,), .155, False, fens=2)
     haus(k, (-1.95, 0, .85), 1.15, 1.7, 5, .85, 0, 0, (1,), 4, tv=0, fr=(-.3, .4), fl_=(-.5, .4), rauch=None); schuppen(k, (2.05, 0, .75), 1.15, 1.6, .85, 0); [bar(k, (x, 0, z), .95, BO) for x, z in ((1.75, .25), (2.05, .2), (1.9, .52))]; fellstapel(k, (2.3, 0, .75)); fellstapel(k, (2.05, 0, 1.2), .9); [beute(k, (x, 0, 2.25), 1.) for x in (1.45, 1.95)]
     [baerpf(k, (q * .85, 0, 2.62), 1.15) for q in (1, -1)]; brunnen62(k, (-.85, 0, 1.75), .8, .2); schildw(k, (-1.95, 0, 2.15), 3, .1)
     lt(k, (-.35, 0, 1.55), .4, T, 'helm'); lt(k, (.3, 0, 2.05), -.4, RT, 'frau', 1, HAUT3); lt(k, (.4, 0, 1.35), .1, T, 'helm', 1, HAUT4); [fahne62(k, (q * 2.75, 0, 2.55), 1.7) for q in (1, -1)]; k.mark('spots', (0, 0, 2.3), PI)
 def hall_2_62(k):                                                       # Fürstenburg: Halle über zwei Stockwerke zwischen drei Teremtürmen, Doppeltreppe, verbundene Seitenflügel mit Galerie
-    bod(k, 5.9, 5.9, GND); weg(k, (0, 0, 1.75), 1.5, 2.2, 0, .24); weg(k, (0, .014, .72), 3.0, .5, 0, .3)
+    bod(k, 5.9, 5.9, GND); weg(k, (0, 0, 1.75), 1.5, 2.2, 0, .24); weg(k, (0, .032, .72), 3.0, .5, 0, .3)
     haus(k, (0, 0, -1.35), 1.95, 3.3, 11, 1.4, -PI / 2, .8, (1, 2), 6, fr=(-.75, .75), fl_=(-1.2, -.4, .4, 1.2), tr=0., rauch=None, u=.16, st=.3, tl=1.15)
     terem(k, (0, 0, -1.7), 1.15, 6, 2.0, .66, .2, 0, 6, (1,), .16, False, hoch=False, unten=False, y=1.6); [terem(k, (q * 2.15, 0, -1.45), 1.15, 12, 1.7, .6, .15, 0, 6, (1,), .16, False) for q in (1, -1)]
     for q in (1, -1): haus(k, (q * 2.05, 0, .75), 1.2, 2.0, 6, .95, 0, 0, (1,), 4, tv=0, fr=(-.5, .5), fl_=(-.5, .5), rauch=.1, u=.155)
@@ -454,7 +454,7 @@ def n62_siege_0(k):                                                     # Zimmer
     with k.at((-1.0, 0, .75), .3): [bx(k, ST2, (q * .3, 0, 0), (.1, .1, 1.1)) for q in (1, -1)]; [k.beam(BO, (q * .3, .08, e * .42), (q * .26, .95, 0), .07, .07, 0) for q in (1, -1) for e in (1, -1)]; k.rod(ST2, (-.36, .95, 0), (.36, .95, 0), .045, 6); k.beam(HI2, (0, 1.2, .42), (0, .25, -.9), .07, .08, 0); bx(k, T, (0, 1.1, .3), (.11, .13, .13), (.4, 0, 0)); [k.rod(SEIL, (x * .4, 1.18, .4), (x, .5, .52), .011, 3) for x in (-.16, -.05, .05, .16)]; k.rock(STE2, (0, .06, -.6), .09, 9)
     [k.rock(STE, (x, y, z), .11, 9) for x, y, z in ((-1.75, .06, .35), (-1.7, .06, .6), (-1.72, .22, .47))]; lt(k, (.15, 0, 1.45), .9, T, 'bar', 1, HAUT2); lt(k, (-.35, 0, .35), -.9, 0x8a6a48, 'pelz', 1, HAUT); lt(k, (1.75, 0, .95), -1.2, T, 'kapuze', 1, HAUT4); [fahne62(k, (q * 2.05, 0, 2.02), 1.55) for q in (1, -1)]; k.mark('spots', (-.1, 0, 1.9), PI)
 def n62_castle_0(k):                                                    # Detinez: Mauern aus erdgefüllten Holzkästen mit überdachtem Wehrgang, vier Zeltdachtürme, Torturm, Terem des Fürsten
-    bod(k, 6.0, 6.0, GND); A = 2.35; weg(k, (0, 0, 1.55), 1.1, 2.7, 0, .26); weg(k, (0, .014, .1), 3.2, .6, 0, .3)
+    bod(k, 6.0, 6.0, GND); A = 2.35; weg(k, (0, 0, 1.55), 1.1, 2.7, 0, .26); weg(k, (0, .032, .1), 3.2, .6, 0, .3)
     for a, b in (((-A + .4, A), (-.72, A)), ((.72, A), (A - .4, A)), ((A, A - .4), (A, -A + .4)), ((A - .4, -A), (-A + .4, -A)), ((-A, -A + .4), (-A, A - .4))): gorod(k, a, b, 4, .42, .21, True, .26, True, 1.0)
     for q in (1, -1): okto(k, (q * A, 0, A), .92, 5, 1.25, .25, False, 5, (1,), False); okto(k, (q * A, 0, -A), .92, 6, 1.35, .25, False, 5, (1,), False)
     with k.at((0, 0, A)):                                                # Torturm

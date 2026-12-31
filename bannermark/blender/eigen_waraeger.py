@@ -20,7 +20,7 @@ def felle(k):
 n62('skirm', 'skirm', None, kopf=lambda k: P.kapuze(k, WD, HD62, SCHW, 2, PE3), rumpf=lambda k: (P.mantel(k, T, PE3, 1., LED, False, WS, 3), horn_(k)), arm=AS(T, PE3, 1.02, None, HD62), bein=bn(WD, LED), gewehr=dict(L=.92, r=.012, stock=0x5e4028), ruecken=felle)
 def pechkorb(k): lat(k, [(.08, 0), (.1, .14)], HO, 8, (0, .16, -.165), cap=LED2); lat(k, [(.1, .05), (.103, .085)], T, 8, (0, .16, -.165), cap=False); [perle(k, 0xe8e2d4, (x, .325, -.165 + z), .036) for x, z in ((.04, .02), (-.04, .02), (.0, -.04))]
 n62('gren', 'gren', None, bombe=lambda k, H: P.pech(k, H, 1.2), kopf=lambda k: P.helm62(k, EIS, LED, HB62, ROT, 2, .73, 1), rumpf=lambda k: (P.kettenh(k, 1.06, None, T, WS, False), schuerze(k, LED, .12, .13, .1, .125)), arm=a_(T, None, 1.08, stulpe(EIS2, 1.12, .3, .8), HB62), ruecken=pechkorb)
-n62('cuir', 'knight', None, rumpf=lambda k: P.kettenh(k, 1.06, BRO, T, WS, False), kopf=lambda k: P.helm62(k, P.HEL, BE, H62, BRA, 0, .8, 2, T), schild=lambda k, p, ry: P.rs62(k, p, ry, .135, T, BE2, EIS), lanze=lambda k, H: P.schwert62(k, H, .5), ruecken=lambda k: P.umhang(k, T, .22, .12, PE4), ross=lambda k: P.waldpferd(k, 0xc9bda8, 0x8a7c68, BE, RT2, True), sitz=(EIS2, LED2))
+n62('cuir', 'knight', None, rumpf=lambda k: P.kettenh(k, 1.06, BRO, T, WS, False), kopf=lambda k: P.helm62(k, P.HEL, BE, H62, BRA, 0, .8, 2, T), schild=lambda k, p, ry: P.rs62(k, P.vor(p, ry), ry, .135, T, BE2, EIS), lanze=lambda k, H: P.schwert62(k, H, .5), ruecken=lambda k: P.umhang(k, T, .22, .12, PE4), ross=lambda k: P.waldpferd(k, 0xc9bda8, 0x8a7c68, BE, RT2, True), sitz=(EIS2, LED2))
 # ---------- Spezialeinheiten ----------
 def nassstiefel(k):
     """Nasse Stiefel bis zum Oberschenkel, dunkel glänzend, umgeschlagener Schaft"""
