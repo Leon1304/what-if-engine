@@ -26,7 +26,7 @@ def kamm(k, h):
 def narben(k):
     """Schutzschnüre und Bronzespiegel auf der bloßen Brust, breite Schärpe in Spielerfarbe"""
     schaerpe54(k, T, 1, .075, GOL); k.tube(BRO, [(-.06, .425, .045), (-.02, .385, .083), (.03, .385, .083), (.062, .425, .045)], .011, 4)
-n54('sp54a', 'spear', {'*': 'sword'}, speer=lambda k, H: phkak(k, H, 1.18), schild=NIX, rumpf=lambda k: (sampot(k, HAUT[2], T, SWE, 1.03, KREM, T), narben(k), k.rod(T, (-.115, .215, -.02), (.0, .225, -.105), .032, 5, m='t'), k.rod(T, (.115, .215, -.02), (.0, .225, -.105), .032, 5, m='t')), arm=a_(HAUT[2], None, 1.08, oberarm(T, 1.05), HAUT[2]), bein=lambda k: barfuss(k, HAUT[2], None, T), kopf=lambda k: kamm(k, HAUT[2]), ruecken=lambda k: two(k, [(-.05, .24, -.09), (.05, .24, -.09), (.075, .06, -.14), (0, .03, -.145), (-.075, .06, -.14)], [(0, 1, 2, 3, 4)], T, 't'))
+n54('sp54a', 'spear', {'*': 'sword'}, speer=lambda k, H: phkak(k, H, 1.1), schild=NIX, rumpf=lambda k: (sampot(k, HAUT[2], T, SWE, 1.03, KREM, T), narben(k), k.rod(T, (-.115, .215, -.02), (.0, .225, -.105), .032, 5, m='t'), k.rod(T, (.115, .215, -.02), (.0, .225, -.105), .032, 5, m='t')), arm=a_(HAUT[2], None, 1.08, oberarm(T, 1.05), HAUT[2]), bein=lambda k: barfuss(k, HAUT[2], None, T), kopf=lambda k: kamm(k, HAUT[2]), ruecken=lambda k: two(k, [(-.05, .24, -.09), (.05, .24, -.09), (.075, .06, -.14), (0, .03, -.145), (-.075, .06, -.14)], [(0, 1, 2, 3, 4)], T, 't'))
 def lader(k):
     """Zweiter Mann des Armbrustpaars: steht schräg hinter dem Schützen, spannt die zweite Armbrust und trägt das Bolzenbündel. Beine sind leg2 und leg3"""
     h = HAUT[5]; X, Z = -.3, -.45

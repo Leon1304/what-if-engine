@@ -66,13 +66,15 @@ def saecke(k, p, s=1.):
 def teak(j, i): return ((T, 't') if j == 0 else ((GOL, 'v') if j == 1 and i % 2 else (mix(TEK, TEK2, (j * .45 + i * .19) % 1), 'v')))
 def u_war_v54(k):                                                       # Drachenkopfbarke
     L = 4.4; h = rumpf(k, L, .46, .42, .42, .46, -.3, (.3, .3), lambda j, i: (T, 't') if j == 0 else ((SWE, 'v') if j == 1 else (mix(TEK, TEKD, (j * .45 + i * .19) % 1), 'v')), deck=.25, n=16, e=2.3, strips=3, rail=GOL, ends=(TEK2, TEK2), full=.5, pb=2.6)
-    dais(k, h, (.5, .64, .8), .41, .25, (CUT, WOOD2), SWE); dais(k, h, (-.92, -.76, -.55), .5, .25, (CUT, WOOD2), SWE); bemalt(k, h, [-.6 + i * .2 for i in range(7)], .055, .045)
+    dais(k, h, (.5, .64, .8), .41, .25, (CUT, WOOD2), SWE); dais(k, h, (-.92, -.76, -.55), .5, .25, (CUT, WOOD2), SWE); bemalt(k, h, [-.6 + i * .2 for i in range(7)], .1, .05)
     y, z = bug(h)[1:]; drache(k, (0, y - .02, z - .02), 1.0); y, z = bug(h, -1)[1:]; heck54(k, (0, y - .02, z + .02), 1.0)
     [k.rod(GOL, (e * .24, .25, z), (e * .24, .86, z), .02, 5) for e in (1, -1) for z in (-.86, -.4, .06)]; [k.beam(TEKD, (e * .24, .86, -.9), (e * .24, .86, .1), .035, .04, 0) for e in (1, -1)]      # Baldachin mit Ziegeldach
-    P.kdach(k, (0, .9, -.4), .86, .5, .42, .09, PI / 2, P.TON, 4, 1, gt=.1, seg=.5, dst=.07); [two(k, [(e * .262, .9, z), (e * .262, .9, z + .235), (e * .262, .77, z + .118)], [(0, 1, 2)], T if i % 2 == 0 else KREM, mt(T) if i % 2 == 0 else 'v') for e in (1, -1) for i, z in enumerate((-.87, -.635, -.4, -.165))]
+    q = .48
+    with k.at((0, .9, -.4), PI / 2, q): P.kdach(k, (0, 0, 0), .86 / q, .5 / q, .42 / q, .09 / q, 0, P.TON, 4, 1, gt=.1 / q, seg=.6, dst=.13)
+    [two(k, [(e * .262, .9, z), (e * .262, .9, z + .235), (e * .262, .77, z + .118)], [(0, 1, 2)], T if i % 2 == 0 else KREM, mt(T) if i % 2 == 0 else 'v') for e in (1, -1) for i, z in enumerate((-.87, -.635, -.4, -.165))]
     bx(k, TEK2, (0, .25, -.4), (.3, .1, .5)); bx(k, SWE, (0, .35, -.4), (.26, .035, .44)); [bx(k, TEK2, (0, .33, zz), (h.x(zz / L * 2, .33) * 2 - .1, .03, .1)) for zz in (.86,)]
     with k.at((.17, .25, .74)): [k.rod(TEKD, (a * .07, 0, b * .07), (a * .05, .1, b * .05), .012, 4) for a in (1, -1) for b in (1, -1)]; lat(k, [(.08, .08), (.105, .15), (.08, .23)], [T, SWE], 8, cap=KREM)      # Taktgeber: Trommel
-    paddel(k, h, L, ((.36, 10, -1.16, .25, .66, -.2, GOL), (.43, 9, -1.035, .25, .44, -.12, T))); P.schirm(k, (-.19, .5, -1.26), .95, .2, 2, -.08)
+    paddel(k, h, L, ((.36, 10, -1.16, .25, .66, -.2, GOL), (.43, 10, -1.035, .25, .44, -.12, T))); P.schirm(k, (-.19, .5, -1.26), .95, .2, 2, -.08)
     mast_(k, lambda k: standarte(k, .46, 2.2), .25, .46)
 def u_cog_v54(k):                                                       # Reisbarke
     L, D = 3.96, .32; h = rumpf(k, L, .8, .5, .24, .32, -.3, (.26, .22), teak, deck=D, n=16, e=2.5, strips=4, rail=RATT2, ends=(TEK2, TEK2), full=.7, pb=2.6); stem(k, h, 1, TEKD, .06, .3, curl=.1); stem(k, h, -1, TEKD, .06, .3, curl=.08); y, z = bug(h)[1:]; P.knospe(k, (0, y + .26, z + .1), .07, .22, GOL)
@@ -82,7 +84,7 @@ def u_cog_v54(k):                                                       # Reisba
     def m(k): mattensegel(k, .1, 2.4, 1.5, .82, 1.4, .5); pennon(k, (0, 2.34, .1), .5, .16, 'swallow')
     mast_(k, m, D, .1)
 def u_troop_v54(k):                                                     # Große Reisbarke
-    L, D = 5.5, .5; h = rumpf(k, L, 1.02, .72, .34, .42, -.34, (.3, .28), teak, deck=D, n=20, e=2.5, strips=5, rail=GOL, ends=(TEK2, TEK2), full=.64, pb=2.7); stem(k, h, 1, TEKD, .075, .36, curl=.12); stem(k, h, -1, TEKD, .075, .4, curl=.1); y, z = bug(h)[1:]; P.knospe(k, (0, y + .32, z + .12), .09, .28, GOL); bemalt(k, h, [-.6 + i * .15 for i in range(9)], .075, .055)
+    L, D = 5.5, .5; h = rumpf(k, L, 1.02, .72, .34, .42, -.34, (.3, .28), teak, deck=D, n=20, e=2.5, strips=5, rail=GOL, ends=(TEK2, TEK2), full=.64, pb=2.7); stem(k, h, 1, TEKD, .075, .36, curl=.12); stem(k, h, -1, TEKD, .075, .4, curl=.1); y, z = bug(h)[1:]; P.knospe(k, (0, y + .32, z + .12), .09, .28, GOL); bemalt(k, h, [-.6 + i * .15 for i in range(9)], .1, .055)
     bx(k, TEK, (0, D, -1.75), (1.12, .56, .84)); [bx(k, TEKD, (e * .56, D, zz), (.05, .6, .05)) for e in (1, -1) for zz in (-2.17, -1.33)]; bx(k, 0x3a271c, (0, D, -1.322), (.26, .44, .012)); [(k.box(GLOW, (x, D + .18, -1.322), (.18, .2, .012), b=0, m='g'), [bx(k, TEKD, (x + a, D + .18, -1.312), (.016, .2, .012)) for a in (-.05, 0, .05)]) for x in (-.36, .36)]
     [(k.box(GLOW, (e * .562, D + .18, -1.75), (.012, .2, .3), b=0, m='g'), [bx(k, TEKD, (e * .572, D + .18, -1.75 + a), (.012, .2, .018)) for a in (-.08, 0, .08)]) for e in (1, -1)]; bx(k, 0x3a271c, (0, D + .16, -2.175), (.34, .22, .012)); bx(k, T, (0, D + .5, -1.75), (1.17, .07, .89)); P.kdach(k, (0, D + .58, -1.75), 1.06, .84, .62, .15, 0, P.TON, 5, 1, gt=.13)
     W = .56; [k.rod(TEKD, (s * W, D, zz), (s * W, D + .4, zz), .026, 5) for s in (1, -1) for zz in (-.92, -.45, .02)]; mattendach54(k, -.98, .08, W + .03, D + .38, .42, 4, 6, (1, 2)); saecke(k, (-.26, D, -.72), 1.0); saecke(k, (.22, D, -.6), 1.0); quader(k, (.0, D, -.2), .1, 1.)
