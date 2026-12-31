@@ -229,7 +229,7 @@ export class World {
       // Glocke: Siedler laufen ins nächste Gebäude mit Platz und später zurück an ihre Arbeit. on fehlt = umschalten
       case 'bell': {
         const on = a.on == null ? !p.bell : !!a.on; if (on === !!p.bell) return yes({ on }); p.bell = on; const L = this.U.filter(u => u.p === pi && u.t === 'worker' && !u.dead); if (on) { const full = new Map(); for (const u of L) { if (u.in) continue; const h = this._nearB(u, q => this.ally(pi, q.p) && q.done && this.holds(q) - q.inn.length - (full.get(q.id) || 0) > 0 && this.touches(u, rect(q))); if (!h) continue; full.set(h.id, (full.get(h.id) || 0) + 1); u.back = u.o && ['gather', 'farm', 'build'].includes(u.o.k) ? { ...u.o, on: 0 } : u.back || null; this._order(u, { k: 'enter', id: h.id }); } }
-        else { for (const q of this.B) if (q.inn.length) this._eject(q, 'worker', pi); for (const u of L) if (u.o?.k === 'enter') { const b = u.back; u.back = null; b ? this._order(u, b) : this._next(u); } } this.ev.push(['bell', pi, on ? 1 : 0]); return yes({ on });
+        else { for (const q of this.B) if (q.inn.length) this._eject(q, 'worker', pi); for (const u of L) if (u.o?.k === 'enter') { const b = u.back; u.back = null; if (b) b.on = 0; b ? this._order(u, b) : this._next(u); } } this.ev.push(['bell', pi, on ? 1 : 0]); return yes({ on });
       }
       // Schützen auf eine Steinmauer: höchstens zwei je Stück, der Rest verteilt sich auf die Nachbarstücke
       case 'man': { if (!b || b.k !== 'b' || b.dead || !b.done || b.t !== 'walls') return no(); const k = wall.man(this, pi, b, mine(a.u), a.q); return k > 0 ? yes({ n: k }) : no(k ? 'no' : 'full'); }
