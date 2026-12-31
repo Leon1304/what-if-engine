@@ -97,7 +97,7 @@ Object.assign(parts, { n22_gates: ['door'], u_f22: [...L4, ...AR], u_sp22b_v22: 
 for (const n of want.gear) if (/^k_(plate|mail)/.test(n)) parts[n] = /mail/.test(n) ? ['rock'] : [...(/_1$/.test(n) ? [] : L2), ...AR];
 for (const n of Object.values(want).flat()) if (n.startsWith('u_') && !parts[n]) parts[n] = [...(['u_scout', 'u_rider_0', 'u_rider_1', 'u_knight_1', 'u_f1', 'u_f4', 'u_drag', 'u_cuir', 'u_f11', 'u_f19'].includes(n) || /^u_(scout|rider|knight|drag|cuir)_[fv]/.test(n) ? L4 : L2), ...AR];
 // Nahmodelle (blender/fein.py): zu jeder Figur eines Volkes hi_<figur> mit denselben Teilen
-for (const n of Object.values(want).flat()) { const v = /^u_(?:(?!(?:war|gun|cog|troop|boat|fire)_)[a-z0-9]+_[fv](\d+)(?:_1)?|f(?!14$)(\d+)|(pathf)(?:_1)?)$/.exec(n); if (v) { put('hi' + (v[3] ? 'held' : v[1] || v[2]), 'hi_' + n); parts['hi_' + n] = parts[n]; } }
+for (const n of Object.values(want).flat()) { const v = /^u_(?:(?!(?:war|gun|cog|troop|boat|fire)_)[a-z0-9]+_[fv](\d+)(?:_1)?|f(?!14$)(\d+|(?:32|34)_1)|(pathf)(?:_1)?)$/.exec(n); if (v) { put('hi' + (v[3] ? 'held' : v[1] || parseInt(v[2])), 'hi_' + n); parts['hi_' + n] = parts[n]; } }
 let bad = 0, sum = 0; const err = t => { bad++; console.log('FEHLT', t); };
 for (const g in want) {
   const f = path.join(A, g + '.glb'); if (!fs.existsSync(f)) { err(g + '.glb'); continue; } const doc = await io.read(f), M = new Map(), P = new Map(); let tris = 0;

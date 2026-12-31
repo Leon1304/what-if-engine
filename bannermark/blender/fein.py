@@ -87,4 +87,4 @@ def fein(f, nr=0):
         NUN[0] = nr
         with feiner(): f(k)
     return g
-def alle_fein(M): return {'hi_' + n: fein(f, int(v[1])) for n, f in M.items() for v in [re.match(r'u_(?!(?:war|gun|cog|troop|boat|fire)_)[a-z]+[ab]?_[fv](\d+)(?:_1)?$', n) or re.match(r'u_sp\d+[ab]_v(\d+)(?:_1)?$', n)] if v and int(v[1]) in VOELKER} | {'hi_u_f%d' % v: fein(M['u_f%d' % v], v) for v in VOELKER if v != 14 and 'u_f%d' % v in M} | {'hi_' + n: fein(M[n]) for n in ('u_pathf', 'u_pathf_1')}      # u_f14 ist ein Schiff
+def alle_fein(M): return {'hi_' + n: fein(f, int(v[1])) for n, f in M.items() for v in [re.match(r'u_(?!(?:war|gun|cog|troop|boat|fire)_)[a-z]+[ab]?_[fv](\d+)(?:_1)?$', n) or re.match(r'u_sp\d+[ab]_v(\d+)(?:_1)?$', n)] if v and int(v[1]) in VOELKER} | {'hi_u_f%d' % v: fein(M['u_f%d' % v], v) for v in VOELKER if v != 14 and 'u_f%d' % v in M} | {'hi_u_f%d_1' % v: fein(M['u_f%d_1' % v], v) for v in VOELKER if v >= 28 and 'u_f%d_1' % v in M} | {'hi_' + n: fein(M[n]) for n in ('u_pathf', 'u_pathf_1')}      # u_f14 ist ein Schiff
