@@ -106,17 +106,18 @@ def pferd(k, c, mane=0x2a1d16, sock=None, huf=None, zottel=None, blesse=None, ma
     elif maehne: two(k, [(0, .5, .12), (0, .62, .17), (0, .8, .31), (0, .79, .38), (0, .7, .32), (0, .56, .2)], [(0, 1, 2, 3, 4, 5)], mane); two(k, [(.02, .8, .32), (.075, .7, .24), (.085, .58, .2), (.02, .6, .2)], [(0, 1, 2, 3)], mane) if maehne == 'voll' else None
     k.tube(mane, [(0, .53, -.28), (0, .46, -.37), (0, .2, -.36)], [.035, .042, .014], 4); return SY
 def decke(k, Z, low, c=T, saum=None, zacken=None):
-    """Decke über den Rücken; Z = [(z, Breite), …], saum = Farbstreifen unten, zacken = Spitzen darunter"""
-    V = []; [V.extend([(-w - .035, low, z), (-w - .022, .46, z), (-w * .55, .575, z), (w * .55, .575, z), (w + .022, .46, z), (w + .035, low, z)]) for z, w in Z]; n = len(Z) - 1
+    """Decke über den Rücken; Z = [(z, Breite) oder (z, Breite, Firsthöhe), …], saum = Farbstreifen unten, zacken = Spitzen darunter"""
+    Z = [(*q, .575)[:3] for q in Z]; V = []; [V.extend([(-w - .035, low, z), (-w - .022, y - .115, z), (-w * .55, y, z), (w * .55, y, z), (w + .022, y - .115, z), (w + .035, low, z)]) for z, w, y in Z]; n = len(Z) - 1
     F = [(j * 6 + i, (j + 1) * 6 + i, (j + 1) * 6 + i + 1, j * 6 + i + 1) for j in range(n) for i in range(5)]; k.add(V, F + [tuple(reversed(f)) for f in F if f[0] % 6 != 2], c, mt(c), jit=.02)
     for s in (1, -1):
         for j in range(n):
-            (z0, w0), (z1, w1) = Z[j], Z[j + 1]; a, b = (s * (w0 + .04), low, z0), (s * (w1 + .04), low, z1); saum and k.add([a, b, (b[0] - s * .002, low + .032, z1), (a[0] - s * .002, low + .032, z0)], [(1, 0, 3, 2) if s > 0 else (0, 1, 2, 3)], saum, mt(saum), jit=.02)
+            (z0, w0, _), (z1, w1, _) = Z[j], Z[j + 1]; a, b = (s * (w0 + .04), low, z0), (s * (w1 + .04), low, z1); saum and k.add([a, b, (b[0] - s * .002, low + .032, z1), (a[0] - s * .002, low + .032, z0)], [(1, 0, 3, 2) if s > 0 else (0, 1, 2, 3)], saum, mt(saum), jit=.02)
             if zacken: m = max(1, round((z1 - z0) / .09)); [two(k, [(a[0], low + .004, z0 + (z1 - z0) * q / m), (a[0], low + .004, z0 + (z1 - z0) * (q + 1) / m), (a[0] + s * .006, low - .05, z0 + (z1 - z0) * (q + .5) / m)], [(0, 1, 2)], zacken, mt(zacken)) for q in range(m)]
-SATTEL, LANG = [(-.17, .1), (.12, .12)], [(-.315, .09), (-.2, .13), (.0, .128), (.18, .135), (.305, .1)]
+SATTEL, LANG = [(-.17, .1), (.12, .12)], [(-.33, .112, .604), (-.24, .138, .606), (-.04, .13, .6), (.18, .136, .604), (.305, .1, .6)]      # LANG liegt über Kruppe und Widerrist (Rücken bis .59 hoch), sonst sticht das Hinterteil durch
 def brust(k, c, low=.3, z=.31, beide=True):
     """Tuch oder Panzer vor Brust und Hinterhand"""
-    for s in (1, -1)[:1 + beide]: two(k, [(-.13, low, s * z), (-.12, .47, s * z), (-.05, .57, s * (z - .01)), (.05, .57, s * (z - .01)), (.12, .47, s * z), (.13, low, s * z)], [(0, 1, 2, 3, 4, 5)], c, mt(c))
+    two(k, [(-.13, low, z), (-.12, .47, z), (-.05, .57, z - .01), (.05, .57, z - .01), (.12, .47, z), (.13, low, z)], [(0, 1, 2, 3, 4, 5)], c, mt(c))
+    if beide: two(k, [(-.147, low, -.327), (-.134, .489, -.327), (-.061, .603, -.327), (.061, .603, -.327), (.134, .489, -.327), (.147, low, -.327)], [(0, 1, 2, 3, 4, 5)], c, mt(c))      # schließt LANG hinten bündig ab
 def gurt(k, c, quasten=None, n=5):
     """Riemen um Brust und Flanken mit Quasten"""
     A = [(-.135, .44, .05), (-.135, .42, .2), (-.06, .4, .32), (.06, .4, .32), (.135, .42, .2), (.135, .44, .05)]; [two(k, [A[i], A[i + 1], (A[i + 1][0], A[i + 1][1] + .03, A[i + 1][2]), (A[i][0], A[i][1] + .03, A[i][2])], [(0, 1, 2, 3)], c, mt(c)) for i in range(5)]

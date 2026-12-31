@@ -91,7 +91,7 @@ def topf34(k, H): lat(k, [(.03, -.075), (.062, -.03), (.055, .015), (.03, .035),
 def koecher34(k, n=4): k.box(LED34, (.045, .2, -.115), (.085, .2, .05), (0, 0, -.3), b=0); k.box(T, (.052, .29, -.115), (.095, .032, .058), (0, 0, -.3), b=0, m='t'); [k.box(WEIS, (.082 + i * .02, .425, -.115), (.013, .055, .012), (0, 0, -.3), b=0) for i in range(n)]
 def ross34(k, c=0x8a5a34, mane=0x2a1d16, lang=False, **kw):
     pferd(k, c, mane, maehne='kurz', dick=.94 if lang else 1.04, **kw); Z = LANG if lang else SATTEL
-    with k.at((0, .02 if lang else 0, 0)): decke(k, Z, .24 if lang else .34, T, KREM, T if not lang else None)
+    decke(k, Z, .24 if lang else .34, T, KREM, T if not lang else None)
     zaum(k, LED34, BR2); lang and [two(k, [(q * .172, .36, .15), (q * .168, .4, .18), (q * .164, .44, .15), (q * .168, .4, .12)], [(0, 1, 2, 3)], BR2) for q in (1, -1)]
     return SY
 def holzlast(k): [k.rod(tint(HOL34, .9 + .1 * i), (-.1, .24 + (i // 2) * .055, -.12 - (i % 2) * .05), (.1, .24 + (i // 2) * .055, -.12 - (i % 2) * .05), .028, 5) for i in range(4)]; [k.box(ROPE, (q * .05, .265, -.145), (.012, .13, .12), b=0) for q in (1, -1)]

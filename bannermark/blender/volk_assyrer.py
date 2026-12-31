@@ -82,8 +82,8 @@ def ross35(k, c=0x7a4a2c, mane=0x1f1612, lang=False, c2=GEL, **kw):
     """Pferd mit Quastenzaum, hohem Stirnbusch und Fransendecke; lang = lange Decke, die auch die Kruppe deckt"""
     pferd(k, c, mane, maehne='kurz', **kw)
     if lang:
-        with k.at((0, .022, 0)): decke(k, [(-.325, .085), (-.24, .128), (-.05, .13), (.18, .135), (.3, .1)], .2, T, c2, WEIS)
-        two(k, [(-.1, .46, -.335), (.1, .46, -.335), (.055, .585, -.327), (-.055, .585, -.327)], [(0, 1, 2, 3)], T, 't')
+        decke(k, LANG, .22, T, c2, WEIS)
+        two(k, [(-.147, .22, -.33), (0, .3, -.35), (.147, .22, -.33), (.134, .489, -.33), (.062, .604, -.33), (-.062, .604, -.33), (-.134, .489, -.33)], [(0, 1, 2, 3, 4, 5, 6)], T, 't')
     else: decke(k, [(-.2, .108), (.13, .12)], .32, T, c2, WEIS)
     zaum(k, ROT35, GEL); gurt(k, LED35, ROT35, 5); busch(k, (0, .755, .335), .17, .042, T); return SY
 V35 = Volk(35, H35,
