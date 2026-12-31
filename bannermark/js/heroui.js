@@ -62,7 +62,7 @@ export function heroNews(H) {
   }
 }
 // Symbol auf der Minikarte: Schild in Besitzerfarbe mit dem Zeichen der Art
-const MARK = { pmine: '#e8b93c', pquarry: '#c9c6bd', pmerc: '#b78cff', pspring: '#5fd0dc', pwatch: '#ff8a5a' };
+const MARK = { pmine: '#e8b93c', pquarry: '#c9c6bd', pmerc: '#b78cff', pspring: '#5fd0dc', pwatch: '#ff8a5a', pburg: '#ffd45e' };
 export function placeDot(g, b, x, y, col, s) {
   if (!isPlace(b.t)) return false; const r = Math.max(7.5, 2.5 * s); g.beginPath(); g.moveTo(x - r, y - r); g.lineTo(x + r, y - r); g.lineTo(x + r, y + r * .25); g.lineTo(x, y + r * 1.25); g.lineTo(x - r, y + r * .25); g.closePath(); g.fillStyle = col; g.fill(); g.lineWidth = 2; g.strokeStyle = '#1a110a'; g.stroke();
   g.beginPath(); g.arc(x, y - r * .2, r * .48, 0, 7); g.fillStyle = MARK[b.t]; g.fill(); g.lineWidth = 1.6; g.stroke(); return true;

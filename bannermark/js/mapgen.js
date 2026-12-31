@@ -2,6 +2,7 @@
 // ter: 0 Boden · 1 tiefes Wasser · 2 Furt · 3 Fels (unbegehbar) · 4 Brücke     res: 0 nichts · 1 Wald · 2 Gold · 3 Stein · 4 Beeren · 5 Wild · 6 Fisch (im Wasser)
 import { SPOT, BRIDGE_MAX, LOOT, RICH } from './data.js';
 import { rnd, hash, fbm, noise, sin, cos, TAU, dist, clamp, smooth } from './num.js'; import { relief as raise } from './relief.js'; import { TRAIT_B, FORM_B, finish as finishB } from './maps_b.js';
+import { TRAIT_C, FORM_C } from './maps_c.js';
 import { TRAIT_A, FORM_A, after, finish, clearing, stepped } from './maps_a.js';
 export const PAD = 3;                                         // Rand der Karte: nicht begehbar
 // Eigenschaften je Karte. amp = Höhenunterschiede · lakes, ridges = Menge je Kartengröße · len = längster Felsrücken · lim = Waldschwelle (klein = viel Wald) · form = zeichnet Wasser und Fels (FORM unten)
@@ -18,6 +19,7 @@ const TRAIT = {
   strait: { amp: 2.6, ridges: 2, lim: .63, form: 'strait', navy: 1, salt: 1, bank: 2 }, volcano: { amp: 2.4, ridges: 0, lim: .565, form: 'volcano', navy: 1, salt: 1 }, fjord: { amp: 2.8, ridges: 2, lim: .61, form: 'fjord', navy: 1, salt: 1, arc: 1.06 },
   ...TRAIT_A,                                                 // sunken, wall, falls, ice (maps_a.js)
   ...TRAIT_B,      // Oasen, Kirschblütental, Alte Kaiserstraße, Vulkanebene: skip = diese Vorkommen verteilt die Form selbst
+  ...TRAIT_C,      // Gezeiteninsel, Lawinenpass, Stauseetal, Verlassene Zitadelle (maps_c.js)
 };
 // Brücke über die Wasserzelle (x, y): kürzeste gerade Spanne, zwei Zellen breit, von festem Ufer zu festem Ufer. wet(c) = überbrückbar, land(c) = begehbar. Ergebnis [x, y, w, h, r] oder null
 export function span(N, x, y, wet, land, max = BRIDGE_MAX) {
@@ -169,6 +171,7 @@ const FORM = {
   },
   ...FORM_A,
   ...FORM_B,
+  ...FORM_C,
 };
 function attempt(seed, N, map, n, loot, rich, tries, rel, stone = 0) {
   const S = { rs: seed }, R = (a = 0, b = 1) => a + (b - a) * rnd(S), at = (x, y) => y * N + x, inn = (x, y) => x >= PAD && y >= PAD && x < N - PAD && y < N - PAD, X = { amp: 3, lakes: 0, len: 10, ...(TRAIT[map] || TRAIT.plain) }; if (rel) Object.assign(X, X.rel);
@@ -284,6 +287,7 @@ function attempt(seed, N, map, n, loot, rich, tries, rel, stone = 0) {
   if (navy >= 0) for (const b of bases) { const near = seaL.filter(c => dist(c % N, (c / N) | 0, b.x, b.y) < (IR ? IR + 9 : 26)); for (let i = 0, k = 0; near.length && i < (IR ? 4 : 2) && k < 60; k++) if (shoal(near[Math.floor(R() * near.length)])) i++; }
   if (navy >= 0 || X.fish) for (const q of pools) { const L = q.filter(c => inn(c % N, (c / N) | 0)); if (L.length > 60 || (X.fish && L.length > 24)) for (let i = 0, k = 0; i < (X.fish ? Math.ceil(L.length / 110) : L.length / 210) && k < 300; k++) if (shoal(L[Math.floor(R() * L.length)])) i++; }
   if (g.land) finishB(g, { res, amt });
+  if (g.check && !g.check(marks)) return null;      // Karten aus maps_c.js prüfen sich selbst
   // Ufer und Fels formen die Höhe
   const low = new Float32Array((N + 1) * (N + 1)); for (let y = 0; y <= N; y++) for (let x = 0; x <= N; x++) { let w = 0, r = 0, f = 0; for (let j = -1; j <= 0; j++) for (let i = -1; i <= 0; i++) { const X = clamp(x + i, 0, N - 1), Y = clamp(y + j, 0, N - 1), t = ter[at(X, Y)]; w += t === 1; f += t === 2; r += t === 3 && !(E && E.edge[at(X, Y)]) && !(g.ex?.skin && g.ex.skin[at(X, Y)]) && !g.land?.cov[at(X, Y)]; } low[y * (N + 1) + x] = w * -.32 - f * .17 + r * r * .11 * (.8 + hash(x, y, seed) * .9); }
   for (let i = 0; i < hgt.length; i++) { if (low[i] < 0) hgt[i] = Math.min(hgt[i], .25) * .3 + low[i]; else hgt[i] += low[i]; }

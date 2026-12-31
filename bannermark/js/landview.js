@@ -35,7 +35,7 @@ void main() { vec2 p = vWq.xz; float m = smoothstep( .42, .72, vP + ( bn( p * 1.
 }`;
 export class LandView {
   constructor(v) {
-    this.v = v; const W = v.W, L = this.L = W.M.land || null; this.mesh = null; this.glow = []; this.heat = null; if (!L) return; const T = v.ter; this.props = L.props.map(p => this._prop(p)); this._aque(); if (T.lb?.hot || T.lb?.bed) this._lava(); if (T.lb?.step) this._paddy(); if (L.beds.length) { this.heat = new Float32Array(MAXB); this.cool = L.rings.map(() => -99); }
+    this.v = v; const W = v.W, L = this.L = W.M.land || null; this.mesh = null; this.glow = []; this.heat = null; if (!L) return; const T = v.ter; this.props = L.props.map(p => this._prop(p)); this._aque(); if (T.lb?.hot || T.lb?.bed && !L.wan) this._lava(); if (T.lb?.step) this._paddy(); if (L.beds.length) { this.heat = new Float32Array(MAXB); this.cool = L.rings.map(() => -99); }
   }
   // Ort eines Bauwerks: Mitte der Grundfläche, auf dem tiefsten Boden der Ecken, damit nichts schwebt
   _prop(p) { const T = this.v.ter, x = (p.x + p.w / 2) * C, z = (p.y + p.h / 2) * C, a = p.w * C * .42, b = p.h * C * .42; let lo = 9, s = 0; for (const [i, j] of [[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const h = T.h(x + i * a, z + j * b); lo = Math.min(lo, h); s += h / 5; } return { ...p, X: x, Z: z, Y: lo * .6 + s * .4, a: p.r * Math.PI / 2, R: Math.max(p.w, p.h) * C / 2 }; }

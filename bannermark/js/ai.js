@@ -4,7 +4,7 @@
 import { C, UNITS, BUILDINGS, FACTIONS, LEVELS, TECH, STEP_COST, SPOT, CARDS, UPS, RUMOR, LAST, lift, hero } from './data.js';
 import { rnd, dist, clamp } from './num.js'; import { arm, pike } from './arms.js';
 import { kit, shield } from './nation.js';      // Truppen je Volk
-import { heroAi } from './hero.js'; import { placesAi, placesBuy } from './places.js'; import { mercAi, wanted, spare } from './mercs.js';
+import { heroAi } from './hero.js'; import { placesAi, placesBuy } from './places.js'; import { wanAi, wanMill, inVale } from './wandel.js'; import { mercAi, wanted, spare } from './mercs.js';
 import { trade, railAt, RAIL } from './route.js';
 import { wallPath } from './sim.js';
 const D8 = [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]];      // Blickrichtung der Fallen, wie in sim.js
@@ -20,7 +20,7 @@ export function think(W, p) {
   { const g = p.pack && W.id.get(p.pack); if (g && !g.o) { const b = p.base, w = X.work.slice(0, 3).map(u => u.id); if (!W.act(p.i, { c: 'pitch', u: g.id, x: b[0] - 2, y: b[1] - 2, r: 0, w }).ok) { const q = place(X, 'hall', b[0] * C, b[1] * C, 0, 14, 1); if (q) W.act(p.i, { c: 'pitch', u: g.id, x: q[0], y: q[1], r: 0, w }); } } }      // Bauwagen: die Halle auf dem Startplatz aufschlagen
   if (heart(X)) return;
   look(X); economy(X); spend(X); if (W.home) shipments(X); if (W.M.navy || W.M.fish) navy(X); military(X);
-  if (heroAi(X, X.army)) X.scouts = X.scouts.filter(u => !hero(u.t)); placesAi(X, { foesNear, strength }); placesBuy(X); mercAi(X); explore(X);
+  if (heroAi(X, X.army)) X.scouts = X.scouts.filter(u => !hero(u.t)); placesAi(X, { foesNear, strength }); placesBuy(X); wanAi(X, { foesNear, strength }); mercAi(X); explore(X);
   trade(W, p, A.need, !X.threat); tell(X);
 }
 // ---------- Was sehe ich? ----------
@@ -68,7 +68,7 @@ function economy(X) {
   if (!A.camp || W.t - A.camp[3] > 100) for (const r of [0, 1, 2, 3]) { if (cnt[r] < 2) continue; const q = bestSpot(X, r); if (q && q.d > (r === 1 ? 9 : 8)) { A.camp = [r, q.x, q.y, W.t]; break; } } X.cnt = cnt;
 }
 const raise1 = (X, u, t, pos) => X.W.act(X.me, { c: 'build', t, x: pos[0], y: pos[1], u: [u.id] }).ok;
-function farmAt(X) { const S = [...(X.by.uniq && X.p.f === 0 ? X.by.uniq : []), ...(X.by.mill || []), ...X.halls]; for (const s of S) { const n = (X.by.farm || []).filter(f => dist(f.cx, f.cy, s.cx, s.cy) < 8.5).length; if (n >= (s.t === 'hall' ? 8 : 7)) continue; const m = FACTIONS[X.p.f].mod, b = place(X, 'farm', s.cx, s.cy, 2, s.t === 'hall' ? 5 : 4, 0, m.wet || m.chinampa || m.terrace || X.W.land?.soil ? (x, y) => -40 * X.W.fieldAt(X.me, x, y).bon : undefined); if (b) return b; } return null; }      // Völker mit Feldbonus (Wasser, Hang) suchen die besten Plätze
+function farmAt(X) { const S = [...(X.by.uniq && X.p.f === 0 ? X.by.uniq : []), ...(X.by.mill || []), ...X.halls]; if (X.W.wan?.k === 'dam') S.sort((a, b) => inVale(X.W, b) - inVale(X.W, a) || a.id - b.id); for (const s of S) { const n = (X.by.farm || []).filter(f => dist(f.cx, f.cy, s.cx, s.cy) < 8.5).length; if (n >= (s.t === 'hall' ? 8 : 7)) continue; const m = FACTIONS[X.p.f].mod, b = place(X, 'farm', s.cx, s.cy, 2, s.t === 'hall' ? 5 : 4, 0, m.wet || m.chinampa || m.terrace || X.W.land?.soil ? (x, y) => -40 * X.W.fieldAt(X.me, x, y).bon : undefined); if (b) return b; } return null; }      // Völker mit Feldbonus (Wasser, Hang) suchen die besten Plätze
 
 // ---------- Ausgeben nach Wichtigkeit ----------
 function spend(X) {
@@ -88,6 +88,7 @@ function spend(X) {
   // 3. Lager und Felder
   if (A.camp && W.t - A.camp[3] < 120) { const [r, x, y] = A.camp, t = r === 0 ? 'mill' : r === 1 ? 'lumber' : 'mine'; if (!fcnt(t)) { const pos = place(X, t, x, y, 0, 5, 0); if (pos && !W.B.some(b => b.p === me && BUILDINGS[b.t].drop?.[r] && dist(b.cx, b.cy, (pos[0] + 1.5) * C, (pos[1] + 1) * C) < 8)) put(t, () => pos); else A.camp = null; } }
   if (!all('mill') && n > 8 && X.cnt?.[0] > 5) put('mill', t => { const q = bestSpot(X, 0); return q && q.d > 5 ? place(X, t, q.x, q.y, 0, 5, 0) : behind(0, 9)(t); });
+  const vm = W.wan && wanMill(X, place, all('mill'), fcnt('mill')); if (vm) put('mill', () => vm, 2, .4);      // Speicher im fruchtbaren Tal
   if (A.farm > W.t && fcnt('farm') < 2) { const b = farmAt(X); if (b) put('farm', () => b, 1, .5); else if (all('mill') < 4 && !fcnt('mill')) put('mill', behind(0, 13)); }
   // 4. Truppen zuerst, wenn es brennt
   const armyW = strength(W, X.army), units = save => train(X, item, cost, save); if (danger && X.threat.w > armyW * .8) units(.9);
@@ -165,7 +166,7 @@ function train(X, item, cost, save) {
 }
 // ---------- Krieg ----------
 function military(X) {
-  const { W, p, A, L, me, T } = X, V = new Set([...A.sq, ...A.raid, ...(A.den?.u || []), ...(A.pl?.u || [])]), away = X.army.filter(u => !u.in && W.regOf(u) !== X.reg); if (away.length) abroad(X, away); if (A.st === 'ship') return landing(X);
+  const { W, p, A, L, me, T } = X, V = new Set([...A.sq, ...A.raid, ...(A.den?.u || []), ...(A.pl?.u || []), ...(A.dm?.u || [])]), away = X.army.filter(u => !u.in && W.regOf(u) !== X.reg); if (away.length) abroad(X, away); if (A.st === 'ship') return landing(X);
   let army = X.army.filter(u => !V.has(u.id) && !u.in && W.regOf(u) === X.reg); const ids = a => a.map(u => u.id), all = strength(W, X.army), mid = a => { let x = 0, y = 0; for (const u of a) { x += u.x; y += u.y; } return [x / a.length, y / a.length]; }; A.sq = A.sq.filter(i => W.id.has(i)); A.raid = A.raid.filter(i => W.id.has(i));
   const grace = (W.cfg.grace || 0) * 600, calm = W.t < grace;
   // Verteidigen geht vor. Nur gegen Feinde, die das Heer zu Fuß erreicht: Schiffe vor der Küste oder ein Feind auf einer anderen Insel halten es sonst für immer zu Hause fest
