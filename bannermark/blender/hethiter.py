@@ -6,7 +6,7 @@ from mathutils import Matrix
 from schlank import kiste, stange, schlauch, rohr, perle
 def bx(k, c, p, d, r=(0, 0, 0), m=None, ohne=(0,)): kiste(k, c, p, d, r, m or mt(c), None, ohne if not (r[0] or r[2]) else ())
 ST, FUGE, STH = (0xb4ada0, 0x9f988b, 0xc3bcad, 0xaba392), 0x6f685d, 0xcfc8b8          # Blöcke, Fugen, heller Stein
-PU, PU2, PU3, DA = 0xdcc9a0, 0xc9b387, 0xe9dbb8, 0xb3946a                    # Lehmputz, Schatten, Zinnen, Lehmdach
+PU, PU2, PU3, DA = 0xe6d2a6, 0xcdb688, 0xeee0bd, 0xc6a87c                    # Lehmputz, Schatten, Zinnen, Lehmdach
 HO, HO2, HOH, DU = 0x855c38, 0x553a26, 0xb58a58, 0x2b221b
 LEI, OCK, ROT, TON, TON2 = 0xeee3cc, 0xcb9544, 0x9c4632, 0xb0613c, 0x8a4529
 BRZ, SIL, SIL2, EIS_ = 0xcf9440, 0xc6ced3, 0x7d878f, 0x565d64
@@ -16,6 +16,9 @@ HAUT, HAUT2, HAUT3 = 0xcf9668, 0xb27a50, 0xe2b48c
 RO = (0x7d5334, 0xc9c0b2, 0x3f2e24, 0xb98f60, 0x9a6a40)
 def fl(k, c, P, m=None): k.add(P, [tuple(range(len(P)))], c, m or mt(c), jit=.03)      # eine Seite, Punkte gegen den Uhrzeigersinn
 def two_(k, c, P): n = tuple(range(len(P))); k.add(P, [n, n[::-1]], c, mt(c), jit=.03)
+def flach(k, c, P, y, m=None):
+    """Waagrechte Fläche in Höhe y, Blick nach oben; Umlaufsinn egal"""
+    a = sum(x0 * z1 - x1 * z0 for (x0, z0), (x1, z1) in zip(P, P[1:] + P[:1])); fl(k, c, [(x, y, z) for x, z in (P if a < 0 else P[::-1])], m)
 def bild(k, P, c, s, z=0.): a = sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(P, P[1:] + P[:1])); fl(k, c, [(x * s, y * s, z) for x, y in (P if a > 0 else P[::-1])])
 # ---------- Zeichen (flach, Blick +z) ----------
 def hirsch(k, p, s=.15, c=LEI, ry=0):
@@ -58,10 +61,10 @@ def kranz(k, w, d, y, s=.34, zw=.19, zh=.19, seiten=(0, 1, 2, 3), p=(0, 0), kron
         for i in range(n):
             if q % 2 and i in (0, n - 1) and (0 in seiten or 2 in seiten): continue      # Ecken gehören Vorder- und Rückseite
             x = -L / 2 + zw / 2 + (L - zw) * i / (n - 1); c, s_ = math.cos(a), math.sin(a); zinne(k, (p[0] + x * c + D * s_, y, p[1] - x * s_ + D * c), zw, zh, t, a, PU3, krone)
-def parab(w, h, n=6): return [(w / 2 * math.cos(PI * i / n), h * math.sin(PI * i / n) ** 1.7) for i in range(n + 1)]      # rechts unten → links unten
+def parab(w, h, n=6, e=1.3): return [(w / 2 * math.cos(PI * i / n), h * math.sin(PI * i / n) ** e) for i in range(n + 1)]      # rechts unten → links unten
 def pbogen(k, w, h, W, H, d, n=8, C=ST, innen=FUGE):
     """Freistehender Block mit durchgehendem Parabeltor aus Keilsteinen, Mitte unten im Ursprung"""
-    P = parab(w, h, n); q = n // 4; O = [(W / 2, H * i / q) for i in range(q)] + [(W / 2 - W * i / (n - 2 * q), H) for i in range(n - 2 * q + 1)] + [(-W / 2, H * (1 - i / q)) for i in range(1, q + 1)]; z = d / 2
+    P = parab(w, h, n, 1.55); q = n // 4; O = [(W / 2, H * i / q) for i in range(q)] + [(W / 2 - W * i / (n - 2 * q), H) for i in range(n - 2 * q + 1)] + [(-W / 2, H * (1 - i / q)) for i in range(1, q + 1)]; z = d / 2
     for i in range(n):
         a, b, o, u = P[i], P[i + 1], O[i], O[i + 1]; c = tint(C[(i * 3 + 1) % len(C)], k.R(.95, 1.06)); m = ((a[0] + b[0] + o[0] + u[0]) / 4, (a[1] + b[1] + o[1] + u[1]) / 4); g = lambda p_: (p_[0] + (m[0] - p_[0]) * .045, p_[1] + (m[1] - p_[1]) * .045)
         for e in (1, -1): Q = [(x, y, e * z) for x, y in (a, o, u, b)]; fl(k, FUGE, Q[::e]); R = [(*g(p_), e * (z + .022)) for p_ in (a, o, u, b)]; fl(k, c, R[::e]); k.add(Q + R, [((j, (j + 1) % 4, (j + 1) % 4 + 4, j + 4)[::e]) for j in range(4)], tint(c, .92), jit=.03)
@@ -72,7 +75,7 @@ def ptuer(k, p, w=.34, h=.6, ry=0, c=T, n=6, zier=True):
     P, O = parab(w, h, n), [(x * (w + .15) / w, y * (h + .075) / h) for x, y in parab(w, h, n)]
     with k.at(p, ry):
         for i in range(n): a, b, o, u = P[i], P[i + 1], O[i], O[i + 1]; g = tint(STH, k.R(.94, 1.05)); k.add([(*a, .05), (*o, .05), (*u, .05), (*b, .05), (*o, -.01), (*u, -.01), (*a, .0), (*b, .0)], [(0, 1, 2, 3), (1, 4, 5, 2), (0, 3, 7, 6)], g, jit=.03)
-        fl(k, c, [(x, y, .012) for x, y in P]); qd(k, HO2, (0, 0, .016), (.018, h * .97)); zier and (qd(k, LEI if c == T else ROT, (0, h * .3, .018), (w * .86, h * .09)), [k.cone(BRZ, (q * w * .13, h * .5, .012), .02, .02, 5, (PI / 2, 0, 0)) for q in (1, -1)])
+        fl(k, c, [(x, y, .012) for x, y in P]); qd(k, HO2, (0, 0, .016), (.018, h * .97)); zier and ([qd(k, OCK if c == T else ROT, (0, h * u, .018), (w * math.cos(math.asin((u + .05) ** (1 / 1.3))) * .97, h * .05)) for u in (.16, .62)], [k.cone(BRZ, (q * w * .13, h * .5, .012), .02, .02, 5, (PI / 2, 0, 0)) for q in (1, -1)])
 def fen(k, p, w=.17, h=.24, ry=0, c=T):
     """Kleines Fenster im Holzrahmen mit Gitterstab, darunter ein Tuch in Spielerfarbe"""
     with k.at(p, ry): qd(k, HO2, (0, -.03, .004), (w + .07, h + .06)); qd(k, DU, (0, 0, .009), (w, h)); qd(k, HOH, (0, 0, .013), (.02, h)); c and bx(k, c, (0, -.015, .012), (w, h * .42, .012), ohne=(0, 3))
@@ -158,12 +161,17 @@ def tafel(k, p, w=.8, h=1.1, ry=0, c=SIL, n=5, bein=True):
                         if k.R() < .12: continue
                         x = -w * .42 + w * .84 * i / (m - 1); a = h * .055; r = (0, .5, -.5, PI / 2)[int(k.R(0, 3.99))]; S = [(-.022, a * .5), (.022, a * .5), (0, -a * .75)]; ca, sa = math.cos(r), math.sin(r); fl(k, SIL2, [(x + u * ca - v * sa, y + u * sa + v * ca, .1025) for u, v in S][::-1])
 def steinloewe(k, p, ry=0, s=1., c=STH):
-    """Torlöwe: Vorderleib aus dem Block gehauen, Mähne, offenes Maul, Pranken"""
-    c2, c3 = tint(c, .86), tint(c, 1.06)
+    """Torlöwe: Vorderleib aus dem Block gehauen, gezackte dunklere Mähne, offenes Maul, Pranken"""
+    c2, c3, cm = tint(c, .86), tint(c, 1.06), 0xa3957e
     with k.at(p, ry, s):
         [(stange(k, c, (q * .15, .46, .2), (q * .155, .05, .3), .098, 6, .82), bx(k, c3, (q * .155, 0, .35), (.19, .11, .26)), [bx(k, c2, (q * .155 + a * .05, .02, .482), (.012, .07, .008), ohne=(0, 3)) for a in (-.5, .5)]) for q in (1, -1)]
-        k.ball(c, (0, .5, .06), (.27, .29, .3), 1, .03); lat(k, [(.2, -.16), (.315, -.02), (.3, .12), (.2, .2)], [c2, tint(c, .78), c2], 10, (0, .72, .18), rx=1.12, cap=c2, jit=.1); k.ball(c3, (0, .77, .36), (.17, .165, .17), 1, .02); bx(k, c3, (0, .7, .49), (.17, .09, .12), ohne=()); bx(k, c, (0, .585, .45), (.14, .045, .13), ohne=()); bx(k, 0x5d4a42, (0, .63, .46), (.125, .07, .1), ohne=()); [bx(k, LEI, (q * .05, .665, .54), (.022, .04, .015), ohne=(1,)) for q in (1, -1)]; bx(k, 0x5d564c, (0, .765, .545), (.06, .035, .02), ohne=())
-        [(perle(k, 0x4a443c, (q * .075, .825, .505), .026), stange(k, c, (q * .12, .87, .32), (q * .15, .97, .3), .055, 5, .5, ende=True)) for q in (1, -1)]
+        k.ball(c, (0, .5, .06), (.25, .28, .28), 1, .03); O = (0, .72)                       # Mähne: drei Kränze aus Zotteln, hinten breit, vorn schmal
+        for z0, z1, r0, r1, n, cc in ((-.06, .08, .2, .37, 11, tint(cm, .86)), (.06, .2, .2, .315, 11, cm), (.17, .29, .15, .245, 10, tint(cm, 1.12))):
+            V = []; F = []
+            for i in range(2 * n): t = PI * i / n + (z0 > 0) * .14; r = r1 if i % 2 == 0 else r1 * .8; V += [(math.sin(t) * r, O[1] + math.cos(t) * r * 1.02, z0 + (.02 if i % 2 else 0)), (math.sin(t) * r0 * .8, O[1] + math.cos(t) * r0 * .8, z1)]
+            m = len(V); F = [(2 * i, (2 * i + 2) % m, (2 * i + 3) % m, 2 * i + 1) for i in range(2 * n)]; k.add(V + [(0, O[1], z0 - .05)], F + [((2 * i + 2) % m, 2 * i, m) for i in range(2 * n)], cc, jit=.07)
+        k.ball(c3, (0, .76, .33), (.165, .165, .17), 1, .02); bx(k, c3, (0, .69, .47), (.18, .1, .13), ohne=()); bx(k, c, (0, .57, .44), (.15, .045, .13), ohne=()); bx(k, 0x5d4a42, (0, .615, .45), (.13, .076, .1), ohne=()); [bx(k, LEI, (q * .055, .652, .53), (.022, .04, .015), ohne=(1,)) for q in (1, -1)]; bx(k, 0x5d564c, (0, .765, .525), (.07, .035, .025), ohne=())
+        [(perle(k, 0x4a443c, (q * .078, .815, .47), .026), k.ball(cm, (q * .118, .89, .33), (.045, .055, .035), 0)) for q in (1, -1)]
 def schildwand(k, p, s=1., ry=0, c=T):
     """Achtförmiger Schild als Wandschmuck"""
     R = [(.5, -1), (.88, -.86), (1, -.55), (.5, 0), (1, .55), (.88, .86), (.5, 1)]; O = [(x * .16, y * .25) for x, y in R] + [(-x * .16, y * .25) for x, y in R[::-1]]
@@ -174,7 +182,7 @@ def saeule(k, p, h=.9, r=.055, c=T):
 def halle(k, p, w, d, h, n=5, ry=0, dach=T, tep=True, hinten=True):
     """Offene Pfeilerhalle: n Säulen vorn, Rückwand, flaches Dach mit Zinnen"""
     with k.at(p, ry):
-        bx(k, STH, (0, 0, 0), (w + .06, .07, d + .06)); hinten and (bx(k, PU, (0, .07, -d / 2 + .06), (w, h - .07, .12), ohne=(0, 1))); [saeule(k, (-w / 2 + .1 + (w - .2) * i / (n - 1), .07, d / 2 - .1), h - .07) for i in range(n)]; bx(k, HO2, (0, h - .02, d / 2 - .1), (w + .04, .09, .13), ohne=()); m = max(3, round(w / .32)); [bx(k, HO, (-w / 2 + w * (i + .5) / m, h + .07, 0), (.06, .06, d + .12), ohne=()) for i in range(m)]
+        bx(k, STH, (0, 0, 0), (w + .06, .07, d + .06)); hinten and (bx(k, PU, (0, .07, -d / 2 + .06), (w, h - .07, .12), ohne=(0, 1)), steine(k, (0, .0, -d / 2), w + .02, .3, PI, 1, .42), bx(k, HO2, (0, .3, -d / 2 - .002), (w + .02, .05, .05), ohne=(2,)), [fen(k, (-w / 2 + w * (i + .5) / (n - 1), .46, -d / 2), .16, .22, PI) for i in range(n - 1)]); [saeule(k, (-w / 2 + .1 + (w - .2) * i / (n - 1), .07, d / 2 - .1), h - .07) for i in range(n)]; bx(k, HO2, (0, h - .02, d / 2 - .1), (w + .04, .09, .13), ohne=()); m = max(3, round(w / .32)); [bx(k, HO, (-w / 2 + w * (i + .5) / m, h + .07, 0), (.06, .06, d + .12), ohne=()) for i in range(m)]
         bx(k, dach, (0, h + .13, 0), (w + .1, .09, d + .1), ohne=()); y = h + .22; a, b = w / 2 + .05, d / 2 + .05; flach(k, DA, [(-a, b), (a, b), (a, -b), (-a, -b)], y + .002); kranz(k, w + .1, d + .1, y); tep and teppich(k, (0, y, 0), w * .5, d * .42)
 def turm(k, p, w, h, ry=0, s=.6, rows=2, tuer_=None, fe=(0, 1, 2, 3), d=None, bild_=None, zs=.3, zb=.17, posten=True):
     """Gedrungener Turm: hoher Blocksockel, Lehmgeschoss, vorkragender Zinnenkranz; Standfläche bei h + .13"""
@@ -275,10 +283,10 @@ def fhome_57_2_c(k):                                                    # c: Hau
 # ====================================================================== Volksbau: Löwentor von Hattuša
 def uniq_57(k):                                                         # Löwentor: Parabelbogen zwischen zwei gedrungenen Türmen, zwei steinerne Löwen, daneben die silberne Vertragstafel
     bod(k, 4.45, 4.45, GND); platz(k, (0, 0, .9), 1.9, 2.5); klippe(k, (2.0, 0, -1.75), .72); kiefer(k, (-1.9, 0, -1.85), .85)
-    for q in (1, -1): turm(k, (q * 1.36, 0, -.65), 1.28, 2.55, 0, 1.35, 3, None, (0, 2, 1 if q > 0 else 3), 1.65, zs=.32, zb=.19); schildwand(k, (q * 1.36, 2.18, .163), .72)
+    for q in (1, -1): turm(k, (q * 1.36, 0, -.65), 1.28, 2.55, 0, 1.35, 3, None, (0, 2, 1 if q > 0 else 3), 1.65, zs=.32, zb=.19); schildwand(k, (q * 1.36, 2.26, .163), .7)
     with k.at((0, 0, -.65)): pbogen(k, 1.02, 1.72, 1.44, 2.05, 1.15, 12); bx(k, PU, (0, 2.05, 0), (1.44, .42, 1.05), ohne=(0, 1, 4, 5)); bx(k, T, (0, 2.47, 0), (1.44, .1, 1.18), ohne=(1, 4, 5)); flach(k, DA, [(-.72, .59), (.72, .59), (.72, -.59), (-.72, -.59)], 2.57); [zinne(k, (x, 2.57, e * .55), .2, .2, .08) for x in (-.45, 0, .45) for e in (1, -1)]; loewe(k, (.02, 2.24, .532), .16, T, BRZ); loewe(k, (.02, 2.24, -.532), .16, T, BRZ, PI)
     [(fels(k, (q * .7, 0, .02), .5, .5, .16, 0, 1, .5, .03), bx(k, ST[2], (q * .7, .16, -.02), (.46, 1.0, .2), ohne=(0,)), steinloewe(k, (q * .7, .16, .12), 0, 1.0)) for q in (1, -1)]
-    [bx(k, HO, (q * .3, .0, -.72), (.36, .95, .06), (0, q * 1.1, 0)) for q in ()]; hang(k, (0, 1.62, -.62), .5, .6)
+    [bx(k, HO, (q * .3, .0, -.72), (.36, .95, .06), (0, q * 1.1, 0)) for q in ()]
     tafel(k, (-1.5, 0, 1.15), .82, 1.12, .3, SIL, 6); [saeule(k, (x, 0, z), .5, .05) for x, z in ((-.85, 1.72), (-2.0, 1.7))]; [lat(k, [(.1, .5), (.13, .56), (.06, .57)], BRZ, 8, (x, 0, z), cap=EMBER) for x, z in ((-.85, 1.72), (-2.0, 1.7))]; [(k.ball(0xffb04a, (x, .62, z), (.05, .08, .05), 0, .1, m='g'), k.mark('fire', (x, .62, z))) for x, z in ((-.85, 1.72), (-2.0, 1.7))]
     [pithos(k, (x, .03, z), .9) for x, z in ((1.3, 1.1), (1.75, 1.25))]; deckel(k, (1.3, .03, 1.1), .9); lt(k, (.62, 0, 1.35), -.3, T, 'helm'); lt(k, (-.62, 0, 1.0), -1.9, LEI, 'frau', 1, HAUT3); banner57(k, (1.95, 0, 1.85), 1.7, 0, 'hirsch'); k.mark('spots', (.1, 0, 2.1), PI)
 # ====================================================================== Militär
@@ -287,7 +295,7 @@ def puppe(k, p, ry=0):
 def n57_barracks_0(k):                                                  # Exerzierhof: Wachhaus, Strohpuppen mit Spitzhelm, Speerständer
     bod(k, 4.45, 4.45, GND); wegplatz(k, (0, 0, .8), 2.6, 2.2); haus(k, (-.1, 0, -1.3), 3.1, 1.3, 1.1, 0, .4, (0,), (-1.0, 1.0), (-1., 0, 1.), (0,), (0,), teppich_=(.8, 0, 1.0, .7), luke=(-.9, 0, 0), tw=.42, th=.68); [schildwand(k, (x, .78, -.678), .8) for x in (-.5, .5)]; [puppe(k, (x, 0, .75), a) for x, a in ((-1.25, .3), (-.55, -.1))]; stand_(k, (1.35, 0, .3), -.4, .9, 'spear', 4, HO); stand_(k, (1.6, 0, 1.1), -.7, .8, 'axe', 3, HO); lt(k, (-.95, 0, 1.4), PI, T, 'helm'); lt(k, (-.2, 0, 1.5), PI + .4, T, 'helm', 1, HAUT2); lt(k, (.55, 0, 1.0), -.8, OCK, 'helm', 1, HAUT3); banner57(k, (-2.0, 0, 1.95), 1.6); banner57(k, (2.0, 0, 1.95), 1.6, 0, 'loewe'); [pithos(k, (x, .03, z), .85) for x, z in ((-1.95, .1), (-1.9, .55))]; klippe(k, (1.95, 0, -1.2), .6); k.mark('spots', (.1, 0, 1.9), PI)
 def n57_barracks_1(k):                                                  # Festungskaserne: zweistöckiger Bau, zwei Türme, Pfeilergang, Übungshof
-    bod(k, 4.45, 4.45, GND); platz(k, (.1, 0, .85), 2.6, 2.3); haus(k, (0, 0, -1.4), 2.4, 1.2, 1.55, 0, .45, (0,), (-.8, .8), (-.8, 0, .8), (), (), 1, (0, 0, 1.3, .6), stock=True, tw=.44, th=.72); [turm(k, (q * 1.62, 0, -1.35), .98, 2.15, 0, .8, 2, None, (0, 2, 1 if q > 0 else 3)) for q in (1, -1)]; haus(k, (-1.65, 0, .55), 1.7, .95, .85, PI / 2, .32, (0,), (-.55, .55), (0,), (0,), (0,), teppich_=(0, 0, .9, .45), fy=.42, tw=.3, th=.52); [schildwand(k, (q * 1.62, 1.72, -.878), .75) for q in (1, -1)]
+    bod(k, 4.45, 4.45, GND); platz(k, (.1, 0, .85), 2.6, 2.3); haus(k, (0, 0, -1.4), 2.4, 1.2, 1.55, 0, .45, (0,), (-.8, .8), (-.8, 0, .8), (), (), 1, (0, 0, 1.3, .6), stock=True, tw=.44, th=.72); [turm(k, (q * 1.62, 0, -1.35), .98, 2.15, 0, .8, 2, None, (0, 2, 1 if q > 0 else 3)) for q in (1, -1)]; haus(k, (-1.65, 0, .55), 1.7, .95, .85, PI / 2, .32, (0,), (-.55, .55), (0,), (0,), (0,), teppich_=(0, 0, .9, .45), fy=.42, tw=.3, th=.52); [schildwand(k, (q * 1.62, 1.78, -.878), .72) for q in (1, -1)]
     puppe(k, (.0, 0, .75), .2); puppe(k, (.7, 0, .85), -.2); stand_(k, (1.75, 0, .2), -.6, .9, 'spear', 4, HO); wagen(k, (1.55, 0, 1.2), -.4, .75, False); lt(k, (.0, 0, 1.35), PI, T, 'helm'); lt(k, (.72, 0, 1.45), PI, T, 'helm', 1, HAUT2); lt(k, (-.6, 0, .3), .4, OCK, 'kappe', 1, HAUT3); banner57(k, (-.95, 0, 1.95), 1.7); banner57(k, (2.0, 0, 1.95), 1.7, 0, 'loewe'); k.mark('spots', (.3, 0, 1.9), PI)
 def n57_range_0(k):                                                     # Bogenplatz am Fels: drei Scheiben, offene Halle
     bod(k, 4.45, 4.45, GND); wegplatz(k, (.45, 0, .3), 2.7, 3.0); haus(k, (-1.45, 0, -.6), 2.0, 1.05, .92, PI / 2, .34, (0,), (-.65, .65), (-.6, .6), (0,), (0,), teppich_=(.4, 0, .8, .6), luke=(-.55, 0, 0)); [target(k, (x, 0, -1.4), 0) for x in (.05, .85, 1.65)]; [klippe(k, (x, 0, -1.98), s) for x, s in ((.35, .7), (1.45, .75))]; stand_(k, (-.1, 0, 1.5), .3, .8, 'bow', 3, HO); [lt(k, (x, 0, .95), PI, c, a, 1, h) for x, c, a, h in ((.35, T, 'hut', HAUT), (1.1, LEI, 'kappe', HAUT2))]; ballen(k, (1.7, 0, 1.4)); kiefer(k, (-1.85, 0, -1.9), .8); [pithos(k, (x, .03, 1.25), .85) for x in (-1.85, -1.4)]; fahne(k, (2.02, 0, 2.0), 1.5); banner57(k, (-.75, 0, 2.0), 1.5); k.mark('spots', (.35, 0, 1.9), PI)
@@ -397,10 +405,10 @@ def n57_gates(k):                                                       # Tor: z
     bod(k, 4.4, 1.5, GND, 18); k.ao = .9; k.aos = .5
     for q in (1, -1):
         with k.at((q * 1.95, 0, 0)): bx(k, FUGE, (0, 0, 0), (.54, .42, .24), ohne=(0, 1)); [steine(k, (0, 0, e * .12), .54, .42, 0 if e > 0 else PI, 1, .3, .03) for e in (1, -1)]; flach(k, ST[1], [(-.27, .15), (.27, .15), (.27, -.15), (-.27, -.15)], .42); bx(k, PU, (0, .42, 0), (.54, .34, .2), ohne=(0, 1)); bx(k, T, (0, .76, 0), (.54, .08, .27), ohne=(1,)); flach(k, DA, [(-.27, .135), (.27, .135), (.27, -.135), (-.27, -.135)], .84); zinne(k, (.06 * q, .84, .06), .2, .2, .1)
-        turm(k, (q * 1.2, 0, 0), .84, 1.75, 0, .85, 2, None, (0, 2), .98, zs=.29, zb=.17); [schildwand(k, (q * 1.2, 1.52, e * .458), .5, 0 if e > 0 else PI) for e in (1, -1)]
+        turm(k, (q * 1.2, 0, 0), .84, 1.75, 0, .85, 2, None, (0, 2), .98, zs=.29, zb=.17); [schildwand(k, (q * 1.2, 1.56, e * .458), .42, 0 if e > 0 else PI) for e in (1, -1)]
     pbogen(k, 1.3, 1.32, 1.58, 1.52, .42, 12); bx(k, T, (0, 1.52, 0), (1.56, .1, .5), ohne=(1,)); flach(k, DA, [(-.78, .25), (.78, .25), (.78, -.25), (-.78, -.25)], 1.62); [zinne(k, (x, 1.62, e * .2), .19, .19, .08) for x in (-.5, 0, .5) for e in (1, -1)]
     with k.part('door', (0, 0, 0)):
-        P = parab(1.24, 1.26, 10); n = len(P); k.add([(x, y + .02, .04) for x, y in P] + [(x, y + .02, -.04) for x, y in P], [tuple(range(n)), tuple(range(n, 2 * n))[::-1]] + [(i, i + n, (i + 1) % n + n, (i + 1) % n) for i in range(n)], HO, jit=.02)
+        P = parab(1.24, 1.26, 10, 1.55); n = len(P); k.add([(x, y + .02, .04) for x, y in P] + [(x, y + .02, -.04) for x, y in P], [tuple(range(n)), tuple(range(n, 2 * n))[::-1]] + [(i, i + n, (i + 1) % n + n, (i + 1) % n) for i in range(n)], HO, jit=.02)
         for e in (0, PI):
-            with k.at((0, 0, 0), e): [qd(k, HO2, (x, .02, .043), (.014, 1.26 * (1 - (2 * x / 1.24) ** 2) ** .85 - .02)) for x in (-.4, -.2, 0, .2, .4)]; [bx(k, T, (q * .24, y, .042), (.4, .24, .014), ohne=(3,)) for q in (1, -1) for y in (.2, .6)]; [k.cone(BRZ, (q * .24 + a * .12, y + .12, .056), .032, .03, 5, (PI / 2, 0, 0)) for q in (1, -1) for y in (.2, .6) for a in (1, -1)]
+            with k.at((0, 0, 0), e): [qd(k, HO2, (x, .02, .043), (.014, 1.26 * (1 - (2 * x / 1.24) ** 2) ** .775 - .02)) for x in (-.4, -.2, 0, .2, .4)]; [bx(k, T, (q * u, y, .042), (w_, .24, .014), ohne=(3,)) for q in (1, -1) for y, u, w_ in ((.18, .25, .42), (.54, .2, .32))]; [k.cone(BRZ, (q * u + a * .09, y + .12, .056), .032, .03, 5, (PI / 2, 0, 0)) for q in (1, -1) for y, u in ((.18, .25), (.54, .2)) for a in (1, -1)]
 _G = dict(globals()); ALL = {n: _G[n] for n in _G if callable(_G[n]) and re.match(r'(hall_\d_57|fhome_57_\d(_[bc])?|uniq_57|n57_\w+)$', n)}
