@@ -48,7 +48,15 @@ def bogenfutteral(k, c=LED): kiste(k, c, (-.135, .07, -.03), (.035, .22, .09), (
 def saebel_s(k): schlauch(k, LED2, [(-.12, .235, .05), (-.142, .14, -.06), (-.148, .1, -.18)], [.016, .018, .014], 4, ende=True); stange(k, GO, (-.118, .235, .05), (-.112, .28, .105), .011, 4, ende=True); kiste(k, GO, (-.119, .222, .045), (.028, .02, .055))
 def mantel(k, c=T, rand=GO, l=.3, w=.13, pelz=None):
     """Schulterumhang, unten Borte; pelz = Kragen"""
-    cape(k, c, mt(c), l, w, flare=1.35, z=-.088); two(k, [(-w * 1.35, .415 - l * .9, -.171), (0, .421 - l * .9, -.196), (w * 1.35, .415 - l * .9, -.171), (w * 1.38, .412 - l, -.18), (0, .418 - l, -.205), (-w * 1.38, .412 - l, -.18)], [(0, 1, 4, 5), (1, 2, 3, 4)], rand, mt(rand)); pelz and lat(k, [(.135, .385), (.12, .425), (.07, .445)], pelz, 8, ph=PI / 8, s=(1, 1, .86), cap=False, jit=.1)
+    m = sum(len(q[0]) for q in k.L.values()); cape(k, c, mt(c), l - .035, w, .38, 1.35, -.088); m = sum(len(q[0]) for q in k.L.values()) - m
+    if m < 40: two(k, [(-w * 1.35, .415 - l * .9, -.171), (0, .421 - l * .9, -.196), (w * 1.35, .415 - l * .9, -.171), (w * 1.38, .412 - l, -.18), (0, .418 - l, -.205), (-w * 1.38, .412 - l, -.18)], [(0, 1, 4, 5), (1, 2, 3, 4)], rand, mt(rand))
+    else:                                                                # Nahmodell (fein.py cape_f): Borte folgt den Falten
+        V = []; n = 14; g = l - .035
+        for q in (.89, 1.01):
+            f = .85 + .5 * q ** .8; b = -.012 + .1 * q ** .9
+            for i in range(n + 1): u = i / n * 2 - 1; V.append((u * w * f * 1.01, .38 - g * q - .012 * q * math.cos(u * 9), -.094 - b - .03 * (1 - u * u) + .02 * abs(u) ** 3 + (.004 + .013 * q) * math.cos(u * 11 + q * .8)))
+        two(k, V, [(i, n + 1 + i, n + 2 + i, i + 1) for i in range(n)], rand, mt(rand))
+    pelz and lat(k, [(.135, .385), (.12, .425), (.07, .445)], pelz, 8, ph=PI / 8, s=(1, 1, .86), cap=False, jit=.1)
 def filzmantel(k, c=PZ4, l=.27, rand=T):
     """Hirtenmantel aus Filz mit breiten Schultern"""
     lat(k, [(.19, .43 - l), (.17, .34), (.13, .41), (.058, .44)], [tint(c, .92), c, rand], 8, ph=PI / 8, s=(1, 1, .84), cap=False, m='v') if rand is None else (lat(k, [(.19, .43 - l), (.165, .35)], c, 8, ph=PI / 8, s=(1, 1, .84), cap=False), lat(k, [(.165, .35), (.13, .41), (.058, .44)], rand, 8, ph=PI / 8, s=(1, 1, .84), cap=False, m=mt(rand)))
