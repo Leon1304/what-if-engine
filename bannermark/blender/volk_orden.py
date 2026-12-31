@@ -10,16 +10,16 @@ WEI, KRE, SCHW, GRAU, GRAU2, EIS, EIS2, LED, HOL, BRA, OLI, GEL, ZIE = 0xf5f1e6,
 KL = 0xe0e5ea
 # ---------- Kopf ----------
 def kopf33(k, c=HA33, bart_=None): head(k, H33, c or HA33, hairs=False); c and k.ball(c, (0, .5, -.03), (.086, .062, .064), 0, 0, (0, 0, 0)); bart_ and bart(k, c, bart_, .048)
-def bruenne(k, c=EIS2, haube=True):
+def bruenne(k, c=EIS2, haube=True, y=.565):
     """Kettenhaube: Ringgeflecht um Kopf, Hals und Schultern, Gesicht frei"""
-    lat(k, [(.128, .388), (.112, .425), (.1, .46)], [c, tint(c, 1.12)], 9, (0, 0, -.002), PI / 9, cap=False, s=(1, 1, .9), jit=.1); nackentuch(k, c, .565, .125, .098, .104, .0, 6, .8); haube and lat(k, [(.1, .553), (.09, .61), (0, .65)], c, 8, (0, 0, -.006), jit=.08)
+    lat(k, [(.128, .388), (.112, .425), (.1, .46)], [c, tint(c, 1.12)], 9, (0, 0, -.002), PI / 9, cap=False, s=(1, 1, .9), jit=.1); nackentuch(k, c, y, y - .44, .098, .104, .0, 6, .8); haube and lat(k, [(.1, .553), (.09, .61), (0, .65)], c, 8, (0, 0, -.006), jit=.08)
 def gugel33(k, c=T, zipfel=True, saum=None):
     """Gugel mit Schulterkragen und langem Zipfel"""
     kopf33(k); lat(k, [(.1, .52), (.104, .575), (.08, .635), (0, .665)], c, 8, (0, 0, -.022), m=mt(c)); nackentuch(k, c, .55, .13, .1, .112, .0, 4, 1.2); kragen(k, c, .145, .355, .44, 8, saum); zipfel and k.rod(c, (0, .6, -.1), (.02, .47, -.17), .032, 5, .35, m=mt(c))
 def eisenhut33(k, c=EIS, band=T, kette=True, r=.148, n=10):
     """Eisenhut: breite gesenkte Krempe, Mittelgrat, Band in Spielerfarbe; n = 8: ohne die Teile, die er verdeckt"""
-    kopf33(k, HA33 if n > 8 else None); kette and bruenne(k, haube=n > 8); krempe(k, .568, r, c, band, .085, .097, None, n, -.026); two(k, [(0, .585, .1), (0, .664, .075), (0, .69, 0), (0, .664, -.085), (0, .585, -.108)], [(0, 1, 2, 3, 4)], tint(c, 1.1)); kette or k.box(LED, (0, .455, .062), (.1, .014, .03), b=0)
-def bundhaube(k, c=WEI, bart_=None): kopf33(k, HA33, bart_); lat(k, [(.0955, .53), (.096, .57), (.07, .62), (0, .64)], c, 8, (0, 0, -.01), m=mt(c)); [k.rod(c, (q * .088, .54, .02), (q * .03, .455, .06), .008, 3, m=mt(c)) for q in (1, -1)]
+    kopf33(k, HA33 if n > 8 else None); kette and bruenne(k, haube=False, y=.55); krempe(k, .568, r, c, band, .085, .097, None, n, -.026); two(k, [(0, .585, .1), (0, .664, .075), (0, .69, 0), (0, .664, -.085), (0, .585, -.108)], [(0, 1, 2, 3, 4)], tint(c, 1.1)); kette or k.box(LED, (0, .455, .062), (.1, .014, .03), b=0)
+def bundhaube(k, c=WEI, bart_=None): kopf33(k, HA33, bart_); lat(k, [(.0955, .53), (.096, .57), (.07, .62), (0, .64)], c, 8, (0, 0, -.01), m=mt(c)); [k.rod(c, (q * .09, .54, .004), (q * .056, .437, .016), .008, 3, m=mt(c)) for q in (1, -1)]
 def filz33(k, c=GRAU, band=T, r=.15): kopf33(k); krempe(k, .562, r, c, band, .07, .092, None, 9, -.012)
 def beckenhaube(k, c=EIS, band=T, visier=True):
     """Beckenhaube: spitz zulaufende Glocke mit Kettenbrünne; visier = hochgeklapptes Hundsgugel-Visier"""

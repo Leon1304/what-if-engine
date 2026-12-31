@@ -19,10 +19,10 @@ def federhut(k, c=0x3a2c24, F=(WEIS, T), band=GEL, r=.175, haar=HA28, schn=True)
 def chaperon(k, c=T, c2=None, lang=True):
     """Gewickelter Wulst mit seitlich fallendem Tuch"""
     c2 = c2 or c; kopf28(k); lat(k, [(.088, .548), (.122, .565), (.12, .597), (.08, .612)], c, 9, (0, 0, -.006), m=mt(c)); glocke(k, [(.08, .608), (.05, .635), (0, .64)], c2, 7, cap=False, m=mt(c2)); two(k, [(-.1, .59, .03), (-.1, .585, -.05), (-.14, .43 if lang else .5, -.06), (-.145, .41 if lang else .49, .0)], [(0, 1, 2, 3)], c2, mt(c2)); two(k, [(.02, .63, .03), (.1, .66, .0), (.12, .61, -.05), (.03, .62, -.05)], [(0, 1, 2, 3)], c2, mt(c2))
-def bundhaube(k, c=WEIS, hut=None, band=T): kopf28(k); glocke(k, [(.095, .52), (.096, .575), (.07, .618), (0, .632)], c, 8, cap=False, m=mt(c)); hut and krempe(k, .578, .15, hut, band, .06, .088, None, 9, -.01)
+def bundhaube(k, c=WEIS, hut=None, band=T): kopf28(k); glocke(k, [(.101, .548), (.099, .585), (.07, .625), (0, .638)], c, 8, cap=False, m=mt(c)); hut and krempe(k, .578, .15, hut, band, .06, .088, None, 9, -.01)
 def fluegelhaube(k):
     """Weiße Flügelhaube der Barmherzigen Schwestern"""
-    kopf28(k); glocke(k, [(.1, .5), (.099, .58), (.07, .628), (0, .64)], WEIS, 8, cap=False)
+    kopf28(k); glocke(k, [(.101, .55), (.1, .59), (.07, .628), (0, .64)], WEIS, 8, cap=False)
     for q in (1, -1): two(k, [(0, .628, .08), (0, .632, -.08), (q * .13, .66, -.1), (q * .235, .735, -.03), (q * .19, .64, .075), (q * .09, .59, .09)], [(0, 1, 2, 5), (2, 3, 4, 5)], WEIS)
     lat(k, [(.13, .4), (.075, .47)], WEIS, 8, cap=False)
 def bruenne(k, c=EIS2, saum=GEL): lat(k, [(.15, .36), (.13, .41), (.1, .47), (.098, .55)], [c, tint(c, .85), c], 8, (0, 0, -.004), PI / 8, cap=False, jit=.1); saum and lat(k, [(.153, .355), (.147, .372)], saum, 8, (0, 0, -.004), PI / 8, cap=False)
@@ -42,7 +42,7 @@ def armet(k, c=POL, F=(T, WEIS, T)):
 def baerenmuetze(k, F=T, schild_=GEL):
     """Bärenfellmütze der Grenadiere mit Messingschild und Federstutz"""
     kopf28(k); schnauz(k); glocke(k, [(.108, .545), (.122, .63), (.115, .72), (.07, .765), (0, .775)], 0x2c241f, 8, cap=False, jit=.12); zeichen(k, [(-.055, .56), (.055, .56), (.045, .64), (0, .675), (-.045, .64)], schild_, .119); lil(k, (0, .57, .125), .075, 0, KBL); k.tube(F, [(-.115, .6, .02), (-.13, .74, .01), (-.12, .84, .0)], [.014, .03, .014], 5, mt(F)); k.box(SCHW, (0, .458, .07), (.09, .012, .02), b=0)
-def dreispitz(k, c=0x2a2826, trim=GEL, kok=T, haar=0xe4ded2, z=True): kopf28(k, haar); schnauz(k, HA28) if z else None; k.rod(haar, (0, .5, -.09), (0, .36, -.115), .022, 5, .5); k.box(SCHW, (0, .475, -.1), (.05, .02, .02), b=0); tricorn(k, .56, c, trim, .15); k.ball(kok, (-.075, .615, .07), .026, 0, m=mt(kok))
+def dreispitz(k, c=0x2a2826, trim=GEL, kok=T, haar=0xe4ded2, z=True): kopf28(k, haar); schnauz(k, HA28) if z else None; k.rod(haar, (0, .5, -.09), (0, .36, -.115), .022, 5, .5); k.box(SCHW, (0, .47, -.114), (.056, .024, .034), b=0); tricorn(k, .56, c, trim, .15); k.ball(kok, (-.075, .615, .07), .026, 0, m=mt(kok))
 def zipfel(k, c=T, rand=WEIS): kopf28(k); schnauz(k); glocke(k, [(.1, .55), (.102, .582)], rand, 8, cap=False, m=mt(rand)); glocke(k, [(.097, .58), (.075, .635), (.03, .66)], c, 7, m=mt(c)); k.tube(c, [(0, .64, -.02), (-.07, .63, -.09), (-.1, .53, -.12)], [.05, .035, .012], 5, mt(c)); k.ball(GEL, (-.1, .515, -.12), .02, 0)
 def tschako(k, c=0x2c2a2c, F=T): kopf28(k); schnauz(k); lat(k, [(.1, .555), (.098, .6), (.112, .7)], [T, c], 8, (0, 0, -.004), PI / 8, cap=tint(c, .8)); two(k, [(-.075, .56, .06), (.075, .56, .06), (.05, .545, .135), (-.05, .545, .135)], [(0, 1, 2, 3)], SCHW); lil(k, (0, .6, .102), .085); k.tube(F, [(0, .69, .085), (0, .77, .085), (0, .86, .075)], [.014, .032, .014], 5, mt(F))
 # ---------- Rumpf ----------
@@ -63,7 +63,7 @@ def casaque(k, c=T, kreuz_=WEIS, w=1.):
 def spitzen(k): lat(k, [(.105, .398), (.062, .45)], WEIS, 8, ph=PI / 8, s=(1, 1, .9), cap=False)
 def justaucorps(k, c=T, auf=GEL, w=1.03, weste=WEIS, schaerpe=None):
     """Langer Uniformrock, vorn offen über der Weste, Litzen"""
-    torso(k, c, mt(c), c, mt(c), LED27, w, True); k.box(weste, (0, .33, .079 * w), (.045, .15, .012), b=0, m=mt(weste)); two(k, [(-.02, .2, .108 * w), (.02, .2, .108 * w), (.035, .06, .128 * w), (-.035, .06, .128 * w)], [(0, 1, 2, 3)], weste, mt(weste)); [k.box(auf, (q * .045, y, .078 * w), (.03, .01, .01), b=0, m=mt(auf)) for q in (1, -1) for y in (.28, .32, .36)]; schaerpe and lat(k, [(.112 * w, .208), (.108 * w, .245)], schaerpe, 8, s=(1, 1, .8), cap=False, m=mt(schaerpe))
+    torso(k, c, mt(c), c, mt(c), LED27, w, True); k.box(weste, (0, .255, .079 * w), (.045, .15, .012), b=0, m=mt(weste)); two(k, [(-.02, .2, .108 * w), (.02, .2, .108 * w), (.035, .06, .128 * w), (-.035, .06, .128 * w)], [(0, 1, 2, 3)], weste, mt(weste)); [k.box(auf, (q * .045, y, .078 * w), (.03, .01, .01), b=0, m=mt(auf)) for q in (1, -1) for y in (.28, .32, .36)]; schaerpe and lat(k, [(.112 * w, .208), (.108 * w, .245)], schaerpe, 8, s=(1, 1, .8), cap=False, m=mt(schaerpe))
 def platte(k, w=1.08, zier=True):
     """Voller Plattenharnisch: Brust mit Grat, Bauchreifen, große Schultern"""
     lat(k, [(.13 * w, .15), (.12 * w, .2), (.1 * w, .235)], [EIS2, POL], 8, ph=PI / 8, s=(1, 1, .86), cap=False); lat(k, [(.1 * w, .225), (.12 * w, .29), (.114 * w, .365), (.06, .425)], [POL, POL, tint(POL, 1.05)], 8, ph=PI / 8, s=(1, 1, .9), cap=False); schulter(k, POL, (.07, .05, .078), w); lat(k, [(.104 * w, .222), (.104 * w, .245)], T, 8, ph=PI / 8, s=(1, 1, .88), cap=False); zier and lil(k, (0, .275, .108 * w), .11)

@@ -24,7 +24,7 @@ def capacete(k, c=EIS2, band=T): kopf30(k, HA30, .04); krempe(k, .562, .138, c, 
 def hut30(k, c=SCHW, band=T, F=(WEIS,), r=.165, b=.05): kopf30(k, HA30, b); krempe(k, .562, r, c, band, .085, .09, None, 10, .012); F and federn(k, F, .59, .085, .17)
 def birrete(k, c=T, F=None): kopf30(k, HA30, .045); lat(k, [(.092, .55), (.112, .585), (.1, .61), (0, .628)], [tint(c, .8) if c != T else T, c, c], 9, m=mt(c)); F and federn(k, F, .59, .07, .13)
 def montera(k, c=BRA): kopf30(k); lat(k, [(.1, .55), (.103, .578), (.07, .63), (.02, .66)], [tint(c, .75), c, c], 8, cap=c)
-def kopftuch(k, c=T): kopf30(k, HA30, .03); glocke(k, [(.096, .55), (.094, .585), (.062, .624), (0, .634)], c, 8, cap=False, m=mt(c)); two(k, [(-.02, .57, -.09), (.02, .57, -.09), (.045, .46, -.13), (0, .48, -.125), (-.03, .44, -.13)], [(0, 1, 2, 3, 4)], c, mt(c))
+def kopftuch(k, c=T): kopf30(k, HA30, .03); glocke(k, [(.101, .549), (.097, .588), (.063, .626), (0, .636)], c, 8, cap=False, m=mt(c)); two(k, [(-.02, .57, -.09), (.02, .57, -.09), (.045, .46, -.13), (0, .48, -.125), (-.03, .44, -.13)], [(0, 1, 2, 3, 4)], c, mt(c))
 def barretina(k, c=BUR):
     """Rote Zipfelmütze der Katalanen"""
     kopf30(k, HA30, .03); glocke(k, [(.098, .55), (.097, .578)], SCHW, 8, cap=False); glocke(k, [(.096, .575), (.088, .63), (.05, .665), (0, .67)], c, 8, cap=False, m=mt(c)); k.rod(c, (.03, .65, 0), (.105, .56, -.03), .038, 5, .6, m=mt(c))

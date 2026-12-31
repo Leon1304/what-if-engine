@@ -27,7 +27,7 @@ def turban36(k, c=WE, c2=None, ende=True, hoch=0., spitze=None, bart_=True):
     kopf36(k, bart_); c2 = c2 or c; h = hoch; lat(k, [(.095, .528), (.124, .558), (.128, .592 + h * .4), (.104, .635 + h), (.05, .66 + h)], [c, c2, c, c], 8, (0, 0, -.006), cap=spitze or c, m=None)
     spitze and lat(k, [(.052, .655 + h), (.036, .7 + h), (0, .735 + h)], spitze, 6, (0, 0, -.006), m=mt(spitze))
     if ende: two(k, [(.02, .56, -.12), (.07, .56, -.11), (.09, .41, -.135), (.035, .4, -.145)], [(0, 1, 2, 3)], c2, mt(c2))
-    two(k, [(-.06, .548, .108), (-.02, .543, .117), (.07, .622 + h * .6, .1), (.03, .632 + h * .7, .1)], [(0, 1, 2, 3)], tint(c, .86) if c != T else WE)
+    R = [(-.055, .56, .124), (-.01, .592 + h * .4, .128), (.045, .636 + h, .104)]; two(k, [(x + q, y, math.sqrt(r * r - (x + q) ** 2) + .005) for x, y, r in R for q in (-.02, .02)], [(0, 1, 3, 2), (2, 3, 5, 4)], tint(c, .86) if c != T else WE)
 def kufija(k, c=WE, kordel=SW, bart_=True):
     """Kopftuch mit doppelter Kordel, fällt bis auf die Schultern"""
     kopf36(k, bart_); glocke(k, [(.098, .55), (.1, .6), (.068, .64), (0, .652)], c, 8); nackentuch(k, c, .59, .2, .1, .145, .04, 6, .75); lat(k, [(.104, .578), (.108, .602)], kordel, 8, (0, 0, -.004), cap=False, m=mt(kordel))

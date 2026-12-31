@@ -7,7 +7,7 @@ from mathutils import Matrix
 WE, CR, SW, RO, GO, GRN, STA, STA2, LE, EIB, GRAU, BRN, SEN = 0xf7f3ea, 0xe6dabd, 0x2b2624, 0xa8322c, 0xe0b340, 0x47683c, 0xb9c1c8, 0x858e97, 0x74492c, 0xc08a4a, 0x8d8a80, 0x6b4c34, 0xc99a45
 # ---------- Kopf ----------
 def kopf29(k, c=HA29, bart_=None): head(k, H29, c, hairs=False); k.ball(c, (0, .5, -.03), (.086, .062, .064), 0, 0, (0, 0, 0)); bart_ and bart(k, c, bart_, .048)
-def haube29(k, c=WE, rand=None): kopf29(k); glocke(k, [(.095, .535), (.096, .585), (.07, .63), (0, .642)], [rand or c, c, c], 8, cap=False); [k.box(c, (s * .083, .505, .02), (.014, .07, .05), b=0, m=mt(c)) for s in (1, -1)]
+def haube29(k, c=WE, rand=None): kopf29(k); glocke(k, [(.101, .546), (.099, .588), (.07, .632), (0, .644)], [rand or c, c, c], 8, cap=False); [k.box(c, (s * .083, .505, .02), (.014, .07, .05), b=0, m=mt(c)) for s in (1, -1)]
 def tudor(k, c=SW, band=T, feder=None, bart_=None, r=.128):
     """Flaches Tudorbarett: breiter weicher Teller über schmalem Band"""
     kopf29(k, HA29, bart_); lat(k, [(.096, .553), (.098, .58), (r, .592), (r * .94, .622), (0, .634)], [band, c, c, c], 9, (0, 0, -.006), cap=False, m=mt(c)) if c == T else (lat(k, [(.097, .553), (.099, .582)], band, 9, (0, 0, -.006), cap=False, m=mt(band)), lat(k, [(.098, .58), (r, .592), (r * .94, .622), (0, .634)], c, 9, (0, 0, -.006), cap=False)); feder and federn(k, (feder,), .6, .085, .11)
