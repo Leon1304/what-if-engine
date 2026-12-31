@@ -60,7 +60,7 @@ const TICK = {
       if (!f) { if (W.id.get(id)) return; s.f[i] = W.t; say(W, 'timber', 1, x, y, 0); W.ev.push(['so', 'fall', i]); return; } if (W.t < f + d.fall * HZ) return; s.f[i] = -1;
       // Aufschlag: der Stamm liegt über der Schlucht, die Krone auf dem anderen Ufer. Wer darunter steht, hat Pech
       const [rx, ry, rw, rh] = krone(q), hit = (a, b, e = 0) => (a > (q[2] - e) * C && a < (q[2] + q[4] + e) * C && b > (q[3] - e) * C && b < (q[3] + q[5] + e) * C) || (a > rx * C && a < (rx + rw) * C && b > ry * C && b < (ry + rh) * C);
-      for (const u of W.U) if (!u.dead && !u.in && !W.ship(u) && hit(u.x, u.y, .3)) W._harm(u, d.hurt, -1, 1); for (const b of W.B) if (!b.dead && b.p >= 0 && hit(b.cx, b.cy)) W._harm(b, d.hurt * 2);
+      for (const u of W.U) if (!u.dead && !u.in && !u.air && !W.ship(u) && hit(u.x, u.y, .3)) W._harm(u, d.hurt, -1, 1); for (const b of W.B) if (!b.dead && b.p >= 0 && hit(b.cx, b.cy)) W._harm(b, d.hurt * 2);
       W._put('bridge', -1, q[2], q[3], q[6], true, { w: q[4], h: q[5], log: 1 }); W.ev.push(['so', 'land', i, x, y]);
     });
   },

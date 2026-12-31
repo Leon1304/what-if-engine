@@ -37,7 +37,7 @@ export function nearZone(W, p, k) { if (giant(W)) return rNear(W, p, k); const w
 export function nearHome(W, p, Q) { const h = W.B.find(b => b.p === p && !b.dead && b.t === 'hall') || W.B.find(b => b.p === p && !b.dead); let o = null, bd = 1e9; for (const [x, y] of Q) { const d = h ? dist(x, y, h.cx, h.cy) : 0; if (d < bd) { bd = d; o = [x, y]; } } return o; }
 function warn(W, d) { const w = W.wan, [x, y] = at(W); w.st = 1; w.t1 = W.t + d.warn * HZ; w.t2 = w.t1 + d.last * HZ; W.E.cur.push({ k: d.ev, x: x * C, y: y * C, t0: w.t1, t1: w.t2, st: 0, z: w.z }); W.ev.push(['event', d.ev, 0, x * C, y * C, -1, d.warn], ['wan', 1, w.z]); }
 // Verletzt anteilig, tötet nie
-function wash(W, d) { for (const u of W.U) { if (u.dead || u.in || u.on || W.ship(u) || !W.shut[W.pf.cell(u.x, u.y)] || W.deck[W.pf.cell(u.x, u.y)]) continue; const k = Math.min(u.hp - 1, W.P[u.p].st[u.t].hp * d.hurt); if (k > 0) W._harm(u, k); if (W.wan.k !== 'avalanche') W.ev.push(['splash', u.x, u.y]); } if (d.house) for (const b of W.B) if (!b.dead && b.p !== -1 && held(W, b)) { const k = Math.min(b.hp - 1, W.maxHp(b) * d.house); if (k > 0) W._harm(b, k); b.fi = b.he = 0; } }
+function wash(W, d) { for (const u of W.U) { if (u.dead || u.in || u.on || u.air || W.ship(u) || !W.shut[W.pf.cell(u.x, u.y)] || W.deck[W.pf.cell(u.x, u.y)]) continue; const k = Math.min(u.hp - 1, W.P[u.p].st[u.t].hp * d.hurt); if (k > 0) W._harm(u, k); if (W.wan.k !== 'avalanche') W.ev.push(['splash', u.x, u.y]); } if (d.house) for (const b of W.B) if (!b.dead && b.p !== -1 && held(W, b)) { const k = Math.min(b.hp - 1, W.maxHp(b) * d.house); if (k > 0) W._harm(b, k); b.fi = b.he = 0; } }
 export function wanTick(W) {
   const w = W.wan; if (w?.h) return rTick(W); if (!w || W.t % HZ) return; const d = WAN[w.k];
   if (w.k === 'dam' && !w.st) { const i = w.d.findIndex(i => !W.id.get(i)); if (i < 0) return; w.z = i + 2; warn(W, d); return; }
@@ -45,7 +45,7 @@ export function wanTick(W) {
   if (w.st === 1) { if (W.t >= w.t1 - d.clear * HZ) lock(W); if (W.t >= w.t1) { w.st = 2; W.ev.push(['wan', 2, w.z]); wash(W, d); } return; }
   if (w.st === 2) {
     if (d.back && W.t === w.t2 - d.back * HZ) { const [x, y] = at(W); W.ev.push(['event', 'ebb', 0, x * C, y * C, -1, d.back]); }
-    if (W.t < w.t2) { for (const u of W.U) if (!u.dead && !u.in && !u.on && W.shut[W.pf.cell(u.x, u.y)]) u.slow = Math.max(u.slow || 0, W.t + HZ + 2); return; }
+    if (W.t < w.t2) { for (const u of W.U) if (!u.dead && !u.in && !u.on && !u.air && W.shut[W.pf.cell(u.x, u.y)]) u.slow = Math.max(u.slow || 0, W.t + HZ + 2); return; }
     W.ev.push(['wan', w.k === 'dam' ? 3 : 0, w.z]); if (w.k === 'dam') { w.st = 3; lock(W); for (const p of W.P) W._fields(p); relics(W); return; }
     w.st = 0; lock(W); w.n++; w.t0 = W.t + d.rest * HZ; if (w.k === 'avalanche') w.z = zone(W, w.n);
   }
