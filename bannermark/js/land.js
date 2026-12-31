@@ -2,7 +2,7 @@
 // Lavabetten: Alle Betten eines Rings brechen gemeinsam aus, nach festem Plan aus der Kartennummer (hash, kein rnd). Laufende Ausbrüche stehen als Ereignis { k: 'lava', ring, t0, t1 } in W.E.cur, werden also mitgespeichert.
 // Ablauf: Warnung (LAND.warn Sekunden) → in den letzten LAND.clear Sekunden darf niemand mehr hinein und wer darin steht, läuft von selbst hinaus → Ausbruch: Wer noch darin steckt, wird verletzt, stirbt daran aber nie → Kruste, wieder frei.
 // W.shut = 1 auf gerade gesperrten Bettzellen. Bauen lässt sich in Betten nie, Vorkommen gibt es dort nicht. Der Generator stellt sicher, dass auch bei allen Ausbrüchen alles erreichbar bleibt.
-import { C, LAND } from './data.js'; import { hash } from './num.js'; import { wanStart, wanCheck, wanSoil } from './wandel.js';
+import { C, LAND } from './data.js'; import { hash } from './num.js'; import { wanStart, wanCheck, wanSoil } from './wandel.js'; import { isSky, skyCheck, skyPace } from './himmel.js';
 const HZ = 10;
 export function landInit(W) { const L = W.land = W.M.land || null; if (!L) return; W.pf.wide = 1; if (L.fast) { W.pf.fast = L.fast; W.pf.cheap = 1 / LAND.road; } if (L.bed) W.shut = new Uint8Array(W.N * W.N); if (L.wan && L.bed) wanStart(W); }
 // Nach dem Laden: Sperren aus den laufenden Ausbrüchen wiederherstellen (vor W._regions())
@@ -11,9 +11,9 @@ export function landLoad(W, t) { if (W.shut && !W.land.wan) apply(W, true, t); }
 export function nearBed(W, ring, p) { const L = W.land, h = W.B.find(b => b.p === p && !b.dead && b.t === 'hall') || W.B.find(b => b.p === p && !b.dead) || W.U.find(u => u.p === p && !u.dead); let o = null, bd = 1e9; for (const i of L.rings[ring]) { const x = L.beds[i][0] * C, y = L.beds[i][1] * C, d = h ? (x - (h.cx ?? h.x)) ** 2 + (y - (h.cy ?? h.y)) ** 2 : 0; if (d < bd) { bd = d; o = [x, y]; } } return o; }
 export const bedAt = (W, c) => !!W.land?.bed?.[c];
 // Tempo auf der Zelle unter (x, y)
-export const pace = (W, x, y) => (W.land?.fast?.[W.pf.cell(x, y)] ? LAND.road : 1);
+export const pace = (W, x, y, p) => (isSky(W) ? skyPace(W, x, y, p) : W.land?.fast?.[W.pf.cell(x, y)] ? LAND.road : 1);
 // Baugrund: Grund, warum es nicht geht, oder null. Auf der Straße dürfen nur Mauern, Tore und Fallen stehen
-export const landCheck = (W, d, c) => (W.land.wan ? wanCheck(W, c) : W.land.bed?.[c] ? 'lava' : W.land.fast?.[c] && !d.wall && !d.gate && !d.trap && !d.spiky ? 'paved' : null);
+export const landCheck = (W, d, c) => (W.land.sky ? skyCheck(W, d, c) : W.land.wan ? wanCheck(W, c) : W.land.bed?.[c] ? 'lava' : W.land.fast?.[c] && !d.wall && !d.gate && !d.trap && !d.spiky ? 'paved' : null);
 // Ertrag eines Feldes durch den Boden: Faktor (1 = gewöhnlich)
 export function soil(W, x, y, w, h) { const S = W.land?.soil; if (!S) return 1; let n = 0; for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) n += S[j * W.N + i] || 0; const [lo, hi] = LAND.soil[W.land.k]; return (lo + (hi - lo) * n / (w * h)) * (W.land.wan ? wanSoil(W, x, y, w, h) : 1); }
 const isShut = (e, t) => t >= e.t0 - LAND.clear * HZ && t < e.t1;
