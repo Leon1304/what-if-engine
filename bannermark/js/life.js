@@ -142,6 +142,8 @@ const SHOP = new Map(); export function stalls(n) {
   // Kunden: vor dem Stand (zur Platzmitte hin) an zufälliger Stelle längs der Theke, mit Blick auf sie; reihum je Stand einer, die Stände mit Händler zuerst
   const S2 = [...St.filter(s => s.sell), ...St.filter(s => !s.sell)]; for (let r = 0; r < 2; r++) for (const s of S2) for (let j = 0; j < 6 && o.buy.length < 4; j++) { const [ux, uz] = s.u, [vx, vz] = s.v, half = Math.max(0, (s.u1 - s.u0) / 2 - .12), k = (s.u0 + s.u1) / 2 + (hash(Math.round(s.x * 10), Math.round(s.z * 10), j + r * 7 + 9) * 2 - 1) * half, d = .2 + (j % 3) * .06, x = s.x + ux * k + vx * (s.e0 - d), z = s.z + uz * k + vz * (s.e0 - d);
     if (!free(x, z) || took(x, z, .45)) continue; const h = sees(s, x, z, vx, vz, d + .15); if (h < 0 || !room(x, z)) continue; o.buy.push([x, z, ground(x, z), Math.atan2(vx, vz), cx(h), cz(h)]); break; }
+  // Fand die zufällige Suche niemanden (das Raster liegt je nach Anbau anders, der Tisch dann etwas tiefer hinter der Standkante), der Reihe nach alle Plätze vor jedem Stand, von der Mitte nach außen; je Stand einer
+  if (!o.buy.length) for (const s of S2) { const [ux, uz] = s.u, [vx, vz] = s.v, half = Math.max(0, (s.u1 - s.u0) / 2 - .12), mid = (s.u0 + s.u1) / 2; let ok = 0; for (let d = .2; d < .46 && !ok; d += .04) for (let i = 0; i * .06 <= half && !ok; i++) for (const g of i ? [1, -1] : [1]) { const k = mid + g * i * .06, x = s.x + ux * k + vx * (s.e0 - d), z = s.z + uz * k + vz * (s.e0 - d); if (!free(x, z) || took(x, z, .45) || !room(x, z)) continue; const h = sees(s, x, z, vx, vz, d + .35); if (h < 0) continue; o.buy.push([x, z, ground(x, z), Math.atan2(vx, vz), cx(h), cz(h)]); ok = 1; break; } if (o.buy.length > 3) break; }
   return o;
 }
 
