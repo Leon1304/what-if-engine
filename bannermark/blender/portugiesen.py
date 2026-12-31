@@ -34,7 +34,7 @@ def wand(k, W, y0, y1, D, c=KALK):
         with k.at((0, 0, 0), a): X = [-w / 2, -w / 2 + .17, w / 2 - .17, w / 2]; k.add([(x, y, d / 2) for y in Y for x in X], [(j * 4 + i, j * 4 + i + 1, j * 4 + i + 5, j * 4 + i + 4) for j in range(3) for i in range(3)], c, jit=.02)
 # ---------- Zeichen ----------
 def sphaere(k, p, r=.14, c=LEI, ry=0, fuss=True, G=None, e=1, n=10, b=None):
-    """Armillarsphäre flach, Blick +z: Reif, ovaler Meridian und breites schräges Band (bewusst ohne Kreuzform); G = Abbildung der Punkte (Fahnen, Segel)"""
+    """Armillarsphäre flach, Blick +z: Reif, ovaler Meridian und gewölbter schräger Gleicher (bewusst ohne Kreuzform); G = Abbildung der Punkte (Fahnen, Segel)"""
     G = G or (lambda x, y, o: (x, y, o)); b = b or (MES if c == LEI else c)
     def f(P, o=0., c=c):
         V = [G(x * r, y * r, o) for x, y in P]; fl(k, c, V if e > 0 else V[::-1])
@@ -43,7 +43,8 @@ def sphaere(k, p, r=.14, c=LEI, ry=0, fuss=True, G=None, e=1, n=10, b=None):
         for i in range(n): f([R(i, 1), R(i, .84), R(i + 1, .84), R(i + 1, 1)])
         O = lambda i, q: (math.sin(i / 8 * TAU) * .42 * q, math.cos(i / 8 * TAU) * .88)
         for i in range(8): f([O(i, 1.12), O(i, .8), O(i + 1, .8), O(i + 1, 1.12)], .002)
-        f([(-.12, -.18), (.02, .18), (-.6, .6), (-.8, .22)], .006, b); f([(.62, -.6), (.8, -.22), (.02, .18), (-.12, -.18)], .006, b)
+        B = [(x, .2 * x - .3 * (1 - x * x)) for x in (-.93, -.35, .3, .93)]; [f([(a[0], a[1] - .1), (c_[0], c_[1] - .1), (c_[0], c_[1] + .1), (a[0], a[1] + .1)], .006, b) for a, c_ in zip(B, B[1:])]
+        f([(-.1, 1.), (.1, 1.), (0, 1.32)])
         if fuss: f([(-.09, -1.42), (.09, -1.42), (.06, -.98), (-.06, -.98)]); f([(-.3, -1.5), (.3, -1.5), (.3, -1.36), (-.3, -1.36)])
 def armillar(k, p, s=.2, c=MES, kern=T, fuss=0.):
     """Armillarsphäre aus Reifen mit Kugel in der Mitte; p = Mitte"""
