@@ -31,7 +31,7 @@ def schlot(k, p, h, r=.13):
     """Stufenschlot wie ein kleiner Tempelturm: drei zurückgesetzte Ziegelstufen, Glasurbänder, Feld in Spielerfarbe, Zinnenkranz, Feuerloch"""
     with k.at(p):
         a = 2 * r; H = [(0, h * .2, a * 1.3), (h * .2, h * .56, a * 1.1), (h * .56, h - .08, a * .9)]
-        for (y0, y1, w), c in zip(H, (LZ2, LZ, LZ3)): bx(k, c, (0, y0, 0), (w, y1 - y0, w)); bx(k, GL, (0, y1 - .1, 0), (w + .02, .07, w + .02), ohne=()); bx(k, GB, (0, y1 - .03, 0), (w + .035, .03, w + .035), ohne=())
+        for (y0, y1, w), c in zip(H, (LZ2, LZ, LZ3)): bx(k, c, (0, y0, 0), (w, y1 - y0, w)); bx(k, GL, (0, y1 - .1, 0), (w + .02, .07, w + .02), ohne=()); bx(k, GB, (0, y1 - .026, 0), (w + .035, .032, w + .035), ohne=())
         w = a * 1.1; bx(k, T, (0, h * .36, 0), (w + .016, h * .1, w + .016), ohne=())
         w = a * .9; bx(k, T, (0, h * .72, 0), (w + .016, h * .09, w + .016), ohne=()); m = w + .12; bx(k, GL2, (0, h - .08, 0), (m, .08, m), ohne=()); qz_(k, DU, (0, h + .004, 0), (w * .62, w * .62)); zw = m * .34
         for q in range(4):
@@ -50,21 +50,21 @@ def lampe(k, p, ry=0, h=1.35):
     with k.at(p, ry): bx(k, GL, (0, 0, 0), (.18, .16, .18)); bx(k, GB, (0, .16, 0), (.21, .03, .21), ohne=()); k.tube(BRZ2, [(0, .18, 0), (0, h, 0)], [.032, .022], 5); [stern(k, (0, h + .08, e * .006), .1, GB, 0 if e > 0 else PI, None) for e in (1, -1)]; k.tube(BRZ2, [(0, h - .16, 0), (.12, h + .0, 0), (.27, h - .03, 0)], [.018, .018, .016], 5); lat(k, [(.038, 0), (.036, .16)], T, 6, (0, h * .45, 0), cap=False); lat(k, [(0, .02), (.09, 0), (.1, 0), (.03, .1)], [EI2, EI2, T], 7, (.27, h - .14, 0), cap=False); k.ball(0xfff0c0, (.27, h - .15, 0), .055, 0, m='g')
 # Plätze: licht = Feuerpfeiler (x, z[, Größe]) · kuebel = Palmen (x, z[, Größe]) · loewe = Löwentafeln (x, z, Drehung, Größe) · schnur = (a, b, Höhe, Anzahl) · schlot = (x, z, Höhe, r) · kessel = (x, z, Drehung, Größe) · lampe = (x, z, Drehung)
 L4 = {
-    'hall_2_63': dict(licht=[(.62, 2.7, 1.1), (-.62, 2.7, 1.1)], loewe=[(1.4, 2.72, 0, 1.0), (-1.4, 2.72, 0, 1.0)]),
-    'fhome_63_0': dict(licht=[(.26, 1.26, .85)], kuebel=[(-.62, 1.1)]), 'fhome_63_0_b': dict(licht=[(.5, 1.26, .85)], kuebel=[(-1.2, .9)]), 'fhome_63_0_c': dict(licht=[(.5, 1.26, .85)], kuebel=[(-1.2, .9)]),
-    'fhome_63_1': dict(licht=[(.5, 1.28, .85)], kuebel=[(-1.15, 1.1)]), 'fhome_63_1_b': dict(licht=[(.62, 1.26, .85)], kuebel=[(-1.15, 1.1)]), 'fhome_63_1_c': dict(licht=[(.9, 1.02, .85)], kuebel=[(-.6, 1.2)]),
-    'fhome_63_2': dict(licht=[(.5, 1.28, .85), (-.5, 1.28, .85)]), 'fhome_63_2_b': dict(licht=[(.5, 1.28, .85)], kuebel=[(1.22, 1.0)]), 'fhome_63_2_c': dict(licht=[(.42, 1.28, .85)], kuebel=[(-.6, 1.25)]),
-    'n63_barracks_1': dict(licht=[(.78, 1.86), (-.78, 1.86)], loewe=[(1.6, 1.9, 0, .9)]), 'n63_market_1': dict(licht=[(.78, 1.9), (-.78, 1.9)], schnur=[((-1.2, 2.12), (1.2, 2.12), 1.2, 6)]), 'n63_range_1': dict(licht=[(.82, 1.86), (-.6, 1.86)]),
-    'n63_stable_1': dict(licht=[(.78, 1.9), (-.78, 1.9)]), 'n63_temple_1': dict(licht=[(.78, 1.9), (-.78, 1.9)], kuebel=[(1.55, 1.8), (-1.55, 1.8)]), 'n63_know_0': dict(licht=[(.5, 1.26, .85)], kuebel=[(-1.2, .95)]),
-    'n63_castle_0': dict(licht=[(1.38, 2.82, 1.1), (-1.38, 2.82, 1.1)]), 'n63_siege_0': dict(licht=[(.78, 2.02), (-.78, 2.02)]), 'n63_arms_0': dict(licht=[(.3, 1.26, .85)]), 'n63_tower_0': dict(licht=[(.54, 1.26, .85), (-.54, 1.26, .85)]), 'n63_tower_1': dict(licht=[(.5, 1.28, .85), (-.5, 1.28, .85)])}
+    'hall_2_63': dict(licht=[(1.8, 2.72, 1.1), (-1.8, 2.72, 1.1)], loewe=[(1.15, .85, 0, 1.0), (-1.15, .85, 0, 1.0)]),
+    'fhome_63_0': dict(licht=[(.26, 1.26, .85)], kuebel=[(-.62, 1.1)]), 'fhome_63_0_b': dict(licht=[(.5, 1.26, .85)], kuebel=[(-.6, 1.15)]), 'fhome_63_0_c': dict(licht=[(.5, 1.26, .85)], kuebel=[(-.6, 1.25)]),
+    'fhome_63_1': dict(licht=[(.5, 1.28, .85)], kuebel=[(-.95, 1.2)]), 'fhome_63_1_b': dict(licht=[(.67, 1.31, .85)], kuebel=[(-.3, 1.2)]), 'fhome_63_1_c': dict(licht=[(.9, 1.02, .85)], kuebel=[(-.1, .65)]),
+    'fhome_63_2': dict(licht=[(.5, 1.28, .85), (-.5, 1.28, .85)]), 'fhome_63_2_b': dict(licht=[(.5, 1.28, .85)], kuebel=[(1.22, 1.0)]), 'fhome_63_2_c': dict(licht=[(.42, 1.28, .85)], kuebel=[(-.4, 1.3)]),
+    'n63_barracks_1': dict(licht=[(.78, 1.86), (-.78, 1.86)], loewe=[(1.6, 1.9, 0, .9)]), 'n63_market_1': dict(licht=[(.78, 1.9), (-.78, 1.9)], schnur=[((-1.2, 2.12), (1.2, 2.12), 1.2, 6)]), 'n63_range_1': dict(licht=[(.82, 1.86), (-.6, 1.81)]),
+    'n63_stable_1': dict(licht=[(.78, 1.85), (-.78, 1.85)]), 'n63_temple_1': dict(licht=[(.78, 1.85), (-.78, 1.85)], kuebel=[(.75, 1.2)]), 'n63_know_0': dict(licht=[(.5, 1.26, .85)], kuebel=[(-1.0, .85)]),
+    'n63_castle_0': dict(licht=[(1.43, 2.77, 1.1), (-1.43, 2.77, 1.1)]), 'n63_siege_0': dict(licht=[(.78, 2.02), (-.78, 2.02)]), 'n63_arms_0': dict(licht=[(.3, 1.26, .85)]), 'n63_tower_0': dict(licht=[(.54, 1.26, .85), (-.54, 1.26, .85)]), 'n63_tower_1': dict(licht=[(.3, 1.28, .85), (-.5, 1.28, .85)])}
 L5 = {
-    'hall_2_63': dict(schlot=[(-2.42, -2.14, 3.8, .14)], kessel=[(2.54, -1.7, 0, .72)], lampe=[(-2.2, 2.7, 0), (2.2, 2.7, PI)]),
-    'fhome_63_0': dict(schlot=[(.94, -1.1, 2.2, .1)], lampe=[(1.3, .9, PI)]), 'fhome_63_0_b': dict(schlot=[(-.42, .78, 2.2, .09)], lampe=[(1.3, .9, PI)]), 'fhome_63_0_c': dict(schlot=[(-.82, .42, 2.2, .09)], lampe=[(1.3, .9, PI)]),
-    'fhome_63_1': dict(schlot=[(1.22, .26, 2.5, .1)], kessel=[(-.9, .55, 0, .5)]), 'fhome_63_1_b': dict(schlot=[(.38, .02, 2.5, .09)], kessel=[(1.18, .78, 1.57, .5)]), 'fhome_63_1_c': dict(schlot=[(1.2, -.14, 2.5, .1)], lampe=[(1.3, .62, PI)]),
-    'fhome_63_2': dict(schlot=[(-.22, .42, 2.8, .09)], lampe=[(-1.2, 1.25, 0)]), 'fhome_63_2_b': dict(schlot=[(.74, .1, 2.8, .1)], lampe=[(-1.2, 1.2, 0)]), 'fhome_63_2_c': dict(schlot=[(-.26, .1, 2.8, .09)], lampe=[(1.32, .62, PI)]),
-    'n63_barracks_1': dict(schlot=[(2.0, -.58, 3.1, .13)], lampe=[(2.05, 1.35, PI)]), 'n63_market_1': dict(schlot=[(-1.98, -1.1, 3.0, .13)], lampe=[(2.0, .6, PI)]), 'n63_range_1': dict(schlot=[(1.98, -.9, 3.0, .13)], kessel=[(1.4, -.78, 1.57, .6)], lampe=[(2.05, 1.3, PI)]),
-    'n63_stable_1': dict(schlot=[(-.82, -.58, 3.0, .11)], lampe=[(1.66, 1.82, PI)]), 'n63_temple_1': dict(schlot=[(-1.86, -1.5, 3.2, .13)], lampe=[(2.0, .8, PI)]), 'n63_know_0': dict(schlot=[(1.18, .06, 2.5, .09)], lampe=[(1.25, .95, PI)]),
-    'n63_castle_0': dict(schlot=[(1.38, -2.74, 3.5, .12), (-1.38, -2.74, 3.5, .12)], lampe=[(2.86, 1.5, PI / 2), (-2.86, 1.5, PI / 2)]), 'n63_siege_0': dict(schlot=[(1.85, -.54, 3.0, .13)], kessel=[(1.82, -1.38, 0, .65)], lampe=[(-2.0, 1.42, 0)]), 'n63_arms_0': dict(schlot=[(-1.18, .22, 2.4, .1)], lampe=[(-1.26, .82, 0)]),
+    'hall_2_63': dict(schlot=[(-2.42, -2.14, 3.8, .14)], kessel=[(2.54, -1.7, 0, .72)], lampe=[(-1.3, 1.45, 0), (1.3, 1.45, PI)]),
+    'fhome_63_0': dict(schlot=[(.94, -1.1, 2.2, .1)], lampe=[(1.1, .45, PI)]), 'fhome_63_0_b': dict(schlot=[(.45, -1.18, 2.2, 0.09)], lampe=[(1.1, .65, PI)]), 'fhome_63_0_c': dict(schlot=[(1.15, -1.01, 2.2, 0.09)], lampe=[(.8, 1.0, PI)]),
+    'fhome_63_1': dict(schlot=[(1.22, .26, 2.5, .1)], kessel=[(-.9, .55, 0, .5)]), 'fhome_63_1_b': dict(schlot=[(1.25, -.6, 2.5, 0.1)], kessel=[(1.18, .78, 1.57, .5)]), 'fhome_63_1_c': dict(schlot=[(1.2, -.14, 2.5, .1)], lampe=[(1.3, .62, PI)]),
+    'fhome_63_2': dict(schlot=[(-1.37, -.5, 2.8, 0.09)], lampe=[(-.85, 1.25, 0)]), 'fhome_63_2_b': dict(schlot=[(1.32, 0, 2.8, 0.09)], lampe=[(-.7, .95, 0)]), 'fhome_63_2_c': dict(schlot=[(1.3, -.6, 2.8, 0.09)], lampe=[(1.32, .62, PI)]),
+    'n63_barracks_1': dict(schlot=[(2.0, -.58, 3.1, .13)], lampe=[(2.05, 1.45, PI)]), 'n63_market_1': dict(schlot=[(-1.98, -1.1, 3.0, .13)], lampe=[(1.8, .8, PI)]), 'n63_range_1': dict(schlot=[(1.98, -.9, 3.0, .13)], kessel=[(1.4, -.78, 1.57, .6)], lampe=[(2.05, 1.3, PI)]),
+    'n63_stable_1': dict(schlot=[(-2.1, -.8, 3.0, .1)], lampe=[(1.66, 1.82, PI)]), 'n63_temple_1': dict(schlot=[(-1.86, -1.5, 3.2, .13)], lampe=[(1.1, .8, PI)]), 'n63_know_0': dict(schlot=[(1.18, .06, 2.5, .09)], lampe=[(1.25, .95, PI)]),
+    'n63_castle_0': dict(schlot=[(1.38, -2.74, 3.5, .12), (-1.38, -2.74, 3.5, .12)], lampe=[(2.86, 1.5, PI / 2), (-2.86, 1.5, PI / 2)]), 'n63_siege_0': dict(schlot=[(1.85, -.54, 3.0, .13)], kessel=[(1.82, -1.38, 0, .65)], lampe=[(-2.0, 1.42, 0)]), 'n63_arms_0': dict(schlot=[(.59, -1.23, 2.4, 0.09)], lampe=[(-1.26, .82, 0)]),
     'n63_tower_0': dict(schlot=[(.86, -1.18, 2.4, .1)], lampe=[(1.26, .86, PI)]), 'n63_tower_1': dict(schlot=[(1.06, -.98, 2.6, .1)], lampe=[(1.26, .34, PI)])}
 def bau(q):
     def g(k):
