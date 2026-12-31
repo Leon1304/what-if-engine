@@ -74,7 +74,7 @@ export class World {
   _settle(i, [x, y]) { const p = this.P[i]; p.base = [x, y]; this._stats(p); if (this.cfg.sand?.bare) return this._cap(p); if (this.cfg.wagon && !(this.cfg.age | 0)) p.pack = this._spawn('wagon', i, (x + .3) * C, (y + 3.3) * C).id; else { const h = this._put('hall', i, x - 2, y - 2, 0, true); h.rx = h.ry = null; } for (let k = 0; k < 6; k++) this._spawn('worker', i, (x + 2.8) * C, (y - 1.6 + k * .7) * C); this._spawn('scout', i, (x - 3) * C, (y + 3) * C); if (this.cfg.hero !== 0) this._spawn(p.age >= RIDE ? 'pathr' : 'pathf', i, (x - 1.6) * C, (y + 3.4) * C); this._cap(p); }
   team(p) { return p < 0 ? -1 : this.P[p].team; }
   // Wie team(), aber Reiter bekommen + 32: für sie sind fremde Spieße ein Hindernis
-  pt(u) { const t = this.P[u.p].team; return this.nsp && UNITS[u.t].tags[0] === 'cav' ? t + 32 : t; }
+  pt(u) { const t = this.P[u.p].team; return this.nsp && this.tags(u)[0] === 'cav' ? t + 32 : t; }
   foe(a, b) { return some(a) && some(b) && this.P[a].team !== this.P[b].team && !(this.pax && this.pax[this.P[a].team]?.[this.P[b].team]); }
   // Verträge (diplo.js): pax[Team][Team] = 1 Waffenstillstand, 2 Bündnis; ohne Diplomatie null. war = feindliche Teams, kin = eigenes oder verbündetes Team, pals = Vertragspartner
   war(T, U) { return T !== U && !(this.pax && this.pax[T]?.[U]); }
@@ -416,7 +416,7 @@ export class World {
     if (u.fm === 17 && e.k === 'u') { let n = 0; this.near(e.x, e.y, 3.4, v => { if (v !== u && v.fm === 17 && v.p === u.p && (v.x - e.x) * (u.x - e.x) + (v.y - e.y) * (u.y - e.y) < 0) n = 1; }); if (n) at.atk *= 1.12; return; }
     if (u.fm === 14 && this.t < (u.wu || 0) && !u.ip && !d.rng) { u.ip = 1; at.atk += 18; this.ev.push(['charge', u.id]); if (e.k === 'u' && !e.on && UNITS[e.t].r < .6) { const D = dist(u.x, u.y, e.x, e.y) || 1; this._shift(e, (e.x - u.x) / D * .9, (e.y - u.y) / D * .9, this.pt(e)); e.slow = this.t + 15; e.cd = Math.max(e.cd, 0) + .9; } }
     if (!u.fp) return;
-    if (u.fm === 11) at.atk *= .55; else if (u.fm === 15 && e.k === 'u') { if (UNITS[e.t].tags[0] === 'cav') at.atk += 9 * at.k; if ((e.x - u.x) * u.fx + (e.y - u.y) * u.fy < 0) at.atk *= .6; }
+    if (u.fm === 11) at.atk *= .55; else if (u.fm === 15 && e.k === 'u') { if (this.tags(e)[0] === 'cav') at.atk += 9 * at.k; if ((e.x - u.x) * u.fx + (e.y - u.y) * u.fy < 0) at.atk *= .6; }
   }
   // Sammelplatz: Wer dort ankommt, stellt sich in Fünferreihen auf. Gibt den Platz [x, y, Blickrichtung] zurück
   _slot(p, u, b) {
@@ -532,7 +532,7 @@ export class World {
     if (mel) { u.ml = this.t; const g = MELEE[u.t][0] * Math.min(s.cd, 2.2) / s.cd; this._hit(melee(u.t, this.P[u.p].f), u.p, e, { atk: at.atk * g, k: (at.k || 1) * g, h: at.h, x: u.x, y: u.y }); }      // auf Tuchfühlung: Bajonett, Kolben oder Seitenwaffe statt Schuss
     else if (d.rng) { const X = R ? e.cx : e.x, Y = R ? e.cy : e.y; this._shoot(u, d, e, at, X, Y, q, R); }
     else if (d.sweep) this.near(u.x, u.y, d.sweep, v => { if (v !== e && this.foe(u.p, v.p)) this._hit(d, u.p, v, at, .6); }), this._hit(d, u.p, e, at);      // das Ziel selbst immer: große Gegner stehen mit der Mitte weiter weg, als der Schlag reicht
-    else this._hit(d, u.p, e, at); if (R && e.t === 'spikes' && d.tags[0] === 'cav') this._harm(u, 9, e.p); return true;
+    else this._hit(d, u.p, e, at); if (R && e.t === 'spikes' && this.tags(u)[0] === 'cav') this._harm(u, 9, e.p); return true;
   }
   // Fackelwurf: fliegt im Bogen aufs Gebäude, jede Fackel schadet etwas und facht das Feuer an. u.tor = Gebäude, das der Mann gerade anzündet
   _torch(u, d, s, e, B, q) {
@@ -759,7 +759,7 @@ export class World {
     const a = this.t - b.sp, k = b.lv | 0, x = b.cx, y = b.cy, hurt = (u, d, how) => { if (this.foe(b.p, u.p) && !this.ship(u) && !u.on) { u.slow = this.t + 25; this._harm(u, d, b.p, how); return 1; } };
     if (b.t === 'blast') { if (a < 4) return; const R = k ? 3.6 : 2.7; this.ev.push(['boom', x, y, 'blast']); this._raze(b, true); this.near(x, y, R + .3, (u, q) => hurt(u, (q < 2 ? 190 : 95) * (k ? 1.35 : 1), 1)); for (const e of this.B) { if (e.dead || e.p < 0) continue; if (e.t === 'blast' && e.done && !e.sp && e.p === b.p && dist(x, y, e.cx, e.cy) < 4.6) e.sp = this.t; else if (this.foe(b.p, e.p) && !BUILDINGS[e.t].trap && rectD({ x, y }, rect(e)) < R * .6) this._harm(e, 160, b.p); } return; }
     const [X, Y] = D8[b.dir | 0], L = BUILDINGS.logs.lane, p = Math.min(1, (a + 1) / 26), r = L * (1 - (1 - p) * (1 - p)), cx = x + X * r, cy = y + Y * r, c = this.pf.cell(cx, cy), w = this.id.get(this.occ[c]), solid = this.pf.block[c] && !(w && w.k === 'b' && (BUILDINGS[w.t].spiky || BUILDINGS[w.t].over));
-    if (solid) { if (w && w.k === 'b' && this.foe(b.p, w.p)) { this._harm(w, 110 + 60 * k, b.p); if (k && !w.dead) this._kindle(w, b.p, .4); } } else { b.rr = r; this.near(cx, cy, 1.5, u => { const s = Math.abs((u.x - cx) * X + (u.y - cy) * Y), q = Math.abs((u.x - cx) * Y - (u.y - cy) * X); if (s < .75 && q < .9 + UNITS[u.t].r && !b.rh.includes(u.id) && hurt(u, (UNITS[u.t].tags[0] === 'cav' ? 110 : 85) + 35 * k, 1)) b.rh.push(u.id); }); }
+    if (solid) { if (w && w.k === 'b' && this.foe(b.p, w.p)) { this._harm(w, 110 + 60 * k, b.p); if (k && !w.dead) this._kindle(w, b.p, .4); } } else { b.rr = r; this.near(cx, cy, 1.5, u => { const s = Math.abs((u.x - cx) * X + (u.y - cy) * Y), q = Math.abs((u.x - cx) * Y - (u.y - cy) * X); if (s < .75 && q < .9 + UNITS[u.t].r && !b.rh.includes(u.id) && hurt(u, (this.tags(u)[0] === 'cav' ? 110 : 85) + 35 * k, 1)) b.rh.push(u.id); }); }
     if (solid || p >= 1) { this.ev.push(['rolled', b.cx + X * b.rr, b.cy + Y * b.rr, b.dir | 0, k]); this._raze(b, true); }
   }
   _rot() { for (let c = 0; c < this.fell.length; c++) if (this.fell[c] >= GAME_HP && !this.gat[c] && (this.amt[c] -= 4) <= 0) this._deplete(c); }
