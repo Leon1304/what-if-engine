@@ -23,7 +23,7 @@ def turkmene(k):
     with k.at((0, SY, SZ_)):
         schoesse(k); rlegs(k, CR, LED)
         with k.at((0, 0, 0), d): P.kaftan(k, T, KR, 1., False, LED2, None, False); P.koecher(k, 5); strap(k, 1, LED, .026, f=1.06)
-        with k.at((0, 0, 0), d * 1.45): P.zottel(k, PZ, HB64, SW_, 2, True, .77, 1.12)
+        with k.at((0, 0, 0), d * 1.45): P.zottel(k, PZ, HB64, SW_, 2, True, .73, 1.02)
     dr = lambda f: lambda k: (k.st.append(k.st[-1] @ Matrix.Rotation(d, 4, 'Y')), f(k), k.st.pop()); S = oberarm_s(KR); sx = SX * math.cos(d); sz = SX * math.sin(d)
     for n, q, f in (('armR', 1, lambda k: (bowR(k, T, 't', HB64), S(k, 1, (.055, -.075, -.015), None))), ('armL', -1, lambda k: (P.reflex(k, arm(k, -1, T, 't', HB64, E=(-.03, -.05, .08), H=(-.005, -.04, .19)), .31, 0x7a4a28), S(k, -1, (-.03, -.05, .08), None)))):
         with k.part(n, (q * sx, SHO + SY, SZ_ - q * sz)): dr(f)(k)
