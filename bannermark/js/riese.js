@@ -29,7 +29,7 @@ export const rNear = (W, p, k) => nearHome(W, p, mitte(W, k === 'handw' || k ===
 // Wie unruhig ist er? 0–1, dazu wer ihn weckt: { u, own, team, awake, locked }
 export function rMood(W) { const w = W.wan, b = W.id.get(w.r.b); return { u: w.a ? (W.t < w.a.t1 ? 1 : 0) : w.r.u / 1000, own: b?.own ?? -1, awake: awake(w, W.t), locked: !!w.a, left: Math.ceil((1000 - w.r.u) / R.heart.up) }; }
 // ---------- Ablauf ----------
-const push = (W, k, x, y, t0, t1, s) => { W.E.cur.push({ k, x, y, t0, t1, st: 0 }); W.ev.push(['event', k, 0, x, y, -1, s]); };
+const push = (W, k, x, y, t0, t1, s) => { W.E.cur.push({ k, x, y, t0, t1, st: 0, z: 1 }); W.ev.push(['event', k, 0, x, y, -1, s]); };
 export function rTick(W) {
   const w = W.wan; if (w.a) strikes(W, w.a); if (W.t % HZ) return; const d = R.breath;
   if (!w.st) { if (W.t >= w.t0) { w.st = 1; w.t1 = W.t + sec(d.warn); w.t2 = w.t1 + sec(d.last); push(W, 'breath', ...mitte(W, w.z)[0], w.t1, w.t2, d.warn); } }
@@ -57,7 +57,7 @@ function heart(W, w) {
   if (b.own < 0) { r.u = Math.max(0, r.u - d.down); r.e = 0; if (r.u < d.stir[0]) r.f = 0; return; }
   const p = W.P[b.own]; if (r.o !== p.team) { if (r.o >= 0) r.u >>= 1; r.o = p.team; r.e = 0; if (r.u < d.stir[1]) r.f = Math.min(r.f, r.u < d.stir[0] ? 0 : 1); }
   let on = 0; W.near(b.cx, b.cy, d.r + 1.5, u => { if (!u.in && W.ally(b.own, u.p) && troop(u)) on++; }); r.e = on ? 0 : r.e + 1; if (r.e >= d.lose) { b.own = -1; r.e = 0; if (r.u > 150) W.ev.push(['event', 'lost', 0, b.cx, b.cy, p.i, 0]); return; }
-  const g = d.pay[0] + (d.pay[1] - d.pay[0]) * r.u / 1000; p.res[2] += g; p.sum.got[2] += g; r.u += d.up; for (const i of [0, 1]) if (r.f === i && r.u >= d.stir[i]) { r.f++; W.ev.push(['event', 'stir', i, b.cx, b.cy, p.i, Math.ceil((1000 - r.u) / d.up)]); } if (r.u >= 1000) wake(W, w, p, b);
+  const g = d.pay[0] + (d.pay[1] - d.pay[0]) * r.u / 1000; p.res[2] += g; p.sum.got[2] += g; r.u += d.up; for (const i of [0, 1]) if (r.f === i && r.u >= d.stir[i]) { r.f++; W.ev.push(['event', 'stir', i, b.cx, b.cy, -1, Math.ceil((1000 - r.u) / d.up)]); } if (r.u >= 1000) wake(W, w, p, b);
 }
 function wake(W, w, p, b) { const d = R.wake; b.own = b.cap = -1; b.pr = 0; w.r.u = 1000; w.r.o = -1; w.a = { T: p.team, p: p.i, t0: W.t, t1: W.t + sec(d.last), t2: W.t + sec(d.last + d.rest), n: 0, s: [] }; W.E.cur.push({ k: 'wake', x: b.cx, y: b.cy, t0: W.t, t1: w.a.t1, st: 0 }); lock(W); }
 // ---------- Schläge ----------
