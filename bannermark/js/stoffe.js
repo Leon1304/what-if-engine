@@ -16,12 +16,13 @@ export const STOFF = {
   32: [['H', [0xb9803f, 0x96622e, 0xd19a55, 0x5a3a1e, 0xe6c48a, 0xb5302a]], ['Q', [0xf2ecdf, 0xd8cfbc, 0xa39b88]], ['B', [0xb2422f, 0x8d3022, 0xc8604a]], ['PZP', [0x3f8a62, 0x33744f, 0x58a27a, 0x3d8258, 0x2a4634]], ['P', [0x2f8f8c, 0x2c5aa6]], ['N', [0xe0a93a]],
     ['MHQ', [0xa3a097, 0x88857c, 0xbdb9ac]], ['G', [0x7f9550]], ['HHHE', [0x8b7d55]]],
   33: [['B', [0x84362a, 0x62281f, 0x9f4c3a, 0x2a2024, 0x211a21]], ['BZ', [0x9a4a33, 0x823b2a, 0xb0603f]], ['P', [0xf0eadb, 0xd8cfbc]], ['M', [0x8d8f92, 0x6f7276, 0xa9a59c]], ['Q', [0x918b82]], ['HSH', [0x7a6650, 0x5c4a38, 0x967f62]], ['H', [0x2f251c]], ['S', [0x8d7f62, 0x77694f, 0xa39474]],
-    ['G', [0x7f8a58]], ['HHHE', [0xb7a273]], ['N', [0xd9cdb0, 0xf0a02c]]],
-  34: [['S', [0xccab66, 0xb8934f, 0xdcc083, 0x7d6136]], ['P', [0xf0dfba, 0xdcc391, 0xc9803c, 0xf7f0de]], ['H', [0x7a5233, 0x5e3d25, 0x9c7148, 0x3a2618, 0x5b3a2a]], ['NSS', [0xd9963a]], ['N', [0xf0bd5e]], ['M', [0xb0a48e, 0x91866f, 0xc8bda6]], ['G', [0x86a04c, 0xb9cf5a]], ['HHHE', [0xa58c5e]]],
+    ['G', [0x7f8a58]], ['HSHE', [0xb7a273]], ['N', [0xd9cdb0, 0xf0a02c]]],
+  34: [['S', [0xccab66, 0xb8934f, 0xdcc083, 0x7d6136]], ['P', [0xf0dfba, 0xdcc391, 0xc9803c, 0xf7f0de]], ['H', [0x7a5233, 0x5e3d25, 0x9c7148, 0x3a2618, 0x5b3a2a]], ['NSS', [0xd9963a]], ['N', [0xf0bd5e]], ['M', [0xb0a48e, 0x91866f, 0xc8bda6]], ['G', [0x86a04c, 0xb9cf5a]], ['HSHE', [0xa58c5e]]],
   35: [['BBPE', [0xcf9464, 0xb97c50, 0x8a583a, 0xe0b98c, 0xd8aa80]], ['Q', [0xeee4d2, 0xd3c5ad, 0xa3927a]], ['N', [0x23539f, 0x1b3f7c, 0x55a0cc, 0xf0b52e, 0x2a1e18]], ['P', [0xa8452c, 0x3b302c, 0x2b2320]], ['H', [0xa26c3e, 0x7c4f30, 0x4c3322]], ['BBPE', [0xb08a5a]]],
   36: [['BBP', [0xf2c795, 0xd8a06c, 0xb27a50]], ['P', [0xf6e6cb, 0xe3cba4, 0xf6f1e6]], ['BBPE', [0xcfa070, 0xbb8a5b, 0x966a45]], ['N', [0x2fa89c, 0x1b7f7b, 0x235066, 0x38302e, 0x4d423d, 0x2a1c17, 0xa63f33, 0xe2a93c]], ['H', [0x9c6236, 0x74452a, 0x472a1c]], ['S', [0xd8bd78, 0xb89a55]], ['BBPE', [0xc49a66]]],
 };
 for (const f in STOFF) if (f !== '31') STOFF[f].push(['S', [0xc9a24f, 0xb0893e]]);      // Heu und Stroh aus parts.py (bei Preußen gleicht es dem Ockerputz)
+for (const f in STOFF) STOFF[f].push(['N', [0xd9b04a]]);      // Gold (common.py): glatt, nicht Stroh
 // Farbe wie im Modell gespeichert: Wurzel der linearen Helligkeit (tools/pack.mjs)
 const lin = x => Math.sqrt(x > .04045 ? ((x + .055) / 1.055) ** 2.4 : x / 12.92), T = {};
 for (const f in STOFF) T[f] = STOFF[f].flatMap(([k, L, re]) => L.map(h => { const [r, g, b] = [16, 8, 0].map(s => lin((h >> s & 255) / 255) * 255), M = Math.max(r, g, b); return { r: r / M, g: g / M, b: b / M, M, h, re, k: [0, 1, 2, 3].map(i => LAGE[k[Math.min(i, k.length - 1)]]) }; }));
@@ -32,9 +33,12 @@ export function stoff(f, r, g, b, ny, y, n = '') {
   for (const q of T[f]) { if (q.re && !q.re.test(n)) continue; const h = M / q.M, e = Math.abs(r - q.r) + Math.abs(g - q.g) + Math.abs(b - q.b) + (h > 1.06 ? (h - 1.06) * .6 : h < .45 ? (.45 - h) * .6 : 0) + Math.max(0, 1 - h) * .04 - (q.re ? .02 : 0); if (e < d) { d = e; best = q; } }
   return best && [best.k[ny < .3 ? 0 : ny < .93 ? 1 : y > .2 ? 2 : 3], best.h];
 }
-/** Setzt die Lage aller Ecken einer fertigen Geometrie */
+/** Setzt die Lage je Dreieck: Farbe und Steigung gelten für das ganze Dreieck. Der Shader liest die Lage der letzten Ecke (flat), daher wird das Dreieck so gedreht, dass dort eine freie oder passende Ecke steht */
 export function belege(g, f, n) {
-  const p = g.attributes.position.array, c = g.attributes.color.array, I = g.index.array, N = p.length / 3, up = new Float32Array(N), al = new Float32Array(N);
-  for (let i = 0; i < I.length; i += 3) { const a = I[i] * 3, b = I[i + 1] * 3, d = I[i + 2] * 3, ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[d] - p[a], vy = p[d + 1] - p[a + 1], vz = p[d + 2] - p[a + 2], ny = uz * vx - ux * vz, A = Math.hypot(uy * vz - uz * vy, ny, ux * vy - uy * vx); for (let k = 0; k < 3; k++) { up[I[i + k]] += ny; al[I[i + k]] += A; } }
-  for (let v = 0; v < N; v++) { const s = stoff(f, c[v * 4], c[v * 4 + 1], c[v * 4 + 2], up[v] / (al[v] || 1), p[v * 3 + 1], n); if (s) c[v * 4 + 3] = s[0]; }
+  const p = g.attributes.position.array, c = g.attributes.color.array, I = g.index.array, N = p.length / 3, set = new Int16Array(N).fill(-1), was = c.slice();
+  for (let i = 0; i < I.length; i += 3) {
+    const v = [I[i], I[i + 1], I[i + 2]], [a, b, d] = v.map(q => q * 3), ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[d] - p[a], vy = p[d + 1] - p[a + 1], vz = p[d + 2] - p[a + 2], ny = uz * vx - ux * vz, A = Math.hypot(uy * vz - uz * vy, ny, ux * vy - uy * vx) || 1, m = k => (c[v[0] * 4 + k] + c[v[1] * 4 + k] + c[v[2] * 4 + k]) / 3;
+    const s = stoff(f, m(0), m(1), m(2), ny / A, Math.min(p[a + 1], p[b + 1], p[d + 1]), n), L = s ? s[0] : was[v[2] * 4 + 3]; let k = [2, 1, 0].find(k => set[v[k]] === L) ?? [2, 1, 0].find(k => set[v[k]] < 0) ?? 2;
+    if (set[v[k]] < 0) { set[v[k]] = L; c[v[k] * 4 + 3] = L; } for (let j = 0; j < 3; j++) I[i + j] = v[(k + 1 + j) % 3];
+  }
 }
