@@ -94,7 +94,22 @@ const JUNG = { 23: { n: ['u_f23_1'], v: ['xbow', 'musk', 'guard', 'skirm', 'gren
   50: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], p: { u_f50: ['flapL', 'flapR', 'neck', 'tail', 'claw'], u_sp50b_v50: ['leg0', 'leg1', 'leg2', 'leg3', 'head', 'tail'] } },
   51: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], w: ['u_sp51b_v51_1'], p: { u_f51: ['prop', 'prop1', 'prop2', 'rudder', 'basket', 'bag'], u_sp51a_v51: ['basket', 'bag'], u_war_v51: ['mast', 'fessel', 'oarL', 'oarR'] } },
   52: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], w: ['p_schrott'], p: { uniq_52: ['sails'], u_war_v52: ['mast', 'schlot', 'oarL', 'oarR', 'wheel0', 'wheel1'], u_cog_v52: ['mast', 'schlot', 'oarL', 'oarR'], u_troop_v52: ['mast', 'schlot', 'oarL', 'oarR'] } },
-  53: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], w: ['p_erdhaufen'] } };      // n = weitere Figuren in n<f>, v = eigene Truppen, ross = beritten
+  53: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], w: ['p_erdhaufen'] },
+  // Welle 3 (54–67)
+  54: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], p: { u_f54: ['leg0', 'leg1', 'leg2', 'leg3', 'armR', 'armL', 'head', 'trunk'], u_sp54b_v54: ['leg0', 'leg1', 'leg2', 'leg3', 'armR', 'armL'] } },
+  55: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: ['sp55b'] },
+  56: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], rossf: 1, ross: ['sp56a'] },
+  57: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], p: { u_f57: ['leg0', 'leg1', 'leg2', 'leg3', 'wheel0', 'wheel1', 'armR', 'armL'] } },
+  58: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [] },
+  59: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [] },
+  60: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], p: { u_sp60b_v60: ['wheel0', 'wheel1'] } },
+  61: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], rossf: 1, ross: [] },
+  62: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: ['sp62b'], w: ['p_rollen'] },
+  63: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [] },
+  64: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], rossf: 1, ross: ['sp64a'] },
+  65: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [] },
+  66: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], rossf: 1, ross: ['sp66a'], p: { u_sp66a_v66: ['leg0', 'leg1', 'leg2', 'leg3', 'armR', 'armL', 'head'] } },
+  67: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [] } };      // n = weitere Figuren in n<f>, v = eigene Truppen, ross = beritten
 for (const [F, J] of Object.entries(JUNG)) { const f = +F;
   put('n' + f, R(['hall_'], ['0', '1', '2'], ['_' + f]), HV(f), 'uniq_' + f, R([`n${f}_`], ['barracks', 'range', 'stable', 'market', 'temple', 'tower'], ['_0', '_1']), R([`n${f}_`], ['arms_0', 'know_0', 'siege_0', 'castle_0', 'store_0', 'wood_0', 'stone_0', 'harbor_0', 'walls_c', 'walls_a', 'gates']), figs(f), 'u_f' + f, J.n || [], J.e || []);
   put('l' + f, R(['l4_', 'l5_'], ['hall_2_' + f, ...HV(f), ...'barracks_1 market_1 range_1 stable_1 temple_1 know_0 castle_0 siege_0 arms_0 tower_0 tower_1'.split(' ').map(k => `n${f}_${k}`)]), ['guard', 'rep', 'cuir'].map(u => `u_${u}_f${f}`));

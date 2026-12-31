@@ -223,7 +223,7 @@ const KIT = {
 };
 
 // Welche Truppe ein Volk nicht kennt und was es stattdessen ausbildet (null = nichts)
-const SWAP = { 5: NOHORSE, 6: NOHORSE, 13: { ...NOHORSE, xbow: 'archer', gren: null }, 16: NOHORSE, 17: NOHORSE, 14: { knight: 'elit', drag: null, cuir: null }, 9: { knight: null, cuir: null }, 4: { gren: null }, 10: { xbow: 'gunner' }, 15: { sword: 'spear' }, 19: { xbow: 'archer' } };
+const SWAP = { 5: NOHORSE, 6: NOHORSE, 13: { ...NOHORSE, xbow: 'archer', gren: null }, 16: NOHORSE, 17: NOHORSE, 59: NOHORSE, 67: NOHORSE, 14: { knight: 'elit', drag: null, cuir: null }, 9: { knight: null, cuir: null }, 4: { gren: null }, 10: { xbow: 'gunner' }, 15: { sword: 'spear' }, 19: { xbow: 'archer' } };
 // Ersatz in Lieferungen und im Söldnerangebot, wo gar nichts nachrückt
 const STAND = { drag: 'skirm', cuir: 'elit', gren: 'musk', knight: 'guard' }, LATER = { 9: { knight: 'f9', cuir: 'guard' }, 4: { gren: 'skirm' } };
 // Kurz fürs Menü: [Einheiten, die das Volk ausmachen], [Besonderheit]

@@ -36,6 +36,20 @@ export const STELL = {
   sp51a: [1, 1, 1], sp51b: [1, 1, 1],      // Himmelsflotte
   sp52a: [1, 1, 1], sp52b: [1, 1, 1],      // Uhrwerker
   sp53a: [1, 1, 1], sp53b: [1, 1, 1],      // Zwerge
+  sp54a: [1, 1, 1], sp54b: [1, 1, 1],      // Khmer
+  sp55a: [1, 1, 1], sp55b: [1, 1, 1],      // Äthiopier
+  sp56a: [1, 1, 1], sp56b: [1, 1, 1],      // Ungarn
+  sp57a: [1, 1, 1], sp57b: [1, 1, 1],      // Hethiter
+  sp58a: [1, 1, 1], sp58b: [1, 1, 1],      // Angelsachsen
+  sp59a: [1, 1, 1], sp59b: [1, 1, 1],      // Māori
+  sp60a: [1, 1, 1], sp60b: [1, 1, 1],      // Portugiesen
+  sp61a: [1, 1, 1], sp61b: [1, 1, 1],      // Österreicher
+  sp62a: [1, 1, 1], sp62b: [1, 1, 1],      // Waräger der Rus
+  sp63a: [1, 1, 1], sp63b: [1, 1, 1],      // Babylonier
+  sp64a: [1, 1, 1], sp64b: [1, 1, 1],      // Seldschuken
+  sp65a: [1, 1, 1], sp65b: [1, 1, 1],      // Nubier
+  sp66a: [1, 1, 1], sp66b: [1, 1, 1],      // Tibeter
+  sp67a: [1, 1, 1], sp67b: [1, 1, 1],      // Polynesier
 };
 // Stärke der Zustände, gleich für alle Völker. Rufe und Trommeln: mu Schaden, nq Schlagfolge der Reiter, ms Tempo zu Fuß, wd weniger einstecken, dr Gegner schaden weniger, dg Schutz gegen Geschosse.
 // Am Gegner: mk angestrahlt (steckt mehr ein), dz benommen (schlägt langsamer), nt im Netz oder in der Schlinge (kommt kaum vom Fleck). AI = Grundgewicht für den Computer (Faktor auf alle)
@@ -161,7 +175,7 @@ const SIDE = { sp0b: [.88, 'bay'], sp1b: null, sp4b: [.7, 'butt'], sp5b: [.6, 'k
   sp28b: [1.3, 'sword'], sp29b: [.85, 'bay'], sp30a: [.8, 'sword'], sp30b: [.7, 'sword'], sp33a: [.75, 'sword'], sp33b: [.45, 'butt'], sp35b: [.75, 'sword'], sp36a: [1.05, 'sword'], sp36b: [.8, 'sword'], ...SIDE_W1, ...SIDE_W2 };
 export const SPEZ = Object.keys(L), spezOf = f => (L[`sp${f}a`] ? [`sp${f}a`, `sp${f}b`] : []);
 for (const k of SPEZ) {
-  const f = +k.slice(2, -1), [h, a, c] = STELL[k], u = UNITS[k] = U({ ...L[k], f, key: k.at(-1) === 'a' ? 'F' : 'G', line: L[k].age + 1, m: [L[k].air ? 'u_ballon' : L[k].tags[0] === 'cav' ? (L[k].tags.includes('ele') ? 'u_f11' : 'u_rider_0') : 'u_sword_0'] });
+  const f = +k.slice(2, -1), [h, a, c] = STELL[k], u = UNITS[k] = U({ ...L[k], f, key: k.at(-1) === 'a' ? 'F' : 'G', line: L[k].age + 1, m: [L[k].air ? 'u_ballon' : L[k].tags[0] === 'siege' ? 's_bal' : L[k].tags[0] === 'cav' ? (L[k].tags.includes('ele') ? 'u_f11' : 'u_rider_0') : 'u_sword_0'] });
   u.hp = Math.round(u.hp * h); u.atk = Math.round(u.atk * a * 10) / 10; u.cost = u.cost.map(v => Math.round(v * c / 5) * 5); u.art = { ...u.art, key: k }; u.art.ai *= KRAFT.ai; if (SIDE[k]) MELEE[k] = SIDE[k];
   ranked(k);
 }
