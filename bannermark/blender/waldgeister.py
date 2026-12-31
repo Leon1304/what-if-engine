@@ -31,10 +31,14 @@ def flecken(k, A, B, n, W, c=PILZW, g=.34):
     """Tupfen genau in den Dachflächen zwischen Ring A und B = (r, y); W = Nummern der Felder"""
     for i in W:
         P = [V3(P2(a / n * TAU, r, y)) for r, y in (A, B) for a in (i, i + 1)]; m = (P[0] + P[1] + P[2] + P[3]) / 4; u = (P[1] - P[0]).normalized(); o = u.cross((P[2] + P[3]) / 2 - (P[0] + P[1]) / 2).normalized(); v = o.cross(u); s = g * min((P[1] - P[0]).length, ((P[2] + P[3] - P[0] - P[1]) / 2).length); k.add([tuple(m + o * .012 + (u * math.cos(b) + v * math.sin(b)) * s) for b in [j / 6 * TAU for j in range(6)]], [tuple(range(6))], c, jit=.02)
-def hutdach(k, r, y, h, c=T, n=12, tup=PILZW, hals=.35, dx=0.):
-    """Riesenpilz als Dach: Hut mit Tupfen, Lamellen darunter"""
-    S = [(r * .97, -.07 * r), (r, .04 * r), (r * .88, h * .42), (r * .56, h * .78), (r * .22, h * .97), (0, h)]
-    with k.at((dx, y, 0)): lat(k, [(r * hals, .06)] + S, [0xe4d2a8, tint(c, .85) if c != T else T, c, c, c, c], n); tup and (flecken(k, S[1], S[2], n, range(0, n, 2), tup), flecken(k, S[2], S[3], n, range(1, n, 3), tup, .4))
+HUTF = (0xb57a42, 0x7f9440, 0xb48c40, 0x96502e)                                                                       # Pilzhüte in Naturfarben: Steinpilz, Moos, Ocker, Rostrot
+def hutdach(k, r, y, h, c=T, n=12, hals=.35, dx=0., blumen=None):
+    """Riesenpilz als Dach: Hut in Naturfarbe mit breitem Rand und Blütenkranz in Spielerfarbe, Lamellen darunter. c = T: Farbe nach Größe gewählt; sonst feste Hutfarbe, dann schmaler Rand ohne Kranz"""
+    voll = c == T; c = HUTF[int(r * 100) % 4] if voll else c; q, e = (.77, .6) if voll else (.93, .3); bl = (7 if r > 1.2 else 5) if blumen is None and voll else blumen or 0
+    with k.at((dx, y, 0)):
+        lat(k, [(r * .97, -.07 * r), (r * 1.01, .05 * r), (r * (q + .1), h * (e - .18)), (r * q, h * e)] if voll else [(r * .97, -.07 * r), (r, .05 * r), (r * q, h * e)], T, n); lat(k, [(r * q, h * e), (r * .56, h * .8), (r * .24, h * .97), (0, h)] if voll else [(r * q, h * e), (r * .8, h * .55), (r * .5, h * .83), (0, h)], [c, tint(c, 1.08), tint(c, 1.14)], n, jit=.09)
+        m = n * 2; g = lambda i, R, Y: P2(i / m * TAU, R, Y); [k.add([g(i, r * hals, .06), g(i + 1, r * hals, .06), g(i + 1, r * .965, -.068 * r), g(i, r * .965, -.068 * r)], [(0, 1, 2, 3)], (0xe4d2a8, 0xa98d60)[i % 2], jit=.03) for i in range(m)]
+        for i in range(bl): a = (i + .5) / bl * TAU + .1; bluete(k, P2(a, r * .65, h * .7 + .005), min(.3, r * .2), T, GLIM if r > .7 else None, 5, .28, P2(a, .55, 1))
 def blattdach(k, r, y, h, C=(LB, LB2, LB3), z=3, n=9, band=T, spitze=T, ph=0.):
     """Dach aus großen Blattschindeln in Ringen, oberster Ring in Spielerfarbe"""
     with k.at((0, y, 0)):
@@ -73,8 +77,12 @@ def pilze(k, p, s=1., c=PILZ, n=3):
 def farn(k, p, s=1., C=(FARN, LB)): 
     with k.at(p, k.R(0, 6), s): [blatt(k, C[i % 2], (0, 0, 0), P2(a, 1, .9 + .3 * (i % 2)), .36, .075) for i, a in enumerate([j / 6 * TAU for j in range(6)])]
 def geist(k, p, ry=0., s=1., c=T):
-    """Kleiner Waldgeist als Bewohner"""
-    with k.at(p, ry, s): zacken(k, c, .06, .3, .15, .06, .05, 6, .9); zacken(k, LB, .05, .24, .13, .02, .04, 6, .9, .5); lat(k, [(.085, .26), (.09, .36), (.05, .42), (.085, .47), (.08, .57), (0, .63)], [RI, RI, RI3, RI3, RI], 6); [disc(k, GLIM, (x, .52, .083), .017, 5, 'g') for x in (-.034, .034)]; [stange(k, RI, (e * .08, .37, 0), (e * .17, .24, .06), .025, 4, .7) for e in (1, -1)]; [blatt(k, LB2, (0, .59, 0), P2(a, .8, 1), .15, .045) for a in (0, 1.6, 3.1, 4.7)]
+    """Kleiner Waldgeist als Bewohner: Stämmchen mit Eichelkappe oder Blattschopf, Leuchtaugen und Laubkragen"""
+    q = int(abs(p[0]) * 100 + abs(p[2]) * 37) % 3; b, kappe = ((STA, None), (0x829a4a, 0x8a6028), (STA2, None))[q]; d = tint(b, .72)
+    with k.at(p, ry, s):
+        lat(k, [(.12, 0), (.085, .1), (.08, .34), (.1, .42), (.095, .54)], [d, b, tint(b, 1.08), b], 7, ph=PI / 7, cap=None if kappe else MO2); zacken(k, c, .07, .36, .16, .2, .05, 6, .95); [disc(k, NACHT, (x, .465, .098), .03, 6) or disc(k, GLIM, (x, .465, .103), .018, 5, 'g') for x in (-.042, .042)]; [stange(k, d, (e * .08, .32, 0), (e * .18, .2, .07), .026, 4, .6) for e in (1, -1)]
+        if kappe: lat(k, [(.125, .515), (.125, .545)], c, 7, cap=False); lat(k, [(.125, .545), (.09, .61), (0, .645)], kappe, 7); stange(k, RI2, (0, .63, 0), (.02, .71, 0), .014, 3, .7)
+        else: [blatt(k, (LB2, c)[a > 2], (0, .53, 0), P2(a, .8, 1), .17, .05) for a in (0, 1.6, 3.1, 4.7)]
 def tier(k, p, ry=0., art='reh', c=RE, hell=RE2, s=1., blumen=False):
     """Stehendes Reittier, ohne bewegliche Teile"""
     alt = k.part; k.part = lambda n, q: k.at(q)
@@ -85,14 +93,16 @@ def scheibe(k, p, r=.3, h=.08, n=9): x, y, z = p; lat(k, [(r, 0), (r * 1.03, h *
 def disc_y(k, c, p, r, n=9, m=None): x, y, z = p; k.add([(x + math.sin(i / n * TAU) * r, y, z + math.cos(i / n * TAU) * r) for i in range(n)], [tuple(range(n))], c, m or mt(c), jit=.02)
 def ziel(k, p, ry=0., r=.32):
     """Zielscheibe: Baumscheibe auf Astgabel"""
-    with k.at(p, ry): [stange(k, RI2, (e * .2, 0, .0), (e * .05, .95, -.06), .035, 4) for e in (1, -1)]; stange(k, RI2, (0, 0, -.35), (0, .8, -.06), .03, 4); [(rng(k, c, (0, .58, z), q, .04 if j else .09, 10)) for j, (c, q, z) in enumerate(((RI2, r * 1.08, -.03), (KERN, r, .03), (T, r * .72, .045), (KERN, r * .42, .06), (HARZ, r * .16, .075)))]; [stange(k, RI3, (x, .58 + y, .1), (x * 1.3, .66 + y, .42), .011, 3) or blatt(k, T, (x * 1.25, .65 + y, .38), (x, .5, 1), .1, .03) for x, y in ((.06, .05), (-.09, -.06))]
+    with k.at(p, ry):
+        with k.at((0, .58, -.03), PI): disc(k, STA, (0, 0, .002), r * 1.08, 10)
+        [stange(k, RI2, (e * .2, 0, .0), (e * .05, .95, -.06), .035, 4) for e in (1, -1)]; stange(k, RI2, (0, 0, -.35), (0, .8, -.06), .03, 4); [(rng(k, c, (0, .58, z), q, .04 if j else .09, 10)) for j, (c, q, z) in enumerate(((RI2, r * 1.08, -.03), (KERN, r, .03), (T, r * .72, .045), (KERN, r * .42, .06), (HARZ, r * .16, .075)))]; [stange(k, RI3, (x, .58 + y, .1), (x * 1.3, .66 + y, .42), .011, 3) or blatt(k, T, (x * 1.25, .65 + y, .38), (x, .5, 1), .1, .03) for x, y in ((.06, .05), (-.09, -.06))]
 def holzstoss(k, p, n=3, l=1., ry=0., r=.1):
     with k.at(p, ry): [(stange(k, (RI, STA, RI3)[(i + j) % 3], (-l / 2, r + j * r * 1.75, (i - (n - j - 1) / 2) * r * 2.05), (l / 2, r + j * r * 1.75, (i - (n - j - 1) / 2) * r * 2.05), r, 7), [disc_x(k, KERN, (e * l / 2, r + j * r * 1.75, (i - (n - j - 1) / 2) * r * 2.05), r, 7, e) for e in (1, -1)]) for j in range(n) for i in range(n - j)]
 def disc_x(k, c, p, r, n, e): x, y, z = p; k.add([(x, y + math.cos(i / n * TAU) * r, z + math.sin(i / n * TAU) * r) for i in range(n)], [tuple(range(n))[::e]], c, mt(c), jit=.05)
 def stein(k, p, s=.3, moos=True): x, y, z = p; k.rock(STEIN46, (x, y, z), (s, s * .8, s * .9), 8); moos and k.blob(MO, (x, y + s * .72, z), (s * .62, s * .2, s * .55), 0, .12)
 def ring_steg(k, r0, r1, y, n=12, c=KERN, gel=True, luecke=()):
     """Umlaufende Plattform aus Rinde mit Zweiggeländer"""
-    lat(k, [(r0, y - .22), (r1, y - .03), (r1 * 1.02, y + .03), (r0 * .9, y + .045)], [RI2, RI2, c], n, cap=False); Q = [P2(i / n * TAU, r1 * .96, y) for i in range(n)]
+    lat(k, [(r0, y - .22), (r1, y - .03), (r1 * 1.02, y + .03), (r0 * .9, y + .045)], [RI2, RI2, c], n, cap=False); disc_y(k, c, (0, y + .043, 0), r0 * .92, n); Q = [P2(i / n * TAU, r1 * .96, y) for i in range(n)]
     if gel: [stange(k, RI, q, (q[0], y + .28, q[2]), .022, 4) for i, q in enumerate(Q) if i not in luecke]; [stange(k, T, (Q[i][0], y + .27, Q[i][2]), (Q[(i + 1) % n][0], y + .27, Q[(i + 1) % n][2]), .03, 4, m='t') for i in range(n) if i not in luecke and (i + 1) % n not in luecke]
 def blattfahne(k, p, h=1.8, ry=0., s=1.):
     """Lebendes Banner: dünner Birkenstamm mit großem Blatt in Spielerfarbe"""
@@ -154,7 +164,7 @@ def fhome_46_0(k):                                                      # Flecht
 def fhome_46_0_b(k):                                                    # Eichelhaus im Stumpf
     klein_(k); haus(k, (.05, 0, -.15), .6, .82, 'eichel', rd=1.62, hd=.6, fe=(1.25, -1.25, PI), tw=.36, th=.56); lampe(k, (-.72, 0, .75), .75, PI); [k.ball(0xb8863c, (x, .09, z), (.08, .1, .08), 0, .05) or lat(k, [(.088, .15), (.06, .2), (0, .215)], RI, 6, (x, 0, z)) for x, z in ((.8, .75), (1.0, .55), (.95, .85))]; weg(k, ((.05, .95),), .17); pilze(k, (1.05, 0, -.85), .9, HERBST); k.mark('spots', (0, 0, 1.0), PI)
 def fhome_46_0_c(k):                                                    # Pilzhaus: heller Stiel, Hut in Spielerfarbe
-    klein_(k); haus(k, (0, 0, -.1), .52, .72, 'hut', c=BIR, c2=0xc9b892, rd=1.95, hd=.72, fe=(1.25, -1.25, PI), tw=.34, th=.54, w=5, lang=1.6); pilze(k, (.95, 0, .55), 1.7, T); pilze(k, (-1.0, 0, .45), 1.1); lampe(k, (-.55, 0, .85), .7, PI); weg(k, ((0, .9),), .17); k.mark('spots', (0, 0, 1.0), PI)
+    klein_(k); haus(k, (0, 0, -.1), .52, .72, 'hut', c=BIR, c2=0xc9b892, rd=1.95, hd=.72, fe=(1.25, -1.25, PI), tw=.34, th=.54, w=5, lang=1.6); pilze(k, (.95, 0, .55), 1.7, HUTF[2]); pilze(k, (-1.0, 0, .45), 1.1); lampe(k, (-.55, 0, .85), .7, PI); weg(k, ((0, .9),), .17); k.mark('spots', (0, 0, 1.0), PI)
 def fhome_46_1(k):                                                      # Stammhaus mit Pilzhut und kleinem Anbau
     klein_(k); haus(k, (-.15, 0, -.15), .68, 1.2, 'hut', rd=1.55, hd=.78, fe=(1.2, -1.2, PI), tw=.4, th=.66, w=7); astschlot(k, (.32, 1.75, -.35), .42)
     with k.at((.95, 0, .3), .5): flecht(k, .3, .4, 0, 10, 3); blattdach(k, .5, .37, .42)
@@ -214,7 +224,8 @@ def waffen(k, p, ry=0.):
     """Astgabel mit Dornlanzen und Blattschild"""
     with k.at(p, ry): [ast(k, [(s * .42, 0, 0), (s * .4, .5, 0), (s * .5, .72, 0)], [.05, .04, .02], RI2) for s in (1, -1)]; stange(k, RI2, (-.45, .5, 0), (.45, .5, 0), .03, 4); [(stange(k, RI3, (x, 0, .16), (x, 1.05, -.1), .02, 4), stange(k, DORN, (x, 1.03, -.095), (x, 1.3, -.16), .04, 4, 0)) for x in (-.27, -.05, .17)]; blattschild(k, (.33, .3, .1), 0, .15, .21)
 def puppe(k, p, ry=0.):
-    with k.at(p, ry): stange(k, RI2, (0, 0, 0), (0, .55, 0), .04, 5); lat(k, [(.1, .35), (.16, .55), (.12, .75)], 0xc9a85a, 7); stange(k, RI2, (-.35, .66, 0), (.35, .66, 0), .03, 4, anfang=True, ende=True); k.ball(0xc9a85a, (0, .88, 0), .12, 0); lat(k, [(.155, .5), (.158, .57)], T, 7, cap=False); lat(k, [(.13, .9), (.1, 1.0), (0, 1.05)], RI, 6)
+    """Übungspfahl: Baumstumpf mit Kerben, Zielscheibe und Band in Spielerfarbe"""
+    with k.at(p, ry): lat(k, [(.2, 0), (.14, .16), (.15, .8)], [RI2, STA], 8, cap=KERN, ph=PI / 8, jit=.12); lat(k, [(.158, .16), (.158, .27)], T, 8, cap=False, ph=PI / 8); [disc(k, c, (0, .56, z), r, 9) for c, r, z in ((RI2, .2, .15), (KERN, .175, .155), (T, .11, .16), (KERN, .045, .165))]; ast(k, [(.1, .6, 0), (.26, .72, 0), (.3, .9, .02)], [.04, .03, .012], RI2); ast(k, [(-.1, .45, 0), (-.27, .53, .03)], [.035, .012], RI2); blatt(k, LB2, (.29, .86, .02), (.6, .7, .2), .16, .05)
 def liegestamm(k, r, l, c=STA, c2=STA2, n=11):
     """Riesiger liegender Hohlstamm längs x, Boden bei y = 0"""
     S = [(-l / 2, 1.06), (-l / 4, .98), (l * .02, 1.0), (l / 4, .97), (l / 2, 1.05)]; R = [[(x, r * .82 + math.cos(i / n * TAU) * r * q * (1.03 if (i + j) % 2 else .97), math.sin(i / n * TAU) * r * q) for i in range(n)] for j, (x, q) in enumerate(S)]; [k.add(R[j] + R[j + 1], [(i, n + i, n + (i + 1) % n, (i + 1) % n)[::-1]], mix(c, c2, (.1, .7)[(i + j) % 2] * k.R(.6, 1.1))) for j in range(4) for i in range(n)]
@@ -302,10 +313,10 @@ def flecht_b(k, a, r, h):
     """Geflochtenes Wandfeld zwischen zwei Stämmen, a = Winkel der Mitte"""
     for j in range(4): V = [P2(a + (i / 4 - .5) * .72, r * (1.02 if (i + j) % 2 else .98), .1 + h * q / 4) for q in (j, j + 1) for i in range(5)]; two(k, V, [(i, i + 1, 6 + i, 5 + i) for i in range(4)], (0xc09a5a, 0x8d6a38)[j % 2])
 def n46_tower_0(k):                                                     # Wachstamm mit Ausguck
-    bod(k, 2.75, 2.75, WALD, 14, 2, 1); stamm(k, .52, 2.35, w=7, lang=2.1, dx=.06); tuer(k, .64, .34, .58); [fenster(k, a, y, .5, .1) for a, y in ((0, 1.35), (1.7, 1.0), (-1.7, 1.6), (PI, 1.3))]
-    with k.at((.06, 0, 0)): ring_steg(k, .5, .98, 2.35, 12); [stange(k, STA2, P2(a, .55, 2.35), P2(a, .5, 2.98), .05, 5) for a in (.5, 1.57, 2.6, 3.7, 4.7, 5.75)]; blattdach(k, 1.0, 2.88, .85); haengelampe(k, (0, 2.86, 0), 1.)
+    bod(k, 2.75, 2.75, WALD, 14, 2, 1); stamm(k, .52, 2.35, w=7, lang=2.1); tuer(k, .64, .34, .58); [fenster(k, a, y, .5, .1) for a, y in ((0, 1.35), (1.7, 1.0), (-1.7, 1.6), (PI, 1.3))]
+    with k.at((0, 0, 0)): ring_steg(k, .5, .98, 2.35, 12); [stange(k, STA2, P2(a, .55, 2.35), P2(a, .5, 2.98), .05, 5) for a in (.5, 1.57, 2.6, 3.7, 4.7, 5.75)]; blattdach(k, 1.0, 2.88, .85); haengelampe(k, (0, 2.86, 0), 1.)
     for i in range(9): a = .8 + i * .55; kiste(k, KERN, P2(a, .7, .2 + i * .2), (.36, .05, .15), (0, a + PI / 2, 0), ohne=())
-    rohr(k, T, (.02, 1.78, 0), .54, .16, 10, 1.0, m='t'); lampe(k, (-.75, 0, .8), .85, PI); blattfahne(k, (.95, 0, .75), 1.6, PI, .8); pilze(k, (-1.0, 0, -.2), 1.); k.mark('spots', (0, 0, 1.05), PI)
+    rohr(k, T, (0, 1.78, 0), .54, .16, 10, 1.0, m='t'); lampe(k, (-.75, 0, .8), .85, PI); blattfahne(k, (.95, 0, .75), 1.6, PI, .8); pilze(k, (-1.0, 0, -.2), 1.); k.mark('spots', (0, 0, 1.05), PI)
 def n46_tower_1(k):                                                     # Dornenturm: gedrehter Stamm, Knospe mit Schießluken, Dornenkranz
     bod(k, 2.8, 2.8, WALD, 14, 2, 1); stamm(k, .62, 2.2, w=8, lang=1.95, frei=.55, oben=.95); tuer(k, .76, .38, .64); [fenster(k, a, y, .59, .1) for a, y in ((0, 1.5), (1.6, 1.15), (-1.6, 1.5), (PI, 1.2))]; rinde(k, [(2.12, .62, 0, 0), (2.42, .92, 0, 0), (2.95, .88, 0, 0)], 12, STA, STA2, tief=.03, oben=KERN)
     for a in [i / 6 * TAU for i in range(6)]:

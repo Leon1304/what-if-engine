@@ -38,3 +38,14 @@ OHNE = tuple(f'n46_{n}' for n in ('temple_1', 'market_1', 'know_0', 'tower_1', '
 ALL = anbau(46, P, dict(w=P.STA, z=P.KERN, d=(P.LB, P.LB2), s=P.RI2, m=P.RI2), turm46, dict(turm=(2.72, -1.35), licht=[(1.12, 2.72), (.5, 2.8)], wimpel=(1.9, 2.76), schlot=(2.72, -2.0), werk=(2.25, -2.3, .5, .7), tank=(1.0, -2.3)), licht46, esse46, werk46, k4h=lampions, ohne_dach=OHNE)
 for n in ('hall_2_46', 'n46_market_1', 'n46_range_1', 'n46_stable_1', 'n46_know_0', 'n46_siege_0', 'n46_tower_0', 'n46_tower_1', 'n46_barracks_1', 'n46_temple_1'): ALL['l5_' + n] = ohne_uhr(ALL['l5_' + n])      # runde Stämme haben keine glatte Wand, die Uhr schwebte davor oder verdeckte die Eulenaugen
 ALL['l5_n46_siege_0'] = tank_auf(ALL['l5_n46_siege_0'], (-.2, 0, -1.8)); ALL['l5_n46_range_1'] = tank_auf(ALL['l5_n46_range_1'], (1.85, 0, .55))      # sonst im Wurfbaum und vor den Zielscheiben
+for v in ('', '_b', '_c'):                                              # Kessel auf runden Dächern stünde mit einem Bein in der Luft: hinten neben das Haus
+    for l in (0, 1, 2): ALL[f'l5_fhome_46_{l}{v}'] = tank_auf(ALL[f'l5_fhome_46_{l}{v}'], (1.12, 0, -1.12))
+ALL['l5_n46_barracks_1'] = tank_auf(ALL['l5_n46_barracks_1'], (0, 0, -1.98))
+def streben(f, t):
+    """Eisenstreben um den Anteil t verlängert, bis sie unter der Plattform anliegen"""
+    def g(k):
+        alt = k.beam; k.beam = lambda c, a, b, *r, **w: alt(c, a, tuple(q + (q - p) * t for p, q in zip(a, b)), *r, **w)
+        try: f(k)
+        finally: del k.beam
+    return g
+ALL['l5_n46_tower_0'] = streben(ALL['l5_n46_tower_0'], .1)

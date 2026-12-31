@@ -44,9 +44,9 @@ def stamm(k, c, S, n=8, moos=MO, tief=.055, zack=0., innen=None, marken=5):
     """Gefurchter Stamm: S = [(y, Halbmesser, dx, dz), …], jede zweite Kante springt vor, einzelne Felder sind bemoost. zack = Höhe der Bruchkante oben, innen = Farbe der Bruchfläche; Birke bekommt Querstriche statt Furchen"""
     f = 2 if NAH() else 1; m = n * f; bi = c == BIR; du = DUNKEL.get(c, tint(c, .65)); tief = tief * (.4 if bi else 1.); L = len(S) - 1
     P = lambda i, j: (lambda y, r, dx=0., dz=0.: (lambda a, q: (dx + math.sin(a) * q, y + (zack * (.9, .15, .55, 0., 1., .3, .7, .1)[(i // f) % 8] if j == L else 0), dz + math.cos(a) * q))((i + .5 * f) / m * TAU, r * (1 + tief * (1 if (i + (j // 2) * f) % 2 else -1))))(*S[j])
-    R = [[P(i, j) for i in range(m)] for j in range(L + 1)]
+    R = [[P(i, j) for i in range(m)] for j in range(L + 1)]; fl = ((1, 0), (5, 1), (3, 2), (0, 2), (5, 2)) if S[0][0] > .4 else ((0, 0), (6, 1), (4, 0), (3, 1), (2, 2))      # Moosfelder
     for j in range(L):
-        for i in range(m): g = (i + 1) % m; e = tint(c, (.97, 1.06)[(i + j) % 2]) if bi else mix(c, du, (.0, .7)[(i + j) % 2]); e = moos if moos and ((i // f) * 5 + j * 3) % 7 == 3 else e; k.add([R[j][i], R[j][g], R[j + 1][g], R[j + 1][i]], [(0, 1, 2, 3)], e, jit=.07)
+        for i in range(m): g = (i + 1) % m; e = tint(c, (.97, 1.06)[(i + j) % 2]) if bi else mix(c, du, (.0, .7)[(i + j) % 2]); e = mix(e, moos, .85) if moos and (i // f, j) in fl and (f == 1 or (i + j) % 3) else e; k.add([R[j][i], R[j][g], R[j + 1][g], R[j + 1][i]], [(0, 1, 2, 3)], e, jit=.07)
     for q in range(marken * f):                                          # Striche in der Rinde: Birke und Buche quer, sonst längs; das vorderste Feld bleibt bei Köpfen (y > .4) frei
         kopf = S[0][0] > .4; i = ((0, -2, 1, -3, 3, 2, 4, -1) if kopf else (-1, 0, -2, -1, 1, -3, 3, 4))[q % 8] * f % m; j = (q // 2 + q) % L; A, B, C, D = [V3(x) for x in (R[j][i], R[j][(i + 1) % m], R[j + 1][(i + 1) % m], R[j + 1][i])]; o = (B - A).cross(D - A).normalized() * .003; h = (q * .37) % .4; quer = bi or c == BUCHE; u0, u1, v0, v1 = (.05, .7, .25 + h, .42 + h) if quer else (.15 + h, .33 + h, .04, .92)
         X = lambda u, v: tuple((A * (1 - u) + B * u) * (1 - v) + (D * (1 - u) + C * u) * v + o); k.add([X(u0, v0), X(u1, v0 + .05), X(u1, v1), X(u0, v1 - .04)], [(0, 1, 2, 3)], 0xd2a488 if c == BUCHE else du, jit=0)
@@ -73,7 +73,7 @@ def pilzhut(k, c=STEIN, r=.18, y=.56, h=.1, band=T, n=10, unten=0xefe2c4, kranz=
     """Pilzhut in Naturfarbe mit breitem Rand in Spielerfarbe, Lamellen darunter, Blüten auf dem Rand"""
     P = lambda i, q, Y: (math.sin(i / n * TAU) * q, Y, math.cos(i / n * TAU) * q); lat(k, [(r * .94, y - .016), (r, y + .008), (r * .87, y + h * .5)], band, n, m=mt(band)); lat(k, [(r * .87, y + h * .5), (r * .62, y + h * .85), (r * .3, y + h * 1.04), (0, y + h * 1.08)], [c, tint(c, 1.12), tint(c, 1.2)], n, jit=.05)
     m = n * 2; Q = lambda i, q, Y: (math.sin(i / m * TAU) * q, Y, math.cos(i / m * TAU) * q); [k.add([Q(i, r * .93, y - .015), Q(i + 1, r * .93, y - .015), Q(i + .5, .05, y + .012)], [(1, 0, 2)], (unten, tint(unten, .68))[i % 2], jit=0) for i in range(m)]
-    [bluete(k, (math.sin(a) * r * .8, y + h * .62, math.cos(a) * r * .8), .042, PILZW, GLIM, 5, .3, (math.sin(a) * .6, 1, math.cos(a) * .6)) for a in (.5, 2.6, 4.4)[:kranz]]
+    [bluete(k, (math.sin(a) * r * .74, y + h * .64, math.cos(a) * r * .74), .042, PILZW, GLIM, 5, .3, (math.sin(a) * .6, 1, math.cos(a) * .6)) for a in (.5, 2.6, 4.4)[:kranz]]
 def pilzkopf(k, c=STEIN, auge=GLIM, **kw):
     """Kopf als Pilz: heller Stiel mit Leuchtaugen, darüber der Hut"""
     lat(k, [(.1, .412), (.092, .47), (.08, .575)], [0xe6d8b8, 0xf2e8d0], 8, ph=PI / 8, jit=.05); augen(k, .488, .089, .5, .027, auge); pilzhut(k, c, **kw)
@@ -85,7 +85,7 @@ def zapfen(k, C=(0x9a6a3a, 0x74482a), spitze=T, n=7, auge=HARZ, w=1.):
 def farnkamm(k, C=(FARN, LB2), y=.6, n=5, l=.16, tw=T):
     """Farnwedel längs über den Kopf, davor eine Blüte"""
     for i in range(n): t = i / (n - 1); a = 1.0 - 2.1 * t; p = (0, y - .035 + .035 * math.sin(PI * t), .06 - .13 * t); [blatt(k, C[(i + (s > 0)) % 2], p, (s * .42, math.cos(a) + .25, math.sin(a) * .9), l * (.8 + .4 * math.sin(PI * t)), .03, (s, .3, 0)) for s in (1, -1)]
-    tw and bluete(k, (0, y - .05, .088), .045, tw, GLIM, 5, .35, (0, .3, 1))
+    tw and bluete(k, (0, y - .045, .118), .055, tw, GLIM, 5, .35, (0, .3, 1))
 def husk(k, c=0x9cba48, n=7, kern=KAST):
     """Kopf als Kastanienschale: grüne Stachelkugel, oben aufgeplatzt, darin die blanke Kastanie; Blattkragen in Spielerfarbe"""
     lat(k, [(.06, .4), (.118, .445), (.138, .52), (.118, .6), (.075, .64)], [c, tint(c, 1.1), c, tint(c, 1.15)], 8, ph=PI / 8, jit=.05); k.ball(kern, (0, .625, 0), (.08, .055, .08), 0, 0, (0, 0, 0))
@@ -115,7 +115,7 @@ def glockenhut(k, c=T, y=.555, r=.15, h=.2):
 def dornkrone(k, y=.575, r=.092, n=8, c=RI2, l=.1, blueten=T):
     """Reif aus Ranken mit Dornen, vorn Blüten"""
     lat(k, [(r, y - .012), (r * 1.08, y + .008), (r * .98, y + .026)], [c, tint(c, 1.3)], 8, (0, 0, -.006), cap=RI); [k.cone(DORN, (math.sin(a) * r, y + .012, math.cos(a) * r - .006), .014, l * (1.2 if i % 2 else .8), 3, (math.cos(a) * .45, 0, -math.sin(a) * .45)) for i, a in enumerate([(i + .5) / n * TAU for i in range(n)])]
-    blueten and [bluete(k, (x, y + .008, z), .038, blueten, GLIM, 5, .3, (x * 4, .3, 1)) for x, z in ((-.052, .078), (.052, .078))]
+    blueten and [bluete(k, (x, y + .012, z), .048, blueten, GLIM, 5, .3, (x * 4, .4, 1)) for x, z in ((-r * .55, r * .92), (r * .55, r * .92))]
 # ---------- Rumpf ----------
 def leib(k, c=GRAU, w=1., moos=MO, ritt=False, marken=5):
     """Rumpf als Stamm ohne Taille; zu Fuß läuft er unten in einen breiten Wurzelanlauf aus"""
@@ -148,7 +148,9 @@ def blattumhang(k, c=T, l=.32, w=.12, y=.42, rippe=None):
     z = -.055; S = [(0, .75, -.01), (.3, 1.25, .02), (.42, .95, .035), (.7, 1.3, .06), (.8, .95, .07), (1., .0, .1)]; V = []
     for q, f, b in S: V += [(-w * f, y - l * q, z - b), (0, y - l * q, z - b - .03 * (q < 1)), (w * f, y - l * q, z - b)]
     two(k, V, [q for j in range(len(S) - 1) for q in ((j * 3, j * 3 + 3, j * 3 + 4, j * 3 + 1), (j * 3 + 1, j * 3 + 4, j * 3 + 5, j * 3 + 2))], c, mt(c)); rippe and stange(k, rippe, (0, y, z - .02), (0, y - l * .96, z - .125), .01, 3, .4)
-def moosbuckel(k, C=(MO, MO2)): k.ball(C[0], (0, .37, -.085), (.1, .07, .05), 0, .08, (0, 0, 0)); [k.cone(c, (x, .41, -.1), .012, .035, 4) or k.ball(PILZ, (x, .45, -.1), (.026, .016, .026), 0) for x, c in ((-.04, PILZW), (.045, PILZW))]
+def moosbuckel(k, C=(MO, MO2)):
+    """Moospolster am Rücken, darauf zwei verschieden große Baumpilze übereinander"""
+    k.ball(C[0], (0, .36, -.1), (.1, .08, .05), 0, .08, (0, 0, 0)); [k.cone(PILZW, (x, y - .035, z), .014, .04, 4) or lat(k, [(r, y), (r * .7, y + r * .5), (0, y + r * .7)], [c, tint(c, 1.15)], 6, (x, 0, z)) for x, y, z, r, c in ((-.03, .42, -.13, .045, 0xb57a42), (.045, .37, -.145, .03, 0xc99a3c))]
 def pilzkorb(k):
     """Flechtkorb voller Pilze auf dem Rücken"""
     lat(k, [(.06, .17), (.085, .24), (.09, .33)], [0xb88a42, 0xd0a254], 7, (0, 0, -.145), cap=MO); [(k.ball(c, (x, .355, -.145 + z), (.036, .024, .036), 0, 0, (0, 0, 0))) for x, z, c in ((-.035, .02, PILZ), (.035, .01, HERBST), (0, -.03, PILZW))]
@@ -251,7 +253,7 @@ def hirsch(k, art='hirsch', c=HI, hell=HI2, tuch_=None, sattel='kurz', blumen=Tr
     E = art == 'elch'; R_ = art == 'reh'; d = 1.1 if E else .86 if R_ else .96; ln = 1.12 if E else .85
     for i, (x, z) in enumerate(((.07, .19), (-.07, .19), (.07, -.19), (-.07, -.19))):
         with k.part(f'leg{i}', (x, .36, z)): stange(k, c, (0, .03, 0), (0, -.15, 0), .052 * ln, 5, .58, anfang=True); stange(k, hell if E else tint(c, .8), (0, -.14, 0), (0, -.32, 0), .028 * ln, 4, .85); rohr(k, RI2, (0, -.36, .006), .038 * ln, .05, 4, .75, ph=PI / 4)
-    loft(k, c, [(0, .48, -.31, .045, .06), (0, .47, -.24, .11 * d, .115), (0, .455, -.05, .108 * d, .11 * d), (0, .475, .17, .112 * d, .13), (0, .52, .28, .055, .08)], 7, jit=.04); k.ball(MO, (0, .555, -.17), (.08 * d, .045, .11), 0, .12, (0, 0, 0)); [k.cone(MO2, (x, .59, z), .014, .04, 3) for x, z in ((.03, -.24), (-.035, -.2))]
+    loft(k, c, [(0, .48, -.31, .045, .06), (0, .47, -.24, .11 * d, .115), (0, .455, -.05, .108 * d, .11 * d), (0, .475, .17, .112 * d, .13), (0, .52, .28, .055, .08)], 7, jit=.04); k.ball(MO, (0, .555, -.17), (.08 * d, .045, .11), 0, .12, (0, 0, 0)); sattel == 'lang' or [k.cone(MO2, (x, .59, z), .014, .04, 3) for x, z in ((.03, -.24), (-.035, -.2))]
     nk = .105 if E else .078 if R_ else .092; hy = .0 if E else .05; stange(k, tint(c, .82) if E or not R_ else c, (0, .49, .2), (0, .72 + hy, .35), nk, 6, .62, ende=True); not R_ and [blatt(k, tint(c, .7), (0, .6 - i * .06, .3 - i * .03), (0, -1, .35), .11, .05, (0, 0, 1)) for i in range(2)]
     a, b = V3((0, .755 + hy, .31)), V3((0, .67 + hy, .52 if not E else .56)); stange(k, c, tuple(a), tuple(b), .056, 6, .62 if not E else .82, anfang=True); k.ball(MUND, tuple(b + V3((0, .012, .0))), (.03, .024, .02) if not E else (.045, .035, .024), 0, 0, (0, 0, 0)); [blatt(k, hell, (s * .04, .775 + hy, .32), (s, .35, -.25), .11, .032, (0, 0, 1)) for s in (1, -1)]; [perle(k, GLIM, (s * .047, .745 + hy, .4), .012, 'g') for s in (1, -1)]
     blatt(k, hell, (0, .53, -.315), (0, -.8, -.5), .12, .05, (0, 1, -1)); y0 = .78 + hy
@@ -313,7 +315,7 @@ def zapfchen(k, p, s=1.):
     with k.at(p, 0, s): zacken(k, 0x8a5626, .008, .035, .034, .005, .012, 5, 1.); zacken(k, 0x6e411c, .02, .008, .03, -.03, .012, 5, 1., .6)
 def stumpf46(k):
     """Kopf als Baumstumpf: Jahresringe oben, zwei junge Triebe, Band in Spielerfarbe"""
-    stamm(k, EICHE, [(.415, .1), (.48, .118), (.57, .116), (.625, .126)], 8, MO, .05); S = lambda r, y: [(math.sin((i + .5) / 8 * TAU) * r, y, math.cos((i + .5) / 8 * TAU) * r) for i in range(8)]; [k.add(S(r, y), [tuple(range(8))], c, jit=0) for r, y, c in ((.121, .622, KERN), (.08, .626, 0xb08a50), (.045, .629, KERN))]; augen(k, .505, .115, .42, .028, GLIM, (.9, 1.15)); lat(k, [(.123, .553), (.127, .592)], T, 8, ph=PI / 8, cap=False)
+    stamm(k, EICHE, [(.415, .1), (.48, .118), (.57, .116), (.625, .126)], 8, MO, .05); S = lambda r, y: [(math.sin((i + .5) / 8 * TAU) * r, y, math.cos((i + .5) / 8 * TAU) * r) for i in range(8)]; [k.add(S(r, y), [tuple(range(8))], c, jit=0) for r, y, c in ((.121, .622, KERN), (.08, .626, 0xb08a50), (.045, .629, KERN))]; augen(k, .505, .115, .42, .028, GLIM, (.9, 1.15)); lat(k, [(.13, .553), (.134, .592)], T, 8, ph=PI / 8, cap=False)
     [(zweig(k, (x, .61, z), (x * 1.4, .72, z), .014, LB), [blatt(k, LB2, (x * 1.35, .7, z), (d, .7, .2), .11, .038) for d in (1, -1)]) for x, z in ((.06, -.03), (-.05, .02))]
 def knospe(k):
     """Kopf als geschlossene Knospe in Spielerfarbe, grüne Kelchblätter umfassen sie von unten"""
