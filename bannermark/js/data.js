@@ -253,8 +253,8 @@ export const MERCS = [['sling', 1, 80], ['camel', 2, 175], ['lands', 2, 175], ['
 // Baustil je Volk (Index = Volk): welche der sechs Modellreihen s<stil>.glb die gemeinsamen neuen Gebäude nutzen
 export const STYLE = [0, 1, 0, 0, 2, 3, 3, 0, 4, 4, 5, 1, 1, 2, 0, 2, 3, 3, 1, 1, 0, 5, 0, 1, 5, 0, 4, 0,
   0, 0, 1, 0, 2, 0, 2, 1, 1];      // 28–36
-// Baustil der Verbindungen zwischen Häusern (linkview.js): wie STYLE, nur Joseon und Ming nehmen die Laube. An den tiefen Traufen ihrer Häuser findet kein erhöhter Gang Halt
-export const LINKS = STYLE.map((s, f) => (f === 21 || f === 24 ? 4 : s));
+// Baustil der Verbindungen zwischen Häusern (linkview.js): wie STYLE, nur Joseon, Ming, Franzosen, Deutscher Orden, Assyrer und Araber nehmen die Laube. An den tiefen Traufen ihrer Häuser findet kein erhöhter Gang Halt, oder ein Beet steht im Weg
+export const LINKS = STYLE.map((s, f) => ([21, 24, 28, 33, 35, 36].includes(f) ? 4 : s));
 // ---------- Völker ----------
 // mod: Faktoren, die sim.js beim Rechnen abfragt. Zugeordnete Werte (hp, atk, spd, rng, am, ap, cost, time, meal) gelten für Einheiten mit diesen Merkmalen: 'inf+melee' = beide nötig, Einheitenschlüssel gehen auch
 // uniq: train/fast = bildet selbst aus, pop = Plätze, coast = nur am Ufer, arrows/rng/hill = schießt (hill = Reichweite auf einer Anhöhe), hold = Besatzung, hp = Faktor auf die Haltbarkeit, study = Forschung billiger und schneller
