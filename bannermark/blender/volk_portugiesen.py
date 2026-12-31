@@ -8,7 +8,7 @@ from schlank import schlauch, stange, kiste, perle, rohr
 from volk_schweiz import harnisch, federn, wams, beide
 H60, H60b, H60c, H60d = 0xe2ab7e, 0xc48a5c, 0xefc49e, 0x8a5a3a                # Hauttöne
 SW_, BR_, DB, GRAU_ = 0x2c211c, 0x5a3824, 0x8a5a34, 0xb9b2a6                 # Haare
-LEI, KOB, KOB2, GRU, DUN, OCK, SAN = 0xf5efe0, 0x2a59ac, 0x5f93d6, 0x2f6a55, 0x3a3d46, 0xc9943e, 0xdcc79c
+LEI, KOB, KOB2, GRU, DUN, OCK, SAN = 0xf5efe0, T, 0x5f93d6, 0x2f6a55, 0x3a3d46, 0xc9943e, 0xdcc79c      # KOB: zweites Tuch, ebenfalls Spielerfarbe, damit kein Trupp in Rot zur Hälfte blau aussieht
 STA, STA2, MES, HO, HO2, LED, LED2 = 0xd3dae2, 0x9da7b3, 0xdca83e, 0x8a5c36, 0x5f4029, 0x7a4c2e, 0x4a3224
 def fl(k, P, c, m=None): k.add(P, [tuple(range(len(P)))], c, m or mt(c), jit=.02)
 # ---------- Kopf ----------
@@ -51,7 +51,7 @@ def pluder60(k, c=T, c2=LEI, strumpf=LEI, schuh=LED2, w=1., n=6):
 def weithose(k, c=LEI, schuh=LED2, haut=None, saum=T, w=1.):
     """Weite Seemannshose bis unters Knie, bloße Waden"""
     for i, s in enumerate((1, -1)):
-        with k.part(f'leg{i}', (s * .052, HIP, 0)): stange(k, c, (0, -.105, 0), (0, .015, 0), .058 * w, 6, .82, m=mt(c), jit=0); lat(k, [(.0595 * w, -.112), (.0585 * w, -.09)], saum, 6, cap=False, m=mt(saum), jit=0); stange(k, haut or H60, (0, -.17, 0), (0, -.09, 0), .029, 5, 1.1, jit=0); kiste(k, schuh, (0, -.19, .016), (.062, .04, .11), jit=0)
+        with k.part(f'leg{i}', (s * .052, HIP, 0)): stange(k, c, (0, -.105, 0), (0, .015, 0), .058 * w, 6, .82, m=mt(c), jit=0); stange(k, saum, (0, -.113, 0), (0, -.088, 0), .0615 * w, 6, .97, m=mt(saum), jit=0); stange(k, haut or H60, (0, -.17, 0), (0, -.09, 0), .029, 5, 1.1, jit=0); kiste(k, schuh, (0, -.19, .016), (.062, .04, .11), jit=0)
 def ringel(k, c=T, c2=LEI, rock=None, gurt=LED, w=1., n=4):
     """Ringelhemd der Seeleute"""
     rock = rock or c; lat(k, [(.128 * w, .15), (.1 * w, .235)], rock, 8, s=(1, 1, .82), cap=False, m=mt(rock)); lat(k, [(.103 * w, .222), (.103 * w, .254)], gurt, 8, s=(1, 1, .8), cap=False, m=mt(gurt)); Y = [.25 + i * .165 / n for i in range(n + 1)]

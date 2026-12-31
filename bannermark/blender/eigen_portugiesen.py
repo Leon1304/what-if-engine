@@ -7,7 +7,7 @@ from neuvolk import sparsam
 from schlank import schlauch, stange, kiste, perle
 ALL = {}; SCHWZ = 0x43474f
 def n60(einheit, rolle, von=None, **feld): ALL[f'u_{einheit}_v60'] = U(sparsam(figur(Neu(v, von, **feld), rolle), [G60, globals()]))
-n60('xbow', 'xbow', None, rumpf=lambda k: P.rock60(k, T, LEI, 1.03, LED2, .13), kopf=lambda k: P.morion60(k, STA2, T, None, MES, H60, BR_), arm=a_(T, None, 1.02, stulpe(LED2)), bein=lambda k: P.weithose(k, KOB, LED2, H60, LEI), ruecken=lambda k: (kiste(k, KOB, (0, .14, -.135), (.2, .3, .025), ohne=()), fl(k, [(.07, .29, -.149), (0, .19, -.149), (-.07, .29, -.149), (0, .39, -.149)], LEI)))
+n60('xbow', 'xbow', None, rumpf=lambda k: P.rock60(k, T, LEI, 1.03, LED2, .13), kopf=lambda k: P.morion60(k, STA2, T, None, MES, H60, BR_), arm=a_(T, None, 1.02, stulpe(LED2)), bein=lambda k: P.weithose(k, KOB, LED2, H60, LEI), ruecken=lambda k: (kiste(k, KOB, (0, .14, -.135), (.2, .3, .025), ohne=(), m='t'), fl(k, [(.07, .29, -.149), (0, .19, -.149), (-.07, .29, -.149), (0, .39, -.149)], LEI)))
 def gabel60(k): stange(k, HO, (-.12, .04, -.12), (-.085, .52, -.15), .011, 4); schlauch(k, STA2, [(-.125, .58, -.15), (-.085, .51, -.15), (-.045, .58, -.15)], [.008] * 3, 3)
 n60('musk', 'musk', None, rumpf=lambda k: (wams(k, T, None, KOB, 1.05, LED2), harnisch(k, STA2, 1.04, False, False, T), P.strap_(k, 1, LEI)), kopf=lambda k: P.eisenhut60(k, STA, (T, LEI), H60d, SW_, 1), arm=a_(T, None, 1.04, oberarm(LEI, 1.04), H60d), bein=lambda k: P.pluder60(k, T, KOB, LEI, LED2, 1.08), ruecken=gabel60, gewehr=dict(L=.88, r=.0165, lunte=True, stock=HO, metal=STA2))
 def streifrock(k):
