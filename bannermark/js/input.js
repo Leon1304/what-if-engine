@@ -61,7 +61,7 @@ export class Input {
   what(x, y, alt) {
     const a = this.a, W = a.s.W, v = a.view, S = a.units(), g = v.ground(x, y), o = (k, m = {}) => ({ k, g, at: g, ...m }); if (!S.length) return o(''); let e = v.pick(x, y, 1.15); if (e?.k === 'u' && e.p === a.me && !UNITS[e.t].hold) { const w = wallAt(this, x, y); if (w && storms(S, w)) e = w; } const has = f => S.some(f), wk = has(u => u.t === 'worker'), at = e && (e.k === 'b' ? [e.cx, e.cy] : [e.x, e.y]);
     if (!alt && e && W.foe(a.me, e.p) && storms(S, e)) return o('sturm', { e, at }); if (e && (W.foe(a.me, e.p) || (e.k === 'b' && (e.t === 'dam' || e.t === 'titan') && has(u => UNITS[u.t].atk && u.t !== 'worker')))) return o('atk', { e, at }); const ships = S.filter(u => W.ship(u));
-    if (e?.k === 'u' && W.ally(a.me, e.p) && UNITS[e.t].hold && ships.length < S.length) return o('board', { e, at });
+    if (e?.k === 'u' && W.ally(a.me, e.p) && UNITS[e.t].hold && has(u => !W.ship(u) && !u.air)) return o('board', { e, at });
     if (e?.k === 'b') { const ally = e.p >= 0 && W.ally(a.me, e.p), own = e.p === a.me; if (['market', 'post'].includes(e.t) && has(u => u.t === 'trader')) return o('trade', { e, at }); if (own && wk && (!e.done || e.hp < W.maxHp(e) - 1)) return o('help', { e, at }); if (own && wk && e.done && (e.t === 'farm' || BUILDINGS[e.t].hands)) return o('farm', { e, at }); if (ally && e.done && e.t === 'walls' && has(mans)) return o('man', { e, at }); if (ally && e.done && W.holds(e) && has(u => W.fits(u)) && (alt || ['tower', 'castle', 'gtower'].includes(e.t) || S.every(u => u.t === 'worker'))) return o('enter', { e, at }); }
     if (e?.k === 'b' && e.t === 'adit' && !alt && has(u => W.fits(u) || u.t === 'worker')) return o('stol', { e, at });
     const c = e ? -1 : this.cellAt(x, y), r = c >= 0 ? W.res[c] : 0, p = c >= 0 && [(c % W.N + .5) * C, ((c / W.N | 0) + .5) * C]; if (r === 6) { if (has(u => u.t === 'boat')) return o('gather', { c, at: p }); if (wk && !ships.length) return o('noboat'); } else if (r === 5) { if (has(u => u.t === 'worker' || (UNITS[u.t].atk && !W.ship(u)))) return o('hunt', { c, at: p }); } else if (r && wk) return o('gather', { c, at: p });
@@ -75,7 +75,7 @@ export class Input {
       case 'atk': if (alt) this.storm(u, d.e, q); else a.cmd({ c: 'atk', u, t: d.e.id, q }); this.flag(d.at, RED); play('war'); h.voice(S.length >= 14 ? 'horde' : 'war'); return;
       case 'sturm': assault(this, S, d.e, q); return;
       case 'stol': { const L = ids(s => W.fits(s) || s.t === 'worker'); a.cmd({ c: 'stol', u: L, b: d.e.id, q }); this.flag(d.at, BLUE); play('order'); h.voice('go'); rest(L); return; }
-      case 'board': a.cmd({ c: 'enter', u: ids(s => !W.ship(s)), b: d.e.id, q }); this.flag(d.at, BLUE); play('order'); h.voice('go'); return;
+      case 'board': a.cmd({ c: 'enter', u: ids(s => !W.ship(s) && !s.air), b: d.e.id, q }); this.flag(d.at, BLUE); play('order'); h.voice('go'); return;
       case 'trade': { const L = ids(s => s.t === 'trader'); a.cmd({ c: 'trade', u: L, b: d.e.id, q }); this.flag(d.at, YEL); play('order'); rest(L); return; }
       case 'help': a.cmd({ c: 'help', u: wk, b: d.e.id, q }); this.flag(d.at, GREEN); play('order'); h.voice('job'); rest(wk); return;
       case 'farm': a.cmd({ c: 'gather', u: wk, b: d.e.id, q }); this.flag(d.at, GREEN); play('order'); h.voice('job'); rest(wk); return;

@@ -38,6 +38,7 @@ const NEU = [14, 15, 18], FH = f => R([`fhome_${f}_`], ['0', '1', '2'], ['', '_b
 for (const f of NEU) { put('n' + f, R(['hall_'], ['0', '1', '2'], ['_' + f]), FH(f), 'uniq_' + f, R([`n${f}_`], ['barracks', 'range', 'stable', 'market', 'temple', 'tower'], ['_0', '_1']), R([`n${f}_`], ['arms_0', 'know_0', 'siege_0', 'castle_0', 'store_0', 'wood_0', 'stone_0', 'harbor_0', 'walls_c', 'walls_a', 'gates']), figs(f), 'u_f' + f);
   put('l' + f, R(['l4_', 'l5_'], [`hall_2_${f}`, ...FH(f), ...'barracks_1 market_1 range_1 stable_1 temple_1 know_0 castle_0 siege_0 arms_0 tower_0 tower_1'.split(' ').map(k => `n${f}_${k}`)]), ['guard', 'rep', 'cuir'].map(u => `u_${u}_f${f}`)); }
 put('n15', 'u_yurtcart');
+put('luft', 'u_drache', 'u_ballon');      // Platzhalter-Flieger (blender/luft.py, js/flugview.js)
 // Dorfleben: Kinder, Ball, Reifen, Feuerstelle (blender/dorf.py, js/life.js)
 put('life', [0, 1, 2, 3, 4, 5].map(i => 'u_kid_' + i), 't_kball t_hoop t_hstick d_campfire'.split(' '));
 // Handelsroute (blender/route.py, js/routeview.js)
@@ -101,6 +102,7 @@ parts.n20_panzer = ['ram', ...Array.from({ length: 10 }, (_, i) => 'wheel' + i)]
 for (const f in SHIPS) for (const t in SHIPS[f]) parts[`u_${t}_v${f}`] = SAIL; Object.assign(parts, { u_hound: [...L4, 'head'], p_falcon: ['wingL', 'wingR'] });
 for (const [f, J] of Object.entries(JUNG)) { parts[`n${f}_gates`] = ['door']; parts['u_f' + f] = J.rossf ? [...L4, ...AR] : [...L2, ...AR]; for (const u of J.n || []) parts[u] ||= [...L2, ...AR]; for (const k of [`sp${f}a`, `sp${f}b`]) parts[`u_${k}_v${f}`] = [...(J.ross?.includes(k) ? L4 : L2), ...AR]; for (const t of ['war', 'cog', 'troop']) parts[`u_${t}_v${f}`] = SAIL; Object.assign(parts, J.p); }
 Object.assign(parts, { n22_gates: ['door'], u_f22: [...L4, ...AR], u_sp22b_v22: [...L4, ...AR], u_war_v22: SAIL, u_cog_v22: SAIL, u_troop_v22: SAIL });      // Volk 22 Polen-Litauen
+Object.assign(parts, { u_drache: ['flapL', 'flapR', 'neck', 'tail', 'claw'], u_ballon: ['basket', 'bag'] });
 for (const n of want.gear) if (/^k_(plate|mail)/.test(n)) parts[n] = /mail/.test(n) ? ['rock'] : [...(/_1$/.test(n) ? [] : L2), ...AR];
 for (const n of Object.values(want).flat()) if (n.startsWith('u_') && !parts[n]) parts[n] = [...(['u_scout', 'u_rider_0', 'u_rider_1', 'u_knight_1', 'u_f1', 'u_f4', 'u_drag', 'u_cuir', 'u_f11', 'u_f19'].includes(n) || /^u_(scout|rider|knight|drag|cuir)_[fv]/.test(n) ? L4 : L2), ...AR];
 // Nahmodelle (blender/fein.py): zu jeder Figur eines Volkes hi_<figur> mit denselben Teilen

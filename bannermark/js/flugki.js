@@ -41,4 +41,4 @@ function defend(X) {
 export function yards(X, B) { if (!alarm(X) || X.foot || !X.army.length) return B; const { W, p } = X, n = X.army.filter(u => aa(kit(u.t, p.f)) >= 1).length; if (n > X.army.length * .55) return B; const S = B.filter(b => W.trains(b).some(k => { const d = kit(k, p.f); return aa(d) >= 1 && W.ageOf(p, d) <= p.age; })); if (strong(X) < 2) { const k = b => (W.trains(b).some(q => aa(kit(q, p.f)) >= 2) ? 0 : 1); S.sort((a, b) => k(a) - k(b)); } return S.length ? S : B; }
 const strong = X => X.army.filter(u => aa(kit(u.t, X.p.f)) >= 2).length;
 // Auf die ersten beiden starken Geräte wird gespart
-export const spare2 = (X, k, have) => (alarm(X) && aa(kit(k, X.p.f)) >= 2 && (have[k] || 0) < 2 ? .8 : 0);
+export const spare2 = (X, k, have) => (UNITS[k].air ? (X.threat || X.army.length < 8 || (have[k] || 0) >= 3 ? 0 : .8) : alarm(X) && aa(kit(k, X.p.f)) >= 2 && (have[k] || 0) < 2 ? .8 : 0);

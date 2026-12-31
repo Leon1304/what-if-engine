@@ -32,6 +32,7 @@ for m in ('gallier', 'volk_gallier', 'annex_gallier', 'eigen_gallier', 'schiffe_
 for m in ('assyrer', 'volk_assyrer', 'annex_assyrer', 'eigen_assyrer', 'schiffe_assyrer'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 35 Assyrer
 for m in ('araber', 'volk_araber', 'annex_araber', 'eigen_araber', 'schiffe_araber'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 36 Araber
 for m in sorted(f[:-3] for f in os.listdir(HERE) if re.match(r'(wohn_\w+|stege)\.py$', f)): M |= importlib.import_module(m).ALL      # Wohnhaus-Varianten _b/_c je Volk, Verbindungen zwischen Häusern
+import luft; LUFT = set(luft.ALL); M |= luft.ALL      # Flieger des Test-Volks (luft.glb, js/flugview.js)
 import fein; M |= fein.alle_fein(M)      # Nahmodelle hi_<figur> (assets/hi<volk>.glb)
 def names(): return list(M)
 def match(p): return [n for n in names() if n == p or (p.endswith('*') and n.startswith(p[:-1]))]
@@ -58,6 +59,7 @@ def group(n):
     if n in LANDS_B: return 'lands_b'
     if n in LATE: return 'late'                                  # Kaiser- und Dampfzeit: Truppen und Große Werke
     if n.startswith('rt_'): return 'route'                       # Handelsroute: Posten, Kutsche, Bahn, Handelsschiffe
+    if n in LUFT: return 'luft'                                  # Platzhalter-Flieger (luft.py, js/flugview.js)
     if n in LIFE: return 'life'                                  # Dorfleben: Kinder, Ball, Reifen, Feuerstelle (js/life.js)
     if n == 'u_yurtcart': return 'n15'                           # Jurtenkarren der Mongolen
     if n in ('p_wood', 'p_flame', 'p_sabel'): return {'p_wood': 'v18', 'p_flame': 'v19', 'p_sabel': 'v36'}[n]      # Geschosse der Spezialeinheiten beim Volk (spezial.py)
