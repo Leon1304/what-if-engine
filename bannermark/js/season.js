@@ -68,7 +68,7 @@ function block(W, raw) {
   W.pf.ver++; W.sea.ver++; W.run = null; if (raw) return; W._regions();
   if (J.st === 2) for (const g of W.G.values()) if (g.cx != null && W.fz[W.pf.cell(g.cx, g.cy)] && !W.deck[W.pf.cell(g.cx, g.cy)]) { const c = W.pf.near(Math.floor(g.cx / C), Math.floor(g.cy / C), W.team(g.p)); if (c >= 0) { g.cx = (c % W.N + .5) * C; g.cy = (((c / W.N) | 0) + .5) * C; g.P = null; } }
 }
-const onIce = (W, u) => { if (u.dead || u.in || u.on || u.air || W.ship(u)) return false; const c = W.pf.cell(u.x, u.y); return !!W.fz[c] && !W.deck[c]; };
+const onIce = (W, u) => { if (u.dead || u.in || u.on || u.air || W.ship(u) || W.swims(u)) return false; const c = W.pf.cell(u.x, u.y); return !!W.fz[c] && !W.deck[c]; };
 export function seasonTick(W) {
   const J = W.jz; if (!J || W.t % HZ) return; const l = W.cfg.look;
   if (W.ice && !W.ice.st && frosty(W, 90)) W.ice.t0 = Math.max(W.ice.t0, (J.s === WINTER ? J.t1 : J.t1 + SEASON[WINTER].last * HZ) + 20 * HZ);      // Eissee: Im Winter bricht nichts auf

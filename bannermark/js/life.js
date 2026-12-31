@@ -4,7 +4,7 @@
 // bei geringer Grafik LOW, Glühwürmchen und Funken dann aus). Wer kommt oder geht, läuft von der Tür des nächsten Hauses los, wenn der Weg frei ist. Kinder machen Truppen
 // (und allen anderen, die vorbeikommen) Platz; kommen Feinde ins Dorf, rennen sie ins nächste Haus oder in die Halle und bleiben drinnen, bis die Feinde fort sind.
 // Modelle: assets/life.glb (blender/dorf.py), Erwachsene sind die Arbeiter des jeweiligen Volkes. Aufruf je Bild aus view.js: life(view, dt, on).
-import { TONE_W1 } from './voelker_w1.js';
+import { TONE_W1 } from './voelker_w1.js'; import { TONE_W2 } from './voelker_w2.js';
 import * as THREE from 'three'; import { LIB, loadFile } from './assets.js'; import { J, fuse } from './figs.js'; import { T as TILE } from './fx.js'; import { C, UNITS, baseLook } from './data.js'; import { hash } from './num.js'; import { HZ } from './sim.js';
 const M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), M3 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), V2 = new THREE.Vector3(), S = new THREE.Vector3(), E = new THREE.Euler(), UP = new THREE.Vector3(0, 1, 0);
 const FS = 1.18, PI = Math.PI, TAU = PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = t => t * t * (3 - 2 * t), lerp = (a, b, t) => a + (b - a) * t, sm = (a, b, x) => ease(clamp((x - a) / (b - a), 0, 1));
@@ -13,7 +13,7 @@ const yaw = b => (b.dir != null ? b.dir * PI / 4 : (b.r || 0) * PI / 2), turn = 
 export const CAP = { kid: 8, well: 4, fire: 5, sell: 3, buy: 2, fly: 22 }, LOW = { kid: 3, well: 2, fire: 2, sell: 1, buy: 0, fly: 0 };
 // Hautton der Kinder je Volk (0 hell, 1 mittel, 2 dunkel), passend zu den Trachten in blender/volk_*.py
 const TONE = [[0], [1], [0], [1], [1], [1], [1], [0], [0], [0], [0], [1], [1], [1, 2], [0], [0], [1, 2], [1, 2], [1], [2], [0], [0, 1], [0], [1], [0], [0], [0, 1], [0],
-  [0], [0], [0, 1], [0], [0], [0], [0], [1], [1, 2], ...TONE_W1];
+  [0], [0], [0, 1], [0], [0], [0], [0], [1], [1, 2], ...TONE_W1, ...TONE_W2];
 // Spiele der Kindergruppen in dieser Reihenfolge, Größe je Gruppe
 const GAMES = [['ball', 2], ['chase', 3], ['hoop', 1], ['ball', 2]];
 // Arm der Kinder (blender/dorf.py): Schulter rechts, Armlänge

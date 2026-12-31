@@ -26,7 +26,7 @@ export function flugAi(X) {
 }
 const prize = (X, x, y) => { for (const k in X.A.known) { const q = X.A.known[k]; if (!BUILDINGS[q[0]].wall && dist(x, y, q[1], q[2]) < 10) return true; } return false; };
 // Lohnendes Ziel mit wenig Abwehr, auch auf dem Weg dorthin: Bauten und Siedler vor Truppen
-function target(X, x, y, bear, F) {
+export function target(X, x, y, bear, F) {
   const { W, A, T } = X; let b = null, bs = 1e9; for (const k in F.no) if (F.no[k] < W.t) delete F.no[k];
   const L = []; for (const k in A.known) { const [t, bx, by, p] = A.known[k], B = BUILDINGS[t]; if (F.no[k] || B.wall || B.flat || B.trap || p < 0 || !W.war(T, W.P[p].team)) continue; L.push([k, bx, by, t === 'house' || t === 'mill' || t === 'lumber' || t === 'mine' ? 14 : B.arrows ? -10 : 6]); } for (const k in A.foes) { const f = A.foes[k]; if (F.no[k] || f[0] !== 'worker' || W.t - f[3] > 900) continue; L.push([k, f[1], f[2], 16]); }
   const st = Math.max(1, Math.ceil(L.length / 40)); for (let i = (W.t / 10 | 0) % st; i < L.length; i += st) { const [k, bx, by, w] = L[i], d = danger(X, bx, by); if (d > bear * .7) continue; let way = 0; for (let j = 1; j < 4; j++) way = Math.max(way, danger(X, x + (bx - x) * j / 4, y + (by - y) * j / 4)); if (way > bear) continue; const s = dist(x, y, bx, by) * .25 - w + d / bear * 40 + way / bear * 12; if (s < bs) { bs = s; b = { k, x: bx, y: by }; } } return b;

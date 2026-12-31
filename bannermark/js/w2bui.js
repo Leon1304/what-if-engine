@@ -1,0 +1,40 @@
+// Knöpfe, Zielwahl, Texte, Meldungen und Klänge der Völker 50–53 (Regeln in w2b.js, Bild in w2bview.js)
+import { C, FACTIONS, UNITS } from './data.js'; import { TUNNEL, WERK, STUNDE, chimeIn, digger, tunnelsOf, tunWhy, worn, crawls } from './w2b.js'; import { L, t } from './lang.js'; import { play } from './audio.js'; import { svg } from './icons.js';
+const coarse = () => matchMedia('(pointer:coarse)').matches, BLUE = 0x5ab4ff;
+Object.assign(L, {
+  tunFar: ['Weiter als {0} m reicht der Tunnel nicht', 'The tunnel cannot reach farther than {0} m'], tunNear: ['Zu nah, da geht man besser zu Fuß', 'Too close, better walk there'], tunWet: ['Unter tiefem Wasser stürzt der Tunnel ein', 'The tunnel would cave in under deep water'], tunMax: ['Mehr als zwei Tunnel zugleich gehen nicht', 'Two tunnels at a time are the most you can have'],
+  w2bTun: ['Tunnel graben', 'Dig a tunnel'], w2bTunD: ['Der Gräber beginnt, wo er steht, und kommt bis zu {0} m weiter heraus, auch hinter Mauern und Felsen. Mit ausgewähltes Fußvolk folgt ihm. Der Tunnel hält eine Minute. An beiden Enden liegt ein Erdhaufen, den jeder sieht: Steht ein Feind drei Sekunden darauf, ist der Tunnel zu. {1} von {2} offen', 'The tunneller starts where he stands and comes out up to {0} m away, even behind walls and rocks. Infantry selected with him follows. The tunnel holds for one minute. A mound of earth marks both ends for all to see: if a foe stands on it for three seconds, the tunnel is closed. {1} of {2} open'],
+  w2bTunH: ['Tunnel: Ausgang anklicken, Rechtsklick bricht ab', 'Tunnel: click the exit, right-click cancels'], w2bTunT: ['Tunnel: Ausgang antippen, nochmal auf den Knopf beendet', 'Tunnel: tap the exit, tap the button again to finish'],
+  w2bUhr: ['Große Uhr', 'Great Clock'], w2bUhrD: ['Alle zwei Minuten schlägt sie. Dann laufen eigene Truppen zwanzig Sekunden lang schneller und schlagen schneller zu, und alle Gebäude bilden um die Hälfte schneller aus. Der Feind hört sie auch', 'It strikes every two minutes. For twenty seconds your troops then move and strike faster, and all buildings train half as fast again. The enemy hears it too'],
+  w2bFrisch: ['Aufgezogen', 'Wound up'], w2bLang: ['Feder läuft in {0} s ab', 'Spring runs down in {0} s'], w2bMued: ['Feder läuft ab: {0} % langsamer. Zurück zu einem Uhrturm oder zum Mechanikus', 'Spring running down: {0}% slower. Back to a clock tower or a Mechanic'],
+  w2bSchlag: ['Die Große Uhr schlägt: Alles läuft schneller', 'The Great Clock strikes: everything runs faster'], w2bSchlagF: ['Eine feindliche Große Uhr schlägt: Ihre Truppen sind jetzt schneller', 'An enemy Great Clock strikes: their troops are faster now'], w2bTunMe: ['Der Tunnel ist gegraben', 'The tunnel is dug'], w2bTunFoe: ['Ein Erdhaufen! Der Feind gräbt sich unter uns durch', 'A mound of earth! The enemy is digging beneath us'], w2bTunZu: ['Der Feind hat einen Tunnel zugeschüttet', 'The enemy has filled in a tunnel'], w2bBrand: ['Eines deiner Schiffe brennt', 'One of your ships is on fire'], w2bSchrott: ['Schrott eingesammelt', 'Scrap collected'],
+});
+const spot = (o, W) => W.find(i => !o[i]);
+export function w2bCards(H, o) {
+  const { a, W, p } = H; if (a.me < 0 || !p?.alive || W.over || H.page) return o; const S = a.units();
+  if (S.length) {
+    const T = S.filter(u => UNITS[u.t].art?.tunnel); if (!T.length) return o; const n = tunnelsOf(W, a.me), i = spot(o, [2, 3, 4, 8, 12, 1]); if (i == null) return o;
+    o[i] = { icon: 'tunnel', n: t('w2bTun'), d: t('w2bTunD', TUNNEL.far, n, TUNNEL.max), badge: n || '', cost: TUNNEL.cost, why: n >= TUNNEL.max ? 'tunMax' : W.can(p, TUNNEL.cost) ? '' : 'poor', act: a.inp.mode?.c === 'w_tunnel', on: () => { if (a.inp.mode?.c === 'w_tunnel') { a.inp.cancel(); return; } a.inp.aimFor('w_tunnel'); a.view.a2 = () => { const m = a.inp.m; if (a.inp.mode?.c !== 'w_tunnel') { a.view.a2 = null; return null; } if (!m?.in) return null; const g = a.view.ground(m.x, m.y), u = digger(W, a.units(), ...g); return u && [u.x, u.y, g[0], g[1], tunWhy(W, a.me, u.x, u.y, ...g)]; }; H.hint(t(coarse() ? 'w2bTunT' : 'w2bTunH')); } }; return o;
+  }
+  const b = a.blds()[0]; if (!b || b.p !== a.me || b.t !== 'uniq' || !b.done || !FACTIONS[p.f].uniq.chime) return o; const i = spot(o, [10, 11, 12, 8, 9]), n = chimeIn(W), s = Math.ceil(n / 10); if (i != null) o[i] = { html: svg('uhr') + (n ? `<i class="cool" style="--p:${Math.round(Math.min(1, n / (STUNDE.each - STUNDE.last)) * 100)}%"></i><u>${s}</u>` : ''), n: t('w2bUhr'), d: t('w2bUhrD'), act: !n, on: () => {} }; return o;
+}
+// Zeile in der Auswahl: wie weit die Feder ist
+export function w2bInfo(H, u) { const W = H.W; if (!W.w2b || u.uz == null || u.p !== H.a.me || !FACTIONS[W.P[u.p].f].mod.brass || !UNITS[u.t].atk || u.t === 'worker') return ''; const k = worn(W, u), n = W.t - u.uz; return k ? `<p class="bad">${t('w2bMued', Math.round(k * WERK.sp * 100))}</p>` : n < 30 ? `<p class="good">${t('w2bFrisch')}</p>` : `<p class="dim">${t('w2bLang', Math.ceil((WERK.fresh - n) / 10))}</p>`; }
+// Zielklick aus input.js: true = war ein Tunnel
+export function w2bTarget(I, c, x, y) { if (c !== 'w_tunnel') return false; const a = I.a, W = a.s.W, g = a.view.ground(x, y), S = a.units(), u = digger(W, S, ...g); if (!u) { I.cancel(); return true; } const why = tunWhy(W, a.me, (Math.floor(u.x / C) + .5) * C, (Math.floor(u.y / C) + .5) * C, ...g); if (why) { a.hud.toast(t(why, TUNNEL.far), 'bad'); play('no'); return true; } a.cmd({ c: 'w2b', k: 'tunnel', u: S.filter(v => crawls(W, v)).map(v => v.id), x: g[0], y: g[1] }); I.flag(g, 0xff9a3c); play('order'); I.cancel(); return true; }
+// Eigener Erdhaufen unter dem Zeiger? Dann schickt der Klick die Auswahl hindurch
+export const mound = (I, g, S) => { const a = I.a, W = a.s.W; if (!W.tn?.length || !S.some(u => crawls(W, u))) return null; for (const q of W.tn) if (W.ally(a.me, q.p)) for (const [x, y] of [[q.x, q.y], [q.X, q.Y]]) if (Math.hypot(g[0] - x, g[1] - y) < 1.2) return { id: q.id, at: [x, y] }; return null; };
+export function through(I, d, S, q) { const a = I.a, W = a.s.W, L = S.filter(u => crawls(W, u)).map(u => u.id); a.cmd({ c: 'w2b', k: 'durch', u: L, id: d.tu, q }); I.flag(d.at, BLUE); play('order'); a.hud.voice('go'); return L; }
+// Meldungen und Klänge, alles aus dem vorhandenen Bestand
+export function w2bNews(H) {
+  const { W, a } = H, me = a.me, E = a.ears; if (!W.w2b) return; const mine = p => p === me, once = (k, n) => { const m = H.w2bT ||= {}; if (W.t - (m[k] ?? -999) < n) return false; m[k] = W.t; return true; }; if (W.t % 10 === 0 && a.units().some(u => u.uz != null) || W.t % 10 === 0 && a.blds()[0]?.t === 'uniq') H.dirty();
+  for (const e of W.ev) switch (e[0]) {
+    case 'schlag': E.at('bell', e[3], e[4], 1); if (mine(e[1])) { play('bell'); H.toast(t('w2bSchlag')); H.dirty(); } else if (me >= 0 && W.foe(me, e[1]) && once('uhr', 100)) H.toast(t('w2bSchlagF')); break;
+    case 'schirm': { const u = W.id.get(e[1]); if (u) E.at('fling', u.x, u.y, .35); break; } case 'landung': { const u = W.id.get(e[1]); if (u) E.at('place', u.x, u.y, .35); break; } case 'hopp': { const u = W.id.get(e[1]); if (u) E.at('creak', u.x, u.y, .5); break; }
+    case 'brand': { const u = W.id.get(e[1]); if (u) { E.at('fire', u.x, u.y, .8); if (mine(u.p) && once('brand', 200)) H.alert(t('w2bBrand'), { i: 'flame', c: 'bad', x: u.x, y: u.y }); } break; }
+    case 'schrott': E.at('place', e[2], e[3], .4); if (mine(e[1]) && once('schrott', 600)) H.toast(t('w2bSchrott')); break;
+    case 'notun': if (mine(e[1])) { H.toast(t(e[2], TUNNEL.far), 'bad'); play('no'); } break; case 'tungrab': E.at('place', e[2], e[3], .7); H.dirty(); break;
+    case 'tunnel': { E.at('ruins', e[2], e[3], .35); E.at('ruins', e[4], e[5], .35); if (mine(e[1])) { H.toast(t('w2bTunMe')); H.dirty(); } else if (me >= 0 && W.foe(me, e[1])) for (const [x, y] of [[e[4], e[5]], [e[2], e[3]]]) if (W.vis[me][W.pf.cell(x, y)] === 2) { if (once('tun', 100)) H.alert(t('w2bTunFoe'), { i: 'tunnel', c: 'bad', x, y }); break; } break; }
+    case 'tunzu': E.at('ruins', e[4], e[5], .5); if (mine(e[1])) { if (e[6]) H.toast(t('w2bTunZu'), 'bad'); H.dirty(); } break;
+  }
+}

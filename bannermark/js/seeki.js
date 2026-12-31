@@ -1,10 +1,10 @@
 // KI zur See: drei Lagen, in denen sonst nie wieder jemand übersetzt und die Partie offen bleibt. Läuft im Gleichschritt auf allen Rechnern.
-import { UNITS } from './data.js'; import { dist } from './num.js';
+import { UNITS, FACTIONS } from './data.js'; import { dist } from './num.js';
 // Gestrandet: Truppen stehen untätig auf einer Insel, auf der es nichts (mehr) zu erobern gibt. Schiffe holen sie ab und bringen sie zum nächsten Ziel. go = overseas aus ai.js. true = unterwegs
 export function abholen(X, G, t, go) { const { W, A } = X; if (!t || A.st !== 'home' || G.length < 6 || !X.cogs.length || W.t < (A.shW || 0)) return false; go(X, G, t); if (A.st !== 'ship') return false; A.at += 900; return true; }      // der Weg hin dauert, so lange länger wird gewartet
 // Bevölkerung voll und kein einziges Schiff mit Laderaum: Der Hafen kann keines mehr bauen, und das Heer steht für immer zu Hause. Dann entlässt sie die schwächsten Fußsoldaten, bis das nächste Schiff Platz hat
 export function platz(X, H) {
-  const { W, p, A, me } = X, h = H.find(h => h.done && h.q[0] && !h.q[0].t), k = h && UNITS[h.q[0].k].pop, n = k ? p.pop + k - Math.min(p.cap, W.host.pop) : 0; if (n <= 0 || X.cogs.length || X.army.length < 40 || W.t < (A.plT || 0)) return; A.plT = W.t + 300;
+  const { W, p, A, me } = X, h = H.find(h => h.done && h.q[0] && !h.q[0].t), k = h && UNITS[h.q[0].k].pop, n = k ? p.pop + k - Math.min(p.cap, W.host.pop) : 0; if (n <= 0 || X.cogs.length || FACTIONS[p.f].mod.swim || X.army.length < 40 || W.t < (A.plT || 0)) return; A.plT = W.t + 300;
   const L = X.army.filter(u => !u.in && !u.on && UNITS[u.t].pop === 1 && UNITS[u.t].tags.includes('inf')).sort((a, b) => a.hp - b.hp || a.id - b.id).slice(0, Math.min(n, 12)); if (L.length) W.act(me, { c: 'raze', u: L.map(u => u.id) });
 }
 // Niemand kam an Bord (das Schiff liegt hinter Mauern und Häusern): Schiffe vor den Sammelpunkt, Truppen auch dorthin, nach einer Minute neuer Versuch
@@ -12,7 +12,7 @@ export function umsteigen(X) { const { W, A, me } = X, x = X.front[0], y = X.fro
 // Inselkarten, spät: Gold und Holz auf dem eigenen Land sind weg. Fehlt der Hafen oder jedes Schiff mit Laderaum, geht das vor allem anderen (item und cost aus spend)
 export function vorrang(X, item, cost, holz, markt) {
   const { W, p, me, by } = X, H = by.harbor || []; if (W.M.apart && W.t > 9000 && p.ai > 0 && p.age && !by.market?.length && holz < 40) { markt(); return; }      // ohne Markt gibt es nie wieder Holz, und ohne Holz nie wieder einen Markt
-  if (!W.M.apart || W.t < 15000 || p.ai < 1 || X.threat || X.army.length < 24) return; if (!H.length) { item(cost('b', 'harbor'), () => false, 1); return; }      // gebaut wird er in navy()
+  if (!W.M.apart || W.t < 15000 || p.ai < 1 || X.threat || X.army.length < 24 || FACTIONS[p.f].mod.swim) return; if (!H.length) { item(cost('b', 'harbor'), () => false, 1); return; }      // gebaut wird er in navy()
   const h = H.find(b => b.done), t = p.f === 14 ? 'f14' : p.age >= UNITS.troop.age ? 'troop' : 'cog'; if (h && !X.cogs.length && !h.q.some(q => UNITS[q.k]?.hold)) item(cost('u', t), () => W.act(me, { c: 'train', b: h.id, t }).ok, 1);
 }
 // So viele Siedler braucht ein Volk auf einer leeren Insel höchstens. Die Computergegner hatten dort 120 Siedler, dazu Schiffe, und damit keinen Platz mehr für ein Heer: Mit 20 Mann setzte niemand mehr über

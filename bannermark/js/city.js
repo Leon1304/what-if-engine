@@ -1,5 +1,5 @@
 // Gemalte Ansicht der Heimatstadt: Himmel, Berge, drei Tiefen mit Häusern nach Art des Volkes, Bäume, Fahnen. Mit jeder Stufe wächst die Stadt.
-import { CITY_LOOK_W1 } from './voelker_w1.js';
+import { CITY_LOOK_W1 } from './voelker_w1.js'; import { CITY_LOOK_W2 } from './voelker_w2.js';
 import { hash } from './num.js';
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), mix = (a, b, k) => { const A = hex(a), B = hex(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
 // sky = oben, Mitte, Horizont · hill = Berge fern/nah · land = Boden · wall/roof = Baustoffe · big = Wahrzeichen · set = Häuser · tree = Bewuchs · sea = Wasser, snow = Schneegipfel
@@ -41,7 +41,7 @@ const N = [
   { sky: ['#5684a4', '#bfd3c4', '#f2e2ae'], hill: ['#7f9f74', '#4f7a4c'], land: '#5a8240', wall: '#c9a874', roof: '#b5954e', big: 'round', set: ['hut', 'long', 'hut', 'hut'], tree: 'leaf' },
   { sky: ['#4682b4', '#e4cc9c', '#ffdd98'], hill: ['#d0ab70', '#b08a50'], land: '#a8964a', wall: '#dcb67c', roof: '#3f6fa0', big: 'step', set: ['flat', 'tower', 'flat', 'arch'], tree: 'palm', sea: '#4a8a92' },
   { sky: ['#2f6fa4', '#e8bf8c', '#ffe0a0'], hill: ['#d4ae78', '#b89058'], land: '#b59c58', wall: '#efdcb4', roof: '#2a8aa0', big: 'mosque', set: ['flat', 'dome', 'minaret', 'arch'], tree: 'palm', sea: '#3f889c' },
-  ...CITY_LOOK_W1,
+  ...CITY_LOOK_W1, ...CITY_LOOK_W2,
 ];
 export function paintCity(cv, f, lv = 0, col = '#c9452f') {
   const q = N[f] || N[0], W = cv.width, H = cv.height, g = cv.getContext('2d'); let sd = 7 + f * 31, haze = 0; const R = (a = 1, b) => { const v = hash(sd++, f, 3); return b == null ? v * a : a + v * (b - a); }, c = (h, k = 0) => mix(k < 0 ? mix(h, '#140c08', -k) : mix(h, '#fff3d0', k), q.sky[2], haze), P = (A, s) => { g.fillStyle = s; g.beginPath(); A.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.closePath(); g.fill(); }, rect = (x, y, w, h, s) => { g.fillStyle = s; g.fillRect(x, y, w, h); }, arc = (x, y, r, a, b, s, ry = r) => { g.fillStyle = s; g.beginPath(); g.ellipse(x, y, r, ry, 0, a, b); g.fill(); }, line = (A, s, w) => { g.strokeStyle = s; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); A.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.stroke(); }, win = (x, y, w, h) => rect(x, y, w, h, R() < .6 ? mix('#ffd27a', q.sky[2], haze * .6) : c('#3a2a20'));

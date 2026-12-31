@@ -1,7 +1,7 @@
 // Truppen je Volk: Überlagerung der gemeinsamen Einheiten aus data.js. Ohne DOM, bitgleich. Kennungen bleiben gleich (KI, Konter, Forschung, Spielstände),
 // Name, Beschreibung, Werte, Haltung und kleine Eigenheiten kommen von hier. Texte immer [Deutsch, Englisch].
 // kit(t, f) = Einheitendaten der Art t beim Volk f · unitName/unitDesc = Anzeige · swap(t, f) = was das Volk statt t ausbildet (null = nichts) · Aussehen: Modelle u_<t>_v<f> aus blender/eigen.py in assets/v<f>.glb
-import { UNITS, TECH, FACTIONS, BUILDINGS, WORKS, LAST, ranked, cardIc } from './data.js'; import { SHIPS } from './ships.js'; import { spezOf } from './spezial.js'; import { KIT_W1, SIGN_W1 } from './voelker_w1.js';
+import { UNITS, TECH, FACTIONS, BUILDINGS, WORKS, LAST, ranked, cardIc } from './data.js'; import { SHIPS } from './ships.js'; import { spezOf } from './spezial.js'; import { KIT_W1, SIGN_W1 } from './voelker_w1.js'; import { KIT_W2, SIGN_W2 } from './voelker_w2.js';
 // ---------- Zwei eigene Fußtruppen für Völker ohne schwere Reiterei: run statt leichter, elit statt schwerer Reiter ----------
 const U = o => ({ rng: 0, am: 0, ap: 0, sight: 9, r: .28, bonus: {}, pop: 1, acc: 1, nat: 1, ...o });
 UNITS.run = U({ n: ['Läufer', 'Runner'], d: ['Leichtes, sehr schnelles Fußvolk. Jagt Schützen, Geschütze und Siedler wie anderswo die leichten Reiter, fürchtet aber keine Speere', 'Light, very fast infantry. Hunts marksmen, siege and settlers as light cavalry does elsewhere, but does not fear spears'], sh: 1, tags: ['inf', 'light', 'melee'], hp: 112, atk: 10, cd: 1.45, spd: 3, am: 0, ap: 2, cost: [75, 15, 0, 0], time: 17, age: 1, key: 'Q', bonus: { range: 9, siege: 14, worker: 3 }, line: 2, m: ['u_sword_0'], sight: 10, pose: 'sword' });
@@ -219,11 +219,11 @@ const KIT = {
     rider: ['Beduinenreiter', 'Bedouin Rider', { spd: 1.05, hp: .95 }], knight: ['Faris', 'Faris', { spd: 1.03, am: -1 }, 'Reiter, der Lanze, Bogen, Schwert und gutes Benehmen beherrscht', 'Horseman who has mastered lance, bow, sword and good manners'], drag: ['Karabinier von Damaskus', 'Damascus Carbineer', { spd: 1.03 }], cuir: ['Panzerreiter von Samarra', 'Samarra Armoured Rider', { hp: .98, spd: 1.02 }],
     guard: ['Haras-Wächter', 'Haras Guard', { hp: 1.02 }, 'Die „Haras“ wacht am runden Palast von Bagdad', 'The “haras” keep watch at the round palace of Baghdad'], rep: ['Schütze der Karawanenwacht', 'Caravan Watch Marksman', { sight: 1, spd: 1.02 }],
   },
-  ...KIT_W1,
+  ...KIT_W1, ...KIT_W2,
 };
 
 // Welche Truppe ein Volk nicht kennt und was es stattdessen ausbildet (null = nichts)
-const SWAP = { 5: NOHORSE, 6: NOHORSE, 13: { ...NOHORSE, xbow: 'archer', gren: null }, 16: NOHORSE, 17: NOHORSE, 14: { knight: 'elit', drag: null, cuir: null }, 9: { knight: null, cuir: null }, 4: { gren: null }, 10: { xbow: 'gunner' }, 15: { sword: 'spear' }, 19: { xbow: 'archer' } };
+const SWAP = { 5: NOHORSE, 6: NOHORSE, 13: { ...NOHORSE, xbow: 'archer', gren: null }, 16: NOHORSE, 17: NOHORSE, 59: NOHORSE, 67: NOHORSE, 14: { knight: 'elit', drag: null, cuir: null }, 9: { knight: null, cuir: null }, 4: { gren: null }, 10: { xbow: 'gunner' }, 15: { sword: 'spear' }, 19: { xbow: 'archer' } };
 // Ersatz in Lieferungen und im Söldnerangebot, wo gar nichts nachrückt
 const STAND = { drag: 'skirm', cuir: 'elit', gren: 'musk', knight: 'guard' }, LATER = { 9: { knight: 'f9', cuir: 'guard' }, 4: { gren: 'skirm' } };
 // Kurz fürs Menü: [Einheiten, die das Volk ausmachen], [Besonderheit]
@@ -243,7 +243,7 @@ const SIGN = {
   34: [['sword', 'spear', 'archer', 'rider', 'skirm'], ['Krieger, die im Wald lauern und dann stürmen. Wenig Rüstung', 'Warriors who lurk in the woods and then charge. Little armour']],
   35: [['spear', 'archer', 'xbow', 'gren', 'knight'], ['Speere vorn, Bogen dahinter, und Belagerungsgerät früher als alle anderen', 'Spears in front, bows behind, and siege engines earlier than anyone else']],
   36: [['rider', 'knight', 'archer', 'musk', 'gren'], ['Schnelle Reiter und sichere Schützen, bezahlt vom Handel. Leichte Rüstung', 'Fast riders and sure marksmen, paid for by trade. Light armour']],
-  ...SIGN_W1,
+  ...SIGN_W1, ...SIGN_W2,
 };
 // ---------- Tabellen zusammenrechnen (einmal beim Laden, überall gleich) ----------
 const MUL = ['hp', 'atk', 'cd', 'spd', 'time'], ADD = ['rng', 'am', 'ap', 'sight'], r2 = v => Math.round(v * 100) / 100, K = FACTIONS.map(() => ({})), RAW = FACTIONS.map(() => ({}));

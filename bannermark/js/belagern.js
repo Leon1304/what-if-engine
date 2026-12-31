@@ -1,25 +1,26 @@
 // KI: eine Belagerung zu Ende bringen. Wohin kommt das Heer überhaupt (zugang), geht es voran (zug), welche Baustelle ist verloren (tote). Läuft im Gleichschritt auf allen Rechnern.
 // Anlass: Partien blieben offen, weil beide Heere minutenlang vor einem Bau standen, der in einer Lücke mitten im Wald lag, weil jeder Angriff nach sechs Minuten abbrach, auch kurz vor dem Sieg.
 // Ausprobiert und verworfen: bei Übermacht gleich zur Halle statt zu Mühle und Mine. Das dauert länger (36 Duelle: 33 statt 25 min), weil der Gegner seine Wirtschaft behält und immer neue Leute nachschickt
-import { C, UNITS, BUILDINGS } from './data.js'; import { dist, clamp } from './num.js';
+import { C, UNITS, BUILDINGS, FACTIONS } from './data.js'; import { dist, clamp } from './num.js';
 const FAR = 1e9, BREAK = { walls: 26, gates: 20, wallw: 9, gatew: 8 }, HOUSE = 7;      // so viele Schritte Umweg ist es wert, statt durch eine Steinmauer, ein Tor, eine Palisade, ein Haus zu gehen
+const ebene = (W, p) => (W.w2s && FACTIONS[p.f].mod.swim ? W.pw : W.pf);      // Atlanter laufen auch durchs Wasser
 export const main = t => t === 'hall' || t === 'castle' || t === 'work';      // solange so etwas steht, ist ein Volk nicht besiegt
 // Wege des Heeres ab Zelle s, feindliche Gebäude lassen sich einreißen. D = Aufwand je Zelle (FAR = kommt nie hin), F = Zelle davor
 export function zugang(W, p, s) {
-  const N = W.N, pf = W.pf, T = p.team, D = new Int32Array(N * N).fill(FAR), F = new Int32Array(N * N).fill(-1), B = Array.from({ length: 32 }, () => []), cost = new Map(); let left = 1; D[s] = 0; B[0].push(s);
+  const N = W.N, pf = ebene(W, p), T = p.team, D = new Int32Array(N * N).fill(FAR), F = new Int32Array(N * N).fill(-1), B = Array.from({ length: 32 }, () => []), cost = new Map(); let left = 1; D[s] = 0; B[0].push(s);
   const at = c => { if (pf.pass(c, T)) return 1; const o = W.occ[c]; if (!o) return 0; let k = cost.get(o); if (k === undefined) { const b = W.id.get(o); k = b && b.k === 'b' && !b.dead && b.p >= 0 && W.foe(p.i, b.p) ? BREAK[b.t] || HOUSE : 0; cost.set(o, k); } return k; };
   for (let v = 0; left; v++) { const Q = B[v & 31]; for (let h = 0; h < Q.length; h++) { const c = Q[h]; left--; if (D[c] !== v) continue; const x = c % N; for (let d = 0; d < 4; d++) { const j = d === 0 ? (x ? c - 1 : -1) : d === 1 ? (x < N - 1 ? c + 1 : -1) : d === 2 ? c - N : c + N; if (j < 0 || j >= N * N || D[j] <= v + 1) continue; const k = at(j); if (k && D[j] > v + k) { D[j] = v + k; F[j] = c; B[(v + k) & 31].push(j); left++; } } } Q.length = 0; } return { D, F };
 }
 // Kommt das Heer neben (oder in) dieses Rechteck aus Zellen?
 const beside = (W, D, x0, y0, x1, y1) => { const N = W.N; for (let y = Math.max(0, y0 - 1); y <= Math.min(N - 1, y1 + 1); y++) for (let x = Math.max(0, x0 - 1); x <= Math.min(N - 1, x1 + 1); x++) if (D[y * N + x] < FAR) return true; return false; };
 // Von wo aus zählt: Mitte des Heeres, sonst die Haupthalle. Einmal je Nachdenken und Ausgangspunkt gerechnet
-export function wege(X, from) { const { W, p } = X, c = W.pf.near(Math.floor(from[0] / C), Math.floor(from[1] / C), p.team, 12); if (c < 0) return null; if (X.zg?.c !== c) X.zg = { c, ...zugang(W, p, c) }; return X.zg; }
+export function wege(X, from) { const { W, p } = X, c = ebene(W, p).near(Math.floor(from[0] / C), Math.floor(from[1] / C), p.team, 12); if (c < 0) return null; if (X.zg?.c !== c) X.zg = { c, ...zugang(W, p, c) }; return X.zg; }
 export function hin(X, from, t) { const Z = wege(X, from); if (!Z) return true; const b = t.id && X.W.id.get(t.id), x = Math.floor(t.x / C), y = Math.floor(t.y / C); return b ? beside(X.W, Z.D, b.x, b.y, b.x + b.w - 1, b.y + b.h - 1) : beside(X.W, Z.D, x - 2, y - 2, x + 2, y + 2); }
 // Erstes feindliches Gebäude, das auf dem besten Weg zum Ziel im Weg steht; null = freier Weg (oder gar keiner). X.vor = Platz sechs Schritte davor, dort sammelt sich das Heer: Ein Marschbefehl hinter eine geschlossene Mauer verfällt sofort, und alle bleiben stehen
 export function sperre(X, from, t) {
   const { W, p } = X, Z = wege(X, from), N = W.N; if (!Z) return null; const b = W.id.get(t.id), R = b ? [b.x, b.y, b.x + b.w - 1, b.y + b.h - 1] : [Math.floor(t.x / C), Math.floor(t.y / C), Math.floor(t.x / C), Math.floor(t.y / C)]; let c = -1, cd = FAR;
   for (let y = Math.max(0, R[1] - 1); y <= Math.min(N - 1, R[3] + 1); y++) for (let x = Math.max(0, R[0] - 1); x <= Math.min(N - 1, R[2] + 1); x++) { const k = y * N + x; if (Z.D[k] < cd && !(b && W.occ[k] === b.id)) { cd = Z.D[k]; c = k; } }
-  let w = null, k = 0; X.vor = null; for (let i = c; i >= 0; i = Z.F[i]) { if (!W.pf.pass(i, p.team)) { w = W.id.get(W.occ[i]) || w; k = 0; } else if (w && ++k <= 6) X.vor = [(i % N + .5) * C, (((i / N) | 0) + .5) * C]; } return w;
+  let w = null, k = 0; X.vor = null; for (let i = c; i >= 0; i = Z.F[i]) { if (!ebene(W, p).pass(i, p.team)) { w = W.id.get(W.occ[i]) || w; k = 0; } else if (w && ++k <= 6) X.vor = [(i % N + .5) * C, (((i / N) | 0) + .5) * C]; } return w;
 }
 // Geht es voran? Merkt sich Abschüsse und abgerissene Gebäude. Gibt zurück, wie lange schon nichts mehr passiert ist (Takte)
 export function zug(X) { const { W, p, A } = X, n = p.sum.kill + p.sum.razed * 4; if (!A.zg || A.zg[0] !== n || A.zg[1] < A.at) A.zg = [n, W.t]; return W.t - A.zg[1]; }

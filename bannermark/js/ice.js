@@ -26,4 +26,4 @@ export function iceTick(W) {
   if (I.st === 1 && W.t >= I.t1) { I.st = 2; W.ev.push(['ice', 1]); for (const u of W.U) if (wet(W, u)) { u.hp = Math.max(1, u.hp - W.P[u.p].st[u.t].hp * THAW.hurt); W.ev.push(['splash', u.x, u.y]); } }
   if (I.st === 2) { if (W.t >= I.t2) { for (const c of I.L) { W.thin[c] = 0; if (!W.deck[c]) W.pf.block[c] = 0; } I.L = []; I.S = []; I.st = 0; I.n++; I.t0 = W.t + THAW.pause * HZ; W.pf.ver++; W._regions(); W.ev.push(['ice', 2]); } else for (const u of W.U) if (wet(W, u)) u.slow = Math.max(u.slow || 0, W.t + HZ + 2); }
 }
-const wet = (W, u) => { if (u.dead || u.in || u.on || u.air || W.ship(u)) return false; const c = W.pf.cell(u.x, u.y); return !!W.thin[c] && !W.deck[c]; };
+const wet = (W, u) => { if (u.dead || u.in || u.on || u.air || W.ship(u) || W.swims(u)) return false; const c = W.pf.cell(u.x, u.y); return !!W.thin[c] && !W.deck[c]; };

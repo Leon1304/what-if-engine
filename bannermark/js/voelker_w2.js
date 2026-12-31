@@ -1,0 +1,26 @@
+// Völker 45–67: fügt die Listen aus voelker_w2a.js (45–49), voelker_w2b.js (50–53), voelker_w3a.js (54–60) und voelker_w3b.js (61–67) zusammen. Alle Verbraucher lesen nur hier. Ohne DOM, bitgleich
+import * as A from './voelker_w2a.js'; import * as B from './voelker_w2b.js'; import * as C from './voelker_w3a.js'; import * as D from './voelker_w3b.js';
+export const FORMS_W2 = [...A.FORMS_W2A, ...B.FORMS_W2B, ...C.FORMS_W3A, ...D.FORMS_W3B];
+export const UNITS_W2 = { ...A.UNITS_W2A, ...B.UNITS_W2B, ...C.UNITS_W3A, ...D.UNITS_W3B };
+export const EXTRA_W2 = { ...A.EXTRA_W2A, ...B.EXTRA_W2B, ...C.EXTRA_W3A, ...D.EXTRA_W3B };
+export const MELEE_W2 = { ...A.MELEE_W2A, ...B.MELEE_W2B, ...C.MELEE_W3A, ...D.MELEE_W3B };
+export const STYLE_W2 = [...A.STYLE_W2A, ...B.STYLE_W2B, ...C.STYLE_W3A, ...D.STYLE_W3B];
+export const LINKS_W2 = [...A.LINKS_W2A, ...B.LINKS_W2B, ...C.LINKS_W3A, ...D.LINKS_W3B];
+export const FACTIONS_W2 = [...A.FACTIONS_W2A, ...B.FACTIONS_W2B, ...C.FACTIONS_W3A, ...D.FACTIONS_W3B];
+export const SPEZ_W2 = { ...A.SPEZ_W2A, ...B.SPEZ_W2B, ...C.SPEZ_W3A, ...D.SPEZ_W3B };
+export const SIDE_W2 = { ...A.SIDE_W2A, ...B.SIDE_W2B, ...C.SIDE_W3A, ...D.SIDE_W3B };
+export const KIT_W2 = { ...A.KIT_W2A, ...B.KIT_W2B, ...C.KIT_W3A, ...D.KIT_W3B };
+export const SIGN_W2 = { ...A.SIGN_W2A, ...B.SIGN_W2B, ...C.SIGN_W3A, ...D.SIGN_W3B };
+export const SHIPS_W2 = { ...A.SHIPS_W2A, ...B.SHIPS_W2B, ...C.SHIPS_W3A, ...D.SHIPS_W3B };
+export const HULL_W2 = { ...A.HULL_W2A, ...B.HULL_W2B, ...C.HULL_W3A, ...D.HULL_W3B };
+export const CARDS_W2 = { ...A.CARDS_W2A, ...B.CARDS_W2B, ...C.CARDS_W3A, ...D.CARDS_W3B };
+export const CITY_W2 = [...A.CITY_W2A, ...B.CITY_W2B, ...C.CITY_W3A, ...D.CITY_W3B];
+export const NAMES_W2 = [...A.NAMES_W2A, ...B.NAMES_W2B, ...C.NAMES_W3A, ...D.NAMES_W3B];
+export const CITY_LOOK_W2 = [...A.CITY_LOOK_W2A, ...B.CITY_LOOK_W2B, ...C.CITY_LOOK_W3A, ...D.CITY_LOOK_W3B];
+export const TONE_W2 = [...A.TONE_W2A, ...B.TONE_W2B, ...C.TONE_W3A, ...D.TONE_W3B];
+export const STIL_W2 = [...A.STIL_W2A, ...B.STIL_W2B, ...C.STIL_W3A, ...D.STIL_W3B];
+export const ARM_W2 = { ...A.ARM_W2A, ...B.ARM_W2B, ...C.ARM_W3A, ...D.ARM_W3B };
+export const OWN_W2 = { ...A.OWN_W2A, ...B.OWN_W2B, ...C.OWN_W3A, ...D.OWN_W3B };
+export const SHOT_W2 = { ...A.SHOT_W2A, ...B.SHOT_W2B, ...C.SHOT_W3A, ...D.SHOT_W3B };
+export const HITS_W2 = { ...A.HITS_W2A, ...B.HITS_W2B, ...C.HITS_W3A, ...D.HITS_W3B };
+export const FIELDS_W2 = { ...A.FIELDS_W2A, ...B.FIELDS_W2B, ...C.FIELDS_W3A, ...D.FIELDS_W3B };

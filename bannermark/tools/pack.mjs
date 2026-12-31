@@ -20,7 +20,7 @@ for (let a = 0; a < 3; a++) put('b' + a, `harbor_${a}`, `barracks_${a}`, `farm_$
 for (const a of [1, 2]) put('b' + a, ['range', 'stable', 'market', 'temple'].map(n => `${n}_${a}`)); put('b2', 'siege_2', 'castle_2', 'wonder', 'gtower');
 // je Volk eine Datei: Hallen, Wohnhäuser, einzigartiges Gebäude und alle Bauten im eigenen Stil
 // Figuren je Volk: jede Einheit eigen, zweite Stufe mit _1. Die ersten vier der Völker 4–6 liegen in extra
-const FIG = ['worker', 'worker:1', 'scout', 'spear', 'spear:1', 'sword', 'sword:1', 'archer', 'archer:1', 'xbow', 'rider', 'rider:1', 'knight', 'healer', 'banner', 'gunner', 'musk', 'skirm', 'gren', 'drag', 'keg'], figs = f => FIG.filter(u => !(f > 3 && f < 7 && ['worker', 'spear', 'sword', 'archer'].includes(u))).map(u => { const [k, s] = u.split(':'); return `u_${k}_f${f}${s ? '_1' : ''}`; });
+const FIG = ['worker', 'worker:1', 'scout', 'spear', 'spear:1', 'sword', 'sword:1', 'archer', 'archer:1', 'xbow', 'rider', 'rider:1', 'knight', 'healer', 'banner', 'gunner', 'musk', 'skirm', 'gren', 'drag', 'keg'], FUSS = [59, 67], figs = f => FIG.filter(u => !(FUSS.includes(f) && /^(rider|knight|drag)/.test(u)) && !(f > 3 && f < 7 && ['worker', 'spear', 'sword', 'archer'].includes(u))).map(u => { const [k, s] = u.split(':'); return `u_${k}_f${f}${s ? '_1' : ''}`; });
 put('gear', 'k_rf_a_3 k_rf_a_4 k_rf_a_5 k_rf_h_4 k_rf_h_5 k_rf_10 k_rf_6'.split(' '), R(['k_plate_', 'k_mail_'], ['a', 'b', 'l', 'h'], ['_1', '_2', '_3', '_4', '_5']), R(['k_rang_'], ['a', 'h'], ['_1', '_2', '_3', '_4', '_5']), R(['k_ross_', 'k_ele_', 'k_war_'], ['1', '2', '3', '4', '5']));      // sichtbare Verbesserungen
 const NF = 14; for (let f = 0; f < NF; f++) put('n' + f, R(['hall_'], ['0', '1', '2'], ['_' + f]), R([`fhome_${f}_`], ['0', '1', '2']), 'uniq_' + f, R([`n${f}_`], ['barracks', 'range', 'stable', 'market', 'temple', 'tower'], ['_0', '_1']), R([`n${f}_`], ['arms_0', 'know_0', 'siege_0', 'castle_0', 'store_0', 'wood_0', 'stone_0', 'harbor_0', 'walls_c', 'walls_a', 'gates']), figs(f), f > 7 ? 'u_f' + f : []);
 for (let i = 0; i < 6; i++) put('s' + i, R([`s${i}_`], ['outpost', 'tavern', 'pasture', 'windmill', 'lighthouse', 'powdermill']));      // neue Bauten je Baustil
@@ -84,10 +84,35 @@ const JUNG = { 23: { n: ['u_f23_1'], v: ['xbow', 'musk', 'guard', 'skirm', 'gren
   41: { n: ['u_f41_1'], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], w: ['u_sp41b_v41_1'], p: { u_f41: ['leg0', 'leg1', 'leg2', 'leg3', 'wheel0', 'wheel1', 'wheel2', 'wheel3'], u_f41_1: ['wheel0', 'wheel1', 'wheel2', 'wheel3'] } },
   42: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: ['sp42b'], p: { uniq_42: ['sails'] } },
   43: { n: [], rossf: 1, v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: ['sp43b'] },
-  44: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], w: ['p_grube_0', 'p_grube_1'], mw: ['p_pfahl'] } };      // n = weitere Figuren in n<f>, v = eigene Truppen, ross = beritten
+  44: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], w: ['p_grube_0', 'p_grube_1'], mw: ['p_pfahl'] },
+  // Welle 2 (45–53)
+  45: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], w: ['p_phiole', 'p_ratten'], p: { u_sp45b_v45: ['leg0', 'leg1', 'wheel0', 'wheel1', 'armR', 'armL'] } },
+  46: { n: ['u_f46_1'], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], w: ['p_irrlicht', 'p_wurzel', 'p_schoessling'], p: { u_sp46b_v46: ['armR', 'armL'] } },
+  47: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], w: ['p_schatten'] },
+  48: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], w: ['p_strahl', 'p_welle'] },
+  49: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: ['sp49b'], w: ['p_scherben'], p: { u_sp49b_v49: ['leg0', 'leg1', 'leg2', 'leg3', 'wheel0', 'wheel1', 'armR', 'armL'] } },
+  50: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], p: { u_f50: ['flapL', 'flapR', 'neck', 'tail', 'claw'], u_sp50b_v50: ['leg0', 'leg1', 'leg2', 'leg3', 'head', 'tail'] } },
+  51: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], w: ['u_sp51b_v51_1'], p: { u_f51: ['prop', 'prop1', 'prop2', 'rudder', 'basket', 'bag'], u_sp51a_v51: ['basket', 'bag'], u_war_v51: ['mast', 'fessel', 'oarL', 'oarR'], u_troop_v51: ['mast', 'schlot', 'oarL', 'oarR'] } },
+  52: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], w: ['p_schrott'], p: { uniq_52: ['sails'], u_war_v52: ['mast', 'schlot', 'oarL', 'oarR', 'wheel0', 'wheel1'], u_cog_v52: ['mast', 'schlot', 'oarL', 'oarR'], u_troop_v52: ['mast', 'schlot', 'oarL', 'oarR'] } },
+  53: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], w: ['p_erdhaufen'], p: { u_war_v53: ['mast', 'schlot', 'oarL', 'oarR'] } },
+  // Welle 3 (54–67)
+  54: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], p: { u_f54: ['leg0', 'leg1', 'leg2', 'leg3', 'armR', 'armL', 'head', 'trunk'], u_sp54b_v54: ['leg0', 'leg1', 'leg2', 'leg3', 'armR', 'armL'] } },
+  55: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: ['sp55b'] },
+  56: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], rossf: 1, ross: ['sp56a'] },
+  57: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], p: { u_f57: ['leg0', 'leg1', 'leg2', 'leg3', 'wheel0', 'wheel1', 'armR', 'armL'] } },
+  58: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [] },
+  59: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'run', 'elit'], ross: [] },
+  60: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], p: { u_sp60b_v60: ['wheel0', 'wheel1'] } },
+  61: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], rossf: 1, ross: [] },
+  62: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: ['sp62b'], w: ['p_rollen'] },
+  63: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [] },
+  64: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], rossf: 1, ross: ['sp64a'] },
+  65: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [] },
+  66: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], rossf: 1, ross: ['sp66a'], p: { u_sp66a_v66: ['leg0', 'leg1', 'leg2', 'leg3', 'armR', 'armL', 'head'] } },
+  67: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'run', 'elit'], ross: [] } };      // n = weitere Figuren in n<f>, v = eigene Truppen, ross = beritten
 for (const [F, J] of Object.entries(JUNG)) { const f = +F;
   put('n' + f, R(['hall_'], ['0', '1', '2'], ['_' + f]), HV(f), 'uniq_' + f, R([`n${f}_`], ['barracks', 'range', 'stable', 'market', 'temple', 'tower'], ['_0', '_1']), R([`n${f}_`], ['arms_0', 'know_0', 'siege_0', 'castle_0', 'store_0', 'wood_0', 'stone_0', 'harbor_0', 'walls_c', 'walls_a', 'gates']), figs(f), 'u_f' + f, J.n || [], J.e || []);
-  put('l' + f, R(['l4_', 'l5_'], ['hall_2_' + f, ...HV(f), ...'barracks_1 market_1 range_1 stable_1 temple_1 know_0 castle_0 siege_0 arms_0 tower_0 tower_1'.split(' ').map(k => `n${f}_${k}`)]), ['guard', 'rep', 'cuir'].map(u => `u_${u}_f${f}`));
+  put('l' + f, R(['l4_', 'l5_'], ['hall_2_' + f, ...HV(f), ...'barracks_1 market_1 range_1 stable_1 temple_1 know_0 castle_0 siege_0 arms_0 tower_0 tower_1'.split(' ').map(k => `n${f}_${k}`)]), ['guard', 'rep', ...(FUSS.includes(f) ? [] : ['cuir'])].map(u => `u_${u}_f${f}`));
   put('v' + f, [...J.v, `sp${f}a`, `sp${f}b`].map(u => `u_${u}_v${f}`), J.w || []); put('m' + f, ['war', 'cog', 'troop'].map(u => `u_${u}_v${f}`), J.mw || []); }
 put('places', 'pmine pquarry pmerc pspring pwatch feldlager'.split(' '));      // eroberbare Orte und Feldlager des Helden (blender/orte.py, js/places.js)
 put('soeldner', 'u_shwall u_falc u_netz u_medic u_houndm u_hound u_sabot u_rauch u_bounty p_falcon p_pot x_net x_bomb x_poster'.split(' '));      // Söldner mit Fähigkeit und ihr Zubehör (blender/merc2.py, js/mercs.js)
@@ -114,9 +139,9 @@ for (const [f, J] of Object.entries(JUNG)) { parts[`n${f}_gates`] = ['door']; pa
 Object.assign(parts, { n22_gates: ['door'], u_f22: [...L4, ...AR], u_sp22b_v22: [...L4, ...AR], u_war_v22: SAIL, u_cog_v22: SAIL, u_troop_v22: SAIL });      // Volk 22 Polen-Litauen
 Object.assign(parts, { u_drache: ['flapL', 'flapR', 'neck', 'tail', 'claw'], u_ballon: ['basket', 'bag'] });
 for (const n of want.gear) if (/^k_(plate|mail)/.test(n)) parts[n] = /mail/.test(n) ? ['rock'] : [...(/_1$/.test(n) ? [] : L2), ...AR];
-for (const n of Object.values(want).flat()) if (n.startsWith('u_') && !parts[n]) parts[n] = [...(['u_scout', 'u_rider_0', 'u_rider_1', 'u_knight_1', 'u_f1', 'u_f4', 'u_drag', 'u_cuir', 'u_f11', 'u_f19'].includes(n) || /^u_(scout|rider|knight|drag|cuir)_[fv]/.test(n) ? L4 : L2), ...AR];
+for (const n of Object.values(want).flat()) if (n.startsWith('u_') && !parts[n]) parts[n] = [...(['u_scout', 'u_rider_0', 'u_rider_1', 'u_knight_1', 'u_f1', 'u_f4', 'u_drag', 'u_cuir', 'u_f11', 'u_f19'].includes(n) || /^u_(scout|rider|knight|drag|cuir)_[fv]/.test(n) && !FUSS.some(f => n === 'u_scout_f' + f) ? L4 : L2), ...AR];
 // Nahmodelle (blender/fein.py): zu jeder Figur eines Volkes hi_<figur> mit denselben Teilen
-for (const n of Object.values(want).flat()) { const v = /^u_(?:(?!(?:war|gun|cog|troop|boat|fire)_)[a-z0-9]+_[fv](\d+)(?:_1)?|f(?!14$)(\d+(?:_1)?)|(pathf)(?:_1)?)$/.exec(n); if (v) { put('hi' + (v[3] ? 'held' : v[1] || parseInt(v[2])), 'hi_' + n); parts['hi_' + n] = parts[n]; } }
+for (const n of Object.values(want).flat()) { const v = /^u_(?:(?!(?:war|gun|cog|troop|boat|fire|sp51a)_)[a-z0-9]+_[fv](\d+)(?:_1)?|f(?!(?:14|50|51)$)(\d+(?:_1)?)|(pathf)(?:_1)?)$/.exec(n); if (v) { put('hi' + (v[3] ? 'held' : v[1] || parseInt(v[2])), 'hi_' + n); parts['hi_' + n] = parts[n]; } }
 let bad = 0, sum = 0; const err = t => { bad++; console.log('FEHLT', t); };
 for (const g in want) {
   const f = path.join(A, g + '.glb'); if (!fs.existsSync(f)) { err(g + '.glb'); continue; } const doc = await io.read(f), M = new Map(), P = new Map(); let tris = 0;

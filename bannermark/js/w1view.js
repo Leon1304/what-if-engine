@@ -14,13 +14,13 @@ void main() { vec2 p = vWq.xz; float m = smoothstep( .02, .3, vP * uK - ( 1. - u
  #include <colorspace_fragment>
 }`;
 // Wasserfläche eines Beckens: folgt dem Gelände, spart höheres Land aus und wird zum Rand hin dünn
-function sheet(v, b) {
-  const R = FLUT.r, n = v.o.low ? 26 : 44, pos = [], att = [], ix = [], W = v.W, T = v.ter, h0 = W.hgt(b.cx, b.cy), q = R * 2 / n, m = W.N * C; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const x = b.cx - R + i * q, z = b.cy - R + j * q, X = min(m - .01, max(0, x)), Z = min(m - .01, max(0, z)), d = Math.hypot(x - b.cx, z - b.cy) / R, up = W.hgt(X, Z) - h0; pos.push(x, T.gy(X, Z), z); att.push(x !== X || z !== Z ? 0 : max(0, min(1, (1 - d) * 3.2) * min(1, max(0, (1.05 - up) * 4)))); }
+export function sheet(v, b, R = FLUT.r) {
+  const n = v.o.low ? 26 : 44, pos = [], att = [], ix = [], W = v.W, T = v.ter, h0 = W.hgt(b.cx, b.cy), q = R * 2 / n, m = W.N * C; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const x = b.cx - R + i * q, z = b.cy - R + j * q, X = min(m - .01, max(0, x)), Z = min(m - .01, max(0, z)), d = Math.hypot(x - b.cx, z - b.cy) / R, up = W.hgt(X, Z) - h0; pos.push(x, T.gy(X, Z), z); att.push(x !== X || z !== Z ? 0 : max(0, min(1, (1 - d) * 3.2) * min(1, max(0, (1.05 - up) * 4)))); }
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i; if (att[a] + att[a + 1] + att[a + n + 1] + att[a + n + 2] > 0) ix.push(a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('aP', new THREE.BufferAttribute(new Float32Array(att), 1)); g.setIndex(ix); g.computeBoundingSphere();
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, uniforms: { uK: { value: 0 }, uT: TIME, uNz: NOISET, uFog: FOG, uFogS: FOGS, uDark: DARK, uHaze: HAZE, uHazeC: HAZEC, uSun: SUN, uSunD: SUND, uAmb: AMB, uNight: NIGHT } })); mesh.renderOrder = 2; mesh.userData.w1 = 1; v.scene.add(mesh); return mesh;
 }
-const gone = (v, m) => { v.scene.remove(m); m.geometry.dispose(); m.material.dispose(); };
+export const gone = (v, m) => { v.scene.remove(m); m.geometry.dispose(); m.material.dispose(); };
 // Wagenburg: Die Bretterwand dreht nicht mit jedem Ziel mit. Im Ring bleibt sie ganz stehen, sonst schwenkt sie erst, wenn der Feind weit an der Seite steht
 export function wall(v, u, want) { if (!u.wb) { v.wa = null; return want; } if (u.fm === 60 && !u.o && (u.fx || u.fy)) return v.wa = Math.atan2(u.fx, u.fy); let d = want - (v.wa ??= want); d -= Math.round(d / 6.2832) * 6.2832; if (Math.abs(d) > 1.05) v.wa = want; return v.wa; }
 export function w1Drop(v) { for (const m of v.seen1?.values() || []) gone(v, m); v.seen1 = null; }
