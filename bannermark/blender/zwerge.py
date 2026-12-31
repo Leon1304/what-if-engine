@@ -43,13 +43,13 @@ def quader(k, p, w, h, d, a=.06, ry=0, c=GR, n=None, sockel=True, kranz=True, ob
     """Granitkörper, unten breiter als oben: Wandblöcke, dunkler Sockel, helles Gesims. a = Einzug je Seite"""
     with k.at(p, ry):
         W, D, w1, d1 = w / 2, d / 2, w / 2 - a, d / 2 - a; V = [(-W, 0, D), (W, 0, D), (W, 0, -D), (-W, 0, -D), (-w1, h, d1), (w1, h, d1), (w1, h, -d1), (-w1, h, -d1)]; k.add(V, [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)] + ([(4, 5, 6, 7)] if oben else []), c, jit=.04)
-        nh = math.atan2(a, h)
-        for _ in range(n if n is not None else max(6, round((w + d) * h * 5.5))):
+        eb = ((w * 7.3 + d * 3.1 + p[0] * 1.7 + p[2] * 2.3 + h) % 1) * .03      # eigene Höhe je Körper, sonst flimmern überlappende Sockel
+        for i in range(n if n is not None else max(6, round((w + d) * h * 5.5))):
             q, r, u = k.R(.18, .36), k.R(.1, .17), k.R(-.45, .45); col = k.pick([GR2, GR3, GR3, GR5, GR2, tint(c, 1.1)]); y = k.R(.14, max(.15, h - r - .12)); e = a * (y + r / 2) / h; s = k.pick([-1, 1, 1])
-            if k.r.random() < w / (w + d): bx(k, col, (u * (w - 2 * a - q), y, s * (D - e + .004)), (q, r, .03), (-s * nh * 0, 0, 0), ohne=(3 if s > 0 else 2,))
-            else: bx(k, col, (s * (W - e + .004), y, u * (d - 2 * a - q)), (.03, r, q), ohne=(5 if s > 0 else 4,))
-        if sockel: bx(k, GR4, (0, 0, 0), (w + .1, .11, d + .1))
-        if kranz: bx(k, GR3, (0, h - .07, 0), (w - 2 * a + .13, .1, d - 2 * a + .13), ohne=())
+            if k.r.random() < w / (w + d): bx(k, col, (u * (w - 2 * a - q), y, s * (D - e + .004)), (q, r, .03 + i * 7 % 29 * .0014), ohne=(3 if s > 0 else 2,))
+            else: bx(k, col, (s * (W - e + .004), y, u * (d - 2 * a - q)), (.03 + i * 7 % 29 * .0014, r, q), ohne=(5 if s > 0 else 4,))
+        if sockel: bx(k, GR4, (0, 0, 0), (w + .084, .1 + eb, d + .084))
+        if kranz: bx(k, GR3, (0, h - .07, 0), (w - 2 * a + .13, .09 + eb * .6, d - 2 * a + .13), ohne=())
 def runenband(k, p, w, h=.15, ry=0, n=None, c=EIS2):
     """Eisenband mit goldenen Kanten und matt glühenden Runen, Blick +z"""
     n = n or max(2, round(w / .2))
@@ -123,7 +123,7 @@ def zinnen(k, w, d, y, s=.2, h=.2, seiten=(0, 1, 2, 3), t=.12):
     for q in seiten:
         L, D = (w, d) if q % 2 == 0 else (d, w); m = max(2, round(L / (s * 1.75)))
         with k.at((0, y, 0), q * PI / 2):
-            for i in range(m): x = -L / 2 + s / 2 + (L - s) * i / (m - 1); z = D / 2; k.add([(x - s / 2, 0, z), (x + s / 2, 0, z), (x + s / 2, 0, z - t), (x - s / 2, 0, z - t), (x - s / 2 + .02, h, z - .02), (x + s / 2 - .02, h, z - .02), (x + s / 2 - .02, h * .84, z - t), (x - s / 2 + .02, h * .84, z - t)], [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7)], GR3 if i % 2 else GR, jit=.05)
+            for i in range(m) if q % 2 == 0 or len(seiten) < 4 else range(1, m - 1): x = -L / 2 + s / 2 + (L - s) * i / (m - 1); z = D / 2; k.add([(x - s / 2, 0, z), (x + s / 2, 0, z), (x + s / 2, 0, z - t), (x - s / 2, 0, z - t), (x - s / 2 + .02, h, z - .02), (x + s / 2 - .02, h, z - .02), (x + s / 2 - .02, h * .84, z - t), (x - s / 2 + .02, h * .84, z - t)], [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7)], GR3 if i % 2 else GR, jit=.05)
 def turm(k, p, w=.95, h=1.8, a=.1, ry=0, dh=0., tuch_=True, fen=True, tuer=False, krone=.16, n=None, band=True):
     """Gedrungener Vierkantturm: Anzug, Runenband, vorkragende Krone mit Zinnen oder Stufendach (dh)"""
     with k.at(p, ry):
@@ -181,15 +181,15 @@ def erz(k, p, s=1., gold=True):
 def barren(k, p, ry=0, n=3, c=GLD):
     """Stapel gegossener Barren"""
     with k.at(p, ry): [stumpf(k, c, ((i - (n - j - 1) / 2) * .13, j * .06, z), .12, .2, .085, .16, .058) for j in range(n) for i in range(n - j) for z in (0,)]
-def zaun(k, a, b, h=.34):
+def zaun(k, a, b, h=.34, ab=0):
     """Granitpfosten mit Eisenkette und Stangen"""
     L = math.dist(a, b); n = max(1, round(L / .75))
-    for i in range(n + 1): f = i / n; x, z = a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f; stumpf(k, GR, (x, 0, z), .13, .13, .09, .09, h); bx(k, GR3, (x, h, z), (.12, .05, .12))
+    for i in range(ab, n + 1): f = i / n; x, z = a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f; stumpf(k, GR, (x, 0, z), .13, .13, .09, .09, h); bx(k, GR3, (x, h, z), (.12, .05, .12))
     [k.rod(EIS2, (a[0], y, a[1]), (b[0], y, b[1]), .018, 4) for y in (h * .4, h * .8)]
 def mauer(k, a, b, h=.36, w=.2):
     """Niedrige Granitmauer mit Decksteinen und Grasbüscheln"""
     L = math.dist(a, b); ry = math.atan2(-(b[1] - a[1]), b[0] - a[0]); n = max(1, round(L / .34))
-    with k.at(((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2), ry): bx(k, GR2, (0, 0, 0), (L, h * .82, w)); [bx(k, GR3 if i % 2 else GR, (-L / 2 + L * (i + .5) / n, h * .78, 0), (L / n - .02, h * .22 + .03 * (i % 3), w + .06)) for i in range(n)]; [bx(k, k.pick([GR, GR3]), (k.R(-.42, .42) * L, k.R(.04, h * .5), e * (w / 2 + .004)), (.2, .1, .02), ohne=(3 if e > 0 else 2,)) for e in (1, -1) for _ in range(n // 2)]
+    with k.at(((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2), ry): bx(k, GR2, (0, 0, 0), (L, h * .82, w)); [bx(k, GR3 if i % 2 else GR, (-L / 2 + L * (i + .5) / n, h * .78, 0), (L / n - .02, h * .22 + .03 * (i % 3), w + .06)) for i in range(n)]; [bx(k, k.pick([GR, GR3]), (k.R(-.42, .42) * L, k.R(.04, h * .5), e * (w / 2 + .004)), (.2, .1, .02 + .004 * j), ohne=(3 if e > 0 else 2,)) for e in (1, -1) for j in range(n // 2)]
 def tisch(k, p, ry=0, l=.7):
     """Schwerer Tisch mit Krügen und Bank"""
     with k.at(p, ry): bx(k, HO, (0, .24, 0), (l, .05, .32), ohne=()); [bx(k, HO2, (e * l * .36, 0, 0), (.09, .24, .24)) for e in (1, -1)]; bx(k, HO2, (0, 0, .32), (l * .9, .14, .13)); [lat(k, [(.035, 0), (.04, .07)], 0x9a6a3c, 6, (x, .29, z), cap=0xf2e6c0) for x, z in ((-l * .3, .06), (l * .05, -.06), (l * .32, .05))]
@@ -212,8 +212,8 @@ def statue(k, p, h=1.6, ry=0, waffe='axt', c=GR3, sockel=True):
         c2, c3 = tint(c, .86), tint(c, .7); sockel and (bx(k, GR2, (0, 0, 0), (.56, .09, .44)), bx(k, GR3, (0, .09, 0), (.5, .03, .38))); y = .12 if sockel else 0
         with k.at((0, y, 0), 0, 1 if not sockel else .88):
             [bx(k, c3, (e * .1, 0, .03), (.15, .12, .24)) for e in (1, -1)]; stumpf(k, c, (0, .09, 0), .42, .28, .38, .26, .3); stumpf(k, c2, (0, .39, 0), .4, .28, .5, .3, .28); bx(k, GLD, (0, .36, 0), (.42, .045, .3), ohne=()); stumpf(k, c, (0, .67, 0), .5, .3, .28, .2, .07)
-            for e in (1, -1): bx(k, c, (e * .26, .52, 0), (.15, .17, .22), (0, 0, -e * .12)); k.beam(c2, (e * .29, .58, .02), (e * .24, .42, .1), .11, .11, 0); k.beam(c2, (e * .25, .42, .08), (e * .05, .43, .22), .1, .1, 0)
-            stumpf(k, c, (0, .7, .02), .19, .19, .21, .2, .14); [qd(k, DU, (e * .045, .775, .1215), (.035, .022)) for e in (1, -1)]; stumpf(k, tint(c, 1.1), (0, .735, .11), .05, .05, .025, .03, .05)
+            for e in (1, -1): bx(k, c, (e * .26, .52, 0), (.15, .17, .22), (0, 0, -e * .12)); k.beam(c2, (e * .265, .56, .04), (e * .225, .43, .11), .11, .11, 0); k.beam(c2, (e * .23, .42, .1), (e * .05, .43, .22), .1, .1, 0)
+            stumpf(k, c, (0, .7, .02), .18, .19, .19, .19, .14); [qd(k, DU, (e * .045, .775, .1215), (.035, .022)) for e in (1, -1)]; stumpf(k, tint(c, 1.1), (0, .735, .11), .05, .05, .025, .03, .05)
             lat(k, [(.155, .82), (.15, .88), (.1, .96), (0, 1.)], [GLD, c2, c2], 8, (0, 0, .01), PI / 8, cap=False); plate53(k, [(-.13, .86), (-.1, .98), (0, 1.03), (.1, .98), (.14, .86)], .035, c)
             k.add([(-.1, .76, .1), (.1, .76, .1), (.12, .66, .16), (-.12, .66, .16), (.075, .5, .2), (-.075, .5, .2), (0, .33, .19), (-.13, .7, .04), (.13, .7, .04)], [(3, 2, 1, 0), (5, 4, 2, 3), (6, 4, 5), (7, 3, 0), (8, 1, 2), (7, 5, 3), (8, 2, 4), (7, 6, 5), (8, 4, 6)], tint(c, 1.12), jit=.05); bx(k, GLD, (0, .47, .19), (.1, .03, .05), ohne=())
             bx(k, HOD if False else c3, (0, .02, .25), (.045, .44, .045)); bx(k, GLD, (0, .445, .25), (.075, .05, .075), ohne=())
@@ -266,7 +266,7 @@ def hall_2_53(k):                                                       # Stadt:
         runenband(k, (0, 2.42, -.02), 1.45, .2)
         with k.at((0, y, -.6)): stumpf(k, GLD, (0, 0, 0), .5, .5, .3, .3, .12); stumpf(k, GLD, (0, .12, 0), .22, .22, .44, .3, .12); bx(k, GLD, (0, .24, 0), (.62, .15, .34), ohne=()); stange(k, GLD, (.3, .32, 0), (.6, .34, 0), .07, 6, .2)
         [statue(k, (q * 1.35, 0, .62), 1.75, 0, 'axt' if q < 0 else 'hammer') for q in (1, -1)]; [schlot(k, (q * 1.55, 1.2, -1.35), 1.65 - .25 * q, .19) for q in (1, -1)]
-    for q in (1, -1): turm(k, (q * 2.35, 0, -.1), .98, 2.35, .12, 0, .62); becken(k, (q * 1.15, 0, 1.4), 1.2, q > 0); mauer(k, (q * 2.8, 2.74), (q * 1.05, 2.75), .46, .24); mauer(k, (q * 2.8, 2.55), (q * 2.8, 1.0), .46); fahne(k, (q * 1.0, 0, 2.66), 2.05, 1.1)
+    for q in (1, -1): turm(k, (q * 2.35, 0, -.1), .98, 2.35, .12, 0, .62); becken(k, (q * 1.15, 0, 1.4), 1.2, q > 0); mauer(k, (q * 2.8, 2.74), (q * 1.22, 2.75), .46, .24); mauer(k, (q * 2.8, 2.55), (q * 2.8, 1.0), .46); fahne(k, (q * 1.0, 0, 2.66), 2.05, 1.1)
     gleis(k, (2.25, .75), (2.25, 2.3), True); lore(k, (2.25, .08, 1.2), PI / 2, 'gold'); lore(k, (2.25, .08, 1.85), PI / 2, 'erz'); barren(k, (1.65, 0, 2.25), .3, 3); tisch(k, (-2.1, 0, 1.55), .2, .8); bar(k, (-2.45, 0, 2.2), 1.1, HO); bar(k, (-2.12, 0, 2.3), 1., HO); laterne(k, (-1.5, 0, 2.35), .95)
     [zwerg(k, p, r, c, a) for p, r, c, a in (((.75, .2, .85), 0, T, 'wache'), ((-.75, .2, .85), 0, T, 'wache'), ((.45, 0, 1.75), -.6, T, 'alter'), ((-.4, 0, 1.95), .8, T, 'frau'), ((-1.65, 0, 1.75), -1.2, KAS, 'schmied'), ((1.7, 0, 1.5), .9, T, 'knappe'))]; k.mark('spots', (.0, 0, 2.75), PI)
 # ====================================================================== Wohnhäuser
@@ -290,7 +290,7 @@ def fhome_53_1_c(k):                                                    # c: Hau
     boden(k, 2.85, 2.85); quader(k, (-.4, 0, -.4), 1.45, 1.05, 1.4, .1, n=16); stumpfdach(k, (-.4, 1.05, -.4), 1.25, 1.2, .6); tor(k, (-.4, 0, .28), .44, .54, 0, T); [fenster(k, (-.4 + q * .47, .5, .245), .15, .22) for q in (1, -1)]; [fenster(k, (-.4 + q * .665, .42, -.4), .18, .25, q * PI / 2, T) for q in (1, -1)]; fenster(k, (-.4, .42, -1.045), .2, .26, PI, T); runenband(k, (-.4, .88, .235), 1.1, .13); schlot(k, (.75, 0, -.85), 1.1, .13)
     [runenstein(k, (x, 0, z), h, r, i) for i, (x, z, h, r) in enumerate(((.7, .1, .7, -.2), (1.12, .3, .55, -.5)))]; bx(k, GR3, (.7, 0, .85), (.6, .2, .3)); [(k.st.append(k.st[-1] @ Matrix.Translation((x, .203, .85)) @ Matrix.Rotation(-PI / 2, 4, 'X')), rune(k, i, .16), k.st.pop()) for i, x in enumerate((.52, .7, .88))]; zwerg(k, (.25, 0, .8), 1.4, KAS, 'schmied'); fahne(k, (-1.2, 0, .85), 1.3, .75)
 def fhome_53_2(k):                                                      # a: Stadthaus: zwei Geschosse, das obere eingerückt, Eckturm
-    boden(k, 2.85, 2.85); quader(k, (-.25, 0, -.3), 1.75, .8, 1.6, .06, n=14); haus(k, (-.25, .8, -.35), 1.45, .62, 1.3, 0, .55, (), (-.35, .35), (-.35, .35), (0,), .15, 5, (1,), (2, 3), 'giebel', T); tor(k, (-.25, 0, .49), .5, .54, 0, T); [fenster(k, (-.25 + q * .6, .28, .485), .17, .24, 0, None) for q in (1, -1)]; [fenster(k, (-.25 + q * .845, .3, -.3), .19, .26, q * PI / 2, T) for q in (-1,)]; fenster(k, (-.25, .3, -1.08), .19, .26, PI, T); runenband(k, (-.25, .74, .47), 1.55, .13); turm(k, (.93, 0, -.55), .72, 1.55, .08, 0, .42, False, n=9); schlot(k, (-.75, 1.3, -.65), .8, .1)
+    boden(k, 2.85, 2.85); quader(k, (-.25, 0, -.3), 1.75, .8, 1.6, .06, n=14); haus(k, (-.25, .8, -.35), 1.45, .62, 1.3, 0, .55, (), (-.35, .35), (-.35, .35), (0,), .15, 5, (1,), (2, 3), 'giebel', T); tor(k, (-.25, 0, .49), .5, .54, 0, T); [fenster(k, (-.25 + q * .6, .28, .485), .17, .24, 0, None) for q in (1, -1)]; [fenster(k, (-.25 + q * .845, .3, -.3), .19, .26, q * PI / 2, T) for q in (-1,)]; fenster(k, (-.25, .3, -1.08), .19, .26, PI, T); runenband(k, (-.25, .655, .475), 1.5, .12); turm(k, (.93, 0, -.55), .72, 1.55, .08, 0, .42, False, n=9); schlot(k, (-.75, 1.3, -.65), .8, .1)
     laterne(k, (.45, 0, .8), .85); zwerg(k, (.0, 0, .95), .1); mauer(k, (-1.32, 1.28), (-.65, 1.28), .32, .16); mauer(k, (.65, 1.28), (1.32, 1.28), .32, .16); fahne(k, (-1.22, 0, .98), 1.5, .78); barren(k, (1.05, 0, .7), .2)
 def fhome_53_2_b(k):                                                    # b: Zwillingshaus mit Brücke und gemeinsamem Hof
     boden(k, 2.85, 2.85)
@@ -363,11 +363,11 @@ def boxenreihe(k, p, n, w, cs, h=.55):
             if c == 'w': k.ball(0xd9cfbc, (0, h * .66, .06), (.1, .09, .07), 0, .1); stange(k, 0x57493f, (0, h * .68, .08), (0, h * .52, .26), .06, 6, .6, ende=True); [schlauch(k, [0xc2a878, 0x97835c, 0xc2a878], [(s * .05, h * .76, .1), (s * .13, h * .82, .05), (s * .16, h * .66, .06), (s * .13, h * .6, .14)], [.03, .028, .02, 0], 4) for s in (1, -1)]
             elif c == 'k': stange(k, 0x5a4336, (0, h * .66, .04), (0, h * .5, .28), .1, 7, .45, ende=True); fl(k, [(math.cos(j / 6 * TAU) * .045, h * .5 + math.sin(j / 6 * TAU) * .045, .285) for j in range(6)], 0xb0806e); [stange(k, 0xefe6d0, (s * .05, h * .48, .22), (s * .085, h * .68, .26), .016, 4, 0) for s in (1, -1)]; [two(k, [(s * .04, h * .8, .07), (s * .1, h * .74, .07), (s * .1, h * .98, .05)], [(0, 1, 2)], 0x5a4336) for s in (1, -1)]
 def n53_stable_0(k):                                                    # Widderstall mit Koppel
-    boden(k, 4.45, 4.45); berge(k, ((-1.45, -1.92, .5, 1.0, .28), (1.5, -1.92, .5, .85, .28))); haus(k, (0, 0, -1.05), 3.3, .8, 1.2, 0, .5, (), (), (-.5, .5), (0,), .17, 5, (1,), (2, 3), cols=8); boxenreihe(k, (0, 0, -.45), 4, 2.9, ('w', None, 'k', None)); zaun(k, (-1.95, 1.95), (1.95, 1.95)); zaun(k, (-1.95, 1.95), (-1.95, .25)); zaun(k, (1.95, 1.95), (1.95, .25))
+    boden(k, 4.45, 4.45); berge(k, ((-1.45, -1.92, .5, 1.0, .28), (1.5, -1.92, .5, .85, .28))); haus(k, (0, 0, -1.05), 3.3, .8, 1.2, 0, .5, (), (), (-.5, .5), (0,), .17, 5, (1,), (2, 3), cols=8); boxenreihe(k, (0, 0, -.45), 4, 2.9, ('w', None, 'k', None)); zaun(k, (-1.95, 1.95), (1.95, 1.95)); zaun(k, (-1.95, 1.95), (-1.95, .25), ab=1); zaun(k, (1.95, 1.95), (1.95, .25), ab=1)
     tier(k, (-1.0, 0, .85), .7); tier(k, (1.0, 0, 1.15), -1.2, 'widder', 0xa89888); trough(k, (-.2, 0, 1.55), 0, .8, GR2); hayb(k, (-1.5, 0, .1)); zwerg(k, (.15, 0, .65), -.5, T, 'knappe'); fahne(k, (2.05, 0, -.2), 1.6, .85); fahne(k, (-2.05, 0, -.2), 1.6, .85); k.mark('spots', (0, 0, 1.1), PI)
 def n53_stable_1(k):                                                    # Reithof: Stallbau mit Torfront, Keiler und Widder auf dem Sandplatz
     boden(k, 4.45, 4.45); sand(k, (.35, 0, .95), 1.45, .95, 0xa39a80); berge(k, ((-.1, -1.98, .7, 1.3, .22),)); haus(k, (.1, 0, -1.15), 3.6, .92, 1.25, 0, .52, (), (), (-1.2, 0, 1.2), (0,), .15, 5, (1,), (2, 3)); boxenreihe(k, (1.12, 0, -.53), 2, 1.45, ('k', 'w'), .58); boxenreihe(k, (-1.15, 0, -.53), 1, .75, ('w',), .58); bergtor(k, (-.18, 0, -.95), 1.2, 1.35, 1.2, .56, .66, T, 0, 1, False); behang(k, (-.18, 1.52, -.42), .28, .3) if False else None; schild(k, (-.18, 1.25, -.28), .1)
-    haus(k, (-1.62, 0, .3), .95, .65, 1.45, 0, .4, (0,), (), (0,), (0,), .12, 4, (1,), (2,), 'giebel', HO, zier=False, n=6); zaun(k, (-.95, 1.98), (1.98, 1.98)); zaun(k, (1.98, 1.98), (1.98, .1)); tier(k, (.05, 0, .9), .9, 'keiler'); tier(k, (1.25, 0, 1.15), -1.1, 'widder', 0x8a8078); zwerg(k, (.7, 0, 1.55), .3, T, 'knappe'); zwerg(k, (-.85, 0, 1.5), .5, T, 'schmied'); hayb(k, (-1.65, 0, 1.5)); trough(k, (.55, 0, .15), 0, .8, GR2); fahne(k, (2.05, 0, -.35), 1.8, .9); k.mark('spots', (.3, 0, 1.5), PI)
+    haus(k, (-1.62, 0, .3), .95, .65, 1.45, 0, .4, (0,), (), (0,), (0,), .12, 4, (1,), (2,), 'giebel', HO, zier=False, n=6); zaun(k, (-.95, 1.98), (1.98, 1.98)); zaun(k, (1.98, 1.98), (1.98, .1), ab=1); tier(k, (.05, 0, .9), .9, 'keiler'); tier(k, (1.25, 0, 1.15), -1.1, 'widder', 0x8a8078); zwerg(k, (.7, 0, 1.55), .3, T, 'knappe'); zwerg(k, (-.85, 0, 1.5), .5, T, 'schmied'); hayb(k, (-1.65, 0, 1.5)); trough(k, (.55, 0, .15), 0, .8, GR2); fahne(k, (2.05, 0, -.35), 1.8, .9); k.mark('spots', (.3, 0, 1.5), PI)
 def bude(k, p, ry=0, w=1.05, art=0):
     """Marktstand: Eisenpfosten, gestreiftes Schrägdach in Spielerfarbe, Steintheke. art 0 Barren und Steine · 1 Waffen · 2 Gemüse und Pilze · 3 Krüge und Fässchen"""
     with k.at(p, ry):
@@ -413,7 +413,7 @@ def n53_siege_0(k):                                                     # Rüstw
 def n53_tower_0(k):                                                     # Wachturm: gedrungener Vierkant mit Stufendach und Laterne
     boden(k, 2.85, 2.85); turm(k, (0, 0, -.1), 1.35, 2.0, .16, 0, .72, True, True, True); steine(k, ((-.95, -.85, .2), (-1.15, -.6, .13), (1.05, -.9, .16))); becken(k, (.95, 0, .75), .8); fahne(k, (-1.15, 0, .9), 1.45, .8); zwerg(k, (.42, 0, 1.0), .2); mauer(k, (.4, 1.27), (1.3, 1.27), .3, .15); soden(k, ((-.8, 0, 1.1, 1.), (1.15, 0, .3, 1.))); k.mark('spots', (0, 0, 1.1), PI)
 def n53_tower_1(k):                                                     # Runenturm: zwei Absätze, Zinnenkranz, oben eine Schildstatue und Feuer
-    boden(k, 2.85, 2.85); quader(k, (0, 0, -.1), 1.75, .95, 1.75, .1, n=16); zinnen(k, 1.62, 1.62, .95, .22, .18); fl(k, [(-.75, .955, .65), (.75, .955, .65), (.75, .955, -.85), (-.75, .955, -.85)], GR2); turm(k, (0, .95, -.1), 1.15, 1.75, .12, 0, 0, True, True); tor(k, (0, 0, .765), .48, .58, 0, T); becken(k, (0, 2.84, -.1), 1.15, True); [fenster(k, (math.sin(a) * .84, .38, -.1 + math.cos(a) * .84), .19, .26, a) for a in (PI / 2, -PI / 2, PI)]; runenband(k, (0, .82, .735), 1.45, .13)
+    boden(k, 2.85, 2.85); quader(k, (0, 0, -.1), 1.75, .95, 1.75, .1, n=16); zinnen(k, 1.62, 1.62, .95, .22, .18); fl(k, [(-.75, .955, .65), (.75, .955, .65), (.75, .955, -.85), (-.75, .955, -.85)], GR2); turm(k, (0, .95, -.1), 1.15, 1.75, .12, 0, 0, True, True); tor(k, (0, 0, .765), .48, .58, 0, T); becken(k, (0, 2.84, -.1), 1.15, True); [fenster(k, (math.sin(a) * .84, .38, -.1 + math.cos(a) * .84), .19, .26, a) for a in (PI / 2, -PI / 2, PI)]; runenband(k, (0, .8, .735), 1.45, .13)
     [zwerg(k, (e * .34, 2.84, .22), 0) for e in (1, -1)]; zwerg(k, (.55, 0, 1.12), .1); fahne(k, (-1.15, 0, .98), 1.6, .85); mauer(k, (.7, 1.3), (1.3, 1.3), .28, .14); runenstein(k, (1.15, 0, .85), .6, -.3, 0); k.mark('spots', (0, 0, 1.15), PI)
 def n53_arms_0(k):                                                      # Waffenschmiede: Haus mit offener Esse, Amboss, Rüstung am Pfahl
     boden(k, 2.85, 2.85); haus(k, (-.2, 0, -.6), 1.75, .7, 1.05, 0, .45, (-.4,), (.35,), (-.45, .45), (0,), .14, 5, (1,), (2, 3), 'trauf', HO, tw=.38, th=.48); schlot(k, (1.0, 0, -.35), 1.45, .19); quader(k, (.95, 0, .1), .62, .4, .5, .04, n=2, kranz=False); bx(k, EMBER, (.95, .39, .1), (.4, .05, .3), m='g'); k.mark('fire', (.95, .5, .1)); [bx(k, EIS2, (.95, .4, .1 + e * .2), (.55, .08, .06)) for e in (1, -1)]
@@ -434,10 +434,10 @@ def n53_castle_0(k):                                                    # Bergfe
         for e in (1, -1): turm(k, (q * R, 0, e * R), 1.12, 2.0, .11, 0, .6, e > 0, True, n=12)
     quader(k, (0, 0, R), 1.7, 1.55, .8, .08, n=8); tor(k, (0, 0, R + .39), .82, .86, 0, T, stufe=False); runenband(k, (0, 1.27, R + .36), 1.25, .17); zinnen(k, 1.6, .74, 1.55, .22, .2, (0, 2)) if False else None
     with k.at((0, 0, R)): zinnen(k, 1.62, .72, 1.55, .24, .2)
-    fl(k, [(-.75, 1.555, R + .3), (.75, 1.555, R + .3), (.75, 1.555, R - .3), (-.75, 1.555, R - .3)], GR2); [statue(k, (q * .98, 0, R + .5), 1.15, 0, 'axt' if q < 0 else 'hammer') for q in (1, -1)]
+    fl(k, [(-.75, 1.555, R + .3), (.75, 1.555, R + .3), (.75, 1.555, R - .3), (-.75, 1.555, R - .3)], GR2); [statue(k, (q * .98, -.018, R + .5), 1.15, 0, 'axt' if q < 0 else 'hammer') for q in (1, -1)]
     # Königsturm
     quader(k, (0, 0, -.95), 2.1, 1.55, 1.8, .14, n=20); tor(k, (0, 0, -.06), .56, .68, 0, T); runenband(k, (0, 1.12, -.135), 1.35, .17); [fenster(k, (q * .72, .42, -.08), .19, .3) for q in (1, -1)]; [fenster(k, (q * .97, .75, -.95), .2, .32, q * PI / 2, T) for q in (1, -1)]; [fenster(k, (x, .75, -1.79), .2, .32, PI, T) for x in (-.5, .5)]
-    turm(k, (0, 1.55, -.95), 1.55, 1.15, .1, 0, .85, True, True, n=8); [schlot(k, (q * .85, 1.5, -1.55), .85, .12) for q in (1, -1)]
+    turm(k, (0, 1.55, -.95), 1.5, 1.15, .1, 0, .85, True, True, n=8); [schlot(k, (q * .85, 1.5, -1.55), .85, .12) for q in (1, -1)]
     haus(k, (-1.42, 0, -.35), .9, .7, 1.2, PI / 2, .4, (0,), (), (), (), .11, 4, (1,), (2,), 'trauf', HO, zier=False, n=5); amboss(k, (1.25, 0, .55), 1.1, -.4, True); zwerg(k, (1.55, 0, .6), -1.6, KAS, 'schmied'); schleuder(k, (1.35, 0, -.45), .3, .72); gleis(k, (-1.3, .55), (-1.3, 1.55)); lore(k, (-1.3, .08, 1.05), PI / 2, 'gold', .9)
     [zwerg(k, p, 0) for p in ((.5, 0, .3), (-.5, 0, .3))]; zwerg(k, (.1, 0, 1.15), .3, T, 'alter'); [zwerg(k, (q * 1.4, h + .07, R - .12), 0) for q in (1, -1)]; [zwerg(k, (q * .4, 1.555, R), 0) for q in (1, -1)]; [becken(k, (q * .72, 0, .95), .9, q > 0) for q in (1, -1)]; k.mark('spots', (0, 0, 2.85), PI)
 def n53_store_0(k):                                                     # Vorratsstollen: breites Lager am Hügel, Fässer, Säcke, Pilzkörbe

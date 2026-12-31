@@ -48,7 +48,7 @@ def umhang(k, c=T, l=.33, w=.15, rand=GLD, z=-.118):
     q = lambda t, f, b: [(-w * f, .425 - l * t, z - b), (0, .43 - l * t, z - b - .03), (w * f, .425 - l * t, z - b)]; A, B, C_, D = q(0, .8, -.022), q(.4, 1.05, .024), q(.84, 1.2, .062), q(1, 1.26, .075)
     for X, Y, f in ((A, B, c), (B, C_, c), (C_, D, rand or c)): [two(k, [X[i], X[i + 1], Y[i + 1], Y[i]], [(0, 1, 2, 3)], f, mt(f)) for i in (0, 1)]
 def rucksack(k, c=LED, rolle=T): kiste(k, c, (0, .21, -.165), (.19, .19, .1), ohne=()); kiste(k, tint(c, 1.18), (0, .33, -.17), (.2, .08, .115)); rolle and stange(k, rolle, (-.125, .435, -.165), (.125, .435, -.165), .042, 6, m=mt(rolle), anfang=True, ende=True)
-def tasche_(k, s=-1, c=LED, z=.03): kiste(k, c, (s * .158, .13, z), (.05, .085, .09), ohne=(0,)); fl(k, [(s * .184, .165, z - .045), (s * .184, .165, z + .045), (s * .184, .213, z + .045), (s * .184, .213, z - .045)][::-s], tint(c, .7))
+def tasche_(k, s=-1, c=LED, z=.03): kiste(k, c, (s * .158, .13, z), (.05, .085, .09), ohne=(0,)); fl(k, [(s * .189, .165, z - .045), (s * .189, .165, z + .045), (s * .189, .213, z + .045), (s * .189, .213, z - .045)][::-s], tint(c, .7))
 def pulverhorn(k, s=1): schlauch(k, [WEI, WEI, GLD], [(s * .15, .26, .06), (s * .185, .2, .05), (s * .18, .15, .02), (s * .165, .125, .0)], [.012, .022, .032, .02], 5, ende=True)
 def fussel(k, c, y=.1, r=.17, n=8): lat(k, [(r, y - .012), (r * 1.03, y + .01), (r * .94, y + .034)], c, n, ph=PI / n, s=(1, 1, .84), cap=False, jit=.12)
 # ====================================================================== Beine und Arme
