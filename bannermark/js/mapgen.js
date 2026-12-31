@@ -5,6 +5,7 @@ import { rnd, hash, fbm, noise, sin, cos, TAU, dist, clamp, smooth } from './num
 import { TRAIT_C, FORM_C } from './maps_c.js'; import { TRAIT_D, FORM_D } from './maps_d.js';
 import { TRAIT_RIESE, FORM_RIESE } from './maps_riese.js';
 import { TRAIT_S, FORM_S } from './maps_stadt.js';
+import { TRAIT_HIMMEL, FORM_HIMMEL } from './maps_himmel.js';
 import { TRAIT_A, FORM_A, after, finish, clearing, stepped } from './maps_a.js';
 export const PAD = 3;                                         // Rand der Karte: nicht begehbar
 // Eigenschaften je Karte. amp = Höhenunterschiede · lakes, ridges = Menge je Kartengröße · len = längster Felsrücken · lim = Waldschwelle (klein = viel Wald) · form = zeichnet Wasser und Fels (FORM unten)
@@ -25,6 +26,7 @@ const TRAIT = {
   ...TRAIT_C,      // Gezeiteninsel, Lawinenpass, Stauseetal, Verlassene Zitadelle (maps_c.js)
   ...TRAIT_RIESE,      // Der schlafende Riese (maps_riese.js): seat = feste Startplätze je Spielerzahl
   ...TRAIT_S,      // Die letzte Stadt (maps_stadt.js): even = alle Startplätze genau gleich weit von der Mitte
+  ...TRAIT_HIMMEL,      // Himmelsinseln (maps_himmel.js): sky = Himmel statt Wasser, sonst wie apart
 };
 // Brücke über die Wasserzelle (x, y): kürzeste gerade Spanne, zwei Zellen breit, von festem Ufer zu festem Ufer. wet(c) = überbrückbar, land(c) = begehbar. Ergebnis [x, y, w, h, r] oder null
 export function span(N, x, y, wet, land, max = BRIDGE_MAX) {
@@ -33,7 +35,7 @@ export function span(N, x, y, wet, land, max = BRIDGE_MAX) {
 }
 // relief = Anhöhen und Schluchten. Fehlt es, kommt genau die Karte heraus, die ältere Spielstände erwarten (die Hochebene gibt es nur mit)
 export function generate({ seed, cells: N, map, spots, loot = 1, rich = 1, relief = 0, stone = 0 }) {     // spots = Startplätze in Reihenfolge der Plätze (Mitspieler eines Teams nebeneinander), loot = Menge der Schätze, rich = Größe der Vorkommen, stone 1 = mehr Steinbrüche draußen (fehlt bei alten Partien)
-  for (let k = 0; k < 30; k++) { const M = attempt((seed + k * 7919) | 0, N, map, spots, loot, RICH[rich | 0] || RICH[1], k, relief || stepped(map), stone); if (M) return M; } throw new Error('map');
+  for (let k = 0; k < 30; k++) { const M = attempt((seed + k * 7919) | 0, N, map, spots, loot, RICH[rich | 0] || RICH[1], k, map === 'isles' ? 0 : relief || stepped(map), stone); if (M) return M; } throw new Error('map');
 }
 // Wasser und Fels der einzelnen Karten. g = alles, was attempt() dafür bereitstellt
 const FORM = {
@@ -180,6 +182,7 @@ const FORM = {
   ...FORM_D,
   ...FORM_RIESE,
   ...FORM_S,
+  ...FORM_HIMMEL,
 };
 function attempt(seed, N, map, n, loot, rich, tries, rel, stone = 0) {
   const S = { rs: seed }, R = (a = 0, b = 1) => a + (b - a) * rnd(S), at = (x, y) => y * N + x, inn = (x, y) => x >= PAD && y >= PAD && x < N - PAD && y < N - PAD, X = { amp: 3, lakes: 0, len: 10, ...(TRAIT[map] || TRAIT.plain) }; if (rel) Object.assign(X, X.rel);
@@ -223,7 +226,7 @@ function attempt(seed, N, map, n, loot, rich, tries, rel, stone = 0) {
     ocean(fn, side) { for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (fn(x + .5, y + .5) + (fbm(x / 9, y / 9, seed + 70, 3) - .5) * 1.7 < 0 || (!side && Math.min(x, y, N - 1 - x, N - 1 - y) < 4 + noise(x / 4, y / 4, seed + 71) * Math.min(5, N / 40))) ter[at(x, y)] = 1; for (const b of bases) for (let y = b.y - 10; y <= b.y + 10; y++) for (let x = b.x - 10; x <= b.x + 10; x++) if (inn(x, y) && dist(x, y, b.x, b.y) < 10) ter[at(x, y)] = 0; },
   };
   if (X.seat) { g.res = res; g.amt = amt; }
-  if (X.form) FORM[X.form](g); const IR = g.IR;
+  if (X.form) FORM[X.form](g); if (g.fail) return null; const IR = g.IR;
   for (let i = 0, t = 0; i < X.lakes * Math.round(N / 70) && t < 60; t++) { const x = R(14, N - 14), y = R(14, N - 14); if (dBase(x, y) < 22 || dist(x, y, mid, mid) < 13) continue; i++; for (let k = 0; k < 5; k++) wet(x + R(-4, 4), y + R(-3, 3), R(2.2, 4.2)); }
   // ---------- Felsrücken ----------
   for (let i = 0, t = 0; i < X.ridges * Math.round(N / 64) && t < 200; t++) { let x = R(10, N - 10), y = R(10, N - 10), a = R(0, TAU); const L = R(6, X.len); if (dBase(x, y) < 20) continue; i++; for (let q = 0; q < L; q += .7) { x += cos(a) * .7; y += sin(a) * .7; a += R(-.22, .22); const w = 1.2 + sin(q / L * TAU / 2) * 1.1; if (dBase(x, y) < 15) break; for (let j = Math.floor(y - w); j <= y + w; j++) for (let k = Math.floor(x - w); k <= x + w; k++) if (inn(k, j) && dist(k + .5, j + .5, x, y) < w && !ter[at(k, j)] && !g.ban?.[at(k, j)]) ter[at(k, j)] = 3; } }
@@ -292,11 +295,11 @@ function attempt(seed, N, map, n, loot, rich, tries, rel, stone = 0) {
   if (lt) { const L = []; for (let y = 7; y < N - 7; y++) for (let x = 7; x < N - 7; x++) { const c = at(x, y); if (!open(c) || deck[c] || ter[c] || keep[c] || (D && D[c] < 0) || dBase(x, y) < 17) continue; let k = 0; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const q = at(x + i, y + j); k += res[q] === 1 || ter[q] === 3; } if (k > 11) L.push([x, y]); } for (let i = 0, k = 0; L.length && i < Math.round(area2 * .9 * lt.hid) && k < 80; k++) { const [x, y] = L[Math.floor(Q(0, L.length))]; if (chests.some(q => dist(q[0], q[1], x, y) < 12) || camps.some(q => dist(q[0], q[1], x, y) < 9)) continue; chests.push([x, y, Math.floor(Q(0, 4)), 120 + Math.floor(Q(0, 4)) * 30, 1]); i++; } }
   // ---------- Fahrwasser (mindestens eine Zelle vom Ufer) und Fischgründe ----------
   const sea = seaMap(N, ter), lab = new Int32Array(N * N).fill(-1), pools = []; for (let c = 0; c < N * N; c++) { if (!sea[c] || lab[c] >= 0) continue; const q = [c]; lab[c] = pools.length; for (let h = 0; h < q.length; h++) for (const d of [1, -1, N, -N]) { const j = q[h] + d; if (j >= 0 && j < N * N && sea[j] && lab[j] < 0) { lab[j] = pools.length; q.push(j); } } pools.push(q); }
-  const main = pools.reduce((b, q, i) => (q.length > (pools[b]?.length || 0) ? i : b), 0), navy = X.navy && pools.length && pools[main].length > N * 2.4 ? main : -1; if (X.navy && navy < 0) return null; if (X.apart) for (const b of bases) { let ok = false; for (const c of pools[main]) if (dist(c % N, (c / N) | 0, b.x, b.y) < IR + 9) { ok = true; break; } if (!ok) return null; }
+  const main = pools.reduce((b, q, i) => (q.length > (pools[b]?.length || 0) ? i : b), 0), navy = X.navy && pools.length && pools[main].length > N * 2.4 ? main : -1; if (X.navy && navy < 0) return null; if (X.apart && !X.sky) for (const b of bases) { let ok = false; for (const c of pools[main]) if (dist(c % N, (c / N) | 0, b.x, b.y) < IR + 9) { ok = true; break; } if (!ok) return null; }
   const shoal = c => { const x = c % N, y = (c / N) | 0; for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) if (res[c + j * N + i] === 6) return false; let k = 0; for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1], [-1, 0]]) { const q = at(x + i, y + j); if (sea[q] && k < 4) { res[q] = 6; amt[q] = SPOT[6].amt; k++; } } return true; }, seaL = navy >= 0 ? pools[navy].filter(c => inn(c % N, (c / N) | 0)) : [];
   if (navy >= 0) for (const b of bases) { const near = seaL.filter(c => dist(c % N, (c / N) | 0, b.x, b.y) < (IR ? IR + 9 : 26)); for (let i = 0, k = 0; near.length && i < (IR ? 4 : 2) && k < 60; k++) if (shoal(near[Math.floor(R() * near.length)])) i++; }
   if (navy >= 0 || X.fish) for (const q of pools) { const L = q.filter(c => inn(c % N, (c / N) | 0)); if (L.length > 60 || (X.fish && L.length > 24)) for (let i = 0, k = 0; i < (X.fish ? Math.ceil(L.length / 110) : L.length / 210) && k < 300; k++) if (shoal(L[Math.floor(R() * L.length)])) i++; }
-  if (g.land) finishB(g, { res, amt });
+  if (g.land) finishB(g, { res, amt, spots: [...chests, ...camps] });
   if (g.check && !g.check(marks)) return null;      // Karten aus maps_c.js prüfen sich selbst
   if (TRAIT_D[map] && tries < 16) for (const b of bases) { let au = 0, be = 0; for (let y = Math.max(0, b.y - 20); y < Math.min(N, b.y + 20); y++) for (let x = Math.max(0, b.x - 20); x < Math.min(N, b.x + 20); x++) { const c = y * N + x; if (res[c] === 2) au += amt[c]; else if (res[c] === 4) be += amt[c]; } if (au < 2600 || be < 1500) return null; }      // zu karge Startplätze: nächster Wurf
   // Ufer und Fels formen die Höhe
@@ -310,7 +313,7 @@ function attempt(seed, N, map, n, loot, rich, tries, rel, stone = 0) {
     E.nat = new Float32Array(hgt.length); for (let y = 0; y <= N; y++) for (let x = 0; x <= N; x++) { let d = 9, s = 0, k = 0, s1 = 0; for (let j = -1; j <= 0; j++) for (let i = -1; i <= 0; i++) { const c = at(clamp(x + i, 0, N - 1), clamp(y + j, 0, N - 1)); d = Math.min(d, near[c]); s1 += E.lift[c]; if (!E.edge[c]) { s += E.lift[c]; k++; } } const i = y * (N + 1) + x; hgt[i] *= .22 + .78 * smooth(d / 8); E.nat[i] = hgt[i]; hgt[i] += k ? s / k : s1 / 4; } }
   // navy = Schiffe lohnen sich, fish = nur Fischerei, apart = getrennte Inseln, salt = Salzwasser. camps: [x, y, Größe 0–2], chests: [x, y, Rohstoff, Menge, versteckt]
   if (g.ex) clearing(g, res, amt, deck, bases, chests);
-  return { N, seed, map, ter, res, amt, hgt, bases: bases.map(b => [b.x, b.y]), marks, posts, chests, camps, bridges, navy: navy >= 0 ? 1 : 0, fish: X.fish ? 1 : 0, apart: X.apart ? 1 : 0, salt: X.salt ? 1 : 0, rel: E, ...(g.ex ? { ex: g.ex } : {}), ...(g.land ? { land: g.land } : {}) };
+  return { N, seed, map, ter, res, amt, hgt, bases: bases.map(b => [b.x, b.y]), marks, posts, chests, camps, bridges, navy: navy >= 0 ? 1 : 0, fish: X.fish ? 1 : 0, apart: X.apart && !X.sky ? 1 : 0, salt: X.salt ? 1 : 0, rel: E, ...(g.ex ? { ex: g.ex } : {}), ...(g.land ? { land: g.land } : {}) };
 }
 // Wo Schiffe fahren dürfen: tiefes Wasser, dessen vier Nachbarn auch tief sind
 export function seaMap(N, ter) { const o = new Uint8Array(N * N); for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const c = y * N + x; if (ter[c] === 1 && ter[c - 1] === 1 && ter[c + 1] === 1 && ter[c - N] === 1 && ter[c + N] === 1) o[c] = 1; } return o; }

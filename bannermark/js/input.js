@@ -2,7 +2,7 @@
 import { dipHide, dipOpen } from './diploui.js';
 import { C, UNITS, BUILDINGS } from './data.js'; import { wallLine } from './sim.js'; import { Plan, circles } from './plan.js'; import { cursor } from './icons.js'; import { play } from './audio.js'; import { t, tx } from './lang.js'; import { worthy } from './watch.js';
 import { unitName } from './nation.js';
-import { heroGo, heroTarget } from './heroui.js'; import { mercTarget } from './mercui.js'; import { mans, storms, assault, wallAt } from './sturmui.js';
+import { w1Target } from './w1ui.js'; import { heroGo, heroTarget } from './heroui.js'; import { mercTarget } from './mercui.js'; import { mans, storms, assault, wallAt } from './sturmui.js';
 // Tasten des Befehlsfelds (3 × 5). Mit „Kamera mit WASD“ rücken die Karten nach rechts: Q E R T Z / F G H J K / Y X C V B (deutsche Beschriftung), sonst die alte Belegung
 export const GRIDS = { wasd: ['KeyQ', 'KeyE', 'KeyR', 'KeyT', 'KeyY', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB'], old: ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB'] };
 export let GRID = GRIDS.wasd; export const useWasd = on => { GRID = on ? GRIDS.wasd : GRIDS.old; };
@@ -61,7 +61,7 @@ export class Input {
   what(x, y, alt) {
     const a = this.a, W = a.s.W, v = a.view, S = a.units(), g = v.ground(x, y), o = (k, m = {}) => ({ k, g, at: g, ...m }); if (!S.length) return o(''); let e = v.pick(x, y, 1.15); if (e?.k === 'u' && e.p === a.me && !UNITS[e.t].hold) { const w = wallAt(this, x, y); if (w && storms(S, w)) e = w; } const has = f => S.some(f), wk = has(u => u.t === 'worker'), at = e && (e.k === 'b' ? [e.cx, e.cy] : [e.x, e.y]);
     if (!alt && e && W.foe(a.me, e.p) && storms(S, e)) return o('sturm', { e, at }); if (e && (W.foe(a.me, e.p) || (e.k === 'b' && (e.t === 'dam' || e.t === 'titan') && has(u => UNITS[u.t].atk && u.t !== 'worker')))) return o('atk', { e, at }); const ships = S.filter(u => W.ship(u));
-    if (e?.k === 'u' && W.ally(a.me, e.p) && UNITS[e.t].hold && ships.length < S.length) return o('board', { e, at });
+    if (e?.k === 'u' && W.ally(a.me, e.p) && UNITS[e.t].hold && has(u => !W.ship(u) && !u.air)) return o('board', { e, at });
     if (e?.k === 'b') { const ally = e.p >= 0 && W.ally(a.me, e.p), own = e.p === a.me; if (['market', 'post'].includes(e.t) && has(u => u.t === 'trader')) return o('trade', { e, at }); if (own && wk && (!e.done || e.hp < W.maxHp(e) - 1)) return o('help', { e, at }); if (own && wk && e.done && (e.t === 'farm' || BUILDINGS[e.t].hands)) return o('farm', { e, at }); if (ally && e.done && e.t === 'walls' && has(mans)) return o('man', { e, at }); if (ally && e.done && W.holds(e) && has(u => W.fits(u)) && (alt || ['tower', 'castle', 'gtower'].includes(e.t) || S.every(u => u.t === 'worker'))) return o('enter', { e, at }); }
     if (e?.k === 'b' && e.t === 'adit' && !alt && has(u => W.fits(u) || u.t === 'worker')) return o('stol', { e, at });
     const c = e ? -1 : this.cellAt(x, y), r = c >= 0 ? W.res[c] : 0, p = c >= 0 && [(c % W.N + .5) * C, ((c / W.N | 0) + .5) * C]; if (r === 6) { if (has(u => u.t === 'boat')) return o('gather', { c, at: p }); if (wk && !ships.length) return o('noboat'); } else if (r === 5) { if (has(u => u.t === 'worker' || (UNITS[u.t].atk && !W.ship(u)))) return o('hunt', { c, at: p }); } else if (r && wk) return o('gather', { c, at: p });
@@ -75,7 +75,7 @@ export class Input {
       case 'atk': if (alt) this.storm(u, d.e, q); else a.cmd({ c: 'atk', u, t: d.e.id, q }); this.flag(d.at, RED); play('war'); h.voice(S.length >= 14 ? 'horde' : 'war'); return;
       case 'sturm': assault(this, S, d.e, q); return;
       case 'stol': { const L = ids(s => W.fits(s) || s.t === 'worker'); a.cmd({ c: 'stol', u: L, b: d.e.id, q }); this.flag(d.at, BLUE); play('order'); h.voice('go'); rest(L); return; }
-      case 'board': a.cmd({ c: 'enter', u: ids(s => !W.ship(s)), b: d.e.id, q }); this.flag(d.at, BLUE); play('order'); h.voice('go'); return;
+      case 'board': a.cmd({ c: 'enter', u: ids(s => !W.ship(s) && !s.air), b: d.e.id, q }); this.flag(d.at, BLUE); play('order'); h.voice('go'); return;
       case 'trade': { const L = ids(s => s.t === 'trader'); a.cmd({ c: 'trade', u: L, b: d.e.id, q }); this.flag(d.at, YEL); play('order'); rest(L); return; }
       case 'help': a.cmd({ c: 'help', u: wk, b: d.e.id, q }); this.flag(d.at, GREEN); play('order'); h.voice('job'); rest(wk); return;
       case 'farm': a.cmd({ c: 'gather', u: wk, b: d.e.id, q }); this.flag(d.at, GREEN); play('order'); h.voice('job'); rest(wk); return;
@@ -100,7 +100,7 @@ export class Input {
   storm(u, e, q) { this.go(u, e.k === 'b' ? [e.cx, e.cy] : [e.x, e.y], 'amove', q); if (e.k === 'b') this.a.cmd({ c: 'atk', u, t: e.id, q: true }); }
   march(L, alt, q) { const a = this.a, S = a.units(), u = S.map(s => s.id); if (!u.length) return; this.go(u, L.at, alt ? 'amove' : 'move', q, L.o); play(alt ? 'war' : 'order'); a.hud.voice(S.every(s => a.s.W.ship(s)) ? 'sail' : 'go'); }
   target(x, y, q) {
-    if (heroTarget(this, this.mode.c, this.a.view.ground(x, y)) || mercTarget(this, this.mode.c, x, y, q)) return;
+    if (heroTarget(this, this.mode.c, this.a.view.ground(x, y)) || mercTarget(this, this.mode.c, x, y, q) || w1Target(this, this.mode.c, x, y, q)) return;
     const a = this.a, m = this.mode, W = a.s.W, v = a.view, g = v.ground(x, y), u = a.units().map(s => s.id), e = v.pick(x, y, 1.4); if (m.c === 'enter') { if (e && W.ally(a.me, e.p) && (W.holds(e) || UNITS[e.t]?.hold)) a.cmd({ c: 'enter', u, b: e.id, q }); else { play('no'); return; } } else if (m.c === 'man') { if (e?.t === 'walls' && W.ally(a.me, e.p)) a.cmd({ c: 'man', u, b: e.id, q }); else { play('no'); return; } } else if (m.c === 'sturm') { if (assault(this, a.units(), wallAt(this, x, y) || e, q) && !q) this.cancel(); return; } else if (m.c === 'guard') { let o = e; if (!o) { const k = W.deck[W.pf.cell(...g)] && W.B.find(b => b.t === 'bridge' && !b.dead && g[0] > b.x * C && g[0] < (b.x + b.w) * C && g[1] > b.y * C && g[1] < (b.y + b.h) * C); if (k) o = k; } if (o && !worthy(W, a.me, o)) o = null; this.guard(u, o, g, q); if (!q) this.cancel(); return; } else if (m.c === 'unload') a.cmd({ c: 'unload', u, x: g[0], y: g[1], q }); else if (m.c === 'amove' && e && W.foe(a.me, e.p)) this.storm(u, e, q); else this.go(u, g, m.c, q);
     this.flag(g, m.c === 'amove' ? 0xff9a3c : BLUE); play(m.c === 'amove' ? 'war' : 'order'); a.hud.voice(m.c === 'amove' ? (u.length >= 14 ? 'horde' : 'war') : 'go'); if (!q) this.cancel();
   }

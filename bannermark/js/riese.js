@@ -38,7 +38,7 @@ export function rTick(W) {
   else left(W, w.z, 0);
   hands(W, w); heart(W, w);
 }
-const inZone = (W, z) => W.U.filter(u => !u.dead && !u.in && !u.on && !W.ship(u) && W.land.bed[W.pf.cell(u.x, u.y)] === z);
+const inZone = (W, z) => W.U.filter(u => !u.dead && !u.in && !u.on && !u.air && !W.ship(u) && W.land.bed[W.pf.cell(u.x, u.y)] === z);
 // Wer noch in der Zone steckt, wird an ihren Rand gesetzt: Niemand wird eingeschlossen oder zerdrückt. hurt = Kratzer dabei (Anteil vom Leben, tötet nie)
 function left(W, z, hurt) { for (const u of inZone(W, z)) { const c = W.pf.near(W.pf.cell(u.x, u.y) % W.N, (W.pf.cell(u.x, u.y) / W.N) | 0, W.team(u.p)); if (c >= 0) { u.x = (c % W.N + .5) * C; u.y = (((c / W.N) | 0) + .5) * C; u.mv = null; u.slip = null; } if (hurt) { const k = Math.min(u.hp - 1, W.P[u.p].st[u.t].hp * hurt); if (k > 0) W._harm(u, k); } W.ev.push(['dust', u.x, u.y]); } }
 function hands(W, w) {
@@ -64,7 +64,7 @@ function wake(W, w, p, b) { const d = R.wake; b.own = b.cap = -1; b.pr = 0; w.r.
 const hallNear = (W, x, y) => W.B.some(b => !b.dead && b.t === 'hall' && dist(b.cx, b.cy, x, y) < R.wake.hall);
 // Ziel: abwechselnd die dichteste Truppe und ein Bauwerk des Weckers, nie bei einer Haupthalle. Ohne Truppen trifft es Bauten und umgekehrt
 function target(W, a) {
-  const T = a.T, far = (x, y) => a.s.every(q => dist(q[0], q[1], x, y) > 3), army = () => { const L = W.U.filter(u => !u.dead && !u.in && u.p !== 'w' && W.P[u.p].team === T && troop(u) && !W.ship(u)); let b = null, bs = 0; for (let i = 0, m = Math.max(1, Math.ceil(L.length / 60)); i < L.length; i += m) { const u = L[i]; if (hallNear(W, u.x, u.y) || !far(u.x, u.y)) continue; let k = 0; for (const v of L) if (dist(u.x, u.y, v.x, v.y) < 4.5) k++; if (k > bs) { bs = k; b = u; } } return b && [b.x, b.y]; };
+  const T = a.T, far = (x, y) => a.s.every(q => dist(q[0], q[1], x, y) > 3), army = () => { const L = W.U.filter(u => !u.dead && !u.in && u.p !== 'w' && W.P[u.p].team === T && troop(u) && !u.air && !W.ship(u)); let b = null, bs = 0; for (let i = 0, m = Math.max(1, Math.ceil(L.length / 60)); i < L.length; i += m) { const u = L[i]; if (hallNear(W, u.x, u.y) || !far(u.x, u.y)) continue; let k = 0; for (const v of L) if (dist(u.x, u.y, v.x, v.y) < 4.5) k++; if (k > bs) { bs = k; b = u; } } return b && [b.x, b.y]; };
   const house = () => { const h = W.id.get(W.wan.r.b); let b = null, bd = 1e9; for (const q of W.B) { if (q.dead || !q.done || q.p < 0 || !W.P[q.p] || W.P[q.p].team !== T || q.t === 'hall' || BUILDINGS[q.t].flat || BUILDINGS[q.t].trap || hallNear(W, q.cx, q.cy) || !far(q.cx, q.cy)) continue; const d = dist(q.cx, q.cy, h.cx, h.cy); if (d < bd) { bd = d; b = q; } } return b && [b.cx, b.cy]; };
   return a.n & 1 ? house() || army() : army() || house();
 }

@@ -155,7 +155,7 @@ export class Nature {
     // Heer auf dem Marsch: sechs und mehr Truppen in Bewegung auf einem Fleck von 6 × 6 Feldern
     const snow = baseLook(W.cfg.look) === 2 || v.jahr?.now?.snow > .6, march = W.t % 10 === 0 ? new Map() : null, P = this.prints, dense = v.zoom < 62;
     for (const u of W.U) {
-      if (u.dead || u.in || u.mvd !== W.t || has(u.t, 'ship')) continue; const foot = !has(u.t, 'cav') && !has(u.t, 'beast') && !has(u.t, 'siege') && u.t !== 'trader' && u.t !== 'yurt' && u.t !== 'wagon';
+      if (u.dead || u.in || u.mvd !== W.t || has(u.t, 'ship')) continue; const foot = !has(u.t, 'cav') && !has(u.t, 'beast') && !has(u.t, 'siege') && u.t !== 'trader' && u.t !== 'yurt' && u.t !== 'zelt' && u.t !== 'wagon';
       if (u.t !== 'worker' && foot && W.t % 8 === 0) ter.roads?.tread(W.pf.cell(u.x, u.y), 1);
       if (!near(u.x, u.y)) continue; if (march && u.t !== 'worker' && UNITS[u.t]?.atk) { const k = ((u.y / 9) | 0) * 4096 + ((u.x / 9) | 0), q = march.get(k); if (q) { q[0] += u.x; q[1] += u.y; q[2]++; } else march.set(k, [u.x, u.y, 1]); }
       if (!P || !dense || this.lo) continue; const c = W.pf.cell(u.x, u.y); if (W.ter[c] || W.deck[c] || W.occ[c] || !v.sees(u.x, u.y)) continue; const sand = !snow && this._sand(u.x, u.y); if (!snow && !sand) { this.foot.delete(u.id); continue; }

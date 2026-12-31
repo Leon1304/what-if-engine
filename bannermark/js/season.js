@@ -55,7 +55,7 @@ export const icy = (W, b) => { if (!W.jz?.st) return false; const N = W.N; for (
 function holes(W) {
   const N = W.N, t = W.ter, L = new Int32Array(N * N), ok = c => W.deck[c] || ((t[c] === 0 || t[c] === 2) && !W.shut?.[c] && !W.thin?.[c] && !(W.res[c] && W.res[c] !== 5)), home = new Set(), X = new Set(); let n = 0;
   for (let s = 0; s < N * N; s++) { if (L[s] || !ok(s)) continue; L[s] = ++n; const Q = [s]; for (let h = 0; h < Q.length; h++) { const c = Q[h], x = c % N; for (const e of [x ? c - 1 : -1, x < N - 1 ? c + 1 : -1, c - N, c + N]) if (e >= 0 && e < N * N && !L[e] && ok(e)) { L[e] = n; Q.push(e); } } }
-  for (const u of W.U) if (!u.dead && !u.in && real(u.p) && !W.ship(u)) home.add(L[W.pf.cell(u.x, u.y)]); for (const b of W.B) if (!b.dead && real(b.p)) for (let j = b.y; j < b.y + b.h; j++) for (let i = b.x; i < b.x + b.w; i++) home.add(L[j * N + i]); for (const p of W.P) if (p.alive) home.add(L[p.base[1] * N + p.base[0]]);
+  for (const u of W.U) if (!u.dead && !u.in && !u.air && real(u.p) && !W.ship(u)) home.add(L[W.pf.cell(u.x, u.y)]); for (const b of W.B) if (!b.dead && real(b.p)) for (let j = b.y; j < b.y + b.h; j++) for (let i = b.x; i < b.x + b.w; i++) home.add(L[j * N + i]); for (const p of W.P) if (p.alive) home.add(L[p.base[1] * N + p.base[0]]);
   for (const c of W.fzL) for (const d of NB8(N)) if (L[c + d] && !home.has(L[c + d])) { X.add(c); break; }
   for (const u of W.U) if (!u.dead && W.ship(u) && W.fz[W.pf.cell(u.x, u.y)]) { const r = UNITS[u.t].hull * .8, x0 = Math.floor((u.x - r) / C), y0 = Math.floor((u.y - r) / C); for (let y = y0; y <= (u.y + r) / C; y++) for (let x = x0; x <= (u.x + r) / C; x++) { const c = y * N + x; if (c >= 0 && c < N * N && W.fz[c] && (dist((x + .5) * C, (y + .5) * C, u.x, u.y) < r || c === W.pf.cell(u.x, u.y))) X.add(c); } }
   return [...X].sort((a, b) => a - b);
@@ -68,7 +68,7 @@ function block(W, raw) {
   W.pf.ver++; W.sea.ver++; W.run = null; if (raw) return; W._regions();
   if (J.st === 2) for (const g of W.G.values()) if (g.cx != null && W.fz[W.pf.cell(g.cx, g.cy)] && !W.deck[W.pf.cell(g.cx, g.cy)]) { const c = W.pf.near(Math.floor(g.cx / C), Math.floor(g.cy / C), W.team(g.p)); if (c >= 0) { g.cx = (c % W.N + .5) * C; g.cy = (((c / W.N) | 0) + .5) * C; g.P = null; } }
 }
-const onIce = (W, u) => { if (u.dead || u.in || u.on || W.ship(u)) return false; const c = W.pf.cell(u.x, u.y); return !!W.fz[c] && !W.deck[c]; };
+const onIce = (W, u) => { if (u.dead || u.in || u.on || u.air || W.ship(u)) return false; const c = W.pf.cell(u.x, u.y); return !!W.fz[c] && !W.deck[c]; };
 export function seasonTick(W) {
   const J = W.jz; if (!J || W.t % HZ) return; const l = W.cfg.look;
   if (W.ice && !W.ice.st && frosty(W, 90)) W.ice.t0 = Math.max(W.ice.t0, (J.s === WINTER ? J.t1 : J.t1 + SEASON[WINTER].last * HZ) + 20 * HZ);      // Eissee: Im Winter bricht nichts auf

@@ -7,12 +7,12 @@ const num = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d),
 // ---------- Was es zu setzen gibt: alles aus den Daten, damit neue Einheiten, Gebäude und Vorkommen von selbst erscheinen ----------
 const wild = k => UNITS[k].tags.some(q => q === 'beast' || q === 'outlaw');
 export const sideOk = (W, p) => p === 'w' || (Number.isInteger(p) && p >= 0 && p < W.P.length);
-export function unitsOf(f) { return Object.keys(UNITS).filter(k => { const u = UNITS[k]; if (f == null) return wild(k); if (wild(k) || k === 'wagon' || k === 'pathr') return false; if (k === 'yurt') return !!FACTIONS[f].mod.yurt; if (/^f\d/.test(k) || u.f != null) return u.f === f || k === FACTIONS[f].unit || !!troopsOf(f)?.units.includes(k); return instead(k, f) === k; }); }
+export function unitsOf(f) { return Object.keys(UNITS).filter(k => { const u = UNITS[k]; if (u.test) return false; if (f == null) return wild(k); if (wild(k) || k === 'wagon' || k === 'pathr') return false; if (k === 'yurt') return !!FACTIONS[f].mod.yurt; if (k === 'zelt') return !!FACTIONS[f].mod.tent; if (/^f\d/.test(k) || u.f != null) return u.f === f || k === FACTIONS[f].unit || !!troopsOf(f)?.units.includes(k); return instead(k, f) === k; }); }
 export const housesOf = f => (f == null ? [] : Object.keys(BUILDINGS).filter(k => k !== 'work' && !BUILDINGS[k].neutral));
 export const spotKinds = () => Object.keys(SPOT).map(Number);
 export const eventKinds = () => KINDS.slice();
 // ---------- Prüfungen (auch für die Vorschau) ----------
-export function unitWhy(W, p, t, x, y) { if (!sideOk(W, p) || !own(UNITS, t)) return 'no'; const N = W.N, X = Math.floor(x / C), Y = Math.floor(y / C); if (X < 1 || Y < 1 || X > N - 2 || Y > N - 2) return 'edge'; const c = Y * N + X; if (UNITS[t].tags[0] === 'ship') return W.sm[c] && !W.sea.block[c] ? null : 'deep'; return W.pf.pass(c, W.team(p)) ? null : W.ter[c] === 1 && !W.deck[c] ? 'water' : W.ter[c] === 3 ? 'rock' : 'taken'; }
+export function unitWhy(W, p, t, x, y) { if (!sideOk(W, p) || !own(UNITS, t)) return 'no'; const N = W.N, X = Math.floor(x / C), Y = Math.floor(y / C); if (X < 1 || Y < 1 || X > N - 2 || Y > N - 2) return 'edge'; const c = Y * N + X; if (UNITS[t].air) return null; if (UNITS[t].tags[0] === 'ship') return W.sm[c] && !W.sea.block[c] ? null : 'deep'; return W.pf.pass(c, W.team(p)) ? null : W.ter[c] === 1 && !W.deck[c] ? 'water' : W.ter[c] === 3 ? 'rock' : 'taken'; }
 // Plätze für n Figuren um (x, y): ein Block, der in Richtung d schaut
 export function block(t, n, x, y, d = 0) { const r = UNITS[t].r || .3, g = Math.max(.72, r * 2 + .18), w = Math.ceil(Math.sqrt(n * 1.8)), h = Math.ceil(n / w), [fx, fy] = D8[d & 7], o = []; for (let i = 0; i < n; i++) { const j = (i / w) | 0, m = j === h - 1 ? n - j * w : w, s = (i % w - (m - 1) / 2) * g, b = (j - (h - 1) / 2) * g; o.push([x - fy * s - fx * b, y + fx * s - fy * b]); } return o; }
 // Zellen eines runden Pinsels. R = 0 ist eine Zelle

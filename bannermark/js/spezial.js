@@ -1,7 +1,7 @@
 // Spezialeinheiten: je Volk zwei, ausgebildet im eigenen Gebäude (FACTIONS[f].uniq). sp<f>a kommt früh, sp<f>b spät. Ohne DOM, bitgleich, nur + − × ÷ und Wurzel.
 // Hier steht alles: Stellwerte (oben), Werte und Texte, Eigenheiten im Kampf (unten, sim.js ruft sie auf). Modelle: u_sp<f>a_v<f> aus blender/spezial.py in assets/v<f>.glb
 import { UNITS, FACTIONS, MELEE, ranked } from './data.js';
-import { dist } from './num.js'; import { pike } from './arms.js';
+import { SPEZ_W1, SIDE_W1, FIELDS_W1 } from './voelker_w1.js'; import { dist } from './num.js'; import { pike } from './arms.js';
 // ---------- STELLWERTE ----------
 // Je Einheit Faktoren auf die Werte unten: [Leben, Schaden, Kosten]. Zum Nachstellen der Siegquoten nur diese Tabelle anfassen
 export const STELL = {
@@ -19,6 +19,14 @@ export const STELL = {
   sp34a: [1, 1, 1], sp34b: [1, 1, 1],      // Gallier
   sp35a: [1, 1, 1], sp35b: [1, 1, 1],      // Assyrer
   sp36a: [1, 1, 1], sp36b: [1, 1, 1],      // Araber
+  sp37a: [1, 1, 1], sp37b: [1, 1, 1],      // Inder
+  sp38a: [1, 1, 1], sp38b: [1, 1, 1],      // Makedonen
+  sp39a: [1, 1, 1], sp39b: [1, 1, 1],      // Hunnen
+  sp40a: [1, 1, 1], sp40b: [1, 1, 1],      // Venezianer
+  sp41a: [1, 1, 1], sp41b: [1, 1, 1],      // Kosaken
+  sp42a: [1, 1, 1], sp42b: [1, 1, 1],      // Niederländer
+  sp43a: [1, 1, 1], sp43b: [1, 1, 1],      // Berber
+  sp44a: [1, 1, 1], sp44b: [1, 1, 1],      // Vietnamesen
 };
 // Stärke der Zustände, gleich für alle Völker. Rufe und Trommeln: mu Schaden, nq Schlagfolge der Reiter, ms Tempo zu Fuß, wd weniger einstecken, dr Gegner schaden weniger, dg Schutz gegen Geschosse.
 // Am Gegner: mk angestrahlt (steckt mehr ein), dz benommen (schlägt langsamer), nt im Netz oder in der Schlinge (kommt kaum vom Fleck). AI = Grundgewicht für den Computer (Faktor auf alle)
@@ -137,10 +145,11 @@ const L = {
   // 36 Araber
   sp36a: { n: ['Ghulam', 'Ghulam'], d: ['Gerüsteter Bogenschütze aus der Garde des Kalifen. Zieht im Nahkampf das Schwert und weicht nicht: im Stand +2 Schutz', 'Armoured archer of the caliph’s guard. Draws his sword in melee and does not yield: +2 armour while standing'], tags: ['inf', 'heavy', 'range'], hp: 128, atk: 9.5, cd: 1.8, spd: 2, rng: 6.5, am: 1, ap: 2, cost: [75, 30, 15, 0], time: 20, age: 1, bonus: { light: 2 }, sight: 10, pose: 'archer', shot: 'p_arrow', art: { stand: 2, ai: 1.1 } },
   sp36b: { n: ['Naffatun', 'Naffatun'], d: ['Feuerwerfer in getränktem Filz, dem die Flammen nichts tun. Seine Töpfe voll Naphtha setzen Gebäude in Brand und verbrennen alle, die beieinander stehen', 'Fire thrower in soaked felt that flames cannot harm. His pots of naphtha set buildings alight and burn everyone standing together'], tags: ['inf', 'heavy', 'range'], hp: 165, atk: 14, cd: 2.4, spd: 2.05, am: 1, ap: 2, rng: 5.5, area: 1.3, fire: 1, soft: .5, cost: [95, 20, 75, 0], time: 27, age: 3, bonus: { b: 20 }, sight: 10, pose: 'gren', shot: 'p_fire', art: { brand: .3, ai: 1.2 } },
+  ...SPEZ_W1,
 };
 // Seitenwaffe der Schützen im Nahkampf, passend zur Haltung
 const SIDE = { sp0b: [.88, 'bay'], sp1b: null, sp4b: [.7, 'butt'], sp5b: [.6, 'knife'], sp6a: [.8, 'sword'], sp7a: [.75, 'knife'], sp7b: [.6, 'sword'], sp9a: [.75, 'knife'], sp10b: [.4, 'bay'], sp14a: [.6, 'knife'], sp16a: [.8, 'knife'], sp16b: [.6, 'sword'], sp18a: [.75, 'knife'], sp19b: [.65, 'sword'], sp22a: [1.6, 'sword'], sp22b: [.7, 'sword'],
-  sp28b: [1.3, 'sword'], sp29b: [.85, 'bay'], sp30a: [.8, 'sword'], sp30b: [.7, 'sword'], sp33a: [.75, 'sword'], sp33b: [.45, 'butt'], sp35b: [.75, 'sword'], sp36a: [1.05, 'sword'], sp36b: [.8, 'sword'] };
+  sp28b: [1.3, 'sword'], sp29b: [.85, 'bay'], sp30a: [.8, 'sword'], sp30b: [.7, 'sword'], sp33a: [.75, 'sword'], sp33b: [.45, 'butt'], sp35b: [.75, 'sword'], sp36a: [1.05, 'sword'], sp36b: [.8, 'sword'], ...SIDE_W1 };
 export const SPEZ = Object.keys(L), spezOf = f => (L[`sp${f}a`] ? [`sp${f}a`, `sp${f}b`] : []);
 for (const k of SPEZ) {
   const f = +k.slice(2, -1), [h, a, c] = STELL[k], u = UNITS[k] = U({ ...L[k], f, key: k.at(-1) === 'a' ? 'F' : 'G', line: L[k].age + 1, m: [L[k].tags[0] === 'cav' ? (L[k].tags.includes('ele') ? 'u_f11' : 'u_rider_0') : 'u_sword_0'] });
@@ -197,7 +206,7 @@ export function after(W, a, pi, e, at) {
   }
   if (q.bounce && !at.bn && !a.mel) { let b = null, bd = q.bounce[0] * q.bounce[0]; W.near(e.x, e.y, q.bounce[0], (v, D) => { if (v !== e && D < bd && !v.dead && W.foe(pi, v.p) && !W.ship(v)) { bd = D; b = v; } }); if (b) W.shots.push({ id: W.nid++, a: q.key, p: pi, x: e.x, y: e.y, X: b.x, Y: b.y, e: b.id, b: 0, tb: 0, t, T: t + 3, atk: at.atk * q.bounce[1], k: (at.k || 1) * q.bounce[1], sc: 1, h: null, bn: 1 }); }
 }
-const QUIET = new Set(['sp21a', 'sp21b', 'sp24b', 'sp35a']);      // Umkreis ohne Ruf: Schild und stille Andacht
+const QUIET = new Set(['sp21a', 'sp21b', 'sp24b', 'sp35a', 'sp38a']);      // Umkreis ohne Ruf: Schild und stille Andacht
 // Nach dem Schuss in den Nahkampf (Haiduk): solange der letzte Angriff frisch ist, sucht er die Tuchfühlung. Nicht gegen Gebäude, von der Mauer oder auf Posten
 export const storms = (u, e, d, chase) => !!d.art?.storm && chase && e.k === 'u' && !e.on && !u.on && u.fm < 18;
 // Einmal je Sekunde: Rufe, Trommeln, Schanzen, Feldschmiede, Sänger. Feste Reihenfolge der Figuren, also überall gleich
@@ -214,4 +223,4 @@ export function artSecond(W) {
 }
 // Prüfsumme: nur Figuren, die etwas davon tragen
 export const artSum = (u, m) => { if (u.sx) m((u.mk || 0) + (u.nt || 0) * 3 + (u.dz || 0) * 5 + (u.sr || 0) * 7 + (u.jl || 0) * 11 + (u.vet || 0) * 13 + (u.jt || 0) * 17 + (u.oa || 0) * 19 + (u.ab || 0) * 23); };
-export const FIELDS = { mu: undefined, nq: undefined, ms: undefined, wd: undefined, dr: undefined, dg: undefined, mk: undefined, dz: undefined, nt: undefined, nx: undefined, sr: undefined, srT: undefined, fl: undefined, fe: undefined, la: undefined, jl: undefined, jt: undefined, oa: undefined, ab: undefined, bm: undefined, sx: undefined };
+export const FIELDS = { mu: undefined, nq: undefined, ms: undefined, wd: undefined, dr: undefined, dg: undefined, mk: undefined, dz: undefined, nt: undefined, nx: undefined, sr: undefined, srT: undefined, fl: undefined, fe: undefined, la: undefined, jl: undefined, jt: undefined, oa: undefined, ab: undefined, bm: undefined, sx: undefined, ...FIELDS_W1 };

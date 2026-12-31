@@ -38,6 +38,7 @@ const NEU = [14, 15, 18], FH = f => R([`fhome_${f}_`], ['0', '1', '2'], ['', '_b
 for (const f of NEU) { put('n' + f, R(['hall_'], ['0', '1', '2'], ['_' + f]), FH(f), 'uniq_' + f, R([`n${f}_`], ['barracks', 'range', 'stable', 'market', 'temple', 'tower'], ['_0', '_1']), R([`n${f}_`], ['arms_0', 'know_0', 'siege_0', 'castle_0', 'store_0', 'wood_0', 'stone_0', 'harbor_0', 'walls_c', 'walls_a', 'gates']), figs(f), 'u_f' + f);
   put('l' + f, R(['l4_', 'l5_'], [`hall_2_${f}`, ...FH(f), ...'barracks_1 market_1 range_1 stable_1 temple_1 know_0 castle_0 siege_0 arms_0 tower_0 tower_1'.split(' ').map(k => `n${f}_${k}`)]), ['guard', 'rep', 'cuir'].map(u => `u_${u}_f${f}`)); }
 put('n15', 'u_yurtcart');
+put('luft', 'u_drache', 'u_ballon');      // Platzhalter-Flieger (blender/luft.py, js/flugview.js)
 // Dorfleben: Kinder, Ball, Reifen, Feuerstelle (blender/dorf.py, js/life.js)
 put('life', [0, 1, 2, 3, 4, 5].map(i => 'u_kid_' + i), 't_kball t_hoop t_hstick d_campfire'.split(' '));
 // Handelsroute (blender/route.py, js/routeview.js)
@@ -74,11 +75,20 @@ const JUNG = { 23: { n: ['u_f23_1'], v: ['xbow', 'musk', 'guard', 'skirm', 'gren
   33: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: ['sp33a'] },
   34: { n: ['u_f34_1'], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], p: { u_f34: ['leg0', 'leg1', 'leg2', 'leg3', 'wheel0', 'wheel1', 'armR', 'armL'], u_f34_1: ['leg0', 'leg1', 'leg2', 'leg3', 'wheel0', 'wheel1', 'armR', 'armL'] } },
   35: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: ['sp35b'], p: { u_f35: ['wheel0', 'wheel1', 'wheel2', 'wheel3'] } },
-  36: { n: [], rossf: 1, v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], w: ['p_sabel'] } };      // n = weitere Figuren in n<f>, v = eigene Truppen, ross = beritten
+  36: { n: [], rossf: 1, v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], w: ['p_sabel'] },
+  // Welle 1 (37–44): e = Netze ohne Gelenke oder Karren in n<f>, mw = Zubehör in m<f>
+  37: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], w: ['p_rakete', 'k_eleh_1', 'k_eleh_2', 'k_eleh_3', 'k_eleh_4', 'k_eleh_5'], p: { u_f37: ['leg0', 'leg1', 'leg2', 'leg3', 'armR', 'armL', 'head', 'trunk'] } },
+  38: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: ['sp38b'] },
+  39: { n: [], rossf: 1, v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: ['sp39b'], w: ['p_lasso'], e: ['u_khanzelt'], p: { u_khanzelt: ['leg0', 'leg1', 'leg2', 'leg3', 'wheel0', 'wheel1'] } },
+  40: { n: ['u_f40_1'], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: ['sp40a'], w: ['p_pavese'] },
+  41: { n: ['u_f41_1'], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], w: ['u_sp41b_v41_1'], p: { u_f41: ['leg0', 'leg1', 'leg2', 'leg3', 'wheel0', 'wheel1', 'wheel2', 'wheel3'], u_f41_1: ['wheel0', 'wheel1', 'wheel2', 'wheel3'] } },
+  42: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: ['sp42b'], p: { uniq_42: ['sails'] } },
+  43: { n: [], rossf: 1, v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: ['sp43b'] },
+  44: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], w: ['p_grube_0', 'p_grube_1'], mw: ['p_pfahl'] } };      // n = weitere Figuren in n<f>, v = eigene Truppen, ross = beritten
 for (const [F, J] of Object.entries(JUNG)) { const f = +F;
-  put('n' + f, R(['hall_'], ['0', '1', '2'], ['_' + f]), HV(f), 'uniq_' + f, R([`n${f}_`], ['barracks', 'range', 'stable', 'market', 'temple', 'tower'], ['_0', '_1']), R([`n${f}_`], ['arms_0', 'know_0', 'siege_0', 'castle_0', 'store_0', 'wood_0', 'stone_0', 'harbor_0', 'walls_c', 'walls_a', 'gates']), figs(f), 'u_f' + f, J.n || []);
+  put('n' + f, R(['hall_'], ['0', '1', '2'], ['_' + f]), HV(f), 'uniq_' + f, R([`n${f}_`], ['barracks', 'range', 'stable', 'market', 'temple', 'tower'], ['_0', '_1']), R([`n${f}_`], ['arms_0', 'know_0', 'siege_0', 'castle_0', 'store_0', 'wood_0', 'stone_0', 'harbor_0', 'walls_c', 'walls_a', 'gates']), figs(f), 'u_f' + f, J.n || [], J.e || []);
   put('l' + f, R(['l4_', 'l5_'], ['hall_2_' + f, ...HV(f), ...'barracks_1 market_1 range_1 stable_1 temple_1 know_0 castle_0 siege_0 arms_0 tower_0 tower_1'.split(' ').map(k => `n${f}_${k}`)]), ['guard', 'rep', 'cuir'].map(u => `u_${u}_f${f}`));
-  put('v' + f, [...J.v, `sp${f}a`, `sp${f}b`].map(u => `u_${u}_v${f}`), J.w || []); put('m' + f, ['war', 'cog', 'troop'].map(u => `u_${u}_v${f}`)); }
+  put('v' + f, [...J.v, `sp${f}a`, `sp${f}b`].map(u => `u_${u}_v${f}`), J.w || []); put('m' + f, ['war', 'cog', 'troop'].map(u => `u_${u}_v${f}`), J.mw || []); }
 put('places', 'pmine pquarry pmerc pspring pwatch feldlager'.split(' '));      // eroberbare Orte und Feldlager des Helden (blender/orte.py, js/places.js)
 put('soeldner', 'u_shwall u_falc u_netz u_medic u_houndm u_hound u_sabot u_rauch u_bounty p_falcon p_pot x_net x_bomb x_poster'.split(' '));      // Söldner mit Fähigkeit und ihr Zubehör (blender/merc2.py, js/mercs.js)
 import { SHIPS } from '../js/ships.js'; for (const f in SHIPS) put('m' + f, Object.keys(SHIPS[f]).map(t => `u_${t}_v${f}`));      // eigene Schiffe je Volk (blender/schiffe.py)
@@ -87,6 +97,7 @@ if (!SHIPS[21]) put('m21', ['war', 'cog', 'troop'].map(t => `u_${t}_v21`));
 // Die letzte Stadt (blender/karte_stadt.py, js/mapview_stadt.js)
 put('karte_stadt', 'vs_h0 vs_h1 vs_h2 vs_h3 vs_h4 vs_h5 vs_k0 vs_k1 vs_k2 vs_k3 vs_r0 vs_r1 vs_r2 vs_r3 vs_wall0 vs_wall1 vs_wall2 vs_end vs_turm0 vs_turm1 vs_tor vs_bresche vs_kai0 vs_kai1 vs_terr vs_brueck vs_deck vs_treppe vs_aq vs_bogen vs_aqend vs_aqstumpf vs_banner vs_schale vs_glut vs_brunnen vs_kraut vs_platten vs_allee0 vs_allee1 vmarkt vschmied vtempel vkorn vbau vstern vwache vbuch vpalast'.split(' '));
 // Bauwerke der Karten aus js/maps_c.js (blender/karten3.py, js/mapview_c.js)
+put('karte_himmel', 'sk_ruin sk_arch sk_col sk_statue sk_kris sk_hof sk_fels0 sk_fels1 sk_fels2 sk_fels3 sk_wurz0 sk_wurz1 sk_krist0 sk_krist1 sk_rand0 sk_rand1 sk_steg sk_kopf sk_treib0 sk_treib1 sk_treib2 sk_fern0 sk_fern1 sk_fern2 sk_vogel sk_platz pwind'.split(' '));      // Himmelsinseln (blender/karte_himmel.py, js/mapview_himmel.js)
 put('karten3', 'kt_mount kt_hut kt_light kt_way0 kt_way1 kt_pole kt_wreck kt_boat kt_rocks kl_peak0 kl_peak1 kl_peak2 kl_cross kl_pole kl_lump0 kl_lump1 kl_bridge kl_snag kl_walk0 kl_walk1 kl_hut kl_chapel kd_dam0 kd_dam1 kd_dam2 kd_mill kd_barn kd_stone kd_spire kd_mudw kz_wall0 kz_wall1 kz_wall2 kz_gate kz_breach kz_end kz_pave kz_tower0 kz_tower1 kz_hall kz_well kz_statue kz_watch kz_camp pburg'.split(' '));
 // Bauwerke und Figuren der Karten aus js/maps_d.js (blender/karten4.py, js/mapview_d.js)
 put('karten4', 'kx_riese0 kx_riese1 kx_riese2 titan kx_log kx_root kx_top kx_stein kx_stumpf adit ks_kristall0 ks_kristall1 ks_kristall2 ks_gleis ks_lore ks_laterne ks_mine ks_halde ks_haus kp_pyra kp_pyra2 kp_sphinx kp_obel kp_halle kp_koloss ptomb kw_schiff0 kw_schiff1 kw_rumpf kw_huette kw_anker plight kb_wall0 kb_wall1 kb_wall2 kb_tor kb_turm kb_zelt kb_feuer kb_kaefig kb_hof kb_ausguck pking u_bking km_huette km_stein km_gerippe km_totem u_mammut'.split(' '));
@@ -101,10 +112,11 @@ parts.n20_panzer = ['ram', ...Array.from({ length: 10 }, (_, i) => 'wheel' + i)]
 for (const f in SHIPS) for (const t in SHIPS[f]) parts[`u_${t}_v${f}`] = SAIL; Object.assign(parts, { u_hound: [...L4, 'head'], p_falcon: ['wingL', 'wingR'] });
 for (const [f, J] of Object.entries(JUNG)) { parts[`n${f}_gates`] = ['door']; parts['u_f' + f] = J.rossf ? [...L4, ...AR] : [...L2, ...AR]; for (const u of J.n || []) parts[u] ||= [...L2, ...AR]; for (const k of [`sp${f}a`, `sp${f}b`]) parts[`u_${k}_v${f}`] = [...(J.ross?.includes(k) ? L4 : L2), ...AR]; for (const t of ['war', 'cog', 'troop']) parts[`u_${t}_v${f}`] = SAIL; Object.assign(parts, J.p); }
 Object.assign(parts, { n22_gates: ['door'], u_f22: [...L4, ...AR], u_sp22b_v22: [...L4, ...AR], u_war_v22: SAIL, u_cog_v22: SAIL, u_troop_v22: SAIL });      // Volk 22 Polen-Litauen
+Object.assign(parts, { u_drache: ['flapL', 'flapR', 'neck', 'tail', 'claw'], u_ballon: ['basket', 'bag'] });
 for (const n of want.gear) if (/^k_(plate|mail)/.test(n)) parts[n] = /mail/.test(n) ? ['rock'] : [...(/_1$/.test(n) ? [] : L2), ...AR];
 for (const n of Object.values(want).flat()) if (n.startsWith('u_') && !parts[n]) parts[n] = [...(['u_scout', 'u_rider_0', 'u_rider_1', 'u_knight_1', 'u_f1', 'u_f4', 'u_drag', 'u_cuir', 'u_f11', 'u_f19'].includes(n) || /^u_(scout|rider|knight|drag|cuir)_[fv]/.test(n) ? L4 : L2), ...AR];
 // Nahmodelle (blender/fein.py): zu jeder Figur eines Volkes hi_<figur> mit denselben Teilen
-for (const n of Object.values(want).flat()) { const v = /^u_(?:(?!(?:war|gun|cog|troop|boat|fire)_)[a-z0-9]+_[fv](\d+)(?:_1)?|f(?!14$)(\d+|(?:23|32|34)_1)|(pathf)(?:_1)?)$/.exec(n); if (v) { put('hi' + (v[3] ? 'held' : v[1] || parseInt(v[2])), 'hi_' + n); parts['hi_' + n] = parts[n]; } }
+for (const n of Object.values(want).flat()) { const v = /^u_(?:(?!(?:war|gun|cog|troop|boat|fire)_)[a-z0-9]+_[fv](\d+)(?:_1)?|f(?!14$)(\d+(?:_1)?)|(pathf)(?:_1)?)$/.exec(n); if (v) { put('hi' + (v[3] ? 'held' : v[1] || parseInt(v[2])), 'hi_' + n); parts['hi_' + n] = parts[n]; } }
 let bad = 0, sum = 0; const err = t => { bad++; console.log('FEHLT', t); };
 for (const g in want) {
   const f = path.join(A, g + '.glb'); if (!fs.existsSync(f)) { err(g + '.glb'); continue; } const doc = await io.read(f), M = new Map(), P = new Map(); let tris = 0;

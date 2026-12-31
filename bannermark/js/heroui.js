@@ -1,4 +1,5 @@
 // Knöpfe und Anzeigen für den Kundschafter-Helden und die eroberbaren Orte: Helden-Knopf, Fähigkeiten im Befehlsfeld, Wahl beim Aufstieg, Auswahlfeld, Meldungen. Gerechnet wird in hero.js und places.js
+import { windCards, windInfo, windName } from './himmelui.js';
 import { UNITS, BUILDINGS, COLORS, hero } from './data.js'; import { ABIL, PICKS, HERO, HERO_MAX, heroUnit, openPick, hasAbil, abilCd, shotAt } from './hero.js'; import { heartInfo } from './riese_ui.js'; import { PLACE, isPlace } from './places.js'; import { stadtInfo, MARKE } from './stadtui.js';
 import { tight } from './room.js'; import { svg } from './icons.js'; import { t, tx } from './lang.js'; import { play } from './audio.js'; import { dist } from './num.js'; import { unitDesc } from './nation.js';
 const HZ = 10, esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), secs = (W, T) => Math.max(0, Math.ceil((T - W.t) / HZ));
@@ -32,7 +33,7 @@ export function heroDo(H, k, v) { if (k === 'hero') heroGo(H); else if (k === 'h
 // Drei Plätze, sobald der Held (allein oder im Heer) ausgewählt ist; dazu die Söldner im eigenen Lager
 export function heroCards(H, o) {
   if (!has(H) || H.page) return o; const { a, W, p } = H, h = p.hero, S = a.units(), u = heroUnit(W, p);
-  if (!S.length) { const b = a.blds(true)[0]; if (b?.t === 'pmerc' && b.own === a.me) (b.off || []).forEach(([k, g], i) => { o[i] = { html: H.uImg(k), gold: g, ...H.sq(k), d: tx(unitDesc(k, p.f)), unit: k, cost: [0, 0, g, 0], why: p.res[2] < g ? 'poor' : '', on: () => a.cmd({ c: 'placeHire', b: b.id, i }) }; }); return o; }
+  if (!S.length) { const b = a.blds(true)[0]; if (b?.t === 'pwind' && b.own === a.me) return windCards(H, o, b); if (b?.t === 'pmerc' && b.own === a.me) (b.off || []).forEach(([k, g], i) => { o[i] = { html: H.uImg(k), gold: g, ...H.sq(k), d: tx(unitDesc(k, p.f)), unit: k, cost: [0, 0, g, 0], why: p.res[2] < g ? 'poor' : '', on: () => a.cmd({ c: 'placeHire', b: b.id, i }) }; }); return o; }
   if (!u || !S.includes(u) || !o[6]) return o; const free = [2, 3, 4, 8, 12, 1].filter(i => !o[i]), put = c => { const i = free.shift(); if (i != null) o[i] = c; };
   const card = k => { const A = ABIL[k], s = left(W, p, k), n = tx(A.n), d = about(p, k); if (!hasAbil(p, k)) return put({ html: svg(A.icon) + `<em>${A.lv}</em>`, n, d: `${d}. ${t('heroFrom', A.lv)}`, why: 'heroLow' }); put({ html: svg(A.icon) + (s ? `<i class="cool" style="--p:${Math.round(s / (abilCd(p, k) / HZ) * 100)}%"></i><u>${s}</u>` : ''), n, d, why: s ? 'heroCd' : '', act: a.inp.mode?.c === 'h_' + k, on: () => (A.aim ? heroAim(H, k) : a.cmd({ c: 'hero', k })) }); };
   card('cry'); if (h.pick[0] >= 0) card(PICKS[0].o[h.pick[0]].k); else if (h.lv < 3) put({ html: svg('tent') + '<em>3</em>', n: `${tx(ABIL.camp.n)} / ${tx(ABIL.ambush.n)}`, d: t('heroPickD', 3), why: 'heroLow' }); else put({ icon: 'star', hot: 1, n: t('heroPickT'), d: t('heroPickD', 3), on: () => { H.later = 0; H.dirty(); } }); card('shot'); return o;
@@ -52,6 +53,7 @@ export function placeInfo(H, b) {
 function placeLage(H, b) {
   const { W, a } = H, team = W.P[a.me]?.team, own = b.own >= 0 ? W.P[b.own] : null, g = W.chests.some(c => c.pl === b.id && !c.got && c.g?.some(i => W.id.get(i) && !W.id.get(i).dead)); let s = b.own === a.me ? `<p class="good">${t('plMine')}</p>` : '';
   if (b.pr > 0 && b.cap >= 0) s += H.bar(b.pr, 100, `${t(b.cap === team ? 'plTake' : 'plLose')} · ${Math.floor(b.pr)} %`, b.cap === team ? 'go' : 'lo'); else if (b.st) s += `<p class="weak">${t('plFight')}</p>`; else if (g) s += `<p class="weak">${t('plGuard')}</p>`; else if (!own || own.team !== team) s += `<p>${t('plHow')}</p>`; if (b.t === 'adit') s += `<p>${t('aditHow')}</p>`;
+  if (b.t === 'pwind') s += windInfo(H);
   if (b.t === 'pmerc' && b.own === a.me) s += `<p class="dim">${t(b.off?.length ? 'plMerc' : 'plMerc0', b.offT > W.t ? secs(W, b.offT) : 0)}</p>`; if (b.t === 'pherz') s += heartInfo(H); return s;
 }
 
@@ -61,11 +63,12 @@ export function heroNews(H) {
     case 'heroLv': if (e[1] === me) { H.later = tight() ? 1 : 0; const u = W.id.get(e[2]); H.alert(t('heroUp', e[3]) + (H.later && openPick(H.p) >= 0 ? `. ${t('heroTap')}` : ''), { i: 'star', c: 'gold', ...(u ? { x: u.x, y: u.y, ping: 0 } : {}) }); play('up'); H.dirty(); } break;
     case 'heroPick': if (e[1] === me) { H.toast(t('heroGot', tx(PICKS[e[2]].o[e[3]].n))); H.dirty(); } break;
     case 'heroUse': { const [, p, , k, x, y, X, Y] = e, snd = { cry: 'horn', camp: 'place', ambush: 'volley', shot: 'musk' }[k], v = E.at(snd, k === 'ambush' ? X : x, k === 'ambush' ? Y : y, .9); if (k === 'cry' && v > .1) E.cry('yell', x, y, { v: 1 }); if (p === me) H.dirty(); break; }
+    case 'wind': if (me < 0 || W.ally(me, e[1]) || (W.places?.[0] && W.vis[me]?.[W.pf.cell(W.places[0].cx, W.places[0].cy + 2.8)] === 2)) H.alert(t('windSet', W.P[e[1]]?.name || '', windName(e[2])), { i: 'wind', c: e[1] === me ? 'ok' : '', ping: 0 }); H.dirty(); break;
     case 'place': { const [, p, id, was] = e, b = W.id.get(id); if (!b) break; const n = tx(BUILDINGS[b.t].n), o = { x: b.cx, y: b.cy, col: col(p) }; if (p === me) { H.alert(t('plGot', n), { i: b.t, c: 'ok', ...o }); play('mark'); } else if (was === me) { H.alert(t('plLost', n, W.P[p]?.name || ''), { i: b.t, c: 'bad', ...o }); play('warn'); } else if (me < 0 || W.vis[me]?.[W.pf.cell(b.cx, b.cy + 2.8)] === 2 || W.ally(me, p)) H.alert(t('plOther', W.P[p]?.name || '', n), { i: b.t, ...o, ping: 0 }); H.dirty(); break; }
   }
 }
 // Symbol auf der Minikarte: Schild in Besitzerfarbe mit dem Zeichen der Art
-const MARK = { pmine: '#e8b93c', pquarry: '#c9c6bd', pmerc: '#b78cff', pspring: '#5fd0dc', pwatch: '#ff8a5a', pburg: '#ffd45e', adit: '#59d6f2', ptomb: '#f0cf6a', plight: '#fff2c0', pking: '#e0563c', pherz: '#ff5a3c', ...MARKE };
+const MARK = { pmine: '#e8b93c', pquarry: '#c9c6bd', pmerc: '#b78cff', pspring: '#5fd0dc', pwatch: '#ff8a5a', pburg: '#ffd45e', adit: '#59d6f2', ptomb: '#f0cf6a', plight: '#fff2c0', pking: '#e0563c', pherz: '#ff5a3c', ...MARKE, pwind: '#7fe3e8' };
 export function placeDot(g, b, x, y, col, s) {
   if (!isPlace(b.t)) return false; const r = Math.max(7.5, 2.5 * s); g.beginPath(); g.moveTo(x - r, y - r); g.lineTo(x + r, y - r); g.lineTo(x + r, y + r * .25); g.lineTo(x, y + r * 1.25); g.lineTo(x - r, y + r * .25); g.closePath(); g.fillStyle = col; g.fill(); g.lineWidth = 2; g.strokeStyle = '#1a110a'; g.stroke();
   g.beginPath(); g.arc(x, y - r * .2, r * .48, 0, 7); g.fillStyle = MARK[b.t]; g.fill(); g.lineWidth = 1.6; g.stroke(); return true;

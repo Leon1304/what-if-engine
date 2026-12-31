@@ -1,16 +1,16 @@
 // Eroberbare Orte in der Kartenmitte: Mine, Steinbruch, Söldnerlager, Heilquelle, Wachturm. Jeder bringt einen anderen Vorteil, solange die eigene Fahne weht.
 // Ein Ort ist ein unzerstörbares Gebäude mit p = −1 und own / cap / pr wie ein Markstein; W.places sammelt sie. Sie zählen weder für den Marksteine-Sieg noch als Gebäude ihres Besitzers.
 // Gesetzt werden sie im World-Konstruktor nach allem anderen, ganz aus Kartennummer und Startplätzen (hash, nicht rnd: die übrige Zufallsfolge der Partie bleibt gleich). cfg.places 0 = ohne
-import { C, UNITS, BUILDINGS, FACTIONS, MERCS, CAMPS, SQUAD } from './data.js'; import { dist, clamp, hash, rnd } from './num.js'; import { heroNear, HERO } from './hero.js'; import { held } from './diplo.js'; import { instead } from './nation.js'; import { pick, wanted } from './mercs.js';
+import { C, UNITS, BUILDINGS, FACTIONS, MERCS, CAMPS, SQUAD } from './data.js'; import { dist, clamp, hash, rnd } from './num.js'; import { heroNear, HERO } from './hero.js'; import { held } from './diplo.js'; import { instead } from './nation.js'; import { pick, wanted } from './mercs.js'; import { windTemple } from './himmel.js';
 import { rHeart, rLocked } from './riese.js';      // pherz: das Herz des schlafenden Riesen, Regeln dort
 import { isStadt, STADTORT, VIER, PALAST, stadtInit, stadtSecond, wirkung, eile, wert, wache } from './stadt.js';      // Viertel der letzten Stadt
 const HZ = 10, WILD = 'w', PAD = 5;
 const OWN = ['adit', 'ptomb', 'plight', 'pking'];      // Orte der Karten aus maps_d.js, gesetzt von sonder.js
-export const PLACES = ['pmine', 'pquarry', 'pmerc', 'pspring', 'pwatch'], isPlace = t => PLACES.includes(t) || t === 'pburg' || OWN.includes(t) || t === 'pherz' || isStadt(t);      // pburg steht nur im Hof der Zitadelle, deshalb nicht in der Liste zum Verteilen
+export const PLACES = ['pmine', 'pquarry', 'pmerc', 'pspring', 'pwatch'], isPlace = t => PLACES.includes(t) || t === 'pburg' || OWN.includes(t) || t === 'pherz' || isStadt(t) || t === 'pwind';      // pburg steht nur im Hof der Zitadelle, deshalb nicht in der Liste zum Verteilen
 // pay: Rohstoffe je Sekunde [Art, Menge] · heal: Leben je Sekunde im Umkreis · back: so viel schneller kehrt der Held zurück · sight, arrows, rng, atk, cd: Wachturm · offer: Angebot wechselt nach Sekunden
 export const PLACE = { r: 6.5, pmine: { pay: [2, .9] }, pquarry: { pay: [3, 1.1] }, pmerc: { offer: 90, price: .9 }, pspring: { heal: 3, rad: 14, back: .5 }, pwatch: { sight: 16, arrows: 2, rng: 12, atk: 9, cd: 2 },
   pburg: { pay: [2, .8], heal: 2, rad: 13, back: 0, sight: 15 },
-  adit: { sight: 6, calm: 1 }, ptomb: { pay: [2, .3] }, plight: { sight: 25 }, pking: { pay: [2, 1], heal: 2, rad: 13, back: 0, sight: 15 }, pherz: { sight: 10 }, ...STADTORT };      // calm: der Computer besetzt es nicht von sich aus
+  adit: { sight: 6, calm: 1 }, ptomb: { pay: [2, .3] }, plight: { sight: 25 }, pking: { pay: [2, 1], heal: 2, rad: 13, back: 0, sight: 15 }, pherz: { sight: 10 }, pwind: { pay: [2, .5], sight: 15 }, ...STADTORT };      // calm: der Computer besetzt es nicht von sich aus
 export const placeR = b => (b.t === PALAST ? VIER.r : PLACE.r);
 const COUNT = N => (N < 110 ? 2 : N < 150 ? 3 : N < 200 ? 4 : 5);
 
@@ -38,12 +38,12 @@ export function choose(W) {
 // Reihenfolge der Arten: gemischt aus der Kartennummer, aber immer zuerst ein Ort mit Rohstoffen
 function kinds(seed) { const L = PLACES.map((k, i) => [k, hash(i, 5, seed + 77)]).sort((a, b) => a[1] - b[1]).map(q => q[0]), i = L.findIndex(k => PLACE[k].pay); L.unshift(L.splice(i, 1)[0]); return L; }
 export function placesInit(W) {
-  W.places ||= []; if (W.cfg.places === 0) return; const S = W.land?.city ? [] : choose(W), K = kinds(W.cfg.seed | 0), guard = (W.cfg.loot ?? 1) > 0, odd = hash(3, 9, W.cfg.seed | 0) < .5 ? 1 : 0;
+  W.places ||= []; if (W.cfg.places === 0) return; const S = W.land?.city ? [] : W.land?.sky ? [] : choose(W), K = kinds(W.cfg.seed | 0), guard = (W.cfg.loot ?? 1) > 0, odd = hash(3, 9, W.cfg.seed | 0) < .5 ? 1 : 0;
   // Eigener Nummernkreis für Orte und ihre Wächter: Alle übrigen Nummern (und was daraus gewürfelt wird) bleiben wie ohne Orte
-  const nid = W.nid, rs = W.rs; W.nid = 1e6; if (W.land?.k === 'citadel') keep(W, guard); if (W.land?.k === 'giant') rHeart(W); if (W.land?.city) stadtInit(W, guard);
+  const nid = W.nid, rs = W.rs; W.nid = 1e6; if (W.land?.k === 'citadel') keep(W, guard); if (W.land?.k === 'giant') rHeart(W); if (W.land?.city) stadtInit(W, guard); if (W.land?.sky) windTemple(W, guard);
   S.forEach(([x, y], i) => { const b = W._put(K[i], -1, x, y, 0, true); Object.assign(b, { own: -1, cap: -1, pr: 0, cd: 0 }); if (K[i] === 'pmerc') { b.off = []; b.offT = 0; } W.places.push(b); });
   // Jeder zweite Ort ist bewacht: ein kleines Räuberlager direkt daneben, auf der Seite, die für alle gleich weit ist
-  if (guard) W.places.forEach((b, i) => { if (i % 2 !== odd || !PLACES.includes(b.t) || b.t === 'pherz' || W.land?.city) return; const N = W.N, q = [[0, 4], [4, 0], [0, -4], [-4, 0], [3, 3], [-3, 3], [3, -3], [-3, -3]], k = Math.floor(hash(b.x, b.y, 12) * q.length); for (let j = 0; j < q.length; j++) { const [u, v] = q[(j + k) % q.length], X = b.x + 1 + u, Y = b.y + 1 + v; let free = true; for (let m = -1; m <= 1 && free; m++) for (let n = -1; n <= 1; n++) { const c = (Y + m) * N + X + n; if (W.pf.block[c] || W.occ[c] || W.way[c] || W.ter[c] || W.res[c] || M_bed(W, c)) { free = false; break; } } if (free) { W._camp([X, Y, 0]); W.chests.at(-1).pl = b.id; return; } } });
+  if (guard) W.places.forEach((b, i) => { if (i % 2 !== odd || !PLACES.includes(b.t) || b.t === 'pherz' || W.land?.city || b.t === 'pwind') return; const N = W.N, q = [[0, 4], [4, 0], [0, -4], [-4, 0], [3, 3], [-3, 3], [3, -3], [-3, -3]], k = Math.floor(hash(b.x, b.y, 12) * q.length); for (let j = 0; j < q.length; j++) { const [u, v] = q[(j + k) % q.length], X = b.x + 1 + u, Y = b.y + 1 + v; let free = true; for (let m = -1; m <= 1 && free; m++) for (let n = -1; n <= 1; n++) { const c = (Y + m) * N + X + n; if (W.pf.block[c] || W.occ[c] || W.way[c] || W.ter[c] || W.res[c] || M_bed(W, c)) { free = false; break; } } if (free) { W._camp([X, Y, 0]); W.chests.at(-1).pl = b.id; return; } } });
   W.nid = nid; W.rs = rs;
 }
 // Verlassene Zitadelle: der Bergfried genau in der Mitte des Hofs, bewacht
