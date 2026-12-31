@@ -6,7 +6,7 @@ const fall = (v, u) => max(0, min(1, (u.cf - v.W.t - v.mix + 1) / SCHIRM.fall));
 export function hoch(v, u) { if (u.cf > v.W.t) return fall(v, u) * HIGH; if (u.hj) { const k = max(0, min(1, (v.W.t + v.mix - u.hj[4]) / u.hj[5])); return sin(k * PI) * 2.4; } return 0; }
 // Modell am Schirm; ohne eigenes Modell bleibt die Figur, der Schirm kommt aus schirm()
 export const mann = (v, u, n) => (u.cf > v.W.t && LIB[n + '_1'] ? n + '_1' : n);
-function schirm(v, u, x, y, z) { const fx = v.fx, c = v.col(u.p), k = min(1, (1 - fall(v, u)) * 6); for (let i = 0; i < 7; i++) { const a = i / 6 * 2 * PI, r = i === 6 ? 0 : .42 * k; fx.put(x + cos(a) * r, y + 1.75 + (i === 6 ? .22 : 0), z + sin(a) * r, .62 * k, [.6 + c.r * .4, .6 + c.g * .4, .6 + c.b * .4], .95, a, TILE.ball, 0, 0, 0); if (i < 6) for (let j = 1; j < 5; j++) fx.put(x + cos(a) * r * j / 5, y + .8 + j * .18, z + sin(a) * r * j / 5, .025, [.85, .8, .7], .8, 0, TILE.dot); } }
+function schirm(v, u, x, y, z) { const fx = v.fx, c = v.col(u.p), k = min(1, (1 - fall(v, u)) * 6); for (let i = 0; i < 7; i++) { const a = i / 6 * 2 * PI, r = i === 6 ? 0 : .34 * k; fx.put(x + cos(a) * r, y + 1.6 + (i === 6 ? .16 : 0), z + sin(a) * r, .4 * k, [i % 2 ? .5 : .12 + c.r * .6, i % 2 ? .46 : .12 + c.g * .6, i % 2 ? .4 : .12 + c.b * .6], .95, a, TILE.ball, 0, 0, 0); if (i < 6) for (let j = 1; j < 5; j++) fx.put(x + cos(a) * r * j / 5, y + .8 + j * .18, z + sin(a) * r * j / 5, .025, [.85, .8, .7], .8, 0, TILE.dot); } }
 export const w2bView = {
   $schlag([, , , x, z], T) { this.waves.push({ x, z, r: 16, t: T, c: 0xffd76a }); },
   $landung([, id], T, fx) { const u = this.W.id.get(id); if (u && this.zoom < 70 && this.sees(u.x, u.y)) fx.dust(u.x, fx.gy(u.x, u.y), u.y, .4, 8, 0xb5a080, .7); void T; },
