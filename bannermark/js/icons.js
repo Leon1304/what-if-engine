@@ -87,8 +87,9 @@ Object.assign(I, {
 const MED = { general: ['army', '#b8402e'], rise: ['age', '#6a4fa3'], builder: ['build', '#b0682e'], trader: ['trade', '#2f7f6f'], hoard: ['sack', '#5f8a2e'], finder: ['treasure', '#2e6f9a'], safe: ['st1', '#3d5a8a'], iron: ['walls', '#6d6a64'] };
 export const medal = k => { const [i, c] = MED[k] || ['star', '#8d6738']; return `<svg class="medal" viewBox="0 0 40 50" aria-hidden="true"><path d="M9 1h9l5 17h-9z" fill="${c}"/><path d="M31 1h-9l-5 17h9z" fill="${c}"/><path d="M31 1h-9l-5 17h9z" fill="#000" opacity=".24"/><path d="M10.6 1h2.2l5 17h-2.2z" fill="#fff" opacity=".25"/><circle cx="20" cy="33" r="15.4" fill="#6e4a1c"/><circle cx="20" cy="32.2" r="15" fill="#e2bd7a"/><circle cx="20" cy="32.2" r="13.7" fill="none" stroke="#a87a3a" stroke-width="1.2" stroke-dasharray="1.5 1.3"/><circle cx="20" cy="32.2" r="11.8" fill="#2e1f12"/><path d="M8.4 29.5a12 12 0 0 1 17.8-8.6" stroke="#fff6d8" stroke-width="1.3" fill="none" opacity=".55"/><g transform="translate(10.8 23) scale(.77)">${I[i] || I.star}</g></svg>`; };
 import { SIGN_ICON_W1, FORM_ICON_W1, ICONS_W1 } from './w1icons.js';      // Völker 37–44
+import { SIGN_ICON_W2, FORM_ICON_W2, ICONS_W2A, ICONS_W2B } from './w2icons.js';      // Völker 45–53
 export const addIcons = o => Object.assign(I, o);      // Symbole aus eigenen Dateien (mercui.js)
-addIcons(ICONS_W1);
+addIcons(ICONS_W1); addIcons(ICONS_W2A); addIcons(ICONS_W2B);
 export const svg = (k, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true">${I[k] || I.star}</svg>`;
 export const techIcon = k => svg(/_\d$/.test(k) ? 'rank' : ({ wood: 'wood', mine: 'mine', farm: 'farm', melee: 'melee', shot: 'shot', plate: 'plate', mail: 'mail', net: 'shoal', hull: 'anchor', powder: 'fire', build: 'walls', ballistics: 'shot', siegecraft: 'build', eyes: 'eye', taxes: 'trade', fort: 'walls' }[k.replace(/\d$/, '')] || k));
 // Aufstellungen als Punktmuster, gleiche Reihenfolge wie FORMS. Vorn ist oben: helle Punkte = Nahkampf, bronzene = Schützen
@@ -141,7 +142,7 @@ const OWN = {
   keltensturm: N(4, i => RO(4 + i * 5.300, 11 + (i & 1) * 3, '#d9533c') + `<path d="M${4 + i * 5.300} ${7 + (i & 1) * 3}V${2 + (i & 1) * 2}l-1.800 2.200M${4 + i * 5.300} ${2 + (i & 1) * 2}l1.800 2.200" fill="none" stroke="#ffb14a" stroke-width="1.300"/>`) + N(3, i => RO(6.500 + i * 5.300, 20 - (i & 1) * 2, '#c08d4f')),
   schildpaare: N(3, i => SH(1.700 + i * 7.200, 5, 6, '#c08d4f') + RO(4.700 + i * 7.200, 13) + `<path d="M${3 + i * 7.200} 21.500q1.700-4.500 3.400 0" fill="none" stroke="#e2bd7a" stroke-width="1.400"/>`),
   karr: N(5, i => RO(3.800 + i * 4.100, 6 + Math.abs(i - 2) * 1.700, '#d9533c')) + '<path d="M7 21v-6h10v6M4.700 18.500L7 21.500l2.300-3M14.700 17.500L17 14.500l2.300 3" fill="none" stroke="#ffb14a" stroke-width="1.700"/>',
-  ...FORM_ICON_W1(N, RO, SH),
+  ...FORM_ICON_W1(N, RO, SH), ...FORM_ICON_W2(N, RO, SH),
   crane: '<path d="M2.5 3.5C4 11 7.5 15.5 12 18.5 16.5 15.5 20 11 21.5 3.5" fill="none" stroke="#f1e4c8" stroke-width="2.8" stroke-linecap="round"/><path d="M4.2 10L2.2 12.5M6.8 14L4.8 16.8M19.8 10l2 2.5M17.2 14l2 2.8" stroke="#c08d4f" stroke-width="2" stroke-linecap="round"/>' + RO(12, 21, '#c08d4f'),
 };
 export const formIcon = i => `<svg class="ic fi" viewBox="0 0 24 24" aria-hidden="true">${OWN[FORMS[i]?.k] || (DOTS[i] || DOTS[0]).map(([x, y], k) => `<circle cx="${x}" cy="${y}" r="${i === 5 ? 1.7 : 2}" fill="${k < (BACK[i] ?? 9) ? '#f1e4c8' : '#c08d4f'}"/>`).join('')}</svg>`;
@@ -184,7 +185,7 @@ const SIGN = [
   '<path d="M12 5.500a7.500 7.500 0 1 0 4.700 13.300l-1.900-2.200A4.600 4.600 0 1 1 12 8.400a4.600 4.600 0 0 1 4.600 4.600h2.900A7.500 7.500 0 0 0 12 5.500z" transform="rotate(-20 12 13)"/><circle cx="18" cy="11" r="2.200"/><circle cx="16.500" cy="19" r="2.200"/><path d="M12 1l1.200 2.600h-2.400z"/>',
   '<path d="M12 2c2 0 3.300 1.500 3.300 3.500 0 .8-.2 1.500-.6 2 3.500-.6 6.300-2.500 7.800-4.500 0 5.500-2.700 8.500-6.500 9.500V21h-2.500v-5h-3v5H8v-8.500C4.200 11.500 1.500 8.500 1.500 3c1.500 2 4.300 3.900 7.800 4.500-.4-.5-.6-1.200-.6-2C8.700 3.500 10 2 12 2z"/><path d="M9.500 9.500h5M10 12h4" stroke="var(--fc)" stroke-width="1"/>',
   '<path d="M12 1.500l2.700 3.800 4.600-.8-.8 4.600 3.800 2.700-3.800 2.700.8 4.600-4.600-.8-2.700 3.800-2.700-3.800-4.600.8.8-4.600-3.800-2.700 3.800-2.700-.8-4.600 4.600.8z"/><path d="M14.800 8.200a4.600 4.600 0 1 0 0 7.200 3.800 3.800 0 1 1 0-7.200z" fill="var(--fc)"/>',
-  ...SIGN_ICON_W1,
+  ...SIGN_ICON_W1, ...SIGN_ICON_W2,
 ];
 export const crest = (f, c = '#6b4a2c', k = '') => `<svg class="crest ${k}" viewBox="0 0 40 46" aria-hidden="true" style="--fc:${c}"><path d="M2 2h36v22c0 11-8 17-18 21C10 41 2 35 2 24z" fill="${c}" stroke="#e2bd7a" stroke-width="2.2"/><path d="M20 3.5h16.5V24c0 10-7.3 15.5-16.5 19.2z" fill="#000" opacity=".16"/><path d="M4 4h32v6c-10 4-22 4-32 0z" fill="#fff" opacity=".14"/><g transform="translate(8.6 8) scale(.95)" fill="#fff3d6" color="#fff3d6">${SIGN[f] || I.star}</g></svg>`;
 // Mauszeiger aus den Symbolen: mit dunklem Rand, damit sie auf jedem Boden zu sehen sind

@@ -2,7 +2,7 @@
 // Kennungen bleiben gleich, also stimmen Computergegner, Konter, Forschung und Spielstände. nation.js rechnet die Einträge wie jede andere Truppe ein: [Name de, en, Werte, Text de, en].
 // Kleine Stärken, bei gleichem Einsatz gleichauf (tools/schiffe.mjs). Nordmänner (14) haben das Langschiff f14, das Test-Volk (20) bleibt bei den gemeinsamen Schiffen.
 // Modelle: u_war_v<f>, u_cog_v<f>, u_troop_v<f> aus blender/schiffe.py in assets/m<f>.glb
-import { SHIPS_W1, HULL_W1 } from './voelker_w1.js';
+import { SHIPS_W1, HULL_W1 } from './voelker_w1.js'; import { SHIPS_W2, HULL_W2 } from './voelker_w2.js';
 const CARGO = (n, N, d, D) => ({ cog: [n[0], N[0], {}, `${d}. Bringt 16 Mann über das Wasser. Reiter zählen doppelt, Geschütze vierfach`, `${D}. Carries 16 men across the water. Riders count double, siege engines fourfold`], troop: [n[1], N[1], {}, `${d}, in groß. Bringt 40 Mann über das Wasser. Reiter zählen doppelt, Geschütze vierfach`, `${D}, built large. Carries 40 men across the water. Riders count double, siege engines fourfold`] });
 export const SHIPS = {
   0: { war: ['Kampfkogge', 'Fighting Cog', { hp: 1.12, spd: .94 }, 'Bauchiger Rumpf mit Kampfkastellen an Bug und Heck. Bogenschützen schießen von oben herab', 'Round-bellied hull with fighting castles fore and aft. Archers shoot down from above'] },
@@ -40,7 +40,7 @@ export const SHIPS = {
   34: { war: ['Veneterschiff', 'Veneti Ship', { hp: 1.08, spd: .96, cost: .98 }, 'Eichenplanken, so dick wie ein Unterarm, Segel aus Leder, Ankerketten aus Eisen. Rammen prallen ab', 'Oak planks as thick as a forearm, sails of leather, anchor chains of iron. Rams bounce off'], ...CARGO(['Seine-Kahn', 'Großer Lederseglerkahn'], ['Seine Barge', 'Great Leather-Sail Barge'], 'Flacher Kahn aus ganzen Eichenstämmen', 'Flat barge made of whole oak trunks') },
   35: { war: ['Bireme', 'Bireme', { spd: 1.05, cost: .96, rng: -.3 }, 'Von phönizischen Meistern gebaut: zwei Reihen Riemen, Rammsporn und Schilde an der Reling', 'Built by Phoenician masters: two banks of oars, a ram and shields along the rail'], ...CARGO(['Hippos', 'Großer Hippos'], ['Hippos', 'Great Hippos'], 'Frachtkahn mit Pferdekopf am Bug, der Zedernholz schleppt', 'Cargo boat with a horse’s head at the bow that tows cedar logs') },
   36: { war: ['Baghlah', 'War Baghlah', { spd: 1.04, atk: 1.03, hp: .98 }, 'Schneller Segler mit schrägen Lateinersegeln und geschnitztem Heck, die Kanonen unter Deck', 'Fast sailer with slanting lateen sails and a carved stern, her guns below deck'], ...CARGO(['Sambuk', 'Großer Sambuk'], ['Sambuk', 'Great Sambuk'], 'Genähte Planken und ein weites Segel: damit fährt man bis nach Indien', 'Sewn planks and a wide sail: enough to sail all the way to India') },
-  ...Object.fromEntries(Object.entries(SHIPS_W1).map(([f, q]) => [f, { war: q.war, ...CARGO(...q.cargo) }])),
+  ...Object.fromEntries(Object.entries({ ...SHIPS_W1, ...SHIPS_W2 }).map(([f, q]) => [f, { war: q.war, ...CARGO(...q.cargo) }])),
 };
 // ---------- Nur Bild: Platz der Besatzung [x, y, z] für Bugschütze, Deckschütze und Steuermann · Breite des Rumpfs für den Schmuck der Ausbaustufen (gear.glb, gebaut für halbe Breite .5) ----------
 const HULL = { 0: [1.14, [[0, .72, 1.46], [0, .82, -1.48], [.1, .25, -.6]]], 1: [1, [, , [.18, .25, -.62]]], 4: [1.24, [[0, .37, 1.05], [.24, .37, .62], [.3, .37, -1.15]]], 5: [.72], 6: [.96], 7: [1.12, [, [.3, .25, .12]]], 8: [1.08, [[.18, .41, 1.36], [0, .78, -.74]]], 9: [.94, [, , [.06, .42, -1.55]]], 10: [1.16, [[0, .41, 1.62], , [0, .42, -1.62]]], 11: [1.2, [[0, .74, .74], [0, .84, -.75]]], 12: [1.04, [, , [.1, .25, -.95]]], 13: [1.24, [[-.1, .41, 1.35], [.24, .25, .6]]], 15: [1.12, [, , [0, .82, -1.52]]], 16: [1.12, [[0, .41, 1.42], [.22, .25, -.35]]], 17: [.9], 18: [1, [[0, .74, 1.42], [-.22, .25, .35], [0, .78, -1.46]]], 19: [1.1, [, , [.2, .25, -.66]]], 21: [1.2, [[0, .72, 1.46], [.1, .72, -.2], [0, .72, -1.4]]], 22: [1.12, [[0, .55, 1.46], , [0, .82, -1.5]]], 23: [1.08, [[.16, .41, 1.2], [0, .78, -.74]]], 24: [1.16, [[.2, .41, 1.12], , [0, .82, -1.5]]], 25: [1.1, [[0, .72, 1.37], , [0, .42, -1.42]]], 26: [1.12, [[0, .76, 1.16], [0, .95, -.2], [0, .42, -1.55]]], 27: [1.14, [[-.18, .41, 1.35], , [0, .42, -1.6]]],
@@ -52,7 +52,7 @@ const HULL = { 0: [1.14, [[0, .72, 1.46], [0, .82, -1.48], [.1, .25, -.6]]], 1: 
   33: [1.18, [[-.14, .76, 1.4], [-.15, .25, .35], [0, .88, -1.42]]],
   34: [1.1, [[0, .41, 1.35], , [0, .42, -1.4]]],
   35: [1.08, [[0, .41, 1.3], [0, .72, -.76], [.04, .43, -1.5]]],
-  36: [1.1, [[.1, .41, 1.3], [.2, .25, -.3], [0, .62, -1.6]]], ...HULL_W1 };
+  36: [1.1, [[.1, .41, 1.3], [.2, .25, -.3], [0, .62, -1.6]]], ...HULL_W1, ...HULL_W2 };
 const WAR = [['archer', -.06, .415, 1.5, .25, 0, 0], ['archer', -.2, .25, .62, -.6, 0, 0], ['worker', .04, .435, -1.42, 0, -1, -.3]], HAUL = { cog: [['worker', .24, .32, .95, -.35, -.2, -1.1], ['worker', -.3, .32, 1.02, .5, -.9, -.7]], troop: [['worker', .35, .5, 1.32, -.35, -.2, -1.1], ['worker', -.4, .5, 1.42, .5, -.9, -.7]] };
 const own = n => /^u_(war|cog|troop)_v(\d+)$/.exec(n), memo = new Map();
 // Besatzung eines Volksschiffs, null bei allen anderen Modellen

@@ -4,7 +4,7 @@
 import sys, re; from contextlib import contextmanager
 import units as UN, sea as SE, tracht as TR, nations as NA, kit as KI, schlank as SL
 from tracht import *
-VOELKER = range(68); SCHNALLE = {0, 2, 3, 7, 20, 22, 25, 27, 28, 29, 30, 31, 33, 40, 42}; NUN = [0]      # Schnalle, Knöpfe und Gürteltasche nur bei europäisch geprägten Trachten, sonst ein geknoteter Gürtel
+VOELKER = range(68); SCHNALLE = {0, 2, 3, 7, 20, 22, 25, 27, 28, 29, 30, 31, 33, 40, 42, 45, 51, 52, 53}; NUN = [0]; FLIEGT = {14, 50, 51}      # FLIEGT = Schiff und Flieger statt Figur: kein Nahmodell. Schnalle, Knöpfe und Gürteltasche nur bei europäisch geprägten Trachten, sonst ein geknoteter Gürtel
 K = KI.Kit; ROD, CYL, BALL, BOX, ADD = K.rod, K.cyl, K.ball, K.box, K.add; O_TORSO, O_HEAD, O_ARM, O_LEGS, O_BOOT, O_LAT, O_LOFT, O_KREMPE = UN.torso, UN.head, UN.arm, UN.legs, SE.bootlegs, NA.lat, UN.loft, TR.krempe
 def mehr(n, hoch=16): return n if n <= 4 else min(max(n, hoch), n * 2)
 def voll(n, m): return (1 + math.cos(PI / n)) / (1 + math.cos(PI / m))      # gleiche mittlere Dicke bei mehr Seiten
@@ -87,4 +87,4 @@ def fein(f, nr=0):
         NUN[0] = nr
         with feiner(): f(k)
     return g
-def alle_fein(M): return {'hi_' + n: fein(f, int(v[1])) for n, f in M.items() for v in [re.match(r'u_(?!(?:war|gun|cog|troop|boat|fire)_)[a-z]+[ab]?_[fv](\d+)(?:_1)?$', n) or re.match(r'u_sp\d+[ab]_v(\d+)(?:_1)?$', n)] if v and int(v[1]) in VOELKER} | {'hi_u_f%d' % v: fein(M['u_f%d' % v], v) for v in VOELKER if v != 14 and 'u_f%d' % v in M} | {'hi_u_f%d_1' % v: fein(M['u_f%d_1' % v], v) for v in VOELKER if 'u_f%d_1' % v in M} | {'hi_' + n: fein(M[n]) for n in ('u_pathf', 'u_pathf_1')}      # u_f14 ist ein Schiff
+def alle_fein(M): return {'hi_' + n: fein(f, int(v[1])) for n, f in M.items() for v in [re.match(r'u_(?!(?:war|gun|cog|troop|boat|fire)_)[a-z]+[ab]?_[fv](\d+)(?:_1)?$', n) or re.match(r'u_sp(?!51a)\d+[ab]_v(\d+)(?:_1)?$', n)] if v and int(v[1]) in VOELKER} | {'hi_u_f%d' % v: fein(M['u_f%d' % v], v) for v in VOELKER if v not in FLIEGT and 'u_f%d' % v in M} | {'hi_u_f%d_1' % v: fein(M['u_f%d_1' % v], v) for v in VOELKER if 'u_f%d_1' % v in M} | {'hi_' + n: fein(M[n]) for n in ('u_pathf', 'u_pathf_1')}      # u_f14 ist ein Schiff

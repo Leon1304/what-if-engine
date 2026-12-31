@@ -40,6 +40,15 @@ for m in ('kosaken', 'volk_kosaken', 'annex_kosaken', 'eigen_kosaken', 'schiffe_
 for m in ('niederlaender', 'volk_niederlaender', 'annex_niederlaender', 'eigen_niederlaender', 'schiffe_niederlaender'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 42 Niederländer
 for m in ('berber', 'volk_berber', 'annex_berber', 'eigen_berber', 'schiffe_berber'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 43 Berber
 for m in ('vietnamesen', 'volk_vietnamesen', 'annex_vietnamesen', 'eigen_vietnamesen', 'schiffe_vietnamesen'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 44 Vietnamesen
+for m in ('pestaerzte', 'volk_pestaerzte', 'annex_pestaerzte', 'eigen_pestaerzte', 'schiffe_pestaerzte'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 45 pestaerzte
+for m in ('waldgeister', 'volk_waldgeister', 'annex_waldgeister', 'eigen_waldgeister', 'schiffe_waldgeister'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 46 waldgeister
+for m in ('schattenorden', 'volk_schattenorden', 'annex_schattenorden', 'eigen_schattenorden', 'schiffe_schattenorden'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 47 schattenorden
+for m in ('atlanter', 'volk_atlanter', 'annex_atlanter', 'eigen_atlanter', 'schiffe_atlanter'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 48 atlanter
+for m in ('terrakotta', 'volk_terrakotta', 'annex_terrakotta', 'eigen_terrakotta', 'schiffe_terrakotta'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 49 terrakotta
+for m in ('drachenreiter', 'volk_drachenreiter', 'annex_drachenreiter', 'eigen_drachenreiter', 'schiffe_drachenreiter'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 50 drachenreiter
+for m in ('himmelsflotte', 'volk_himmelsflotte', 'annex_himmelsflotte', 'eigen_himmelsflotte', 'schiffe_himmelsflotte'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 51 himmelsflotte
+for m in ('uhrwerker', 'volk_uhrwerker', 'annex_uhrwerker', 'eigen_uhrwerker', 'schiffe_uhrwerker'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 52 uhrwerker
+for m in ('zwerge', 'volk_zwerge', 'annex_zwerge', 'eigen_zwerge', 'schiffe_zwerge'): M |= importlib.import_module(m).ALL if os.path.exists(os.path.join(HERE, m + '.py')) else {}      # Volk 53 zwerge
 for m in sorted(f[:-3] for f in os.listdir(HERE) if re.match(r'(wohn_\w+|stege)\.py$', f)): M |= importlib.import_module(m).ALL      # Wohnhaus-Varianten _b/_c je Volk, Verbindungen zwischen Häusern
 import luft; LUFT = set(luft.ALL); M |= luft.ALL      # Flieger des Test-Volks (luft.glb, js/flugview.js)
 import fein; M |= fein.alle_fein(M)      # Nahmodelle hi_<figur> (assets/hi<volk>.glb)
@@ -55,6 +64,8 @@ def solo(k):
 def make(n, coll):
     k = Kit(zlib.crc32(n.encode()) % 9973); M[n](k); solo(k); return k, k.build(n, coll)
 WELLE1 = {'u_khanzelt': 'n39', 'u_sp41b_v41_1': 'v41', 'p_rakete': 'v37', 'p_lasso': 'v39', 'p_pavese': 'v40', 'p_grube_0': 'v44', 'p_grube_1': 'v44', 'p_pfahl': 'm44', **{f'k_eleh_{i}': 'v37' for i in range(1, 6)}}
+# Welle 2 (45–53): Geschosse, Zubehör und Zusatzmodelle, die der Name allein nicht zuordnet
+WELLE2 = {'p_phiole': 'v45', 'p_ratten': 'v45', 'p_irrlicht': 'v46', 'p_wurzel': 'v46', 'p_schoessling': 'v46', 'p_schatten': 'v47', 'p_strahl': 'v48', 'p_welle': 'v48', 'p_scherben': 'v49', 'u_sp51b_v51_1': 'v51', 'p_erdhaufen': 'v53'}
 def group(n):
     if n.startswith('hi_'): return 'hi' + (re.search(r'_[fv](\d+)(?:_1)?$', n) or ('', 'held'))[1]      # Nahmodelle (fein.py)
     if n in NEU2: return 'soeldner'                              # Söldner mit Fähigkeit und ihr Zubehör (merc2.py, js/mercs.js)
@@ -75,6 +86,7 @@ def group(n):
     if n == 'u_yurtcart': return 'n15'                           # Jurtenkarren der Mongolen
     if n in ('p_wood', 'p_flame', 'p_sabel'): return {'p_wood': 'v18', 'p_flame': 'v19', 'p_sabel': 'v36'}[n]      # Geschosse der Spezialeinheiten beim Volk (spezial.py)
     if n in WELLE1: return WELLE1[n]                             # Welle 1 (37–44): Geschosse, Setzschild, Großzelt, Gruben, Pfähle, liegender Plastun
+    if n in WELLE2: return WELLE2[n]
     if n == 'u_sp22a_v22_1': return 'v22'                        # Haiduk mit Berdysch in der Hand (volk_polen.py, js/pose.js)
     v = re.match(r'l[45]_(?:hall_2_|fhome_|n)(\d+)', n)
     if v: return 'l' + v[1]                                      # Anbauten an die Bauten eines Volkes
