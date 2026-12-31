@@ -3,6 +3,7 @@
 import { SPOT, BRIDGE_MAX, LOOT, RICH } from './data.js';
 import { rnd, hash, fbm, noise, sin, cos, TAU, dist, clamp, smooth } from './num.js'; import { relief as raise } from './relief.js'; import { TRAIT_B, FORM_B, finish as finishB } from './maps_b.js';
 import { TRAIT_C, FORM_C } from './maps_c.js'; import { TRAIT_D, FORM_D } from './maps_d.js';
+import { TRAIT_RIESE, FORM_RIESE } from './maps_riese.js';
 import { TRAIT_A, FORM_A, after, finish, clearing, stepped } from './maps_a.js';
 export const PAD = 3;                                         // Rand der Karte: nicht begehbar
 // Eigenschaften je Karte. amp = Höhenunterschiede · lakes, ridges = Menge je Kartengröße · len = längster Felsrücken · lim = Waldschwelle (klein = viel Wald) · form = zeichnet Wasser und Fels (FORM unten)
@@ -21,6 +22,7 @@ const TRAIT = {
   ...TRAIT_B,      // Oasen, Kirschblütental, Alte Kaiserstraße, Vulkanebene: skip = diese Vorkommen verteilt die Form selbst
   ...TRAIT_D,      // Titanenwald, Stollenberge, Tal der Könige, Schiffsfriedhof, Räuberkönig, Mammutsteppe (maps_d.js)
   ...TRAIT_C,      // Gezeiteninsel, Lawinenpass, Stauseetal, Verlassene Zitadelle (maps_c.js)
+  ...TRAIT_RIESE,      // Der schlafende Riese (maps_riese.js): seat = feste Startplätze je Spielerzahl
 };
 // Brücke über die Wasserzelle (x, y): kürzeste gerade Spanne, zwei Zellen breit, von festem Ufer zu festem Ufer. wet(c) = überbrückbar, land(c) = begehbar. Ergebnis [x, y, w, h, r] oder null
 export function span(N, x, y, wet, land, max = BRIDGE_MAX) {
@@ -174,6 +176,7 @@ const FORM = {
   ...FORM_B,
   ...FORM_C,
   ...FORM_D,
+  ...FORM_RIESE,
 };
 function attempt(seed, N, map, n, loot, rich, tries, rel, stone = 0) {
   const S = { rs: seed }, R = (a = 0, b = 1) => a + (b - a) * rnd(S), at = (x, y) => y * N + x, inn = (x, y) => x >= PAD && y >= PAD && x < N - PAD && y < N - PAD, X = { amp: 3, lakes: 0, len: 10, ...(TRAIT[map] || TRAIT.plain) }; if (rel) Object.assign(X, X.rel);
@@ -183,6 +186,7 @@ function attempt(seed, N, map, n, loot, rich, tries, rel, stone = 0) {
   // bank: Strom oder Meerenge quer über die Karte, achsparallel. Die ersten Plätze (Team-Reihenfolge) liegen am einen Ufer, die übrigen gegenüber. side = Lage für FORM
   let side = null; if (X.bank) { const ax = Math.round(turn / (TAU / 4)) * TAU / 4, dx = Math.round(cos(ax)), dy = Math.round(sin(ax)), k0 = Math.ceil(n / 2), D = N / 2 - 18.5, L = N / 2 - 18, sw = R(-1, 1) * N * .07; side = { ax, dx, dy, D }; for (let i = 0; i < n; i++) { const s = i < k0 ? 1 : -1, k = s > 0 ? k0 : n - k0, j = s > 0 ? i : i - k0, u = (k > 1 ? (j / (k - 1) * 2 - 1) * L : sw) * (X.bank === 1 ? s : 1), v = s * (D - R(0, 1.5)); bases.push({ x: Math.round(clamp(mid + dx * u - dy * v, 17, N - 18)), y: Math.round(clamp(mid + dy * u + dx * v, 17, N - 18)), a: ax + s * TAU / 4 }); } }
   else for (let i = 0; i < n; i++) put0(X.arc ? turn + X.arc + (n > 1 ? i / (n - 1) : .5) * (TAU - 2 * X.arc) + R(-.04, .04) : turn + i / n * TAU + R(-.06, .06), R(.95, 1.02));
+  if (X.seat) bases.splice(0, n, ...X.seat[n].map(([x, y, a]) => ({ x: Math.round(mid + x * N), y: Math.round(mid + y * N), a })));
   let near = 1e9; for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) near = Math.min(near, dist(bases[i].x, bases[i].y, bases[j].x, bases[j].y)); const clr = Math.min(13, near / 2 - 2.7);      // so weit bleiben Flüsse und Kämme von Startplätzen weg
   const dBase = (x, y) => { let d = 1e9; for (const b of bases) d = Math.min(d, dist(x, y, b.x, b.y)); return d; };
   // ---------- Höhen ----------
@@ -195,7 +199,7 @@ function attempt(seed, N, map, n, loot, rich, tries, rel, stone = 0) {
   const tidy = (t, min, to) => { const is = v => (t === 9 ? v === 1 || v === 2 : v === t), seen = new Uint8Array(N * N); for (let c = 0; c < N * N; c++) { if (seen[c] || !is(ter[c])) continue; const q = [c]; seen[c] = 1; for (let h = 0; h < q.length; h++) { const i = q[h], x = i % N; for (const j of [x ? i - 1 : -1, x < N - 1 ? i + 1 : -1, i - N, i + N]) if (j >= 0 && j < N * N && !seen[j] && is(ter[j])) { seen[j] = 1; q.push(j); } } if (q.length < min) for (const i of q) ter[i] = to; } };
   const g = {
     N, n, map, rel, mid, rad, turn, at1, marksN, seed, R, ter, at, inn, wet, dBase, bases, tidy, near, clr, cross: [], IR: 0, isles: null, hole: 0,      // cross: [Punkte, Anteile oder null, größte Länge, wie nötig (1 gewünscht, 2 Pflicht)] · hole = so weit draußen beginnt wieder Land
-    side, m0: null, pa: null, cone: null, sat: [], keep, land: null, ban: null,      // side = Ufer (bank) · m0 = Platz des ersten Handelspostens statt der Mitte · pa = Richtung der Handelsposten · cone = Vulkankegel [x, y, Radius]
+    side, m0: null, pa: null, cone: null, pts: null, sat: [], keep, land: null, ban: null,      // side = Ufer (bank) · m0 = Platz des ersten Handelspostens statt der Mitte · pa = Richtung der Handelsposten · cone = Vulkankegel [x, y, Radius] · pts = feste Plätze der Karawanenmärkte
     // Scheibe der Art t ohne Rücksicht auf Startplätze (wet() spart sie aus)
     // Platz für einen Handelsposten freihalten: dort landen keine Vorkommen der Startplätze
     hold(cx, cy, r = 3.2) { for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) if (inn(x, y) && dist(x + .5, y + .5, cx, cy) < r) keep[at(x, y)] = 1; },
@@ -215,6 +219,7 @@ function attempt(seed, N, map, n, loot, rich, tries, rel, stone = 0) {
     // Meer: Land ist nur, wo fn (+ Rauschen) über 0 liegt. side = der Kartenrand darf Land bleiben
     ocean(fn, side) { for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (fn(x + .5, y + .5) + (fbm(x / 9, y / 9, seed + 70, 3) - .5) * 1.7 < 0 || (!side && Math.min(x, y, N - 1 - x, N - 1 - y) < 4 + noise(x / 4, y / 4, seed + 71) * Math.min(5, N / 40))) ter[at(x, y)] = 1; for (const b of bases) for (let y = b.y - 10; y <= b.y + 10; y++) for (let x = b.x - 10; x <= b.x + 10; x++) if (inn(x, y) && dist(x, y, b.x, b.y) < 10) ter[at(x, y)] = 0; },
   };
+  if (X.seat) { g.res = res; g.amt = amt; }
   if (X.form) FORM[X.form](g); const IR = g.IR;
   for (let i = 0, t = 0; i < X.lakes * Math.round(N / 70) && t < 60; t++) { const x = R(14, N - 14), y = R(14, N - 14); if (dBase(x, y) < 22 || dist(x, y, mid, mid) < 13) continue; i++; for (let k = 0; k < 5; k++) wet(x + R(-4, 4), y + R(-3, 3), R(2.2, 4.2)); }
   // ---------- Felsrücken ----------
@@ -245,10 +250,10 @@ function attempt(seed, N, map, n, loot, rich, tries, rel, stone = 0) {
   const marks = [], posts = [], chests = [], camps = [], flat = (x, y, w, h, e = 2) => { for (let j = -e; j < h + e; j++) for (let i = -e; i < w + e; i++) if (!inn(x + i, y + j) || ter[at(x + i, y + j)] || g.ban?.[at(x + i, y + j)] || (E && (E.ramp[at(x + i, y + j)] || E.gorge[at(x + i, y + j)])) || (j >= -1 && i >= -1 && j <= h && i <= w && res[at(x + i, y + j)])) return false; return true; };
   const spot = (x, y, w, h, far) => { for (let r = 0; r < far; r++) for (let k = 0; k < 10; k++) { const a = k / 10 * TAU + r, X = Math.round(x + cos(a) * r), Y = Math.round(y + sin(a) * r); if (flat(X, Y, w, h)) return [X, Y]; } return null; };
   const m = g.isles ? g.isles.length + 1 : marksN, at0 = turn + TAU / n * .5, clear = q => marks.every(p => dist(p[0], p[1], q[0], q[1]) > 8); { const c = g.m0 ? spot(Math.round(g.m0[0]) - 1, Math.round(g.m0[1]) - 1, 2, 2, 16) : spot(mid - 1, mid - 1, 2, 2, 16); if (!c) return null; marks.push(c); for (let i = 0; i < m - 1; i++) { let c = null; for (let k = 0; k < 7 && !c; k++) { const a = at0 + i / (m - 1) * TAU + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .16, r = Math.max(N * (X.apart ? .25 : .24), g.hole ? g.hole + 4.5 : 0); c = g.isles ? spot(g.isles[i][0] - 1, g.isles[i][1] - 1, 2, 2, X.apart ? 4 : 10) : spot(mid + cos(a) * r, mid + sin(a) * r, 2, 2, 18); if (c && !clear(c)) c = null; } if (!c) { if (X.apart && tries > 12) continue; return null; } marks.push(c); } }
-  for (const [x, y] of marks) area(x + 1, y + 1, X.apart ? 3.4 : 5); if (!X.apart) for (let i = 0; i < 2; i++) for (let k = 0; k < 9; k++) { const a = (g.pa ?? at0) + i * TAU / 2 + (n === 2 ? 0 : .35) + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * .2, r = N * (k < 5 ? .41 : .3), p = spot(mid + cos(a) * r, mid + sin(a) * r, 3, 3, 20); if (p && dBase(...p) > 11 && clear(p) && posts.every(q => { const X = q[0] - p[0], Y = q[1] - p[1]; return X * X + Y * Y > N * N * .09; })) { posts.push(p); area(p[0] + 1, p[1] + 1, 4); break; } }
+  for (const [x, y] of marks) area(x + 1, y + 1, X.apart ? 3.4 : 5); if (!X.apart) for (let i = 0; i < 2; i++) for (let k = 0; k < 9; k++) { const a = (g.pa ?? at0) + i * TAU / 2 + (n === 2 ? 0 : .35) + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * .2, r = N * (k < 5 ? .41 : .3), p = g.pts ? (k || !g.pts[i] ? null : spot(...g.pts[i], 3, 3, 7)) : spot(mid + cos(a) * r, mid + sin(a) * r, 3, 3, 20); if (p && dBase(...p) > 11 && clear(p) && posts.every(q => { const X = q[0] - p[0], Y = q[1] - p[1]; return X * X + Y * Y > N * N * .09; })) { posts.push(p); area(p[0] + 1, p[1] + 1, 4); break; } }
   // ---------- Räuberlager: weit weg von allen Startplätzen, möglichst gleich weit für die nächsten beiden Völker. Eigener Zufall, damit loot das Land nicht verändert ----------
   const Z = { rs: seed ^ 0x3c6ef372 }, Q = (a, b) => a + (b - a) * rnd(Z), area2 = N * N / 4096, lt = LOOT[loot | 0]; if (lt) {
-    const want = Math.max(1, Math.round(N / 46 * lt.camps)); for (let far = clamp(N * .21, 20, 34); far > 13.5 && camps.length < want; far -= 2) for (let t = 0; t < 8 && camps.length < want; t++) { let b = null, bs = 1e9; for (let k = 0; k < 40; k++) { const x = Math.floor(Q(8, N - 8)), y = Math.floor(Q(8, N - 8)); if (dBase(x, y) < (IR ? IR + 3 : far) || !flat(x - 2, y - 2, 5, 5, 1) || marks.some(p => dist(p[0] + .5, p[1] + .5, x, y) < (X.apart ? 7 : 9)) || posts.some(p => dist(p[0] + 1, p[1] + 1, x, y) < 8) || camps.some(p => dist(p[0], p[1], x, y) < N * .17)) continue; const D = bases.map(p => dist(x, y, p.x, p.y)).sort((a, b) => a - b), s = (D.length > 1 ? D[1] - D[0] : 0) * .7 + Q(0, 12); if (s < bs) { bs = s; b = [x, y, 0, D[0]]; } } if (b) { camps.push(b); area(b[0], b[1], 3.3); } }
+    const want = Math.max(1, Math.round(N / 46 * lt.camps)); for (let far = clamp(N * .21, 20, 34); far > 13.5 && camps.length < want; far -= 2) for (let t = 0; t < 8 && camps.length < want; t++) { let b = null, bs = 1e9; for (let k = 0; k < 40; k++) { const x = Math.floor(Q(8, N - 8)), y = Math.floor(Q(8, N - 8)); if (dBase(x, y) < (IR ? IR + 3 : far) || !flat(x - 2, y - 2, 5, 5, 1) || marks.some(p => dist(p[0] + .5, p[1] + .5, x, y) < (X.apart ? 7 : 9)) || posts.some(p => dist(p[0] + 1, p[1] + 1, x, y) < 8) || (g.frei && dist(g.frei[0], g.frei[1], x, y) < g.frei[2]) || camps.some(p => dist(p[0], p[1], x, y) < N * .17)) continue; const D = bases.map(p => dist(x, y, p.x, p.y)).sort((a, b) => a - b), s = (D.length > 1 ? D[1] - D[0] : 0) * .7 + Q(0, 12); if (s < bs) { bs = s; b = [x, y, 0, D[0]]; } } if (b) { camps.push(b); area(b[0], b[1], 3.3); } }
     camps.sort((a, b) => b[3] - a[3] || a[0] - b[0]).forEach((c, i) => { c[2] = X.apart ? [1, 0, 0][i % 3] : [2, 1, 0, 1, 0][i % 5]; c.length = 3; }); if (camps.length === 1) camps[0][2] = 1;
   }
   if (lt && g.gold) for (const [x, y, t, k] of g.gold) if (inn(x, y) && !ter[at(x, y)] && !res[at(x, y)]) { chests.push([x, y, t, k, 0]); area(x, y, 1.5); }      // Schätze, die zur Karte gehören

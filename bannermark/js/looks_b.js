@@ -79,8 +79,10 @@ export function groundB(W, look, soft, S, H) {
     },
   };
 }
+// Der schlafende Riese auf der Minikarte: Wasser unter den Händen, heller Stein für alles Feste, der Leib als grüner Rücken; Spalten schimmern als Naht
+const rieseTone = (L, t, i, r, q) => (t === 2 ? [66, 128, 160] : t === 3 && L.cov[i] ? [172, 160, 132] : t || r === 1 ? q : L.bed?.[i] === 1 || L.bed?.[i] === 2 ? q.map(v => v * .72) : q);
 // ---------- Minikarte: Bauwerke, Lava, Straße und fruchtbarer Boden; q = Farbe ohne das alles ----------
 export function landTone(M, i, look, r, q) {
-  const L = M.land, B = LOOK_B[lookKey(look)], t = M.ter[i]; if (!L) return q; if (L.so) return L.ridge?.[i] ? [104 + L.ridge[i] * 9, 98 + L.ridge[i] * 9, 112 + L.ridge[i] * 9].map(v => Math.min(214, v)) : L.dach?.[i] && !t ? [38, 84, 34] : L.fort && t === 3 && L.cov[i] ? [112, 72, 38] : q; if (L.wan && L.bed?.[i] && t === 2) return [168, 150, 112]; if (L.wan && L.k === 'avalanche' && t === 3 && L.cov[i]) return L.ridge[i] ? [198 + L.ridge[i] * 8, 206 + L.ridge[i] * 7, 216 + L.ridge[i] * 6].map(v => Math.min(252, v)) : [120, 126, 136]; if (t === 3 && L.cov[i]) return L.cov[i] === 2 ? [238, 104, 38] : [150, 128, 104]; if (t || r === 1) return q;
+  const L = M.land, B = LOOK_B[lookKey(look)], t = M.ter[i]; if (!L) return q; if (L.so) return L.ridge?.[i] ? [104 + L.ridge[i] * 9, 98 + L.ridge[i] * 9, 112 + L.ridge[i] * 9].map(v => Math.min(214, v)) : L.dach?.[i] && !t ? [38, 84, 34] : L.fort && t === 3 && L.cov[i] ? [112, 72, 38] : q; if (L.riese) return rieseTone(L, t, i, r, q); if (L.wan && L.bed?.[i] && t === 2) return [168, 150, 112]; if (L.wan && L.k === 'avalanche' && t === 3 && L.cov[i]) return L.ridge[i] ? [198 + L.ridge[i] * 8, 206 + L.ridge[i] * 7, 216 + L.ridge[i] * 6].map(v => Math.min(252, v)) : [120, 126, 136]; if (t === 3 && L.cov[i]) return L.cov[i] === 2 ? [238, 104, 38] : [150, 128, 104]; if (t || r === 1) return q;
   if (L.fast?.[i]) return [222, 206, 174]; if (L.wan) return L.bed?.[i] ? (L.k === 'avalanche' ? q.map(v => v * .82 + 30) : L.k === 'tide' ? [168, 150, 112] : L.bed[i] > 1 ? [q[0] * .82, q[1] * 1.02, q[2] * .7] : [70, 124, 150]) : q; if (L.bed?.[i]) return [126, 58, 46]; if (L.step?.[i]) return [118, 196, 112].map(v => v * (.86 + L.step[i] * .06)); if (L.soil?.[i]) return B?.green || [q[0] * .82, q[1] * .98, q[2] * .74]; return q;
 }
