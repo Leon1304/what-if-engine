@@ -19,7 +19,7 @@ def faecher(k, z, H, w, y0, n=6, C=(BR, T), ry=.5, r=.046, B=.16, auf=.95):
 def fahne(k, p, s=.5, r=1):
     """Quadratische Fahne mit Zackenrand, weht nach hinten (−z)"""
     x, y, z = p; F = lambda u, v, o=0.: (x + .07 * (u if u < .5 else 1 - u) + o, y + s * v, z - s * u); two(k, [F(0, 0), F(.5, 0), F(.5, 1), F(0, 1)], [(0, 1, 2, 3)], T, 't'); two(k, [F(.5, 0), F(1, 0), F(1, 1), F(.5, 1)], [(0, 1, 2, 3)], T, 't')
-    for a, c, o in ((.22, GO, .01), (.36, ROT, .018)): [k.add([F(u0, a, e * o), F(u1, a, e * o), F(u1, 1 - a, e * o), F(u0, 1 - a, e * o)], [(0, 1, 2, 3)[::-e]], c, jit=0) for e in (1, -1) for u0, u1 in ((a, .5), (.5, 1 - a))]
+    for a, c, o in ((.22, GO, .01), (.36, ROT, .018)): [k.add([F(u0, a, e * o), F(u1, a, e * o), F(u1, 1 - a, e * o), F(u0, 1 - a, e * o)], [(0, 1, 2, 3)[::e]], c, jit=0) for e in (1, -1) for u0, u1 in ((a, .5), (.5, 1 - a))]
     [(two(k, [F(1, i / 3), F(1.18, (i + .5) / 3), F(1, (i + 1) / 3)], [(0, 1, 2)], GO if i % 2 else ROT), two(k, [F(i / 3, 1), F((i + 1) / 3, 1), F((i + .5) / 3, 1.16)], [(0, 1, 2)], ROT if i % 2 else GO)) for i in range(3)]
 def auge44(k, h, u, y, r):
     """Schmales Schiffsauge der Küstenfischer: weiße Linse, schwarze Pupille, roter Rand"""
