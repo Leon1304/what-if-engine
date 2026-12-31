@@ -13,8 +13,8 @@ def rundkopf(k, h):
 n54('xbow', 'xbow', {'*': 'xbow'}, rumpf=lambda k: (jacke(k, T, SWE, GOL, 1.02, GOL, T)), arm=a_(T, haut=h_('archer')), bein=lambda k: barfuss(k, h_('archer'), LED2, None), kopf=lambda k: rundkopf(k, h_('archer')), ruecken=lambda k: koecher54(k, 2, SWE))
 n54('musk', 'musk', None, rumpf=lambda k: (jacke(k, T, KREM, SWE, 1.03, KREM, T, SWE), [lat(k, [(.016, 0), (.016, .06)], RATT, 5, (x, .25 - abs(x) * .5, .09), cap=SWE) for x in (-.06, .06)], horn_(k)), arm=a_(SWE, zier=stulpe(GOL), haut=h_('keg')), bein=lambda k: barfuss(k, h_('keg'), LED2, T), kopf=lambda k: turban54(k, h_('keg'), SWE, T), gewehr=dict(L=.92, r=.0125, lunte=True, stock=HOL2, metal=0x8a9198), ruecken=lambda k: deckenrolle(k, KREM))
 def wachschirm(k):
-    """Ehrenschirm auf dem Rücken: Stiel im Gürtel, zweistufig"""
-    stange(k, GOL, (-.03, .2, -.125), (-.045, .82, -.17), .011, 4); [lat(k, [(r, y - .03), (r, y), (r * .28, y + .075)], [GOL, T], 8, (-.046, 0, -.172), cap=False) for r, y in ((.19, .8), (.125, .875))]; k.add([(-.046 + math.sin(i / 8 * TAU) * .186, .797, -.172 + math.cos(i / 8 * TAU) * .186) for i in range(8)], [tuple(range(8))[::-1]], SWE); k.cone(GOL, (-.046, .945, -.172), .018, .07, 4)
+    """Goldener Ehrenschirm auf dem Rücken: Stiel im Gürtel, zweistufig, Fransen in Spielerfarbe"""
+    stange(k, GOL, (-.03, .2, -.125), (-.045, .82, -.17), .011, 4); [lat(k, [(r, y - .03), (r, y), (r * .28, y + .075)], [T, GOL], 8, (-.046, 0, -.172), cap=False) for r, y in ((.19, .8), (.125, .875))]; k.add([(-.046 + math.sin(i / 8 * TAU) * .186, .797, -.172 + math.cos(i / 8 * TAU) * .186) for i in range(8)], [tuple(range(8))[::-1]], SWE); k.cone(GOL, (-.046, .945, -.172), .018, .07, 4)
 n54('guard', 'musk', {'arm': 'sword_1'}, rumpf=lambda k: (panzer54(k, GOL, SWE, 1.05, T, T), achsel(k, GOL)), arm=a_(T, None, 1.04, stulpe(GOL, 1.08), h_('sword_1')), kopf=lambda k: helm54(k, h_('sword_1'), GOL, SWE, T, T), bein=lambda k: barfuss(k, h_('sword_1'), LED2, GOL), gewehr=dict(L=.72, r=.016, bay=True, stock=HOL), ruecken=wachschirm)
 n54('skirm', 'skirm', None, rumpf=lambda k: (weste(k, h_('skirm'), TEE, T, LED, .98, None, T), strap(k, 1, LED, .024), horn_(k), beutel(k, LED)), arm=a_(h_('skirm'), zier=stulpe(T), haut=h_('skirm')), kopf=lambda k: (kurz(k, h_('skirm'), T), [k.cone(c, (x, .6, z), .024, .1, 3, (rx, 0, rz)) for x, z, rx, rz, c in ((-.07, -.02, -.2, .7, 0x6f9a48), (-.085, .02, .3, 1., 0x8fb45a))]), bein=lambda k: barfuss(k, h_('skirm'), None, T), gewehr=dict(L=.9, r=.012, stock=RATT2), ruecken=M54.korb54)
 n54('gren', 'gren', None, bombe=lambda k, H: brandkrug(k, (H[0], H[1] + .02, H[2] + .03), BRO2, T, 1.08), rumpf=lambda k: (jacke(k, T, SWE2, LED2, 1.06, None, T, GOL), schuerze(k, LED, .12, .2, .15, .1), [(k.ball(BRO2, (x, .2, .14), .034, 0), k.cyl(SWE, (x, .23, .14), .013, .018, 5)) for x in (-.055, .055)]), arm=a_(T, None, 1.06, stulpe(LED, 1.1), h_('gren')), kopf=lambda k: helm54(k, h_('gren'), SWE, GOL, T, T, True))
@@ -30,8 +30,9 @@ n54('sp54a', 'spear', {'*': 'sword'}, speer=lambda k, H: phkak(k, H, 1.1), schil
 def lader(k):
     """Zweiter Mann des Armbrustpaars: steht schräg hinter dem Schützen, spannt die zweite Armbrust und trägt das Bolzenbündel. Beine sind leg2 und leg3"""
     h = HAUT[5]; X, Z = -.3, -.45
-    for i, s in enumerate((1, -1)):
-        with k.part(f'leg{i + 2}', (X + s * .052, HIP, Z)): k.rod(h, (0, .01, 0), (0, -.17, 0), .041, 5, .8); k.box(LED2, (0, -.19, .018), (.058, .035, .108), b=0)
+    part = k.part; k.part = lambda n, p: part({'leg0': 'leg2', 'leg1': 'leg3'}[n], (p[0] + X, p[1], p[2] + Z))      # dieselben Beine wie der Schütze, damit alle vier leg-Teile gleich viele Ecken haben
+    try: barfuss(k, h, LED2, None)
+    finally: del k.part
     with k.at((X, 0, Z), .12):
         sampot(k, h, T, SWE, .99, T, GOL); turban54(k, h, SWE, T); schaerpe54(k, T, -1, .045)
         E, H = (.035, -.09, .02), (-.0, -.1, .13)                         # rechter Arm hält den Bolzen hin, linker trägt die gespannte Armbrust
