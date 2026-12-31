@@ -1,5 +1,5 @@
 // Was man vom Helden und den eroberbaren Orten sieht: Ringe, Schein, Feldlager, Pfeilhagel, Einnahme. Reines Bild, ändert nichts an der Partie
-import * as THREE from 'three'; import { ABIL, heroUnit } from './hero.js'; import { PLACE, isPlace } from './places.js'; import { COLORS } from './data.js'; import { LIB } from './assets.js'; import { J } from './figs.js';
+import * as THREE from 'three'; import { ABIL, heroUnit } from './hero.js'; import { PLACE, isPlace, placeR } from './places.js'; import { COLORS } from './data.js'; import { LIB } from './assets.js'; import { J } from './figs.js';
 const M = new THREE.Matrix4(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), GOLD = 0xffcf5a, HEAL = 0x8ff0a0;
 export const heroView = {
   $heroUse([, p, id, k, x, z, X, Z], T, fx) {
@@ -11,12 +11,12 @@ export const heroView = {
     if (k === 'ambush') this.hops.push({ t: T + .9, fn: () => { if (!this.sees(X, Z)) return; const h = fx.gy(X, Z); fx.dust(X, h, Z, 2.2, 22, 0xb9a27c, 1.3); fx.burst(X, h + .3, Z, 0x8a6a42, 14, 3, .06, 1.6); } });
   },
   $heroLv([, p, id], T, fx) { const v = this.us.get(id); if (!v || !this.sees(v.x, v.y)) return; const y = fx.gy(v.x, v.y); fx.glow(v.x, y + .8, v.y, 5, 1.2, 1.4, GOLD); this.waves.push({ x: v.x, z: v.y, r: 2.6, t: T, c: GOLD }); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; fx.gleam(v.x + Math.cos(a) * .6, y + .2 + i * .1, v.y + Math.sin(a) * .6, .45); } },
-  $place([, p, id], T, fx) { const s = this.bs.get(id), b = s?.b; if (!b || !this.seesB(b)) return; fx.dust(b.cx, s.y, b.cy, 2.2, 14, 0xd8c8a8, 1); fx.gleam(b.cx, s.y + 2.8, b.cy, 1.2); this.waves.push({ x: b.cx, z: b.cy, r: PLACE.r, t: T, c: COLORS[this.W.P[p]?.color] || GOLD }); },
+  $place([, p, id], T, fx) { const s = this.bs.get(id), b = s?.b; if (!b || !this.seesB(b)) return; fx.dust(b.cx, s.y, b.cy, 2.2, 14, 0xd8c8a8, 1); fx.gleam(b.cx, s.y + 2.8, b.cy, 1.2); this.waves.push({ x: b.cx, z: b.cy, r: placeR(b), t: T, c: COLORS[this.W.P[p]?.color] || GOLD }); },
   // Ort: eigenes Modell mit Fahnen in der Farbe des Besitzers, Einnahme als Ring, Quelle dampft und glitzert
   _place(b, s, n, m, col, dt, live) {
     this.put(n, m, col, 0, 0, b.id); if (!live) return; const fx = this.fx, B = this.bars, W = this.W; if (b.t === 'pspring') { if (fx.rnd() < dt * (this.o.low ? 2 : 5)) fx.gleam(b.cx + fx.r(-.8, .8), s.y + .25, b.cy + .2 + fx.r(-.7, .7), fx.r(.15, .35), 0xd8ffff); this.light.put(b.cx, s.y + .4, b.cy, 3.4, .35, 0x7fe0e8, 0); }
     for (const q of LIB[n].fire || []) { const y = s.y + q[1]; fx.flame(b.cx + q[0], y, b.cy + q[2], .28); this.light.put(b.cx + q[0], y + .2, b.cy + q[2], 3.4, .5); }
-    const sel = this.sel.has(b.id); if (sel || (b.pr > 0 && b.cap >= 0)) B.range(b.cx, b.cy, PLACE.r, 0xffffff, fx.gy, sel ? .5 : .3); if (sel && b.t === 'pspring') B.range(b.cx, b.cy, PLACE.pspring.rad, HEAL, fx.gy, .4); if (sel && b.t === 'pburg') B.range(b.cx, b.cy, PLACE.pburg.rad, HEAL, fx.gy, .4); if (sel && b.t === 'pwatch') B.range(b.cx, b.cy, PLACE.pwatch.rng, 0xffb060, fx.gy, .4);
+    const sel = this.sel.has(b.id); if (sel || (b.pr > 0 && b.cap >= 0)) B.range(b.cx, b.cy, placeR(b), 0xffffff, fx.gy, sel ? .5 : .3); if (sel && b.t === 'pspring') B.range(b.cx, b.cy, PLACE.pspring.rad, HEAL, fx.gy, .4); if (sel && b.t === 'pburg') B.range(b.cx, b.cy, PLACE.pburg.rad, HEAL, fx.gy, .4); if (sel && b.t === 'pwatch') B.range(b.cx, b.cy, PLACE.pwatch.rng, 0xffb060, fx.gy, .4);
     if (b.pr > 0 && b.cap >= 0) { const c = COLORS[W.P.find(p => p.team === b.cap)?.color] || GOLD, k = Math.min(1, b.pr / 100), N = 40; for (let i = 0; i < N * k; i++) { const a = i / N * 6.2832 - 1.5708, x = b.cx + Math.cos(a) * 3.1, z = b.cy + Math.sin(a) * 3.1; B._mark(x, fx.gy(x, z) + .05, z, -a - 1.5708, .2, .09, 3, 0, c, .95); } }
   },
   // Jedes Bild: laufende Fähigkeiten und Zielhilfe

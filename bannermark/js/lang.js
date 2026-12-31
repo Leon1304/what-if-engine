@@ -87,6 +87,10 @@ Object.assign(L, {
   plMine: ['Gehört dir', 'It is yours'], plTake: ['Einnahme', 'Capturing'], plLose: ['Wird eingenommen', 'Being captured'], plFight: ['Umkämpft: Erst wenn nur eine Seite hier steht, geht die Einnahme weiter', 'Contested: capture goes on once only one side stands here'], plGuard: ['Von Banditen bewacht. Besiege sie zuerst', 'Guarded by bandits. Defeat them first'], plHow: ['Schicke Truppen her und lass keinen Feind dazu', 'Send troops here and keep enemies away'],
   plMerc: ['Das Angebot wechselt in {0} s', 'The offer changes in {0} s'], plMerc0: ['Gerade ist niemand zu haben', 'Nobody is for hire right now'], plGot: ['{0} eingenommen', '{0} captured'], plLost: ['{0} verloren an {1}', '{0} lost to {1}'], plOther: ['{0} hat einen Ort eingenommen: {1}', '{0} captured a site: {1}'],
 });
+// Die letzte Stadt (stadt.js)
+Object.assign(L, {
+  ruins: ['In der Ruinenstadt gehen nur Mauern, Tore und Fallen', 'Only walls, gates and traps fit in the ruined city'], vHead: ['Viertel', 'Quarters'], vFree: ['Noch frei', 'Still free'], vOf: ['Gehört {0}', 'Held by {0}'], vCap: ['{0} nimmt es ein: {1} %', '{0} is capturing it: {1} %'], vPal: ['Dein Palast zählt {0} Viertel: je Minute {1} Gold und {1} Nahrung', 'Your palace counts {0} quarters: {1} gold and {1} food per minute'], vPal0: ['{0} von 4 Vierteln zählen gerade', '{0} of 4 quarters count right now'], vFast: ['Du hältst deutlich weniger Viertel: Deine Truppen nehmen es um die Hälfte schneller ein', 'You hold far fewer quarters, so your troops capture this one half again as fast'],
+});
 export const TAGS = { light: ['leichtes Fußvolk', 'light infantry'], heavy: ['Gepanzerte', 'armoured troops'], cav: ['Reiter', 'cavalry'], range: ['Schützen', 'marksmen'], siege: ['Geschütze', 'siege engines'], worker: ['Siedler', 'settlers'], ship: ['Schiffe', 'ships'], boat: ['Boote', 'boats'], beast: ['Tiere', 'beasts'], b: ['Gebäude', 'buildings'] };
 // Hilfe: Seiten als [Symbol, Überschrift, Absätze]
 export const HELP = [

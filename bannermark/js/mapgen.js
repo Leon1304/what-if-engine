@@ -3,6 +3,7 @@
 import { SPOT, BRIDGE_MAX, LOOT, RICH } from './data.js';
 import { rnd, hash, fbm, noise, sin, cos, TAU, dist, clamp, smooth } from './num.js'; import { relief as raise } from './relief.js'; import { TRAIT_B, FORM_B, finish as finishB } from './maps_b.js';
 import { TRAIT_C, FORM_C } from './maps_c.js';
+import { TRAIT_S, FORM_S } from './maps_stadt.js';
 import { TRAIT_A, FORM_A, after, finish, clearing, stepped } from './maps_a.js';
 export const PAD = 3;                                         // Rand der Karte: nicht begehbar
 // Eigenschaften je Karte. amp = Höhenunterschiede · lakes, ridges = Menge je Kartengröße · len = längster Felsrücken · lim = Waldschwelle (klein = viel Wald) · form = zeichnet Wasser und Fels (FORM unten)
@@ -20,6 +21,7 @@ const TRAIT = {
   ...TRAIT_A,                                                 // sunken, wall, falls, ice (maps_a.js)
   ...TRAIT_B,      // Oasen, Kirschblütental, Alte Kaiserstraße, Vulkanebene: skip = diese Vorkommen verteilt die Form selbst
   ...TRAIT_C,      // Gezeiteninsel, Lawinenpass, Stauseetal, Verlassene Zitadelle (maps_c.js)
+  ...TRAIT_S,      // Die letzte Stadt (maps_stadt.js): even = alle Startplätze genau gleich weit von der Mitte
 };
 // Brücke über die Wasserzelle (x, y): kürzeste gerade Spanne, zwei Zellen breit, von festem Ufer zu festem Ufer. wet(c) = überbrückbar, land(c) = begehbar. Ergebnis [x, y, w, h, r] oder null
 export function span(N, x, y, wet, land, max = BRIDGE_MAX) {
@@ -172,12 +174,13 @@ const FORM = {
   ...FORM_A,
   ...FORM_B,
   ...FORM_C,
+  ...FORM_S,
 };
 function attempt(seed, N, map, n, loot, rich, tries, rel, stone = 0) {
   const S = { rs: seed }, R = (a = 0, b = 1) => a + (b - a) * rnd(S), at = (x, y) => y * N + x, inn = (x, y) => x >= PAD && y >= PAD && x < N - PAD && y < N - PAD, X = { amp: 3, lakes: 0, len: 10, ...(TRAIT[map] || TRAIT.plain) }; if (rel) Object.assign(X, X.rel);
   const ter = new Uint8Array(N * N), res = new Uint8Array(N * N), amt = new Uint16Array(N * N), hgt = new Float32Array((N + 1) * (N + 1)), keep = new Uint8Array(N * N);
   // ---------- Startplätze auf einem Kreis, etwas verwackelt. arc lässt die Seite zum Meer frei ----------
-  const mid = N / 2, rad = N * (n > 4 ? .375 : .35), turn = R(0, TAU), bases = [], put0 = (a, k) => { const sq = 1 + .13 * (1 - Math.abs(cos(a * 2))), r = rad * sq * k; bases.push({ x: Math.round(clamp(mid + cos(a) * r, 17, N - 18)), y: Math.round(clamp(mid + sin(a) * r, 17, N - 18)), a }); };
+  const mid = N / 2, rad = N * (n > 4 ? .375 : .35), turn = R(0, TAU), bases = [], put0 = (a, k) => { const sq = 1 + .13 * (1 - Math.abs(cos(a * 2))), r = X.even ? Math.min(rad, N / 2 - 18) : rad * sq * k; bases.push({ x: Math.round(clamp(mid + cos(a) * r, 17, N - 18)), y: Math.round(clamp(mid + sin(a) * r, 17, N - 18)), a }); };
   // bank: Strom oder Meerenge quer über die Karte, achsparallel. Die ersten Plätze (Team-Reihenfolge) liegen am einen Ufer, die übrigen gegenüber. side = Lage für FORM
   let side = null; if (X.bank) { const ax = Math.round(turn / (TAU / 4)) * TAU / 4, dx = Math.round(cos(ax)), dy = Math.round(sin(ax)), k0 = Math.ceil(n / 2), D = N / 2 - 18.5, L = N / 2 - 18, sw = R(-1, 1) * N * .07; side = { ax, dx, dy, D }; for (let i = 0; i < n; i++) { const s = i < k0 ? 1 : -1, k = s > 0 ? k0 : n - k0, j = s > 0 ? i : i - k0, u = (k > 1 ? (j / (k - 1) * 2 - 1) * L : sw) * (X.bank === 1 ? s : 1), v = s * (D - R(0, 1.5)); bases.push({ x: Math.round(clamp(mid + dx * u - dy * v, 17, N - 18)), y: Math.round(clamp(mid + dy * u + dx * v, 17, N - 18)), a: ax + s * TAU / 4 }); } }
   else for (let i = 0; i < n; i++) put0(X.arc ? turn + X.arc + (n > 1 ? i / (n - 1) : .5) * (TAU - 2 * X.arc) + R(-.04, .04) : turn + i / n * TAU + R(-.06, .06), R(.95, 1.02));
