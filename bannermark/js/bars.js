@@ -15,7 +15,8 @@ void main() { float art = vB.z, r = length( p ), aa = fwidth( p.x ) + fwidth( p.
  else if ( art < 2.5 ) { float d = sd( p, vB.xy - .03, .16 ), l = abs( d + .05 ); a = .34 * smoothstep( aa, - aa, d ) + .5 * smoothstep( .03 + aa, .03, l ); }
  else if ( art < 3.5 ) { float d = sd( p, vB.xy, min( vB.x, vB.y ) ); a = smoothstep( aa, - aa, d ) * .85 + .3 * exp( - max( 0., d ) * 14. ); }
  else if ( art < 4.5 ) { float k = vB.w, R = mix( vB.x, vB.x * .34, 1. - pow( 1. - k, 2. ) ), d = abs( r - R ), f = 1. - k * k; a = ( smoothstep( .035 + aa, .035, d ) + .35 * exp( - d * d * 120. ) ) * f; vec2 q = vec2( max( abs( p.x ), abs( p.y ) ), min( abs( p.x ), abs( p.y ) ) ) - vec2( R + .12 + .2 * ( 1. - k ), 0. ); float t = max( - q.x - .02, abs( q.y ) * 1.25 - .13 + ( .13 - q.x ) * 0. + max( 0., q.x ) * - .72 ); t = max( t, q.x - .2 ); a = max( a, smoothstep( aa, - aa, t ) * f ); a = max( a, smoothstep( .07 + aa, .07, r ) * f ); }
- else { a = exp( - r * r / ( vB.x * vB.x ) * 3. ) * .5; }
+ else if ( art < 5.5 ) { a = exp( - r * r / ( vB.x * vB.x ) * 3. ) * .5; }
+ else { a = smoothstep( vB.x, vB.x * mix( .85, .45, vB.w ), r ) * .7; }      // Schatten unter Fliegern, Zusatz = Weichheit
  if ( a < .004 ) discard; gl_FragColor = vec4( c, min( 1., a ) * vC.a ); }`;
 export class Bars {
   constructor(scene, o = {}) {

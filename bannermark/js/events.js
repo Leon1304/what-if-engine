@@ -51,7 +51,7 @@ export function events(W) {
 // Blitz: meist irgendwo, manchmal in ein Gebäude oder den Wald
 function strike(W) {
   const N = W.N, b = rnd(W) < .3 ? W.B.filter(b => b.p >= 0 && !b.dead && b.done && !BUILDINGS[b.t].flat && !BUILDINGS[b.t].wall) : []; let x, y; if (b.length) { const q = b[Math.floor(rnd(W) * b.length)]; x = q.cx; y = q.cy; W._harm(q, Math.min(q.hp * .25, 160)); if (!q.dead) W._kindle(q); } else { x = (4 + rnd(W) * (N - 8)) * C; y = (4 + rnd(W) * (N - 8)) * C; }
-  W.ev.push(['bolt', x, y]); W.near(x, y, 1.5, u => W._harm(u, 55)); const c = W.pf.cell(x, y); if (W.res[c] === 1 && W.E.burn.length < 30) W.E.burn.push([c, W.t + sec(12)]);
+  W.ev.push(['bolt', x, y]); W.near(x, y, 1.5, u => W._harm(u, 55)); if (W.air) W.bolt(x, y); const c = W.pf.cell(x, y); if (W.res[c] === 1 && W.E.burn.length < 30) W.E.burn.push([c, W.t + sec(12)]);
 }
 function burning(W, E) {
   const N = W.N, on = new Set(E.burn.map(b => b[0])), keep = [], wet = W.rain, full = E.burn.length > 70 || (E.n = (E.n || 0) + 1) > 260; for (const b of E.burn) {
@@ -63,7 +63,7 @@ function burning(W, E) {
 function hunt(W, e) {
   const L = e.u.map(i => W.id.get(i)).filter(Boolean); e.u = L.map(u => u.id); if (!L.length) return false; const off = W.t >= e.t1; for (const u of L) {
     if (off) { if (!e.off) W._order(u, { k: 'move', x: e.x, y: e.y }); if (dist(u.x, u.y, e.x, e.y) < 4 || W.t > e.t1 + sec(45)) { W._drop(u); u.dead = true; W.id.delete(u.id); W.ev.push(['fade', u.id]); } continue; } if (u.o || u.tgt) continue;
-    let b = null, bd = 1e9; const beast = UNITS[u.t].tags.includes('beast'), me = W.regOf(u); for (const v of W.U) { if (v.dead || v.in || v.p === 'w' || W.regOf(v) !== me || W.ship(v)) continue; const d = dist(u.x, u.y, v.x, v.y) * (v.t === 'worker' ? .7 : beast ? 1.2 : 1) * (v.p === e.p ? .7 : 1); if (d < bd) { bd = d; b = [v.x, v.y]; } } if (!beast) for (const q of W.B) { if (q.dead || q.p < 0 || BUILDINGS[q.t].wall || !W.touches(u, [q.x, q.y, q.x + q.w - 1, q.y + q.h - 1])) continue; const d = dist(u.x, u.y, q.cx, q.cy) * (q.p === e.p ? .8 : 1.2); if (d < bd) { bd = d; b = [q.cx, q.cy + q.h * C / 2 + .5]; } }
+    let b = null, bd = 1e9; const beast = UNITS[u.t].tags.includes('beast'), me = W.regOf(u); for (const v of W.U) { if (v.dead || v.in || v.p === 'w' || v.air || W.regOf(v) !== me || W.ship(v)) continue; const d = dist(u.x, u.y, v.x, v.y) * (v.t === 'worker' ? .7 : beast ? 1.2 : 1) * (v.p === e.p ? .7 : 1); if (d < bd) { bd = d; b = [v.x, v.y]; } } if (!beast) for (const q of W.B) { if (q.dead || q.p < 0 || BUILDINGS[q.t].wall || !W.touches(u, [q.x, q.y, q.x + q.w - 1, q.y + q.h - 1])) continue; const d = dist(u.x, u.y, q.cx, q.cy) * (q.p === e.p ? .8 : 1.2); if (d < bd) { bd = d; b = [q.cx, q.cy + q.h * C / 2 + .5]; } }
     if (b) W._order(u, { k: 'amove', x: clamp(b[0] + (rnd(W) - .5) * 2, 1, W.N * C - 1), y: clamp(b[1] + (rnd(W) - .5) * 2, 1, W.N * C - 1) });
   } if (off) e.off = 1; return true;
 }

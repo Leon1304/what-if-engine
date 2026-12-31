@@ -32,4 +32,4 @@ export function landTick(W) {
   if (L.shr.length && W.t % HZ === 0) for (const [x, y] of L.shr) W.near(x * C, y * C, LAND.shrine[0], u => { if (u.dead || u.in || u.p === 'w' || W.ship(u)) return; const m = W.P[u.p].st[u.t].hp; if (u.hp < m && W.t - (u.ht || -999) > LAND.shrine[2] * HZ) u.hp = Math.min(m, u.hp + LAND.shrine[1]); });
 }
 // Verletzt anteilig, tötet aber nie
-function burn(W, k) { for (const u of W.U) { if (u.dead || u.in || W.ship(u) || !W.shut[W.pf.cell(u.x, u.y)]) continue; const d = Math.min(u.hp - 1, W.P[u.p].st[u.t].hp * k); if (d > 0) W._harm(u, d); } }
+function burn(W, k) { for (const u of W.U) { if (u.dead || u.in || u.air || W.ship(u) || !W.shut[W.pf.cell(u.x, u.y)]) continue; const d = Math.min(u.hp - 1, W.P[u.p].st[u.t].hp * k); if (d > 0) W._harm(u, d); } }
