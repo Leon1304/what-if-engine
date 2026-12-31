@@ -14,7 +14,7 @@ function want(s, t, r, cold) {
 }
 export class SeasonView {
   constructor(v) {
-    const W = this.W = v.W; this.v = v; this.cold = baseLook(W.cfg.look) === 2; this.now = null; this.key = ''; this.fall = 0; this.blum = BLUM.value; this.on = !!W.jz; JAHR.value.set(0, 0, 0, 0); KAHL.value = 0; noIce(); if (!this.on) return; const N = W.N;
+    const W = this.W = v.W; this.v = v; this.cold = baseLook(W.cfg.look) === 2; this.now = null; this.key = ''; this.fall = 0; this.blum = BLUM.value; this.on = !!W.jz; JAHR.value.set(0, 0, 0, 0); KAHL.value = 0; noIce(); if (v.fx) v.fx.snow = 0; if (!this.on) return; const N = W.N;
     this.tex = new THREE.DataTexture(new Uint8Array(N * N), N, N, THREE.RedFormat); this.tex.magFilter = this.tex.minFilter = THREE.LinearFilter; this.tex.unpackAlignment = 1; EIS.value = this.tex; this.base = SNOW.value; this.step(0, true);
   }
   // Welche Zellen sind gerade Eis? Furten gehören dazu, wenn sie an gefrierendem Wasser liegen
@@ -33,7 +33,7 @@ export class SeasonView {
     const K = EISK.value, t = (T - J.t0) / HZ, r = left(W) - (v.mix || 0) / HZ, melt = J.s === SPRING && !J.st && t < 24 && W.fzL.length > 0 && W.t > 240 * HZ; this._mask(melt); if (J.s === WINTER || J.st) { K.x = J.st === 2 ? 1 : sm(-2, YEAR.set + 5, t); K.y = J.st === 2 ? Math.min(1, 1 - r / YEAR.warn) : 0; K.z = 0; if (J.st === 2 && r < .5) K.z = .1; } else if (melt) { K.x = 1; K.y = 1; K.z = Math.min(1, .12 + t / 24); } else K.x = K.y = K.z = 0;
     const S = v.light?.sun?.shadow; if (S?.matrix && v.light.sun.castShadow !== false) { EISM.value.copy(S.matrix); K.w = v.o.low ? 0 : 1; }
     // Schneefall: am Winteranfang dicht, danach in Schauern. Nieselregen in der Regenzeit
-    const sn = J.s === WINTER ? Math.max(sm(-4, 6, t) * (1 - sm(30, 48, t)) * .9, .55 * sm(.62, .8, .5 + .5 * Math.sin(t * .11 + 2)) * sm(20, 40, r)) : 0, dr = J.s === WET ? .34 * sm(.35, .7, .5 + .5 * Math.sin(t * .09)) * sm(5, 25, t) * sm(0, 15, r) : 0; this.snowing = sn; this.drizzle = dr; if (dt > 0) this._air(dt, n);
+    const sn = J.s === WINTER ? Math.max(sm(-4, 6, t) * (1 - sm(30, 48, t)) * .9, .55 * sm(.62, .8, .5 + .5 * Math.sin(t * .11 + 2)) * sm(20, 40, r)) : 0, dr = J.s === WET ? .34 * sm(.35, .7, .5 + .5 * Math.sin(t * .09)) * sm(5, 25, t) * sm(0, 15, r) : 0; this.snowing = sn; this.drizzle = dr; if (v.fx) v.fx.snow = n.snow; if (dt > 0) this._air(dt, n);
   }
   // Einzelne Blätter und Blüten unter Laubbäumen im Bild
   _air(dt, n) {
