@@ -27,3 +27,12 @@ OHNE = tuple(f'n29_{n}' for n in ('temple_1', 'market_1', 'know_0', 'tower_1', '
 ALL = anbau(29, P, dict(w=P.KALK, z=P.HAU2, d=(P.ZT[0], P.ZT[2]), s=P.BK, m=P.EI2), turm29, dict(turm=(2.5, -2.45), licht=[(2.35, 1.6), (.62, 2.8)], wimpel=(1.9, 2.76), schlot=(2.6, -1.5), werk=(2.56, -.5, .6, .8), tank=(1.2, -1.75)), licht29, esse29, werk29, k4h=k4h29, ohne_dach=OHNE)
 for n in ('l5_hall_2_29', 'l5_n29_tower_1', 'l5_n29_tower_0', 'l5_n29_temple_1', 'l5_n29_market_1', 'l5_n29_know_0', 'l5_n29_stable_1', 'l5_n29_range_1', 'l5_n29_castle_0', 'l5_n29_barracks_1'): ALL[n] = ohne_uhr(ALL[n])
 ALL['l5_n29_stable_1'] = tank_auf(ALL['l5_n29_stable_1'], (-1.8, 1.75, -1.25))      # neben dem Dachreiter statt darüber
+for n, p in (('l5_fhome_29_0_c', (.1, 1.72, -.65)), ('l5_fhome_29_1_b', (.05, 2.0, -.62))): ALL[n] = tank_auf(ALL[n], p)      # auf den First statt in den Dachwinkel oder an den Schornstein
+def tank_statt_schwung(f, p):
+    """Plattnerei: Das Schwungrad steckte halb hinter dem Haus, dafür steht ein Wassertank auf dem First"""
+    def g(k):
+        alt = AN.schwung; AN.schwung = lambda k, *a, **w: AN.tank(k, p, .5, .3)
+        try: f(k)
+        finally: AN.schwung = alt
+    return g
+ALL['l5_n29_arms_0'] = tank_statt_schwung(ALL['l5_n29_arms_0'], (-.4, 1.58, -.8))
