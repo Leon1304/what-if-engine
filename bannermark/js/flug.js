@@ -5,7 +5,7 @@
 //          room Halbmesser in der Luft (Flügel), sonst r · burst Flammenstöße je Strahl, wreck [Radius, Schaden] beim Aufschlag, cav 1 = lädt auch Reiter }
 // Am Boden wirkende Regeln (Fallen, Tore, Posten, Wasser, Lava, Spalten, Flächentreffer) suchen über World.near: Dort stehen Flieger nicht. Sie stehen in W.AU, wer sie treffen soll, fragt hier nach.
 // Felder: u.air = 1, u.al Höhe 0 (am Boden) bis 1, u.vx/vy Blick (Länge 1), u.ve Tempo, u.ov = [x, y, bis] Überflug nach einem Angriff
-import { C, UNITS, BUILDINGS } from './data.js'; import { dist, clamp, hash, sin, cos, TAU, rnd } from './num.js'; import { kit } from './nation.js'; import { bias } from './tactic.js'; import { wind } from './sonder.js';
+import { C, UNITS, BUILDINGS } from './data.js'; import { dist, clamp, hash, sin, cos, TAU, rnd } from './num.js'; import { kit } from './nation.js'; import { bias } from './tactic.js'; import { wind } from './sonder.js'; import { jump, bail } from './w2b.js';
 const HZ = 10, DT = .1, EDGE = 1.2, rect = b => [b.x, b.y, b.x + b.w - 1, b.y + b.h - 1];
 // LOW: darunter erreichen ihn auch Nahkämpfer · AA: Wirkung gegen Flieger · nest: Heilung am eigenen Haus (Anteil je Sekunde, Umkreis, Ruhe in Takten) · fall: Sturz eines Mannes aus voller Höhe (Anteil seines Lebens)
 export const FLUG = { low: .35, climb: 1.8, tower: 1.7, bolt: 2.6, nest: [.02, 9, 60], gap: 1.05, load: 450, fall: .6, storm: .35 }, WRACK = { rng: 0, bonus: { b: 40 }, tags: [], boom: 1, area: 1.6 };
@@ -37,7 +37,7 @@ export function steer(W, u, x, y, stop, spd) {
   const v = c > .985 ? Math.min(u.ve * DT, d) : u.ve * DT; drift(W, u, u.vx * v, u.vy * v); u.mvd = W.t; return dist(u.x, u.y, x, y) <= stop;
 }
 export function drift(W, u, dx, dy) { const M = W.N * C - EDGE; u.x = clamp(u.x + dx, EDGE, M); u.y = clamp(u.y + dy, EDGE, M); }
-const lift = (u, to) => { const k = DT / FLUG.climb; u.al = u.al < to ? Math.min(to, u.al + k) : Math.max(to, u.al - k); };
+export const lift = (u, to) => { const k = DT / FLUG.climb; u.al = u.al < to ? Math.min(to, u.al + k) : Math.max(to, u.al - k); };
 const face = (u, x, y) => { const dx = x - u.x, dy = y - u.y, d = Math.sqrt(dx * dx + dy * dy); if (d > .3) rot(u, dx / d, dy / d, UNITS[u.t].air.turn * DT); };
 const speed = (W, u, s) => s.spd * (u.slow > W.t ? .55 : 1) * (u.ban > W.t ? 1.1 : 1) * (1 - Math.min(.6, FLUG.storm * rough(W) * (UNITS[u.t].air.wind || 0)));
 // Abstand in der Luft, einmal je Takt für alle: sanft auseinander, wer steht, macht zuerst Platz
@@ -101,10 +101,10 @@ export function enter(W, pi, b, L, queue) { let k = 0, n = W.cargo(b), f = null;
 // Ein Mann auf dem Weg an Bord
 export function board(W, u, o, b, spd) { if (!b || b.dead || W.cargo(b) + W.bulk(u) > UNITS[b.t].hold) return W._next(u); const q = b.o?.k === 'pick' ? b.o : null; if (!q) { o.w = (o.w || 0) + 1; if (o.w > 30) return W._next(u); } else o.w = 0; if (b.al < .15 && dist(u.x, u.y, b.x, b.y) < 2.3) { b.inn.push(u.id); u.in = b.id; u.o = null; u.q = []; u.act = 0; u.mv = null; W.ev.push(['board', u.id, b.id]); return; } const x = q?.lx ?? b.x, y = q?.ly ?? b.y, g = W.reachable(u, x, y); if (W.go(u, g[0], g[1], 1.2, null, spd) && dist(u.x, u.y, x, y) > 4) W._next(u); }
 function unload(W, u, o, spd) {
-  if (!u.inn?.length && !o.out) return W._next(u); if (!ready(W, u, o, spd)) return; o.out ||= []; if ((W.t + u.id) % 2 === 0 && u.inn.length) { const i = u.inn.shift(), v = W.id.get(i); if (v) { const a = o.out.length * 2.4, r = 1.1 + (o.out.length % 3) * .45; put(W, v, u.x + cos(a) * r, u.y + sin(a) * r); o.out.push(i); W.ev.push(['board', v.id, u.id]); } }
+  if (!u.inn?.length && !o.out) return W._next(u); if (W.w2b && jump(W, u, o, spd)) return; if (!ready(W, u, o, spd)) return; o.out ||= []; if ((W.t + u.id) % 2 === 0 && u.inn.length) { const i = u.inn.shift(), v = W.id.get(i); if (v) { const a = o.out.length * 2.4, r = 1.1 + (o.out.length % 3) * .45; put(W, v, u.x + cos(a) * r, u.y + sin(a) * r); o.out.push(i); W.ev.push(['board', v.id, u.id]); } }
   if (!u.inn.length) { const L = o.out.map(i => W.id.get(i)).filter(v => v && !v.dead && !v.in && !v.o); o.out = null; if (L.length) W._group(L, ...W.reachable(L[0], o.x, o.y), 'amove', false, 0, {}); W._next(u); }
 }
-function put(W, v, x, y) { const T = W.pt(v), N = W.N; if (!W.pf.pass(W.pf.cell(x, y), T)) { const c = W.pf.near(Math.floor(x / C), Math.floor(y / C), T); if (c >= 0) { x = (c % N + .5) * C; y = (((c / N) | 0) + .5) * C; } } v.in = 0; v.x = x; v.y = y; v.hx = x; v.hy = y; v.o = null; v.q = []; v.mv = null; }
+export function put(W, v, x, y) { const T = W.pt(v), N = W.N; if (!W.pf.pass(W.pf.cell(x, y), T)) { const c = W.pf.near(Math.floor(x / C), Math.floor(y / C), T); if (c >= 0) { x = (c % N + .5) * C; y = (((c / N) | 0) + .5) * C; } } v.in = 0; v.x = x; v.y = y; v.hx = x; v.hy = y; v.o = null; v.q = []; v.mv = null; }
 // Selbst erkunden: nächste unbekannte Gegend. Ist alles gesehen, endet der Befehl
 function roam(W, u, o, spd) { const N = W.N, v = W.vis[u.p]; if (o.x == null) { let b = -1, bd = 1e9; for (let k = 0; k < 40; k++) { const X = 3 + Math.floor(rnd(W) * (N - 6)), Y = 3 + Math.floor(rnd(W) * (N - 6)), c = Y * N + X; if (v[c]) continue; const D = dist((X + .5) * C, (Y + .5) * C, u.x, u.y); if (D < bd) { bd = D; b = c; } } if (b < 0) { if ((o.no = (o.no || 0) + 1) > 6) { W.ev.push(['roamed', u.p, u.id]); W._next(u); } return; } o.no = 0; o.x = (b % N + .5) * C; o.y = (((b / N) | 0) + .5) * C; } if (steer(W, u, o.x, o.y, 1, spd) || ((W.t + u.id) % 10 === 0 && v[W.pf.cell(o.x, o.y)])) o.x = null; }
 // ---------- Absturz ----------
@@ -113,7 +113,7 @@ function roam(W, u, o, spd) { const N = W.N, v = W.vis[u.p]; if (o.x == null) { 
 export function crash(W, u, by) {
   const A = UNITS[u.t].air, M = W.N * C - EDGE, T = 4 + Math.round(9 * u.al), x = clamp(u.x + u.vx * (u.ve || 0) * T * DT * .6, EDGE, M), y = clamp(u.y + u.vy * (u.ve || 0) * T * DT * .6, EDGE, M), c = W.pf.cell(x, y), land = (W.ter[c] !== 1 && W.ter[c] !== 3 || !!W.deck[c]) && !W.shut?.[c]; let ok = 0, gone = 0;
   W.ev.push(['crash', u.id, u.t, u.p, u.x, u.y, x, y, T, u.al, W.ter[c] === 1 && !W.deck[c] ? 1 : 0]); if (A.wreck && u.al > .3) W.shots.push({ id: W.nid++, a: u.t, p: u.p, x: u.x, y: u.y, X: x, Y: y, e: 0, b: 0, tb: 0, t: W.t, T: W.t + T, atk: A.wreck[1], k: 1, sc: 1, h: null, cr: 1 });
-  if (u.inn) { const L = u.inn; u.inn = []; L.forEach((i, n) => { const v = W.id.get(i); if (!v) return; put(W, v, x + cos(n * 2.4) * (.8 + n % 3 * .4), y + sin(n * 2.4) * (.8 + n % 3 * .4)); if (!land) { v.x = x; v.y = y; W._die(v, by, 2); gone++; return; } v.slow = W.t + 40; W._harm(v, W.P[v.p].st[v.t].hp * FLUG.fall * u.al, by); if (v.dead) gone++; else ok++; }); if (ok + gone) W.ev.push(['abgang', u.p, ok, gone, x, y]); }
+  if (u.inn) { const L = u.inn; u.inn = []; L.forEach((i, n) => { const v = W.id.get(i); if (!v) return; put(W, v, x + cos(n * 2.4) * (.8 + n % 3 * .4), y + sin(n * 2.4) * (.8 + n % 3 * .4)); if (!land) { v.x = x; v.y = y; W._die(v, by, 2); gone++; return; } if (bail(W, v, u.al)) { ok++; return; } v.slow = W.t + 40; W._harm(v, W.P[v.p].st[v.t].hp * FLUG.fall * u.al, by); if (v.dead) gone++; else ok++; }); if (ok + gone) W.ev.push(['abgang', u.p, ok, gone, x, y]); }
 }
 export const wreck = s => ({ ...WRACK, area: UNITS[s.a].air.wreck?.[0] || WRACK.area });
 // ---------- Wetter und Heilung ----------
