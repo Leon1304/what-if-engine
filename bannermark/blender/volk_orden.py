@@ -90,7 +90,7 @@ def stab33(k, H): x, y, z = stab_(k, H, .62, c=HOL); licht(k, (x, y + .06, z)); 
 def salbe(k, H): lat(k, [(.03, 0), (.045, .03), (.03, .07), (.036, .085)], [ZIE, ZIE, WEI], 7, (H[0], H[1] - .02, H[2] + .03), cap=0x8fbf6a)
 def bombe33(k, H): k.ball(0x3a3f45, (H[0], H[1] - .03, H[2] + .045), .056, 1); k.cyl(T, (H[0], H[1] - .042, H[2] + .045), .06, .02, 7, m='t'); k.rod(ROPE, (H[0], H[1] + .02, H[2] + .045), (H[0] + .015, H[1] + .065, H[2] + .05), .009, 3); k.ball(0xffb04a, (H[0] + .015, H[1] + .07, H[2] + .05), .02, 0, m='g')
 def koecher33(k, n=3, c=LED): k.box(c, (-.108, .12, -.05), (.06, .14, .055), (.15, 0, 0), b=0); k.box(T, (-.108, .245, -.032), (.066, .024, .06), (.15, 0, 0), b=0, m='t'); [k.box(WEI, (-.123 + i * .016, .265, -.03), (.01, .035, .01), (.15, 0, 0), b=0) for i in range(n)]
-def pfeile33(k, n=3): k.box(LED, (.045, .2, -.115), (.09, .2, .05), (0, 0, -.3), b=0); k.box(T, (.052, .29, -.115), (.098, .03, .058), (0, 0, -.3), b=0, m='t'); [k.box(WEI, (.085 + i * .024, .425, -.115), (.013, .055, .012), (0, 0, -.3), b=0) for i in range(n)]
+def pfeile33(k, n=3): k.box(LED, (.045, .2, -.115), (.09, .2, .05), (0, 0, -.3), b=0); k.box(T, (.073, .285, -.115), (.098, .03, .058), (0, 0, -.3), b=0, m='t'); [k.box(WEI, (.08 + i * .022, .372, -.115), (.013, .095, .012), (0, 0, -.3), b=0) for i in range(n)]
 # ---------- Rosse ----------
 def decke33(k, saum=WEI, low=.2):
     """Lange Rossdecke in Spielerfarbe, höher und hinten breiter als LANG in tracht.py; Kruppe und Schweifansatz bleiben bedeckt"""
