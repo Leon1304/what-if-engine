@@ -21,7 +21,7 @@ def werk39(k, w, d, h):
     glasdach(k, (0, h, 0), w + .1, d + .1, .28, max(3, round(w / .3)), 0, P.HO2)
 def turm39(k, p): P.wturm(k, (p[0], 0, p[2]), .5, 1.5, 0, .85, False, leiter=False)
 OHNE = tuple(f'n39_{n}' for n in ('temple_1', 'market_1', 'know_0', 'tower_1', 'tower_0', 'castle_0', 'barracks_1', 'arms_0', 'range_1', 'stable_1', 'siege_0')) + ('fhome_39_0', 'fhome_39_0_b', 'fhome_39_0_c', 'fhome_39_1_b', 'fhome_39_2_b')
-ALL = anbau(39, P, dict(w=P.HO, z=P.FI, d=(P.FI, P.FI2), s=ST, m=P.HO2), turm39, dict(turm=(2.58, 2.5), licht=[(2.5, 1.7), (.55, 2.86)], wimpel=(1.9, 2.72), schlot=(1.3, -2.75), werk=(2.45, -.62, .65, .75), tank=(1.35, -1.7)), licht39, esse39, werk39, ohne_dach=OHNE)
+ALL = anbau(39, P, dict(w=P.HO, z=P.FI, d=(P.FI, P.FI2), s=ST, m=P.HO2), turm39, dict(turm=(2.58, 2.5), licht=[(2.5, 1.7), (.55, 2.86)], wimpel=(1.9, 2.72), schlot=(2.5, -1.42), werk=(2.45, -.62, .65, .75), tank=(1.35, -1.7)), licht39, esse39, werk39, ohne_dach=OHNE)
 def ohne_mast(f):
     """Ohne Uhr auch kein leerer Uhrenmast"""
     def g(k):
@@ -48,3 +48,11 @@ def streben_an(f, z0=-.15, u=.6, o=.42):
         finally: del k.beam
     return g
 ALL['l5_n39_tower_0'] = streben_an(ALL['l5_n39_tower_0'])
+def ohne_rohr(f):
+    """Haupthaus: Schlote stehen seitlich zwischen Holzturm und Werkstatt, das Rohr endete sonst frei über dem Flügeldach"""
+    def g(k):
+        alt = AI.rohr; AI.rohr = lambda *a, **w: None
+        try: f(k)
+        finally: AI.rohr = alt
+    return g
+ALL['l5_hall_2_39'] = ohne_rohr(ALL['l5_hall_2_39'])
