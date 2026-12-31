@@ -74,6 +74,17 @@ export const FORM_D = {
     g.shape = hgt => { for (let y = 0; y <= N; y++) for (let x = 0; x <= N; x++) { const d = dist(x, y, mid, mid), k = smooth((8 - d) / 4); if (k) { const i = y * (N + 1) + x; hgt[i] = hgt[i] * (1 - k) + 1.5 * k; } } };
     g.check = () => box(g, Math.floor(mid) - 1, Math.floor(mid) - 1, 3, 3, c => !ter[c]) && L.gut.every(q => { const c = at(Math.floor(q[0]), Math.floor(q[1])); return ter[c] !== 1 && ter[c] !== 3; });
   },
+  // ---------- Räuberkönig: ein Vieleck aus Palisaden in der Mitte, zu jedem Volk zeigt ein Tor ----------
+  banditking(g) {
+    const { N, n, mid, turn, at1, ter } = g, K = kit(g, 'banditking'), { L } = K, sides = n <= 2 ? 4 : n === 3 ? 6 : n, rf = Math.min(9.4 + N * .02 + (N > 110 ? Math.max(0, sides - 4) * 1.1 : 0), (g.rad - (n > 5 ? 17 : 13.5)) * cos(TAU / 2 / sides)), rw = rf - .8, half = rw * sin(TAU / 2 / sides) / cos(TAU / 2 / sides), rc = rw / cos(TAU / 2 / sides); L.so = 1; L.fort = [rw, sides, turn]; L.walls = [];
+    each(g, mid, mid, rc + 5, (c, X, Y) => { const d = dist(X, Y, mid, mid); let s = -9, t = 0; for (let i = 0; i < sides; i++) { const a = turn + i / sides * TAU, u = (X - mid) * cos(a) + (Y - mid) * sin(a); if (u > s) { s = u; t = (Y - mid) * cos(a) - (X - mid) * sin(a); } } const e = Math.abs(t) < 1.9; if (s < rf + 3.2) { ter[c] = 0; g.keep[c] = 1; K.ban[c] = s > rw - 1.6 || d < 4 ? 2 : 0; } if (!e && Math.abs(s - rw) < .86) { ter[c] = 3; L.cov[c] = 1; } });
+    for (let i = 0; i < sides; i++) { const a = turn + i / sides * TAU, dx = -sin(a), dy = cos(a), x = mid + cos(a) * rw, y = mid + sin(a) * rw, b = a + TAU / 2 / sides, put = (t, k) => L.walls.push([x + dx * t, y + dy * t, dx, dy, k]); put(0, 1); for (const s of [1, -1]) { const t = 1.9, k = Math.max(0, Math.round((half - 1 - t) / 1.05)), l = k ? (half - 1 - t) / k : 0; for (let j = 0; j < k; j++) put(s * (t + (j + .5) * l), 0); }
+      const X = mid + cos(b) * rc, Y = mid + sin(b) * rc; L.walls.push([X, Y, cos(b), sin(b), 3]); each(g, X, Y, 2.2, (c, u, v) => { if (dist(u, v, X, Y) < 1.7) { ter[c] = 3; L.cov[c] = 1; } }); }
+    for (let i = 0; i < sides; i++) { const b = turn + (i + .5) / sides * TAU; if (rc * .62 > 5.2) K.prop(['kb_zelt', 'kb_feuer'][i % 2], mid + cos(b) * rc * .62, mid + sin(b) * rc * .62, turnTo(b + TAU / 2)); if (rc * .62 > 7.5) for (const s of [1, -1]) K.prop('kb_kaefig', mid + cos(b + s * .36) * rc * .47, mid + sin(b + s * .36) * rc * .47, turnTo(b + TAU / 2)); }
+    g.hole = rc + 2; g.m0 = [mid + cos(at1) * (rc + 5.6), mid + sin(at1) * (rc + 5.6)]; g.hold(g.m0[0], g.m0[1], 3); some(g, K, 'kb_hof', 2, 2.6, 11); some(g, K, 'kb_ausguck', 2.4, 2.2); some(g, K, 'kb_kaefig', 4, 1.4, 9); for (let i = 0; i < Math.max(1, Math.round(area(N) * 1.2 / n)); i++) K.sym([0, TAU / n], [.22, .45], 5, 14, (x, y) => K.pond(x, y, 3.3), 60);
+    g.shape = hgt => { for (let y = 0; y <= N; y++) for (let x = 0; x <= N; x++) { const d = dist(x, y, mid, mid), k = smooth((rc + 7 - d) / 6) * smooth((g.dBase(x, y) - 7) / 5); if (k > 0) { const i = y * (N + 1) + x; hgt[i] = hgt[i] * (1 - k) + 1.25 * k; } } };
+    g.check = () => L.walls.every(q => q[4] !== 1 || [-1, 0, 1].every(t => !ter[g.at(Math.floor(q[0] + q[2] * t), Math.floor(q[1] + q[3] * t))]));
+  },
 };
 // Fällbarer Riese am Ufer: von der Flussmitte (x, y) quer zum Lauf bis ans Ufer s, dort 3 × 3 Zellen Platz, der Stamm liegt danach waagerecht oder senkrecht. Ergebnis wie L.fall oder null
 function strecke(g, x, y, dx, dy, s, land) {
