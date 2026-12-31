@@ -85,7 +85,7 @@ export function mercWard(W, e, a, s, sg) { let k = e.wac > W.t ? WALLED : e.wal 
 // Ein Gesuchter fällt: Gold für den, der den Steckbrief ausgesetzt hat. Hunde zählen nicht als Verlust
 export function mercFell(W, u) { if (u.ttl) W.P[u.p].sum.lost--; if (u.kgt > W.t) { const p = W.P[u.kgp]; if (p && p.alive && W.foe(u.kgp, u.p)) { const g = Math.round(clamp(worth(UNITS[u.t].cost) * .35, 15, 90)); p.res[2] += g; p.sum.got[2] += g; W.ev.push(['bounty', u.kgp, u.x, u.y, g]); } } }
 // Wer am Ende eines Falkenflugs etwas sieht: see(x, y, Zellen) aus _fog
-export function mercSight(W, T, see) { for (const q of W.mz.eyes) if (W.t >= q.a && W.P[q.p].team === T) see(Math.floor(q.x / C), Math.floor(q.y / C), SKILL.falc.rad / C); }
+export function mercSight(W, T, see) { for (const q of W.mz.eyes) if (W.t >= q.a && W.kin(T, W.P[q.p].team)) see(Math.floor(q.x / C), Math.floor(q.y / C), SKILL.falc.rad / C); }
 // ---------- Jeder Takt ----------
 export function mercTick(W) {
   const t = W.t, five = t % 5 === 0; if (five) for (const u of W.U) { if (u.dead) continue; if (u.t === 'shwall' && !u.in) W.near(u.x, u.y, AURA, v => { if (v !== u && W.ally(u.p, v.p) && !heavy(v)) v.wal = t + 7; }); if (u.ttl && t >= u.ttl) leave(W, u); }

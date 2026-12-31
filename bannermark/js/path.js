@@ -3,8 +3,9 @@
 // team = Teamnummer, für Reiter + 32 (siehe World.pt)
 import { C } from './data.js';
 export class Paths {
-  constructor(N) { this.N = N; this.block = new Uint8Array(N * N); this.gate = new Uint8Array(N * N); this.g = new Float64Array(N * N); this.from = new Int32Array(N * N); this.mark = new Int32Array(N * N); this.run = 0; this.heap = new Int32Array(N * N * 8 + 16); this.key = new Float64Array(N * N * 8 + 16); this.flows = new Map(); this.ver = 0; this.cut = 0; this.bk = []; this.fast = null; this.cheap = 1; }      // fast = 1 auf der Kaiserstraße (land.js), cheap = Kosten je Zelle dort
-  pass(i, team) { const b = this.block[i]; return !b || (b === 4 ? team < 32 || this.gate[i] === team - 31 : this.gate[i] === (team & 31) + 1 || this.gate[i] === 255); }
+  constructor(N) { this.N = N; this.block = new Uint8Array(N * N); this.gate = new Uint8Array(N * N); this.g = new Float64Array(N * N); this.from = new Int32Array(N * N); this.mark = new Int32Array(N * N); this.run = 0; this.heap = new Int32Array(N * N * 8 + 16); this.key = new Float64Array(N * N * 8 + 16); this.flows = new Map(); this.ver = 0; this.cut = 0; this.bk = []; this.fast = null; this.cheap = 1; this.kin = null; }      // fast = 1 auf der Kaiserstraße (land.js), cheap = Kosten je Zelle dort
+  pass(i, team) { const b = this.block[i]; return !b || (b === 4 ? team < 32 || this.gate[i] === team - 31 || (this.kin !== null && this._kin(i, team)) : this.gate[i] === (team & 31) + 1 || this.gate[i] === 255 || (this.kin !== null && this._kin(i, team))); }
+  _kin(i, team) { const g = this.gate[i]; return g > 0 && g < 255 && this.kin[team & 31]?.[g - 1] === 2; }      // Tore und Spieße von Verbündeten (diplo.js); ohne Diplomatie ist kin null
   free(x, y, team) { const N = this.N; return x >= 0 && y >= 0 && x < N && y < N && this.pass(y * N + x, team); }
   cell(x, y) { const N = this.N; return Math.min(N - 1, Math.max(0, Math.floor(y / C))) * N + Math.min(N - 1, Math.max(0, Math.floor(x / C))); }
   // Nächste freie Zelle um (x, y), ringförmig gesucht
