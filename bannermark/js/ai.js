@@ -6,7 +6,7 @@ import { garrison, aloft, escalade, shortcut } from './sturmki.js';
 import { rnd, dist, clamp } from './num.js'; import { arm, pike } from './arms.js';
 import { kit, shield } from './nation.js'; import { unseen } from './w1.js';      // Truppen je Volk
 import { heroAi } from './hero.js'; import { placesAi, placesBuy } from './places.js'; import { wanAi, wanMill, inVale } from './wandel.js'; import { soAi } from './sonder.js'; import { mercAi, wanted, spare } from './mercs.js';
-import { trade, railAt, RAIL } from './route.js'; import { w1Ai } from './w1ai.js'; import { w2bAi, brassMix, roostFirst } from './w2bai.js'; import { w2aAi, wading, here, swimmer } from './w2aai.js';
+import { trade, railAt, RAIL } from './route.js'; import { w1Ai } from './w1ai.js'; import { w3aAi } from './w3aai.js'; import { w2bAi, brassMix, roostFirst } from './w2bai.js'; import { w2aAi, wading, here, swimmer } from './w2aai.js';
 import { flugAi, boost, towers as skyT, alarm, yards, spare2 } from './flugki.js';      // Flieger und Luftabwehr
 import { wallPath } from './sim.js'; import { larder, lateIce, frostAi } from './season.js';
 const D8 = [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]];      // Blickrichtung der Fallen, wie in sim.js
@@ -22,7 +22,7 @@ export function think(W, p) {
   { const g = p.pack && W.id.get(p.pack); if (g && !g.o) { const b = p.base, w = X.work.slice(0, 3).map(u => u.id); if (!W.act(p.i, { c: 'pitch', u: g.id, x: b[0] - 2, y: b[1] - 2, r: 0, w }).ok) { const q = place(X, 'hall', b[0] * C, b[1] * C, 0, 14, 1); if (q) W.act(p.i, { c: 'pitch', u: g.id, x: q[0], y: q[1], r: 0, w }); } } }      // Bauwagen: die Halle auf dem Startplatz aufschlagen
   if (heart(X)) return;
   look(X); economy(X); spend(X); if (W.home) shipments(X); if (W.M.navy || W.M.fish) navy(X); wading(X, X => { frostAi(X); military(X); });
-  if (heroAi(X, X.army)) X.scouts = X.scouts.filter(u => !hero(u.t)); placesAi(X, { foesNear, strength }); placesBuy(X); wanAi(X, { foesNear, strength }); soAi(X, { foesNear, strength }); mercAi(X); w1Ai(X, { place, foesNear, strength }); w2bAi(X, { strength }); w2aAi(X, { foesNear }); explore(X);
+  if (heroAi(X, X.army)) X.scouts = X.scouts.filter(u => !hero(u.t)); placesAi(X, { foesNear, strength }); placesBuy(X); wanAi(X, { foesNear, strength }); soAi(X, { foesNear, strength }); mercAi(X); w1Ai(X, { place, foesNear, strength }); w2bAi(X, { strength }); w2aAi(X, { foesNear }); w3aAi(X, { strength }); explore(X);
   if (W.air) flugAi(X);
   trade(W, p, A.need, !X.threat); tell(X);
 }

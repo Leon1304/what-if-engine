@@ -4,7 +4,7 @@
 //   r     { 'a.b' (a < b): { k: 'truce' | 'ally', t0, T Ende (nur truce), q Ende nach Kündigung, by wer gekündigt hat, last 1 = nur noch diese zwei übrig, ok 1 = gefestigt, pay [von, an, r, n], w Vorwarnung kam } }
 //   rep   Ruf je Partei 0–100 · tr Vertrauen { 'a.b': wie sehr a der Partei b traut, −100–100 } · done/brk gehaltene und gebrochene Verträge je Partei · shame bis wann ehrlos
 //   n     Waffenstillstände je Paar, 't' + a.b gezahlte Tribute · cd Sperre je Paar bis Takt · off offene Angebote { id, k, a, b, pay, ask [r, n], at Antwort der KI ab, T Ablauf } · ai Merkzettel der KI je Spieler
-import { UNITS, C } from './data.js'; import { hash, clamp } from './num.js';
+import { UNITS, C } from './data.js'; import { hash, clamp } from './num.js'; import { pactLove } from './w3a.js';
 const MIN = 600;
 export const DIP = { truce: 5 * MIN, notice: MIN, solid: 5 * MIN, max: 3, late: 40 * MIN, offer: 450, gap: 150, cool: [2 * MIN, 3 * MIN, 5 * MIN], shame: 900, weak: .85, rep: 70, fall: 35, few: 10, most: 5000, soon: 4 * MIN };      // Takte (10 je Sekunde). cool: Sperre nach Ablauf, Kündigung, Bruch · few/most = kleinster und größter Betrag
 const pair = (a, b) => (a < b ? a + '.' + b : b + '.' + a), COST = [1, 1, 1.3, 1.2];
@@ -125,7 +125,7 @@ export function judge(W, o, pi) {
   if (n && B.res[n[0]] < n[1]) return no('dipCant'); if (o.k === 'aid') return B.res[n[0]] - n[1] >= 250 + 80 * B.age && (W.dip.ai['a' + pi] || 0) <= W.t ? yes : no('dipCant');
   if (rep < 30) return no('dipLiar');
   if (o.k === 'tribute') { const m = W.dip.n['t' + T + '.' + U] || 0; if (W.t < DIP.soon || mA < 10 + 6 * B.age || k < S.fear * (1 + m * .3)) return no('dipWeak'); return n[1] > B.res[n[0]] * .6 || worth(B, n) > 9 * Math.min(k, 3) ? no('dipDear') : yes; }      // jeder gezahlte Tribut macht den nächsten schwerer
-  const live = teams(W), calmN = T => partners(W, T).filter(x => x[1].k === 'truce').length; if (o.k === 'truce' && calmN(U) >= room(live)) return no('dipFull'); const big = live.filter(X => X !== U && X !== T && W.war(U, X)).reduce((m, X) => Math.max(m, might(W, X)), 0), press = k > 1 ? Math.min(35, (k - 1) * 35) : -Math.min(40, (1 / k - 1) * 30), base = tr * .5 + (rep - 60) * .7;
+  const live = teams(W), calmN = T => partners(W, T).filter(x => x[1].k === 'truce').length; if (o.k === 'truce' && calmN(U) >= room(live)) return no('dipFull'); const big = live.filter(X => X !== U && X !== T && W.war(U, X)).reduce((m, X) => Math.max(m, might(W, X)), 0), press = k > 1 ? Math.min(35, (k - 1) * 35) : -Math.min(40, (1 / k - 1) * 30), base = tr * .5 + (rep - 60) * .7 + (W.w3a ? pactLove(W, o.a, pi) : 0);
   if (o.k === 'truce') { const s = S.truce + base + press + (big > mB * 1.2 ? 12 : 0) - (live.length < 3 ? 15 : 0) + worth(B, o.pay) - worth(B, n) * 1.3; return s >= 15 ? yes : no(tr < -25 ? 'dipAngry' : k < .7 ? 'dipWeak' : n ? 'dipDear' : 'dipMore'); }
   const s = S.ally + base + tr * .1 + (big > mB * 1.2 ? 20 : 0) + (k >= .7 ? 10 : k < .4 ? -20 : 0) + (W.dip.n[pair(T, U)] ? 12 : 0); return s >= 20 ? yes : no(tr < -25 ? 'dipAngry' : k < .4 ? 'dipWeak' : 'dipTrust');
 }

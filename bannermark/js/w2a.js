@@ -9,7 +9,7 @@ export const isW2A = f => f > 44 && f < 50, GIFT = { weak: .8, last: 30, max: 40
 const modOf = (W, p) => FACTIONS[W.P[p]?.f]?.mod, uniqOf = (W, b) => (b.t === 'uniq' && b.p >= 0 ? FACTIONS[W.P[b.p].f].uniq : null);
 const fire = a => !!(a.fire || a.heat || a.art?.brand), heavy = a => !!(a.tags?.includes('siege') || a.boom || a.blast || a.gun);
 // ---------- Wer spielt mit? Folgt aus den Spielern und wird nicht gespeichert ----------
-export function w2aInit(W) { W.w2 = W.P.some(p => p.f > 44 && p.f < 54); W.w2a = W.P.some(p => isW2A(p.f)) || (!!W.cfg.sand && W.U.some(u => isW2A(UNITS[u.t].f))); W.w2s = !dry(W) && W.P.some(p => FACTIONS[p.f].mod.swim); if (W.w2s && !W.pw) W.pw = deep(W); }
+export function w2aInit(W) { W.w2 = W.P.some(p => p.f > 44); W.w2a = W.P.some(p => isW2A(p.f)) || (!!W.cfg.sand && W.U.some(u => isW2A(UNITS[u.t].f))); W.w2s = !dry(W) && W.P.some(p => FACTIONS[p.f].mod.swim); if (W.w2s && !W.pw) W.pw = deep(W); }
 // Karten, auf denen „Wasser“ keines ist: Lava und offener Himmel
 const dry = W => W.M.land?.k === 'lavaplain' || !!W.M.land?.sky;
 // Dritte Wegeebene für alle, die schwimmen: Sperren und Tore stehen in W.pf und gelten sofort mit, nur Wasser ist offen. Eigene Rechenfelder, damit sich die Ebenen nicht stören

@@ -1,12 +1,13 @@
 // Spezialeinheiten im Bild (js/spezial.js): Pauken schlagen, Hunde laufen, das Kamel lässt sich nieder; Netz, Schlinge, Benommenheit und Lichtzeichen am Getroffenen. Ändert nichts am Spielstand
 import * as THREE from 'three';
-import { LIB } from './assets.js'; import { UNITS } from './data.js';
+import { LIB } from './assets.js'; import { UNITS } from './data.js'; import { stamp } from './w3aview.js';
 const M = new THREE.Matrix4(), { sin, abs, min } = Math;
 // Gelenke nach der gewöhnlichen Haltung (pose.js). J = [Arm R, Arm L, Bein 0–3, Arm R quer, Arm L quer]; gibt zurück, wie tief der Körper sinkt
 export function limbs(w, d, T, id, v, u, mv, sw, fight, act, J) {
   const a = d.art; let low = 0; if (a.key === 'sp2a') { J[4] = mv ? sin(v.ph * 1.25) * .8 : 0; J[5] = mv ? sin(v.ph * 1.25 + 2.4) * .8 : 0; }
   if (a.tune === 'drums' && !fight) { const q = T * (mv ? 6.4 : 4.2) + id; J[0] = -.06 - abs(sin(q)) * .42; J[1] = -.06 - abs(sin(q + 1.57)) * .42; } else if (a.tune === 'horn' && !fight) { J[0] = -.05 + sin(T * 1.3 + id) * .04; J[1] = mv ? sw * .25 : -.1; } else if (a.song && !fight) { J[0] = -.1 + sin(T * 8 + id) * .05; J[1] = -.1 + sin(T * 6.3 + id) * .05; J[6] = -.18; J[7] = .18; }
   if (a.key === 'sp3b' && act === 2) { J[0] = 1.18 + sin(T * 2.1 + id) * .03; J[1] = -.45; }
+  if (a.haka && u) low = Math.max(0, stamp(u, w.W, T, id, J));
   if (a.kneel) { const k = v.low = (v.low || 0) + ((act === 2 && !mv && w.W.t - (u?.mvd ?? -99) > 2 ? 1 : 0) - (v.low || 0)) * min(1, w.dt * 4.5); if (k > .01) { J[2] = J[2] * (1 - k) - 1.3 * k; J[3] = J[3] * (1 - k) - 1.3 * k; J[4] = J[4] * (1 - k) + 1.3 * k; J[5] = J[5] * (1 - k) + 1.3 * k; low = .4 * k; } }
   return low;
 }
