@@ -1,5 +1,5 @@
 # Schiffe von Volk 51 Himmelsflotte (Gruppe m51) aus dem Baukasten schiffe.py: Fesselballonschiff, ein heller Zweimaster mit Bullaugen, Möwe am Bug und Seilwinde am Heck, darüber an vier Seilen ein Ballon mit
-# Ausguckkorb fest im Rumpfnetz (u_war_v51); dazu der Ballastkahn, ein flacher Prahm mit Segeln wie zwei Schwingen, Sandsäcken und Gastank (u_cog_v51, u_troop_v51).
+# Ausguckkorb als eigenes Teil fessel (u_war_v51); dazu der Ballastkahn, ein flacher Prahm mit Segeln wie zwei Schwingen, Sandsäcken und Gastank (u_cog_v51, u_troop_v51).
 from schiffe import *
 from himmelsflotte import KU, KU2, KU3, MES, EI, SEI, LEI, HIM, HIM2, SEIL, HO, HO2, HO3, PU, two_, tau_, winde, reling, saecke, tank, mann, windsack, schraube_
 from volk_himmelsflotte import bullauge, zeichen51
@@ -47,9 +47,11 @@ LED_ = 0xa8703f
 def u_war_v51(k):
     h = rumpf(k, 4.1, .52, .46, .26, .36, -.33, (.2, .22), streif_(HELL, HELL2, lambda i: (T, 't')), rail=HO2, ends=(HO2, HO2), e=3.); decks(k, h, (HO3, HO), HO); stem(k, h, 1, HO2, .05, .06); stem(k, h, -1, HO2, .045, .04); moewe(k, bug(h, 1, .02, .06), 1.25)
     for s in (1, -1): [bullauge(k, (s * (h.x(z / h.L, .22) + .012), .24, z), s, .062) for z in (-1.3, -.9, -.5, -.1, .3, .7, 1.1)]
-    riemen(k, .5, .34, 6, -.9, .36, HO3, tip=T); z = -.98; winde(k, (0, .25, z), 0, .82); y = 2.42; [tau_(k, (s * (h.x(q / h.L, .5) - .02), .5, q), (s * .13, y + .02, z + (.12 if q > z else -.12)), .014) for s in (1, -1) for q in (-1.66, -.36)]; [perle(k, MES, (s * (h.x(q / h.L, .5) - .02), .5, q), .035) for s in (1, -1) for q in (-1.66, -.36)]; tau_(k, (0, .62, z), (0, y, z), .014)
-    ballon(k, y, z); k.box(HO, (0, .42, -1.52), (.46, .2, .42), b=0); k.box(T, (0, .5, -1.306), (.4, .07, .02), b=0, m='t'); k.box(HO3, (0, .59, -1.52), (.5, .03, .46), b=0); saecke(k, (.3, .25, .95), 3, .62, 1.2); cask(k, (-.3, .25, .92), .55); ruder(k, beide=False)
-    mast_(k, lambda k: (rahsegel(k, 2.2, 1.45, 1.4, 1.88, .74, .5, .28), windsack(k, (.0, 2.12, .48), .42, .085, .045, (T, SEI, T), 6, (-.5, -.1, -.8), MES), rahsegel(k, 1.5, .92, .92, 1.32, .58, -.42, .2)), .31, .25)
+    riemen(k, .5, .34, 6, -.9, .36, HO3, tip=T); z = -.98; winde(k, (0, .25, z), 0, .82); [perle(k, MES, (s * (h.x(q / h.L, .5) - .02), .5, q), .035) for s in (1, -1) for q in (-1.66, -.36)]; y = 2.12      # Höhe des Korbs über der Winde
+    with k.part('fessel', (0, .3, z)):                                 # Ballon, Korb und Seile: klappen unter Brücken nach achtern weg (js/figs.js)
+        [tau_(k, (s * (h.x(q / h.L, .5) - .02), .2, q - z), (s * .13, y + .02, .12 if q > z else -.12), .014) for s in (1, -1) for q in (-1.66, -.36)]; tau_(k, (0, .32, 0), (0, y, 0), .014); ballon(k, y, 0)
+    k.box(HO, (0, .42, -1.52), (.46, .2, .42), b=0); k.box(T, (0, .5, -1.306), (.4, .07, .02), b=0, m='t'); k.box(HO3, (0, .59, -1.52), (.5, .03, .46), b=0); saecke(k, (.3, .25, .95), 3, .62, 1.2); cask(k, (-.3, .25, .92), .55); ruder(k, beide=False)
+    mast_(k, lambda k: (rahsegel(k, 2.2, 1.45, 1.4, 1.88, .74, 0, .28), windsack(k, (.0, 2.12, -.02), .42, .085, .045, (T, SEI, T), 6, (-.5, -.1, -.8), MES), rahsegel(k, 1.5, .92, .92, 1.32, .58, -.92, .2)), .31, .75)      # Drehpunkt am Großmast: umgelegt liegt das Segel flach auf den Bänken
 def kahn(big):
     """Ballastkahn: flacher Prahm mit kastigem Bug, Segel wie zwei Schwingen, Tonnendach aus Kupfer am Heck, Sandsäcke außenbords; groß = Truppenschiff (Deck .5), sonst Lastkahn (Deck .32)"""
     L, W, D = (5.5, .98, .5) if big else (3.96, .76, .32); H = 2.75 if big else 2.2; s = 1.3 if big else 1.; zb = -L / 2 * .62

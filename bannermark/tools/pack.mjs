@@ -92,7 +92,7 @@ const JUNG = { 23: { n: ['u_f23_1'], v: ['xbow', 'musk', 'guard', 'skirm', 'gren
   48: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], w: ['p_strahl', 'p_welle'] },
   49: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: ['sp49b'], w: ['p_scherben'], p: { u_sp49b_v49: ['leg0', 'leg1', 'leg2', 'leg3', 'wheel0', 'wheel1', 'armR', 'armL'] } },
   50: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], p: { u_f50: ['flapL', 'flapR', 'neck', 'tail', 'claw'], u_sp50b_v50: ['leg0', 'leg1', 'leg2', 'leg3', 'head', 'tail'] } },
-  51: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], w: ['u_sp51b_v51_1'], p: { u_f51: ['prop', 'prop1', 'prop2', 'rudder', 'basket', 'bag'], u_sp51a_v51: ['basket', 'bag'] } },
+  51: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], w: ['u_sp51b_v51_1'], p: { u_f51: ['prop', 'prop1', 'prop2', 'rudder', 'basket', 'bag'], u_sp51a_v51: ['basket', 'bag'], u_war_v51: ['mast', 'fessel', 'oarL', 'oarR'] } },
   52: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], w: ['p_schrott'], p: { uniq_52: ['sails'], u_war_v52: ['mast', 'oarL', 'oarR', 'wheel0', 'wheel1'] } },
   53: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], w: ['p_erdhaufen'] } };      // n = weitere Figuren in n<f>, v = eigene Truppen, ross = beritten
 for (const [F, J] of Object.entries(JUNG)) { const f = +F;
