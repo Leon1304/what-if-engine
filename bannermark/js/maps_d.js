@@ -50,6 +50,16 @@ export const FORM_D = {
     g.shape = hgt => { const O = fern(N, c => ter[c] !== 3 || L.cov[c] !== 1 || L.props.some(p => c % N >= p.x && c % N < p.x + p.w && ((c / N) | 0) >= p.y && ((c / N) | 0) < p.y + p.h)); D.set(O); };
     g.check = () => !L.off && core.every(c => ter[c] === 3) && L.adits.every(q => box(g, q[0], q[1], 2, 2, c => !ter[c]));
   },
+  // ---------- Tal der Könige: die große Pyramide in der Mitte, ringsum Grabtempel, Sphinxe und Säulenhallen, dazwischen Dünen ----------
+  kings(g) {
+    const { N, n, mid, at1, ter, at, seed, dBase, R } = g, K = kit(g, 'kings'), { L } = K, gap = TAU / n / 2; L.so = 1; L.tombs = []; const big = N > 110 && n < 7 || N > 150; K.prop(big ? 'kp_pyra' : 'kp_pyra2', mid, mid); K.block(mid, mid, big ? 7 : 5.4); g.hole = big ? 8.5 : 6; g.m0 = [mid + cos(at1) * (big ? 9.4 : 7.6), mid + sin(at1) * (big ? 9.4 : 7.6)]; g.hold(g.m0[0], g.m0[1], 3);
+    const tomb = (x, y) => { const X = Math.round(x - 1.5), Y = Math.round(y - 1.5); if (!box(g, X - 1, Y - 1, 5, 5, c => !ter[c])) return; L.tombs.push([X, Y]); (g.goal ||= []).push([X + 1, Y + 4]); each(g, X + 1.5, Y + 1.5, 3.6, (c, u, v) => { if (dist(u, v, X + 1.5, Y + 1.5) < 3.6) { g.keep[c] = 1; K.ban[c] = 2; } }); };
+    K.sym([gap - .12, gap + .12], [.17, .25], 3.6, 9, tomb, 80) || K.sym([gap - .3, gap + .3], [.17, .4], 3.2, 7, tomb, 160); if (N > 120) K.sym([0, gap * 2], [.3, .43], 3.6, 11, tomb, 120); if (N > 200) K.sym([0, gap * 2], [.2, .4], 3.6, 11, tomb, 120);
+    K.sym([-.3, .3], [.12, .24], 3.4, 8.5, (x, y, q) => K.prop('kp_sphinx', x, y, turnTo(q)), 90); some(g, K, 'kp_pyra2', 1.3, 4, 9, [.18, .44]); some(g, K, 'kp_halle', 1.6, 3.1); some(g, K, 'kp_koloss', 2, 2.2); some(g, K, 'kp_obel', 5, 1.5, 8);
+    const oasis = (x, y) => K.pond(x, y, 3); for (let i = 0; i < Math.max(1, Math.round(area(N) * 1.5 / n)); i++) K.sym([0, gap * 2], [.14, .44], 5, 13, oasis, 70); g.wood = (x, y) => { const d = K.near(x, y); return d < 7 ? .15 - Math.max(0, d - 3) * .03 : dBase(x, y) < 20 ? -.01 : -.035; };
+    const wa = R(0, TAU), wx = cos(wa), wy = sin(wa); g.shape = hgt => { const B = fern(N, c => L.cov[c] === 1 || ter[c] === 1 || g.ban[c] === 2); for (let y = 0; y <= N; y++) for (let x = 0; x <= N; x++) { const c = at(clamp(x, 0, N - 1), clamp(y, 0, N - 1)), k = smooth((dBase(x, y) - 11) / 7) * smooth((B[c] - 1) / 4) * smooth((noise(x / 21, y / 21, seed + 331) - .3) * 2.6); if (k <= 0) continue; const u = (x * wx + y * wy) / 8.5 + (fbm(x / 17, y / 17, seed + 332, 2) - .5) * 2.4, f = u - Math.floor(u); hgt[y * (N + 1) + x] += (f < .7 ? smooth(f / .7) : 1 - smooth((f - .7) / .3)) * 1.7 * k; } };
+    g.check = () => L.tombs.length >= n && L.tombs.length % n === 0 && L.tombs.every(q => box(g, q[0], q[1], 3, 3, c => !ter[c]));
+  },
 };
 // Fällbarer Riese am Ufer: von der Flussmitte (x, y) quer zum Lauf bis ans Ufer s, dort 3 × 3 Zellen Platz, der Stamm liegt danach waagerecht oder senkrecht. Ergebnis wie L.fall oder null
 function strecke(g, x, y, dx, dy, s, land) {
