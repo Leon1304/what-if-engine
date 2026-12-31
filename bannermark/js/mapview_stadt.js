@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { C, COLORS } from './data.js'; import { LIB, MAT } from './assets.js'; import { Feld } from './streu.js'; import { hash, noise } from './num.js'; import { PALAST } from './stadt.js';
 const Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), Z = new THREE.Vector3(), M4 = new THREE.Matrix4(), K = new THREE.Color(), cl = v => Math.min(1, Math.max(0, v)), TAU = Math.PI * 2;
-const FREI = 0x9d9280, FLACH = /bresche|glut|kraut/, GROSS = ['vs_h0', 'vs_h1', 'vs_h2', 'vs_h3', 'vs_h4', 'vs_h0', 'vs_h2', 'vs_h1', 'vs_h3', 'vs_h5'], KLEIN = ['vs_k1', 'vs_k2', 'vs_k0', 'vs_k1', 'vs_k2', 'vs_k1', 'vs_k3'];
+const FREI = 0x9d9280, FLACH = /bresche|glut|kraut|platten/, GROSS = ['vs_h0', 'vs_h1', 'vs_h2', 'vs_h3', 'vs_h4', 'vs_h0', 'vs_h2', 'vs_h1', 'vs_h3', 'vs_h5'], KLEIN = ['vs_k1', 'vs_k2', 'vs_k0', 'vs_k1', 'vs_k2', 'vs_k1', 'vs_k3'];
 export class MapViewStadt {
   constructor(T, W) { const N = this.N = W.N; this.T = T; this.W = W; this.L = W.M.land; this.off = new Uint8Array(N * N); this.dust = null; this.ms = []; this.Li = new Map(); this.rand = (i, j = 0) => hash(i, j, (W.cfg.seed | 0) + 560); }
   sea() { return false; } flow() { return null; }
@@ -25,7 +25,7 @@ export class MapViewStadt {
   // Kanten im Boden: Der Kanal fällt senkrecht ab, der Palasthügel endet an seiner Stützmauer. Die Mauern stehen davor
   ground(H) {
     const { L, W, N } = this, nx = N * 2 + 1, m = N / 2, { p, k: [ks, ke], h: [lo, hi], sea, R } = L.city, d8 = this.dust = new Float32Array(nx * nx), seed = (W.cfg.seed | 0) + 561; this.B7 = L.walls.filter(w => w[4] === 7); this.furt = new Uint8Array(N * N); for (let c = 0; c < N * N; c++) { const d = Math.hypot(c % N + .5 - m, ((c / N) | 0) + .5 - m); if (d > ks - 1.6 && d < ke + 1.6) this.furt[c] = 1; }
-    for (let j = 0; j < nx; j++) for (let i = 0; i < nx; i++) { const u = i / 2, v = j / 2, d = Math.hypot(u - m, v - m); if (d > R + 4) continue; const c = j * nx + i; d8[c] = cl((R + 3 - d) / 3) * (.12 + noise(u / 4, v / 4, seed) * .4); if (d > ke + 2.2) continue; if (d > ks - .22 && d < ke + .02) H[c] = -1.05; else if (this._weg(u, v, .12)) H[c] = this._hgt(u, v); else if (d >= ke + .02) H[c] = Math.max(this._hgt(u, v), lo - .1); else H[c] = !sea && d > p + .05 ? lo : hi; }
+    for (let j = 0; j < nx; j++) for (let i = 0; i < nx; i++) { const u = i / 2, v = j / 2, d = Math.hypot(u - m, v - m); if (d > R + 4) continue; const c = j * nx + i; d8[c] = cl((R + 3 - d) / 3) * (.12 + noise(u / 4, v / 4, seed) * .4); if (d > ke + 2.2) continue; if (d > ks - .12 && d < ke) H[c] = -1.05; else if (this._weg(u, v, .12)) H[c] = this._hgt(u, v); else if (d >= ke) H[c] = Math.max(this._hgt(u, v), lo - .1); else H[c] = !sea && d > p + .05 ? lo : hi; }
     this._ton();
   }
   // Bodenfarbe: Das Pflaster ist grauer als das Land, an Mauern und in den kahlen Stellen kommt Grün durch
@@ -53,6 +53,8 @@ export class MapViewStadt {
     const F = this.zei = [], B = [], add = (A, x, z, q, r) => { const c = (z | 0) * N + (x | 0); if (W.M.ter[c]) return; A.push([x * C, T.h(x * C, z * C), z * C, q, r]); }, sec = TAU / L.city.q, nq = L.qs.length;
     L.qs.forEach(([x, z, a], i) => { for (const f of [.62, -.62, 2.5, -2.5]) add(B, x + 1.5 + Math.cos(a + f) * 2.65, z + 1.5 + Math.sin(a + f) * 2.65, i, a + f); for (const f of [0, 1.57, 3.14, -1.57]) add(F, x + 1.5 + Math.cos(a + f) * 2.5, z + 1.5 + Math.sin(a + f) * 2.5, i, 0);
       for (const s of [1, -1]) { const b = a - s * sec / 2, w = L.walls.find(e => e[4] === 7 && Math.abs(Math.cos(b) - e[2]) + Math.abs(Math.sin(b) - e[3]) < .01)?.[5] || 1.9, at = (r, o) => [m + Math.cos(b) * r - Math.sin(b) * s * o, m + Math.sin(b) * r + Math.cos(b) * s * o]; let n = 0; for (let r = ke + 1.2; r < RR - 1.5; r += 3.6) { const [u, v] = at(r, w - .3); add(n++ % 2 ? B : F, u, v, i, b + s * 1.57 + Math.PI); } { const [u, v] = at(RR + 1.6, w + .45); add(B, u, v, i, b); } } });
+    // Prachtstraßen: helles Plattenband, gesäumt von Säulen, von denen nur noch manche stehen
+    for (const [x, z, , , , w] of tor) { const l = Math.hypot(x - m, z - m), ca = (x - m) / l, sa = (z - m) / l, r = Math.atan2(ca, sa); for (let d = ke + 1.6; d < RR + 5; d += 2.02) { const X = (m + ca * d) * C, Zz = (m + sa * d) * C; if (R(X, 41) < .06 || W.M.ter[((m + sa * d) | 0) * N + (m + ca * d | 0)]) continue; this.put('vs_platten', X, T.h(X, Zz) + .0, Zz, r, w / 2.45, 1, 1, null, 0); } for (let d = ke + 2.4, k = 0; d < RR - 1.2; d += 1.8, k++) for (const s of [1, -1]) { const u = m + ca * d - sa * s * (w - .3), v = m + sa * d + ca * s * (w - .3); if (k % 2 === 0 && R(d * 9, s + 51) < .8 && !W.M.ter[(v | 0) * N + (u | 0)]) this.put('vs_allee' + (R(d * 9, s + 53) < .6 ? 0 : 1), u * C, T.h(u * C, v * C), v * C, R(d * 9, s + 52) * 6.28); } }
     for (let i = 0; i < nq; i++) { const a = L.city.turn + (i + .5) * sec, r = L.city.p - .75; add(B, m + Math.cos(a) * r, m + Math.sin(a) * r, nq, a); for (const e of [-.24, .24]) add(F, m + Math.cos(a + e) * r, m + Math.sin(a + e) * r, nq, a); }
     for (const [x, h, z, , r] of B) this.put('vs_banner', x, h, z, Math.PI / 2 - r); for (const [x, h, z] of F) this.put('vs_schale', x, h, z, x); this.ban = B; this._flush();
     const n = this.ms.findIndex(f => f.geo === LIB.vs_banner.t); this.tuch = this.ms[n]; this.glut = new Feld(T.streu, LIB.vs_glut.g, MAT.g, F.length); this.ms.push(this.glut); this.palast = W.places.find(b => b.t === PALAST); this.sig = '';
@@ -63,7 +65,8 @@ export class MapViewStadt {
   // Wer ein Viertel hält, dessen Tuch hängt dort, und die Schalen brennen
   _farben() { const { W, L } = this, s = [...L.qs, 0].map((_, q) => this._own(q)).join(); if (s === this.sig) return; this.sig = s; this.ban.forEach((b, i) => { const o = this._own(b[3]); this.tuch.tint(this.wo[i], K.set(o >= 0 ? COLORS[W.P[o].color] : FREI)); }); this.glut.begin(); for (const f of this.zei) { f[5] = this._own(f[3]) >= 0; if (f[5]) this.glut.put(M4.makeTranslation(f[0], f[1], f[2])); } this.glut.end(); }
   update(t) {
-    if (!this.done) this.build(); if (!this.done) return; this._farben(); const v = this.T.view, fx = v?.fx; if (!fx || v.zoom > 60) return; void t; const r = (v.span || 30) * 1.3 + 6; for (const f of this.zei) { if (!f[5] || Math.abs(f[0] - v.tx) > r || Math.abs(f[2] - v.tz) > r || !v.sees(f[0], f[2])) continue; fx.flame(f[0], f[1] + 1.12, f[2], .2); v.light.put(f[0], f[1] + 1.4, f[2], 3.2, .45); }
-  }
+    if (!this.done) this.build(); if (!this.done) return; this._farben(); void t; }
+  // Flammen und Schein der Feuerschalen: view.js ruft das in jedem Bild, wenn Licht und Teilchen neu gesammelt werden
+  licht(v) { if (!this.done || v.zoom > 60) return; const r = (v.span || 30) * 1.3 + 6; for (const f of this.zei) if (f[5] && Math.abs(f[0] - v.tx) < r && Math.abs(f[2] - v.tz) < r && v.sees(f[0], f[2])) { v.fx.flame(f[0], f[1] + 1.12, f[2], .2); v.light.put(f[0], f[1] + 1.4, f[2], 3.4, .5); } }
   drop() { for (const m of this.ms) m.drop(); }
 }
