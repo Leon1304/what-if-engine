@@ -37,6 +37,19 @@ export const FORM_D = {
     // Ufer können sich beim Glätten verschoben haben: Brücken jetzt endgültig ausmessen
     g.check = () => L.fall.length >= armsOf(g).length && L.fall.every(q => { if (!box(g, q[0], q[1], 3, 3, c => !ter[c])) return false; const s = messen(g, q, c => ter[c] === 0); if (!s) return false; q.splice(2, 4, ...s); return true; });
   },
+  // ---------- Stollenberge: geschlossene Bergketten vom Talkessel bis zum Rand, kein Pass. Hindurch führen nur alte Stollen, außen herum der Weg durch die Mitte ----------
+  tunnels(g) {
+    const { N, n, mid, ter, at, seed, dBase } = g, K = kit(g, 'tunnels'), { L } = K, rr = 8.8 + N * .022 + Math.max(0, n - 4) * .95, w = clamp(g.near / 2 - 9.4, 2.9, 4.1 + N * .011) - (n > 6 && N > 110 ? .9 : 0), far = N * .5 - 5, core = [], r1 = clamp(N * .24, rr + 6, 48), R = N > 150 ? [r1, Math.min(N * .4, far - 6)] : [Math.min(N * .31, far - 6)], D = L.ridge = new Uint8Array(N * N); L.so = 1; L.adits = []; L.stol = [];
+    for (const a of armsOf(g)) {
+      const P = g.line([g.pt(a, rr / N), g.pt(a, .29), g.pt(a, .78)], 2.2), near = r => { let b = P[0], bd = 1e9; for (const p of P) { const d = Math.abs(dist(p[0], p[1], mid, mid) - r); if (d < bd) { bd = d; b = p; } } return b; };
+      for (const [x, y, , , t] of P) { const k = w * (.5 + .5 * smooth(t / 6)); each(g, x, y, k + 1.5, (c, X, Y) => { const d = dist(X, Y, x, y); if (d < k * (.84 + noise(X / 3, Y / 3, seed + 321) * .4) && dBase(X, Y) > Math.min(g.clr, 10.8)) { ter[c] = 3; L.cov[c] = 1; } if (d < k + 1.4) { K.ban[c] = 1; g.keep[c] = 1; } }); }
+      for (const [x, y] of P) { const X = Math.floor(x), Y = Math.floor(y); if (g.inn(X, Y) && ter[at(X, Y)] === 3) core.push(at(X, Y)); }
+      for (const r of R) { const [x, y, dx, dy] = near(r), E = []; for (const s of [1, -1]) { let q = null; for (let t = 1.5; t < w + 5 && !q; t += .25) { const X = Math.round(x - dy * s * t - 1), Y = Math.round(y + dx * s * t - 1); if (box(g, X, Y, 2, 2, c => ter[c] === 0)) q = [X, Y, -dy * s, dx * s]; } if (!q) break; E.push(q); } if (E.length < 2) { L.off = 1; continue; } L.stol.push(dist(E[0][0], E[0][1], E[1][0], E[1][1])); for (const q of E) { L.adits.push(q); (g.goal ||= []).push([Math.floor(q[0] + 1 + q[2] * 2.6), Math.floor(q[1] + 1 + q[3] * 2.6)]); each(g, q[0] + 1 + q[2] * 2, q[1] + 1 + q[3] * 2, 3.4, c => { if (ter[c] !== 3) { g.keep[c] = 1; K.ban[c] = 1; } }); } }
+    }
+    g.hole = rr * .7; some(g, K, 'ks_mine', 1.4, 3.2); some(g, K, 'ks_haus', 1.6, 2.6); some(g, K, 'ks_halde', 3, 2.2); for (let i = 0; i < Math.max(1, Math.round(area(N) * 1.2 / n)); i++) K.sym([0, TAU / n], [.14, .44], 5, 14, (x, y) => K.pond(x, y, 3.2), 60);
+    g.shape = hgt => { const O = fern(N, c => ter[c] !== 3 || L.cov[c] !== 1 || L.props.some(p => c % N >= p.x && c % N < p.x + p.w && ((c / N) | 0) >= p.y && ((c / N) | 0) < p.y + p.h)); D.set(O); };
+    g.check = () => !L.off && core.every(c => ter[c] === 3) && L.adits.every(q => box(g, q[0], q[1], 2, 2, c => !ter[c]));
+  },
 };
 // Fällbarer Riese am Ufer: von der Flussmitte (x, y) quer zum Lauf bis ans Ufer s, dort 3 × 3 Zellen Platz, der Stamm liegt danach waagerecht oder senkrecht. Ergebnis wie L.fall oder null
 function strecke(g, x, y, dx, dy, s, land) {
