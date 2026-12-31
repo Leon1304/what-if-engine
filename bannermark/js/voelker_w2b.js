@@ -75,7 +75,7 @@ export const SHIPS_W2B = {
   52: { war: ['Schaufelraddampfer', 'Paddle Steamer', { hp: 1.08, spd: 1.02, cost: 1.06 }, 'Zwei Schaufelräder, ein Kessel und eine Pfeife, die man bis zum anderen Ufer hört', 'Two paddle wheels, a boiler and a whistle you can hear on the far shore'], cargo: [['Dampfkahn', 'Großer Dampfkahn'], ['Steam Barge', 'Great Steam Barge'], 'Kleiner Kessel, großes Rad, viel Platz', 'Small boiler, big wheel, plenty of room'] },
   53: { war: ['Eisenklad', 'Ironclad', { hp: 1.18, ap: 1, spd: .84, cost: 1.12 }, 'Ganz aus Eisen und trotzdem schwimmt es. Die Zwerge selbst trauen der Sache nicht', 'Made entirely of iron, and yet it floats. The dwarves themselves do not trust it'], cargo: [['Erzkahn', 'Großer Erzkahn'], ['Ore Barge', 'Great Ore Barge'], 'Kastenkahn mit eisernen Bändern und Rudern für kurze Arme', 'Box barge with iron bands and oars for short arms'] },
 };
-export const HULL_W2B = { 50: [1.04, [[.12, .41, 1.34], [-.2, .25, .3]]], 51: [1.08, [[0, .41, 1.3], , [0, .62, -1.5]]], 52: [1.22, [[0, .41, 1.3], , [0, .62, -1.4]]], 53: [1.18, [[0, .45, 1.2], , [0, .5, -1.4]]] };
+export const HULL_W2B = { 50: [1.04, [[.12, .41, 1.34], [-.2, .25, .3]]], 51: [1.08, [[0, .41, 1.3], , [0, .62, -1.5]]], 52: [1.12, [[0, .41, 1.3], , [0, .62, -1.4]]], 53: [1.18, [[0, .45, 1.2], , [0, .5, -1.4]]] };
 // ---------- Heimatkarten ----------
 export const CARDS_W2B = {
   f50a: [['Knappen vom Horst', 'Squires from the Eyrie'], ['5 Drachenknappen', '5 Dragon Squires'], 1, 1, 'sp50a', { units: { sp50a: 5 }, f: 50 }],

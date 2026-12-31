@@ -42,7 +42,9 @@ def ladebaum(k, s, l=.55, h=.42):
     k.rod(MS, (0, -.06, 0), (0, h, 0), .032, 6); lat(k, [(.055, -.08), (.055, 0)], KU, 6, cap=KU); k.rod(BA, (0, .02, 0), (s * l, h * .8, 0), .024, 5, .7); k.rod(EI, (0, h, 0), (s * l, h * .82, 0), .008, 3); k.rod(EI, (s * l, h * .8, 0), (s * l, h * .32, 0), .008, 3); kb(k, HO, (s * l, h * .1, 0), (.13, .11, .13), ()); perle(k, MS2, (0, h + .01, 0), .035)
 def schornstein(k, p, h, r=.1, bund=T, rauch=True):
     """Hoher Schornstein, Mündung in Höhe p.y + h, mit Farbband und Messingkrone"""
-    x, y, z = p; lat(k, [(r * 1.3, 0), (r * 1.05, .08), (r, h * .5), (r, h * .68), (r * .95, h - .1), (r * 1.4, h - .02), (r * 1.3, h)], [MS, EI2, bund, EI2, MS, MS], 8, p, m=None, cap=KOH); rauch and k.mark('smoke', (x, y + h + .08, z))
+    x, y, z = p; q = .06; lat(k, [(r * 1.3, 0), (r * 1.05, q)], [MS], 8, p, m=None, cap=KOH)
+    with k.part('schlot', (0, y + q, z)): lat(k, [(r * 1.12, -.02), (r * 1.12, .03), (r, .05), (r, h * .5 - q), (r, h * .68 - q), (r * .95, h - .1 - q), (r * 1.4, h - .02 - q), (r * 1.3, h - q)], [MS, MS, EI2, bund, EI2, MS, MS], 8, (x, 0, 0), m=None, cap=KOH)      # Klappschornstein: legt sich unter Brücken mit dem Mast nach achtern
+    rauch and k.mark('smoke', (x, y + h + .08, z))
 def planken(j, i): return (T, 't') if j == 0 else (MS, 'v') if j == 1 and i % 3 == 0 else (KU, 'v') if j == 1 else (mix(R1, R2, (j * .45 + i * .13) % 1), 'v')
 def galion(k, p, s=1.):
     """Bugzier: Zahnrad mit rundem Glasauge"""
@@ -53,13 +55,13 @@ def u_war_v52(k):                                                       # Schauf
     for n, s in (('wheel0', 1), ('wheel1', -1)):
         with k.part(n, (s * X, Y, Z)): schaufel(k, R * .92, W)
         radkasten(k, s * X, Y, Z, R + .04, W + .06, s)
-    kessel_(k, (0, .25, -.42), .25, .6, KU, 2, uhr_=0.); schornstein(k, (0, 1.0, -.42), 1.2, .1); k.rod(EI, (-X, Y, Z), (X, Y, Z), .035, 6); [ventil(k, (e * .25, .62, -.42), e * PI / 2, .07) for e in (1, -1)]; k.rod(KU, (.13, .95, -.28), (.13, 1.32, -.28), .03, 6); lat(k, [(.055, 1.3), (.04, 1.4)], MS2, 6, (.13, 0, -.28), cap=MS2)
+    kessel_(k, (0, .25, -.42), .25, .48, KU, 2, uhr_=0.); schornstein(k, (0, .88, -.42), 1.32, .1); k.rod(EI, (-X, Y, Z), (X, Y, Z), .035, 6); [ventil(k, (e * .25, .62, -.42), e * PI / 2, .07) for e in (1, -1)]; k.rod(KU, (.13, .8, -.28), (.13, 1.04, -.28), .03, 6); lat(k, [(.055, 1.02), (.04, 1.12)], MS2, 6, (.13, 0, -.28), cap=MS2)
     zc = -.98; kb(k, EM, (0, .25, zc), (.66, .62, .42)); [kb(k, BA, (e * .33, .25, zc + f * .21), (.05, .62, .05)) for e in (1, -1) for f in (1, -1)]; [rfen(k, (e * .33, .62, zc), .09, e * PI / 2) for e in (1, -1)]; [rfen(k, (e * .17, .64, zc + .21), .075) for e in (1, -1)]
-    N = 6; g = lambda q, u: (-math.cos(u / N * PI) * q, .87 + math.sin(u / N * PI) * q * .42); [k.add([(g(.41, i)[0], g(.41, i)[1], zc - .27), (g(.41, i)[0], g(.41, i)[1], zc + .27), (g(.41, i + 1)[0], g(.41, i + 1)[1], zc + .27), (g(.41, i + 1)[0], g(.41, i + 1)[1], zc - .27)], [(0, 1, 2, 3), (3, 2, 1, 0)], T, 't', jit=.02) for i in range(N)]; [k.add([(*g(.41, i), zc + e * .26) for i in range(N + 1)], [tuple(range(N + 1)), tuple(range(N + 1))[::-1]], PU) for e in (1, -1)]
+    N = 6; g = lambda q, u: (-math.cos(u / N * PI) * q, .87 + math.sin(u / N * PI) * q * .26); [k.add([(g(.41, i)[0], g(.41, i)[1], zc - .27), (g(.41, i)[0], g(.41, i)[1], zc + .27), (g(.41, i + 1)[0], g(.41, i + 1)[1], zc + .27), (g(.41, i + 1)[0], g(.41, i + 1)[1], zc - .27)], [(0, 1, 2, 3), (3, 2, 1, 0)], T, 't', jit=.02) for i in range(N)]; [k.add([(*g(.41, i), zc + e * .26) for i in range(N + 1)], [tuple(range(N + 1)), tuple(range(N + 1))[::-1]], PU) for e in (1, -1)]
     dais(k, h, (-.98, -.8, -.6), .62, .25, (CUT, WOOD2), R1); [kb(k, MS, (e * .3, .62, -1.86), (.04, .3, .04)) for e in (1, -1)]; kb(k, MS, (0, .9, -1.86), (.68, .035, .05), ()); rad_(k, MS, (0, .92, -1.26), .13, 8, .03, nabe=KU2, hinten=True); k.rod(HO2, (0, .62, -1.23), (0, .92, -1.25), .025, 5)
     kiste_(k, (.32, .25, .42), .2); fass(k, (.34, .25, .7), .6); feder(k, (-.36, .25, .35), .05, .2, EI, 9)
     for n, s in (('oarL', 1), ('oarR', -1)):
-        with k.part(n, (s * .5, .5, 1.02)): ladebaum(k, s)
+        with k.part(n, (s * .5, .42, 1.02)): ladebaum(k, s, .55, .36)
     kb(k, R2, (0, -.32, -L / 2 - .06), (.05, .72, .2))
     mast_(k, lambda k: signalmast(k, 1.75, .8), .25, .22)
 def heckrad(k, y, z, r, w, c=RO):
@@ -73,7 +75,7 @@ def u_cog_v52(k):                                                       # Dampfk
     liegt(k, (0, D, -1.48), .23, .62); schornstein(k, (-.2, D + .5, -1.48), 1.15, .085); lat(k, [(.07, 0), (.08, .08), (0, .15)], MS2, 7, (.2, D + .55, -1.48), cap=False); [ventil(k, (.0, D + .3, -1.25), 0, .07) for _ in (0,)]
     kb(k, HO, (.0, D, 1.42), (.5, .24, .3)); kb(k, T, (0, D + .24, 1.42), (.56, .04, .36), ()); kiste_(k, (-.6, D, .8), .2); fass(k, (.6, D, .86), .6); feder(k, (.6, D, -1.2), .05, .22, EI, 9)
     for n, s in (('oarL', 1), ('oarR', -1)):
-        with k.part(n, (s * .7, D + .26, .55)): ladebaum(k, s, .5, .46)
+        with k.part(n, (s * .7, D + .16, .55)): ladebaum(k, s, .5, .34)
     mast_(k, lambda k: signalmast(k, 1.85, .8, 1.1), D, .1)
 def liegt(k, p, r, l, c=KU, n=9):
     """Liegender Kessel quer im Schiff, mit Messingreifen und Böcken"""
@@ -84,6 +86,6 @@ def u_troop_v52(k):                                                     # Große
     liegt(k, (0, D + .66, zc), .17, .5); [schornstein(k, (e * .5, D + .66, zc - .1), 1.15, .1, T, e > 0) for e in (1, -1)]
     [kiste_(k, p, s, r) for p, s, r in (((-.35, D, 1.95), .3, .1), ((.02, D, 2.05), .26, -.2))]; fass(k, (.4, D, 1.95), .8); feder(k, (.78, D, 1.25), .06, .28, EI, 10); kb(k, HO, (0, D, 1.62), (.34, .2, .24)); kb(k, T, (0, D + .2, 1.62), (.38, .035, .28), ())
     for n, s in (('oarL', 1), ('oarR', -1)):
-        with k.part(n, (s * .9, D + .3, 1.0)): ladebaum(k, s, .6, .55)
+        with k.part(n, (s * .9, D + .14, 1.0)): ladebaum(k, s, .6, .3)
     mast_(k, lambda k: signalmast(k, 2.2, 1.1, 1.35), D, .1)
 ALL = {'u_war_v52': lift(u_war_v52), 'u_cog_v52': lift(u_cog_v52), 'u_troop_v52': lift(u_troop_v52)}

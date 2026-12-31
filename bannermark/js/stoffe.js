@@ -32,17 +32,21 @@ export const STOFF = {
   44: [['Q', [0xb5653f, 0x9c5234, 0xc98258, 0x7c4430]], ['B', [0xb8694a, 0xa1573c]], ['P', [0xeadfc6, 0xdcb268, 0xc79a52]], ['Z', [0x87402b, 0xab5a37]], ['S', [0x8f7f52, 0xb3a068, 0x6f6038, 0x7a6a40, 0xcdb27a, 0xb39458]], ['H', [0x4a2f24, 0x6b4430, 0x7d5236, 0x9a6a44, 0xc09a66, 0xa82f22, 0xc4ae62, 0x9aa24e, 0xdcc98a]], ['N', [0xe2aa3c, 0x3f7f56, 0x5fa684, 0x3a5f8f, 0x7f6a34, 0x4f7f66, 0x261a15]], ['QQQE', [0xb58f62]]],
   50: [['Q', [0x55525b, 0x46434c, 0x6a6770, 0x37343c]], ['Z', [0x9a3f2a, 0x7e3022, 0xb5573a, 0x4c1f19]], ['H', [0x8a5f3a, 0x67442a, 0x40291c, 0xb0824e, 0x8f6e46, 0x9a7a54]], ['S', [0xc9ab6c, 0xb8975e, 0xd9bd7c]], ['QQQE', [0x807b7c, 0x6c676c]], ['E', [0x7d7658, 0x9a8a66]], ['G', [0x7fae4a, 0x5f9440]], ['N', [0x9c3826, 0x5c211b, 0xb9553a, 0xe9dcc0, 0x2b2729, 0xc68c3c, 0x1d1715, 0x4a4d54, 0x5a5f68, 0xb8574a]]],
   51: [['P', [0xf3e9d3, 0xdccfb4, 0xe9dcc0]], ['P', [0x7b9cb0, 0x5d8096, 0x96b5c6]], ['Q', [0xc9c1b0, 0xaaa292, 0xddd6c6]], ['H', [0xa87a4a, 0x76502f, 0xc99a62]], ['N', [0xd8aa48, 0x6c757e, 0x8d9aa5, 0x707c88, 0xfaf6ea, 0xe8dcc0, 0x9cc7e0, 0x5f9bc4, 0xdcc491, 0xa8703f, 0x3a3430]], ['G', [0x94a06a]], ['QQQE', [0xd3c08e, 0xb9b08e]]],
+  52: [['P', [0xdcc79e, 0xc2a878]], ['H', [0x6e4630, 0x87593a, 0x9a6a40, 0x744a2c, 0x7a5034, 0x5c3a28]], ['B', [0xa75d43, 0x8c4a36, 0xbd7354]], ['Q', [0xa09a8e, 0x857f76, 0xbab3a4]], ['N', [0xa8752e, 0x8c5e28, 0xc08c3e, 0xd09c40, 0xecc872, 0x94692a, 0xbe6a3c, 0x93492c, 0xd98a58, 0x6ba894, 0x5d646e, 0x3a4048, 0xf6edd6, 0x2a2522, 0xbe3f34, 0x2b211c, 0x35302f]], ['QQQE', [0x978c66]]],
 };
 for (const f in STOFF) if (f !== '31') STOFF[f].push(['S', [0xc9a24f, 0xb0893e]]);      // Heu und Stroh aus parts.py (bei Preußen gleicht es dem Ockerputz)
 for (const f in STOFF) STOFF[f].push(['N', [0xd9b04a]]);      // Gold (common.py): glatt, nicht Stroh
 // Farbe wie im Modell gespeichert: Wurzel der linearen Helligkeit (tools/pack.mjs)
 const lin = x => Math.sqrt(x > .04045 ? ((x + .055) / 1.055) ** 2.4 : x / 12.92), T = {};
 for (const f in STOFF) T[f] = STOFF[f].flatMap(([k, L, re]) => L.map(h => { const [r, g, b] = [16, 8, 0].map(s => lin((h >> s & 255) / 255) * 255), M = Math.max(r, g, b); return { r: r / M, g: g / M, b: b / M, M, h, re, k: [0, 1, 2, 3].map(i => LAGE[k[Math.min(i, k.length - 1)]]) }; }));
+// Figuren, Schiffe und Schrott der Uhrwerker: Messing und Kupfer sind Metall, sonst riete skinny (assets.js) Stroh, Haut oder Leder. Lage 14 = Metall der Figuren
+export const BLECH = /^(?:hi_)?u_\w*[fv]52(?:_1)?$|^p_schrott$/, MESSING = new Set([0xa8752e, 0x8c5e28, 0xc08c3e, 0xd09c40, 0xecc872, 0x94692a, 0xbe6a3c, 0x93492c, 0xd98a58, 0x6ba894, 0x5d646e, 0x3a4048, 0xd9b04a]);
+export function blech(g, n) { const c = g.attributes.color.array, ganz = /f52|schrott/.test(n) /* der Koloss ist ganz aus Blech */; for (let i = 0; i < c.length; i += 4) if (ganz && [17, 18, 20].includes(c[i + 3]) || MESSING.has(stoff('52', c[i], c[i + 1], c[i + 2], 0, 1)?.[1])) c[i + 3] = 14; }
 export const BAU = /^(?:hall_\d_|fhome_|uniq_|n|l[45]_(?:hall_2_|fhome_|n))(19|28|29|3\d|4\d|5[0-3])(?:_|$)/;
 /** Lage und Grundfarbe für die Farbe r, g, b (0–255) an einer Fläche mit Steigung ny in der Höhe y, sonst null */
 export function stoff(f, r, g, b, ny, y, n = '') {
   const M = Math.max(r, g, b, 1); let best = null, d = .1; r /= M; g /= M; b /= M;
-  for (const q of T[f]) { if (q.re && !q.re.test(n)) continue; const h = M / q.M, e = Math.abs(r - q.r) + Math.abs(g - q.g) + Math.abs(b - q.b) + (h > 1.06 ? (h - 1.06) * .6 : h < .45 ? (.45 - h) * .6 : 0) + Math.max(0, 1 - h) * .04 - (q.re ? .02 : 0); if (e < d) { d = e; best = q; } }
+  for (const q of T[f] || []) { if (q.re && !q.re.test(n)) continue; const h = M / q.M, e = Math.abs(r - q.r) + Math.abs(g - q.g) + Math.abs(b - q.b) + (h > 1.06 ? (h - 1.06) * .6 : h < .45 ? (.45 - h) * .6 : 0) + Math.max(0, 1 - h) * .04 - (q.re ? .02 : 0); if (e < d) { d = e; best = q; } }
   return best && [best.k[ny < .3 ? 0 : ny < .93 ? 1 : y > .2 ? 2 : 3], best.h];
 }
 /** Setzt die Lage je Dreieck: Farbe und Steigung gelten für das ganze Dreieck. Der Shader liest die Lage der letzten Ecke (flat), daher wird das Dreieck so gedreht, dass dort eine freie oder passende Ecke steht */
