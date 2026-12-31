@@ -4,7 +4,7 @@
 // u.ps/u.sl = sein Posten (Stück und Platz), u.tl = Spur im Gedränge (0 außen, 1 innen).
 // Sturmleiter in W.LD: { id, p, b: Mauerstück, d: Seite, x, y: Fuß, ph: 0 getragen, 1 wird aufgerichtet, 2 steht, 3 umgestoßen, k: Fortschritt, w: Druck der Verteidiger, n: wie oft gefallen, t: seit wann, u: zuletzt gebraucht, df: Schützen, die sie abwehren }
 import { C, UNITS, BUILDINGS, hero } from './data.js'; import { dist, clamp } from './num.js'; import { kit } from './nation.js'; import { gateEnds, onGate } from './sim.js';
-export const LADDER = [0, 20, 0, 0], STURM = { men: 5, max: 4, up: 2.4, rise: 1.8, push: 2.6, fall: 24, soft: 1.35, gate: 2.5, seat: 4, help: 5, stone: 8, rock: 5, weak: .2 };      // men = Mann je Leiter, up = Sekunden hinauf, rise = aufrichten, push = Sekunden zum Umstoßen, fall = Sturzschaden, soft = Treffer auf der Leiter, gate = Sekunden bis das Tor von innen offen ist, help = so weit laufen Schützen oben zu einer Leiter, stone = Takte zwischen zwei Steinwürfen je Schütze, rock = Schaden eines Steins, weak = so viel schiebt ein Schütze gegen einen Nahkämpfer
+export const LADDER = [0, 20, 0, 0], STURM = { men: 5, max: 6, up: 2.4, rise: 1.8, push: 2.6, fall: 24, soft: 1.35, gate: 2.5, seat: 4, help: 5, stone: 8, rock: 5, weak: .2, cover: .5 };      // men = Mann je Leiter, up = Sekunden hinauf, rise = aufrichten, push = Sekunden zum Umstoßen, fall = Sturzschaden, soft = Treffer auf der Leiter, gate = Sekunden bis das Tor von innen offen ist, help = so weit laufen Schützen oben zu einer Leiter, stone = Takte zwischen zwei Steinwürfen je Schütze, rock = Schaden eines Steins, weak = so viel schiebt ein Schütze gegen einen Nahkämpfer
 const D4 = [[1, 0], [0, 1], [-1, 0], [0, -1]], R8 = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]], FAR = 1e6, FOOT = 1.2;
 const isWall = b => !!b && b.k === 'b' && !b.dead && !!BUILDINGS[b.t].wall, stone = b => !!b && b.t === 'walls' && b.done && !b.dead;
 export const touch = (W, b) => { const d = BUILDINGS[b.t]; W.wgd = Math.max(W.wgd | 0, d.wall || b.t === 'hall' ? 2 : d.flat || d.trap ? 0 : 1); };
@@ -13,6 +13,8 @@ export const climber = u => { const d = UNITS[u.t], T = d.tags; return T.include
 const lev = u => (!u.on ? 0 : u.tp ? u.tk : 1);
 export const meets = (u, e) => (e.k !== 'u' ? !u.on : Math.abs(lev(u) - lev(e)) <= .36);
 export const exposed = e => (e.on && e.tp > 2 ? STURM.soft : 1);
+// Wer am Fuß seiner Leiter wartet, steht im toten Winkel und hält den Schild über den Kopf: Pfeile von oben treffen ihn schwächer
+export const covered = (W, e) => { const l = W.LD.find(q => q.id === e.o.l); return l && l.ph && dist(e.x, e.y, l.x, l.y) < 3.4 ? STURM.cover : 1; };
 
 // ---------- Plan der Mauern: Züge, Innenseite, Treppen. Rechnet nur aus dem Zustand der Welt ----------
 // Wege vom Haus des Besitzers, Mauern und Tore sperren: was er ohne Tor erreicht, ist innen
@@ -137,7 +139,7 @@ function conquer(W, u, o, n, spd, man) {
   const g = W.id.get(o.g) || W.id.get(o.id), S = wehr(W).sec[n.sec], D = ways(W, u.on); let m = null, bs = 1e9; for (const q of S.st) { const s = (D.get(q.b.id) ?? 999) * C + (g ? dist(q.st.x, q.st.y, g.cx, g.cy) : 0); if (s < bs && free(W, u, q.st.x, q.st.y)) { bs = s; m = q; } } o.ph = 1; if (!m) { const f = wehr(W).F.get(n.b.p); if (u.tf > .05) { walk(W, u, u.on, u.td, 0, spd); return true; } let q = null, qs = 1e9; for (let d = 0; d < 4; d++) { if (n.l[d]) continue; const x = n.b.cx + D4[d][0] * FOOT, y = n.b.cy + D4[d][1] * FOOT, v = f ? f[W.pf.cell(x, y)] : 0; if (free(W, u, x, y) && v < qs) { qs = v; q = [x, y]; } } if (!q) W._off(u); else { start(u, u.on, 5, ...q); u.tk = 1; } return !!u.on; }
   if (walk(W, u, m.b.id, u.td, 0, spd)) { start(u, u.on, 2, m.st.x, m.st.y); u.tk = 1; } return true;
 }
-// Befehl „Mauer erstürmen“: b = feindliches Mauerstück oder Tor. Leitern kosten Holz und werden vor Ort gezimmert; je fünf Mann eine, höchstens vier. Antwort: Anzahl der Leitern oder Grund
+// Befehl „Mauer erstürmen“: b = feindliches Mauerstück oder Tor. Leitern kosten Holz und werden vor Ort gezimmert; je fünf Mann eine, höchstens sechs. Antwort: Anzahl der Leitern oder Grund
 export function storm(W, pi, b, L, queue) {
   const p = W.P[pi], N = W.N; L = L.filter(u => climber(u)); if (!L.length) return { why: 'no' }; const gate = BUILDINGS[b.t].gate; let n0 = gate ? null : nodeOf(W, b.id); if (gate) { let bd = 1e9; for (const n of wehr(W).n.values()) { if (!stone(n.b) || n.b.p !== b.p) continue; const q = dist(n.b.cx, n.b.cy, b.cx, b.cy); if (q < bd && q < 12) { bd = q; n0 = n; } } } if (!n0 || !stone(n0.b)) return { why: 'noStorm' };
   const lead = L.filter(u => !u.on)[0], G = wehr(W); const up = L.filter(u => u.on), gnd = L.filter(u => !u.on); for (const u of up) W._order(u, { k: 'storm', id: b.id, g: gate ? b.id : 0, l: 0, ph: 0 }, queue); if (!lead) return { n: 0 };
