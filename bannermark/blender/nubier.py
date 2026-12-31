@@ -66,17 +66,17 @@ def tuer(k, p, w=.32, h=.6, ry=0, gem=True, vorhang=T, c=HO):
         bx(k, SA4, (0, 0, .11), (w + .22, .05, .18))
 def lehm(k, p, w, h, d, ry=0, c=LE, r=.13, zug=.05, vorn=None, hinten=2, seit=1, band=True, zinnen=True, bh=.13, fy=.48, fw=.12, zm=0, rechts=None, links=None):
     """Lehmhaus: runde Ecken, leicht geböscht, dicke Brüstung, bemaltes Dreiecksband an der Dachkante, Hornzinnen; vorn/rechts/links malen in die geneigte Wandebene"""
-    w1, d1 = w - 2 * zug, d - 2 * zug
+    w1, d1 = w - 2 * zug, d - 2 * zug; frei = h - (bh * 1.35 if band else .02); ym = min(h * fy, frei - .36); gm = ym > .17; ym = ym if gm else min(h * fy, frei - .24)      # Fenster samt Giebel bleiben unter dem Band
     with k.at(p, ry):
         huelle(k, [(w + .07, d + .07, r + .02, 0), (w + .05, d + .05, r + .02, .1), (w - .01, d - .01, r, .13), (w1, d1, r, h), (w1 + .05, d1 + .05, r + .02, h + .02), (w1 + .05, d1 + .05, r + .02, h + .08), (w1 - .17, d1 - .17, r * .6, h + .08), (w1 - .19, d1 - .19, r * .6, h + .01)], [LE3, LE3, c, LE4, LE4, LE4, LE2], tint(c, 1.1))
         for q, L in (('v', w), ('h', w), ('r', d), ('l', d)):
             with seite(k, q, w, d, w1, d1, h):
                 if band: dreiecke(k, L - 2 * r - 2 * zug, h - bh * 1.35, bh)
-                if q == 'h': [fen(k, ((-L / 2 + r + (L - 2 * r) * (i + .5) / hinten), h * fy, .004), fw, .17) for i in range(hinten)]
+                if q == 'h': [fen(k, ((-L / 2 + r + (L - 2 * r) * (i + .5) / hinten), ym, .004), fw, .17, gem=gm) for i in range(hinten)]
                 elif q in 'rl':
                     f = rechts if q == 'r' else links
                     if f: f(k)
-                    else: [fen(k, ((-L / 2 + r + (L - 2 * r) * (i + .5) / seit), h * fy, .004), fw, .17) for i in range(seit)]
+                    else: [fen(k, ((-L / 2 + r + (L - 2 * r) * (i + .5) / seit), ym, .004), fw, .17, gem=gm) for i in range(seit)]
                 elif vorn: vorn(k)
         if zinnen:
             X, Z = w1 / 2 - .03, d1 / 2 - .03; [horn_(k, (a * X, h + .06, b * Z)) for a in (1, -1) for b in (1, -1)]
@@ -332,7 +332,7 @@ def n65_barracks_1(k):                                                  # Haus d
     bod(k, 4.45, 4.45, GND); lehm(k, (0, 0, -1.4), 3.0, 1.2, 1.2, hinten=4, zm=2, vorn=lambda k: (tuer(k, (0, 0, .01), .4, .72), [fen(k, (e * x, .5, .004), .13, .2) for e in (1, -1) for x in (.55, .95)])); [lehm(k, (e * 1.68, 0, -1.3), .85, 1.85, 1.05, zug=.08, hinten=1, bh=.16, vorn=lambda k: (behang(k, (0, 1.45, 0), .38, .75), )) for e in (1, -1)]; pylon(k, (0, 0, -.38), 1.7, 1.25, .34, .5, .8, masten=False, tuch_=False)
     sand(k, (0, 0, .95), 2.4, 1.4, WEG); gestell(k, (-1.75, 0, .6), PI / 2, 4, 1.); bogenstaender(k, (1.75, 0, .6), -PI / 2, 4, .95); [nu(k, (x, 0, z), r, c, 1., None, q) for x, z, r, c, q in ((-.55, .75, .5, KA, 3), (0, 1.0, 0, ROT, 1), (.55, .75, -.5, OCK, 3))]; [loewe(k, (e * .78, 0, 1.72), 0, .72) for e in (1, -1)]; [fahne(k, (e * 1.9, 0, 1.75), 1.8) for e in (1, -1)]; k.mark('spots', (0, 0, 1.75), PI)
 def n65_range_0(k):                                                     # Schießplatz von Ta-Seti: Scheiben vor der Lehmmauer, lange Bogen, Schattendach
-    bod(k, 4.45, 4.45, GND); mauer(k, (-2.05, -1.9), (.55, -1.9), .8, .24); [target(k, (x, 0, -1.45), 0, 1.) for x in (-1.6, -.8, 0)]; rundhuette(k, (1.35, 0, -1.2), .64, .72, .8, ry=-.4, fenster=(1.6, PI)); [nu(k, (x, 0, .2), PI, c, 1., None, 1) for x, c in ((-1.2, ROT), (-.3, KA))]; bogenstaender(k, (1.75, 0, .4), -PI / 2, 4, 1.); sonnendach(k, (-1.15, 0, 1.1), 1.5, .85, .9); [krug(k, (-1.5 + .22 * i, 0, 1.1), 1.) for i in range(3)]; nu(k, (-.75, .04, 1.1), 0, OCK, 1., None, 2, True); dum(k, (1.65, 0, 1.45), .85); fahne(k, (.4, 0, 1.75), 1.5); k.mark('spots', (0, 0, 1.75), PI)
+    bod(k, 4.45, 4.45, GND); mauer(k, (-2.05, -1.9), (.55, -1.9), .8, .24); [target(k, (x, 0, -1.45), 0, 1.) for x in (-1.6, -.8, 0)]; rundhuette(k, (1.35, 0, -1.2), .64, .72, .8, ry=-.4, fenster=(1.6, PI)); [nu(k, (x, 0, .2), PI, c, 1., None, 1) for x, c in ((-1.2, ROT), (-.3, KA))]; bogenstaender(k, (1.75, 0, .4), -PI / 2, 4, 1.); sonnendach(k, (-1.15, 0, 1.1), 1.5, .85, .9); [krug(k, (-1.5 + .22 * i, 0, 1.1), 1.) for i in range(3)]; nu(k, (-.75, .04, 1.1), 0, OCK, 1., None, 2, True); akazie(k, (1.65, 0, 1.45), .85); fahne(k, (.4, 0, 1.75), 1.5); k.mark('spots', (0, 0, 1.75), PI)
 def n65_range_1(k):                                                     # Haus der Bogenschützen: Schützenturm, Säulenlaube, Scheibenwand
     bod(k, 4.45, 4.45, GND); mauer(k, (-2.05, -1.9), (.5, -1.9), .95, .26); [target(k, (x, 0, -1.45), 0, 1.05) for x in (-1.65, -.9, -.15)]; lehm(k, (1.35, 0, -1.25), 1.35, 1.25, 1.35, hinten=2, vorn=lambda k: (tuer(k, (.1, 0, .01), .32, .62), fen(k, (-.4, .5, .004), .12, .2))); lehm(k, (1.35, 1.23, -1.3), .9, .95, .9, hinten=1, vorn=lambda k: behang(k, (0, .68, 0), .4, .5)); halle(k, (-.75, 0, .75), 2.3, .8, .88, 4, 2, r=.07); [nu(k, (x, .12, .7), PI, c, 1., None, 1) for x, c in ((-1.45, ROT), (-.75, KA), (-.05, OCK))]
     bogenstaender(k, (1.75, 0, .35), -PI / 2, 4, 1.); dum(k, (1.35, 0, 1.5), .8); [fahne(k, (e * 1.95, 0, 1.85), 1.6) for e in (1, -1)]; k.mark('spots', (0, 0, 1.8), PI)

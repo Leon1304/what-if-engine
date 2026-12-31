@@ -53,11 +53,11 @@ def u_war_v65(k):
 def kahn(k, L, W, D, top, H, vor):
     h = Hull(L, lambda u: W * (1 - .82 * abs(u) ** 3.4), lambda u: top + .36 * abs(u) ** 3, lambda u: -.28 + .36 * abs(u) ** 2.4, .42, (.3, .3)); shell(k, h, lambda j, i: (T, 't') if j == 0 else (mix(HZ, HZ2, (j * .45 + i * .13) % 1), 'v'), 14, 5, D, .07, .03, strips=6, rail=OC, rh=.035, dc=(CUT, HZ), ends=(HZD, HZD)); schnecke(k, h, 1, H, vor, .08, feder=False); schnecke(k, h, -1, H, vor, .08, feder=False); return h
 def u_cog_v65(k):
-    L, D = 3.7, .28; h = kahn(k, L, .74, D, .5, .5, .3); zacken(k, h, .2, .33, [-.7 + i * .1 for i in range(15)], (WS, OC), .035); riemen22(k, h, L, D + .1, 3, -.35, .45, .6, -.24); pavillon(k, -1.12, D, .7, .5, .62); steuer(k, h, .6)
-    block(k, (-.24, D, .82), (.4, .3, .5)); block(k, (.28, D, .78), (.36, .24, .42), .05, GRA2); P.krug(k, (.46, D, -.3), .9); P.sack(k, (-.45, D, -.45), 3); k.box(HZD, (0, D, .2), (.2, .08, .2), b=0)
+    L, D = 3.7, .31; h = kahn(k, L, .74, D, .5, .5, .3); zacken(k, h, .2, .33, [-.7 + i * .1 for i in range(15)], (WS, OC), .035); riemen22(k, h, L, D + .1, 3, -.35, .45, .6, -.24); pavillon(k, -1.12, D, .7, .5, .62); steuer(k, h, .6)
+    block(k, (-.37, D, .46), (.38, .3, .48)); block(k, (.38, D, .44), (.36, .24, .42), .05, GRA2); P.krug(k, (.46, D, -.3), .9); P.sack(k, (-.45, D, -.45), 3); k.box(HZD, (0, D, .2), (.2, .08, .2), b=0)
     mast_(k, lambda k: (segel(k, .2, 1.95, 1.7, .95, .06, n=4), pennon(k, (0, 1.93, .2), .5, .17)), D, .2)
 def u_troop_v65(k):
-    L, D = 5.2, .46; h = kahn(k, L, 1.0, D, .78, .66, .4); zacken(k, h, .34, .54, [-.74 + i * .0925 for i in range(17)], (WS, RO, WS, OC), .035); riemen22(k, h, L, D + .16, 5, -.35, .5, .62, -.32); pavillon(k, -1.55, D, 1.0, .8, .85); steuer(k, h, .9)
-    block(k, (0, D, 1.35), (.9, .42, .8)); P.pyr(k, (0, D + .5, 1.35), .5, .75, vorbau=False, n=4); block(k, (-.5, D, -.45), (.5, .36, .6), .04, GRA2); block(k, (.52, D, -.42), (.46, .3, .5), -.05); [P.krug(k, (x, D, .72), 1.05) for x in (.55, .76)]; P.sack(k, (-.75, D, .62), 4); schilde65(k, h, [-.95, -.5, -.05, .4, .85], .86, .85); k.box(HZD, (0, D, .3), (.24, .1, .24), b=0)
+    L, D = 5.2, .49; h = kahn(k, L, 1.0, D, .78, .66, .4); zacken(k, h, .34, .54, [-.74 + i * .0925 for i in range(17)], (WS, RO, WS, OC), .035); riemen22(k, h, L, D + .16, 5, -.35, .5, .62, -.32); pavillon(k, -1.55, D, 1.0, .8, .85); steuer(k, h, .9)
+    block(k, (0, D, -.55), (.9, .42, .8)); P.pyr(k, (0, D + .5, -.55), .5, .75, vorbau=False, n=4); block(k, (-.48, D, .76), (.48, .36, .58), .04, GRA2); block(k, (.5, D, .76), (.46, .3, .5), -.05); [P.krug(k, (.74, D, z), 1.05) for z in (.1, .32)]; P.sack(k, (-.72, D, .1), 4); schilde65(k, h, [-.95, -.5, -.05, .4, .85], .86, .85); k.box(HZD, (0, D, .3), (.24, .1, .24), b=0)
     mast_(k, lambda k: (segel(k, .3, 2.75, 2.7, 1.45, .08), pennon(k, (0, 2.73, .3), .65, .22)), D, .3)
 ALL = {'u_war_v65': lift(u_war_v65), 'u_cog_v65': lift(u_cog_v65), 'u_troop_v65': lift(u_troop_v65)}
