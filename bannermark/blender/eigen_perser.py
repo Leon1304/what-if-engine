@@ -18,7 +18,7 @@ def gaul(k, c, m, x):
     """Zugpferd ohne Beine, sparsam"""
     with k.at((x, 0, 0)):
         loft(k, c, [(0, .47, -.3, .05, .07), (0, .45, -.2, .115, .12), (0, .46, .18, .112, .128), (0, .5, .29, .05, .07)], 6); k.rod(c, (0, .5, .2), (0, .7, .36), .085, 5, .7); k.rod(c, (0, .735, .33), (0, .655, .52), .062, 5, .66); two(k, [(0, .56, .13), (0, .67, .19), (0, .835, .31), (0, .825, .37), (0, .72, .32)], [(0, 1, 2, 3, 4)], m); two(k, [(-.02, .53, -.29), (.02, .53, -.29), (0, .2, -.37)], [(0, 1, 2)], m)
-        decke(k, [(-.2, .11), (.16, .12)], .33, T, GEL, None); zaum(k, ROT23, None); k.cone(T, (0, .77, .35), .035, .13, 5, m='t')
+        decke(k, [(-.2, .137, .606), (.17, .136, .604)], .33, T, GEL, None); zaum(k, ROT23, None); k.cone(T, (0, .77, .35), .035, .13, 5, m='t')
 def u_sp23a_v23(k):                                                     # Sichelwagen: Zweispänner im Joch, Kasten mit hoher Brüstung, Lenker im Schuppenpanzer, lange Klingen an den Naben und unter der Deichsel
     X, Zw = .17, -.5
     for i, (x, z) in enumerate(((.075, .19), (-.075, .19), (.075, -.19), (-.075, -.19))):
