@@ -30,13 +30,14 @@ export const STOFF = {
   42: [['B', [0xc07146, 0xa35a36, 0xd08a5e, 0xa85c3e, 0xd9a85c]], ['P', [0xf7f3e8, 0xdfd8c6, 0x9fb7bd, 0x7f9aa2]], ['Z', [0xd0703c, 0xb95c30, 0xe08850, 0x4e6072, 0x42525f, 0x637686]], ['S', [0xb59c68, 0x9d8556, 0x86714a]], ['H', [0x2f6b52, 0x255743, 0x54748a, 0x2e3036, 0x444850, 0x86694a, 0x5f4a35, 0xb09672]], ['Q', [0x8b949a, 0x737c83, 0xb59a84, 0x9c8370, 0xe3cf98, 0xcdb67c]], ['G', [0x86a052, 0x7a9a48, 0x90ac58]], ['E', [0xa39a86, 0x6d5138, 0x7f6146, 0xb9a878]], ['N', [0x3f8494, 0x74b0ba, 0x26242a, 0x7a5436, 0xe0ae4c, 0xbf4430]]],
   43: [['P', [0xbb6a45, 0xa65939, 0x773b29, 0xd6926a]], ['P', [0xf4ead8, 0xdccbae, 0xd99a70]], ['Z', [0x2f8a55, 0x1f6340, 0x55a873]], ['M', [0x9b8069, 0x7f6757]], ['H', [0x94603a, 0x6b4327, 0x3f2618]], ['S', [0xd2b878, 0xb0934f]], ['N', [0x5a281b, 0x2a1814, 0x2e2725, 0x463b37, 0x9c4a2c, 0x7a3420, 0xa5302a, 0xe5a52e, 0x2a3f7a]], ['PPPE', [0xb98663]]],
   44: [['Q', [0xb5653f, 0x9c5234, 0xc98258, 0x7c4430]], ['B', [0xb8694a, 0xa1573c]], ['P', [0xeadfc6, 0xdcb268, 0xc79a52]], ['Z', [0x87402b, 0xab5a37]], ['S', [0x8f7f52, 0xb3a068, 0x6f6038, 0x7a6a40, 0xcdb27a, 0xb39458]], ['H', [0x4a2f24, 0x6b4430, 0x7d5236, 0x9a6a44, 0xc09a66, 0xa82f22, 0xc4ae62, 0x9aa24e, 0xdcc98a]], ['N', [0xe2aa3c, 0x3f7f56, 0x5fa684, 0x3a5f8f, 0x7f6a34, 0x4f7f66, 0x261a15]], ['QQQE', [0xb58f62]]],
+  50: [['Q', [0x55525b, 0x46434c, 0x6a6770, 0x37343c]], ['Z', [0x9a3f2a, 0x7e3022, 0xb5573a, 0x4c1f19]], ['H', [0x8a5f3a, 0x67442a, 0x40291c, 0xb0824e, 0x8f6e46, 0x9a7a54]], ['S', [0xc9ab6c, 0xb8975e, 0xd9bd7c]], ['QQQE', [0x807b7c, 0x6c676c]], ['E', [0x7d7658, 0x9a8a66]], ['G', [0x7fae4a, 0x5f9440]], ['N', [0x9c3826, 0x5c211b, 0xb9553a, 0xe9dcc0, 0x2b2729, 0xc68c3c, 0x1d1715, 0x4a4d54, 0x5a5f68, 0xb8574a]]],
 };
 for (const f in STOFF) if (f !== '31') STOFF[f].push(['S', [0xc9a24f, 0xb0893e]]);      // Heu und Stroh aus parts.py (bei Preußen gleicht es dem Ockerputz)
 for (const f in STOFF) STOFF[f].push(['N', [0xd9b04a]]);      // Gold (common.py): glatt, nicht Stroh
 // Farbe wie im Modell gespeichert: Wurzel der linearen Helligkeit (tools/pack.mjs)
 const lin = x => Math.sqrt(x > .04045 ? ((x + .055) / 1.055) ** 2.4 : x / 12.92), T = {};
 for (const f in STOFF) T[f] = STOFF[f].flatMap(([k, L, re]) => L.map(h => { const [r, g, b] = [16, 8, 0].map(s => lin((h >> s & 255) / 255) * 255), M = Math.max(r, g, b); return { r: r / M, g: g / M, b: b / M, M, h, re, k: [0, 1, 2, 3].map(i => LAGE[k[Math.min(i, k.length - 1)]]) }; }));
-export const BAU = /^(?:hall_\d_|fhome_|uniq_|n|l[45]_(?:hall_2_|fhome_|n))(19|28|29|3\d|4[0-4])(?:_|$)/;
+export const BAU = /^(?:hall_\d_|fhome_|uniq_|n|l[45]_(?:hall_2_|fhome_|n))(19|28|29|3\d|4\d|5[0-3])(?:_|$)/;
 /** Lage und Grundfarbe für die Farbe r, g, b (0–255) an einer Fläche mit Steigung ny in der Höhe y, sonst null */
 export function stoff(f, r, g, b, ny, y, n = '') {
   const M = Math.max(r, g, b, 1); let best = null, d = .1; r /= M; g /= M; b /= M;

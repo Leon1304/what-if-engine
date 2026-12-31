@@ -60,8 +60,11 @@ export function scrap(W, u, how) {
   if (!modOf(W, u.p)?.brass || u.in || u.air || how === 2 || u.ttl || u.t === 'worker') return; const T = tags(u); if (T[0] === 'ship' || T[0] === 'wagon') return; const c = brass(UNITS[u.t].cost, u.t), k = SCHROTT.k, q = { x: u.x, y: u.y, w: Math.round(c[1] * k), g: Math.round(c[2] * k), s: Math.round(c[3] * k), t: W.t }; if (!(q.w + q.g + q.s) || W.ter[W.pf.cell(u.x, u.y)] === 1) return; const L = W.sc ||= []; L.push(q); if (L.length > SCHROTT.max) L.shift();
 }
 // ---------- Einmal je Sekunde ----------
+// Ballon: sieht aus der Luft Getarnte (unseen in w1.js) und Fallgruben
+export const spied = (W, pi, e) => W.AU.some(u => !u.dead && !u.in && UNITS[u.t].art?.eye && W.ally(pi, u.p) && dist(u.x, u.y, e.x, e.y) < UNITS[u.t].art.eye);
+function spy(W) { for (const u of W.AU) { const r = UNITS[u.t].art?.eye; if (r && !u.dead && !u.in) for (const b of W.B) if (BUILDINGS[b.t].trap === 2 && !b.dead && W.hidden(u.p, b) && dist(u.x, u.y, b.cx, b.cy) < r) b.sn = (b.sn || 0) | 1 << W.P[u.p].team; } }
 export function w2bSecond(W) {
-  if (!W.w2b) return; const t = W.t;
+  if (!W.w2b) return; const t = W.t; spy(W);
   for (const b of W.B) { if (!b.done || b.dead || b.p < 0) continue; const p = W.P[b.p], m = FACTIONS[p.f];
     if (b.t === 'uniq' && m.uniq.roost) for (const u of W.AU) { if (u.dead || u.in || u.p !== b.p || t - (u.ht || -999) < HORST.rest || u.nf === t) continue; const s = W.P[u.p].st[u.t].hp; if (u.hp < s && dist(u.x, u.y, b.cx, b.cy) < HORST.r) { u.hp = Math.min(s, u.hp + s * HORST.k); u.nf = t; } }
     if (m.mod.brass && (b.t === 'hall' || b.t === 'castle' || b.t === 'tower' || b.t === 'gtower' || b.t === 'uniq')) { W.near(b.cx, b.cy, WERK.r + b.w * C / 2, u => { if (u.p === b.p) u.uz = t; }); for (const i of b.inn || []) { const u = W.id.get(i); if (u) u.uz = t; } } }

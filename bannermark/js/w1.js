@@ -3,6 +3,7 @@
 // Befehl { c: 'w1', k: 'flut' b · 'falle' u x y · 'zelt' b }
 // Felder der Figuren: ls = wer ihn am Lasso hält, lt seit wann · wb = Stärke der Wagenburg (1–4) · hw = neben einer Wagenburg bis · fd = Flanke gedeckt bis · mc = Kontermarsch läuft · lu = versteckt, lm = Teams, die ihn trotzdem sehen · ld = an Land gegangen · wv = Nachbarn im Keil
 // Am Gebäude: ft = Takt, in dem das Hochwasser befohlen wurde · bl = Glocke läutet bis.  W.gr = Fallen { id, p, x, y, s: zugeschnappt, sn: Teams, die sie kennen }
+import { spied } from './w2b.js';
 import { C, UNITS, BUILDINGS, FACTIONS, baseLook } from './data.js'; import { dist, hash } from './num.js'; import { WINTER } from './season.js'; import { SLOW } from './maps_a.js';
 const HZ = 10, near = (W, u, r, fn) => W.near(u.x, u.y, r, fn), still = (W, u, n) => W.t - (u.mvd ?? -99) > n, tags = u => UNITS[u.t].tags, ship = u => tags(u)[0] === 'ship', foot = u => tags(u)[0] === 'inf';
 const give = (u, k, t) => { u[k] = Math.max(u[k] || 0, t); u.sx = 1; };
@@ -31,7 +32,7 @@ export function w1Pace(W, u, d) {
   if (a.lurk) { const on = still(W, u, a.lurk[0]) && t - (u.la ?? -99) > a.lurk[0] && !u.on; if (on && (!u.lu || (t + u.id) % 5 === 0)) { let k = 0; near(W, u, a.lurk[1], v => { if (W.foe(u.p, v.p)) k |= 1 << Math.min(30, W.P[v.p].team); }); u.lm = k; u.lu = 1; u.sx = 1; } else if (!on && u.lu) u.lu = u.lm = 0; }
 }
 // Sieht Spieler pi die Figur e nicht, obwohl sie im Sichtfeld steht? (Plastun im Gras)
-export const unseen = (W, pi, e) => !!e.lu && !!W.P[pi] && W.foe(pi, e.p) && !(e.lm & (1 << Math.min(30, W.P[pi].team)));
+export const unseen = (W, pi, e) => !!e.lu && !!W.P[pi] && W.foe(pi, e.p) && !(e.lm & (1 << Math.min(30, W.P[pi].team))) && !(W.w2b && spied(W, pi, e));      // Ballons sehen auch Getarnte (w2b.js)
 // ---------- Lasso ----------
 const freed = (W, u) => { u.ls = 0; u.nt = Math.min(u.nt || 0, W.t); W.ev.push(['frei', u.id]); };
 function rope(W, u) {
