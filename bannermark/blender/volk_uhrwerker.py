@@ -237,7 +237,7 @@ def koloss(k):
         N = 13; e = lambda t, o: (lambda a, y: (math.sin(a) * rr(y), y, q * math.cos(a) * rr(y) * .8))(.98 - 2.1 * t / N, 1.58 - .64 * t / N + o)
         for t in range(N):
             m0 = 1.58 - .64 * (t + .5) / N; x0 = e(t + .5, 0)[0]
-            if q > 0 and math.hypot(x0, m0 - 1.29) < .19: continue
+            if q > 0 and math.hypot(x0, m0 - 1.29) < .222: continue
             [fq(k, [e(t, a), e(t + 1, a), e(t + 1, b), e(t, b)], (x0, 0, q * .5), T, 't', jit=.02) for a, b in ((-.07, 0), (0, .07))]
     lat(k, [(.33, .84), (.345, .92)], T, n, ph=PI / n, s=(1, 1, .84), cap=False, m='t'); [two(k, [(x - .09, .86, .29), (x + .09, .86, .29), (x + .07, .56, .33), (x, .5, .335), (x - .07, .56, .33)], [(0, 1, 2, 3, 4)], T, 't') for x in (0,)]; two(k, [(-.1, .86, -.285), (.1, .86, -.285), (.08, .56, -.33), (-.08, .56, -.33)], [(0, 1, 2, 3)], T, 't'); rad_(k, ME2, (0, .88, .31), .075, 8, .03, nabe=KU)
     # Kopf: runder Kessel, große Glasaugen, Kiefer mit Rost, Helmkamm in Spielerfarbe
