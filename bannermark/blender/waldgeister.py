@@ -53,7 +53,7 @@ def krone(k, p, r, C=(GOLDL, LB3), bl=5, s=1, flach=.62):
     """Laubkrone eines Hauses: Gold- oder Silberlaub mit großen Blüten in Spielerfarbe"""
     with k.at(p):
         k.blob(C[0], (0, r * .3, 0), (r, r * flach, r * .95), s, .1); [k.blob(C[(i + 1) % len(C)], P2(a, r * .72, r * (.12 + .16 * (i % 2))), (r * .5, r * .36, r * .5), 0, .1) for i, a in enumerate([j / 4 * TAU + .5 for j in range(4)])]
-        for i in range(bl): a = i / bl * TAU + .25; e = .32 if i % 2 else .6; bluete(k, P2(a, r * .75 * math.cos(e), r * (.3 + flach * math.sin(e) * .8)), r * .32, T, GLIM, 5, .3, P2(a, 1, .55 + e))
+        for i in range(bl): a = i / bl * TAU + .25; e = .32 if i % 2 else .6; bluete(k, P2(a, r * .81 * math.cos(e), r * (.3 + flach * math.sin(e) * .9) + .02), r * .32, T, GLIM, 5, .3, P2(a, 1, .55 + e))
 # ====================================================================== Kleinzeug
 def lampe(k, p, h=.9, ry=0., s=1., c=T):
     """Glockenblume als Laterne"""
