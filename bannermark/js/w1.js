@@ -80,7 +80,7 @@ export function w1Second(W) {
 const camel = (W, v) => v.t === 'camel' || v.t === 'f36' || v.t === 'f43' || v.t === 'sp23b' || v.t === 'sp15b';
 // ---------- Ende jedes Takts: Fallen und Pfähle im Wasser ----------
 export function w1Tick(W) {
-  for (const u of W.U) if (u.fm > 55 && !u.o && !u.tgt && !u.dead && !u.in && !u.on && u.mvd < W.t - 1 && u.hx != null) { const dx = u.hx - u.x, dy = u.hy - u.y, d = dx * dx + dy * dy; if (d > 1e-6 && d < 1) { const q = Math.sqrt(d), k = q > .06 ? .06 / q : 1; u.x += dx * k; u.y += dy * k; } }      // vom Nachbarn weggeschoben: zurück auf den Platz
+  for (const u of W.U) if (u.fm > 55 && !u.o && (!u.tgt || UNITS[u.t].rng) && !u.dead && !u.in && !u.on && u.mvd < W.t - 1 && u.hx != null) { const dx = u.hx - u.x, dy = u.hy - u.y, d = dx * dx + dy * dy; if (d > 1e-6 && d < 1) { const q = Math.sqrt(d), k = q > .06 ? .06 / q : 1; u.x += dx * k; u.y += dy * k; } }      // vom Nachbarn weggeschoben: zurück auf den Platz
   if (!W.w1) return; const t = W.t;
   if (W.gr?.length) { let del = 0; for (const g of W.gr) {
     if (g.s) { if (t - g.s > FALLE.open) del = g.id = -1; continue; } const land = W.occ[W.pf.cell(g.x, g.y)]; if (land) { del = g.id = -1; continue; }      // überbaut

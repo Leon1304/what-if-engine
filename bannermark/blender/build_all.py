@@ -53,7 +53,7 @@ def solo(k):
             else: S.add(frozenset(q))
 def make(n, coll):
     k = Kit(zlib.crc32(n.encode()) % 9973); M[n](k); solo(k); return k, k.build(n, coll)
-WELLE1 = {'u_khanzelt': 'n39', 'u_sp41b_v41_1': 'v41', 'p_rakete': 'v37', 'p_lasso': 'v39', 'p_pavese': 'v40', 'p_grube_0': 'v44', 'p_grube_1': 'v44', 'p_pfahl': 'm44'}
+WELLE1 = {'u_khanzelt': 'n39', 'u_sp41b_v41_1': 'v41', 'p_rakete': 'v37', 'p_lasso': 'v39', 'p_pavese': 'v40', 'p_grube_0': 'v44', 'p_grube_1': 'v44', 'p_pfahl': 'm44', **{f'k_eleh_{i}': 'v37' for i in range(1, 6)}}
 def group(n):
     if n.startswith('hi_'): return 'hi' + (re.search(r'_[fv](\d+)(?:_1)?$', n) or ('', 'held'))[1]      # Nahmodelle (fein.py)
     if n in NEU2: return 'soeldner'                              # Söldner mit Fähigkeit und ihr Zubehör (merc2.py, js/mercs.js)

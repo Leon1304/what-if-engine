@@ -76,7 +76,7 @@ const JUNG = { 23: { n: ['u_f23_1'], v: ['xbow', 'musk', 'guard', 'skirm', 'gren
   35: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: ['sp35b'], p: { u_f35: ['wheel0', 'wheel1', 'wheel2', 'wheel3'] } },
   36: { n: [], rossf: 1, v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], w: ['p_sabel'] },
   // Welle 1 (37–44): e = Netze ohne Gelenke oder Karren in n<f>, mw = Zubehör in m<f>
-  37: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], w: ['p_rakete'], p: { u_f37: ['leg0', 'leg1', 'leg2', 'leg3', 'armR', 'armL', 'head', 'trunk'] } },
+  37: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: [], w: ['p_rakete', 'k_eleh_1', 'k_eleh_2', 'k_eleh_3', 'k_eleh_4', 'k_eleh_5'], p: { u_f37: ['leg0', 'leg1', 'leg2', 'leg3', 'armR', 'armL', 'head', 'trunk'] } },
   38: { n: [], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: ['sp38b'] },
   39: { n: [], rossf: 1, v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: ['sp39b'], w: ['p_lasso'], e: ['u_khanzelt'], p: { u_khanzelt: ['leg0', 'leg1', 'leg2', 'leg3', 'wheel0', 'wheel1'] } },
   40: { n: ['u_f40_1'], v: ['xbow', 'musk', 'guard', 'skirm', 'gren', 'cuir'], ross: ['sp40a'], w: ['p_pavese'] },
