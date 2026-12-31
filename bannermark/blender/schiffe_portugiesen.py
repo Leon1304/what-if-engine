@@ -31,7 +31,9 @@ def sphaerensegel(k, f, nx, ny, w, h, r, y=0.):
 def kastell(k, h, z0, z1, y0, y1, aus=.05, form=(1, 1, .9, .62), gel=.17, C=(EI, T, EI2), fenster=True, mind=.0, hinten=False):
     """Aufbau, der der Rumpfform folgt, am Ende rund: farbige Gänge, Fenster, Deck in Höhe y1, Geländer. z0 = Seite zur Schiffsmitte, z1 = Ende"""
     m = len(form); Z = [z0 + (z1 - z0) * t for t in (0, .5, .82, 1.)]; X = [max(mind, h.x(min(1, max(-1, z / h.L * 2)), min(y0, h.top(z / h.L * 2)))) * q + aus * q for z, q in zip(Z, form)]; s = 1 if z1 > z0 else -1; P_ = [(x, z) for x, z in zip(X, Z)] + [(-x, z) for x, z in zip(X[::-1], Z[::-1])]; N = len(P_); H = [y0 + (y1 - y0) * i / len(C) for i in range(len(C) + 1)]
+    zm = (z0 + z1) / 2
     def band(P0, ya, yb, c, o=0., zu=True):
+        P0 = [(x, zm + (z - zm) * (1 + o)) for x, z in P0]
         for i in range(N if zu else N - 1):
             a, b = P0[i], P0[(i + 1) % N]; V = [(a[0] * (1 + o), ya, a[1]), (b[0] * (1 + o), ya, b[1]), (b[0] * (1 + o), yb, b[1]), (a[0] * (1 + o), yb, a[1])]; k.add(V, [(0, 1, 2, 3) if s < 0 else (3, 2, 1, 0)], c, mt(c), jit=.03)
     [band(P_, H[i], H[i + 1], c) for i, c in enumerate(C)]; band(P_, y1 - .02, y1 + .015, MES, .03); k.add([(x, y1 + .005, z) for x, z in P_], [tuple(range(N)) if s > 0 else tuple(range(N))[::-1]], 0xd2a86c, jit=.02)
