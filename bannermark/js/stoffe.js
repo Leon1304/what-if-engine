@@ -1,10 +1,12 @@
-// Oberflächen der Bauten der Völker 28–36: nicht aus der Farbe geraten (stuff in assets.js), sondern nachgeschlagen. Je Volk stehen hier die Grundfarben aus blender/<volk>.py mit
+// Oberflächen der Bauten von Mali (19, Lehm statt Holz) und der Völker 28–36: nicht aus der Farbe geraten (stuff in assets.js), sondern nachgeschlagen. Je Volk stehen hier die Grundfarben aus blender/<volk>.py mit
 // ihrem Stoff; eine Fläche bekommt den Stoff der ähnlichsten Grundfarbe (der Farbton zählt, Schatten und Streuung kaum). Was keiner nahe kommt, wird weiter geraten.
 // Bis zu vier Buchstaben: steile Fläche, Schräge, waagrechte Fläche, Boden (fehlt einer, gilt der davor); danach die Farben, dahinter wahlweise ein Muster für den Modellnamen.
 // Neue Grundfarbe im Blender-Skript → hier eintragen. Ältere Völker stehen nicht darin und bleiben, wie sie sind.
 const LAGE = { Q: 7, H: 8, M: 9, S: 10, Z: 11, P: 12, B: 21, G: 1, E: 2, N: 0 };      // Quader, Holz, Bruchstein, Stroh, Dachziegel, Putz (auch Schiefer, Blei, Lehmdach), Backstein (auch Lehmziegel), Gras, Erde, glatt
 const HAUS = /fhome_/;
 export const STOFF = {
+  19: [['PPPE', [0xc08552, 0xa86f45, 0xd29d68, 0x8f5a38, 0xd9b48a, 0xe9dcc2, 0xd9c7a0, 0xc9a06a]], ['H', [0x6a4a2c, 0x7a5a3a, 0x8a6a48, 0x5a3c24, 0x3a2a22, 0x8a6a44]], ['S', [0xc9a45c, 0xc9b07a, 0xb89a5c, 0xd2b468]], ['M', [0x8e7e6c, 0x9a8a78]], ['G', [0x7fae4a]], ['E', [0xc9a876]],
+    ['N', [0x34508a, 0xb5482f, 0x4f8a4a, 0xe6b83a, 0xf2b705, 0x8a3a2a]]],
   28: [['Q', [0xf2e8d2, 0xdccfb2, 0xc4b594, 0xa99c82, 0xb5a582]], ['P', [0xf0e4ca, 0xf2e8d2], HAUS], ['P', [0x56687f, 0x47576d, 0x6d7f95, 0x2a3138, 0x8995a3, 0x7a8795, 0x98a4b0]], ['S', [0xb99a5c, 0x9f8248, 0x8a7440]], ['BZ', [0xa8644a, 0x93543d, 0xba7658, 0xb35f48]],
     ['H', [0x6e4a30, 0x543723, 0x8f6440]], ['N', [0x27459a, 0x1c3274, 0x2c2622, 0x6d2342]], ['G', [0x7f9a50]], ['QQQE', [0xd6c8a4]]],
   29: [['H', [0x2c2420, 0x453830, 0x6e523a, 0x94714c]], ['P', [0xfffaec, 0xe8dcc4, 0xe6cf9f, 0x7f8f98, 0x66757f, 0x73838d, 0x8c9ba3]], ['B', [0x9c4d3b, 0x84402f, 0xb4674e, 0x522b2a]], ['Q', [0xdccfb4, 0xc2b498, 0x9d9484, 0xb8ab94, 0xa0937e]],
@@ -26,7 +28,7 @@ for (const f in STOFF) STOFF[f].push(['N', [0xd9b04a]]);      // Gold (common.py
 // Farbe wie im Modell gespeichert: Wurzel der linearen Helligkeit (tools/pack.mjs)
 const lin = x => Math.sqrt(x > .04045 ? ((x + .055) / 1.055) ** 2.4 : x / 12.92), T = {};
 for (const f in STOFF) T[f] = STOFF[f].flatMap(([k, L, re]) => L.map(h => { const [r, g, b] = [16, 8, 0].map(s => lin((h >> s & 255) / 255) * 255), M = Math.max(r, g, b); return { r: r / M, g: g / M, b: b / M, M, h, re, k: [0, 1, 2, 3].map(i => LAGE[k[Math.min(i, k.length - 1)]]) }; }));
-export const BAU = /^(?:hall_\d_|fhome_|uniq_|n|l[45]_(?:hall_2_|fhome_|n))(28|29|3[0-6])(?:_|$)/;
+export const BAU = /^(?:hall_\d_|fhome_|uniq_|n|l[45]_(?:hall_2_|fhome_|n))(19|28|29|3[0-6])(?:_|$)/;
 /** Lage und Grundfarbe für die Farbe r, g, b (0–255) an einer Fläche mit Steigung ny in der Höhe y, sonst null */
 export function stoff(f, r, g, b, ny, y, n = '') {
   const M = Math.max(r, g, b, 1); let best = null, d = .1; r /= M; g /= M; b /= M;

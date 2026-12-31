@@ -157,5 +157,5 @@ def licht(k, p, r=.056): k.ball(HEIL, p, r, 0, m='g')                     # Heil
 def funke(k, P):
     """Glimmende Lunte entlang P"""
     k.tube(ROPE, P, .011, 4); k.ball(0xffb04a, P[-1], .032, 0, .1, m='g'); x, y, z = P[-1]; [k.ball(EMBER, (x + a, y + b, z + c), .011, 0, m='g') for a, b, c in ((.03, .04, .01), (-.04, .05, -.02), (.01, .07, .03))]
-LUNTE = [(0, .25, -.03), (.03, .3, -.02), (-.01, .335, .0), (.02, .37, .02)]
+LUNTE = [(0, .25, -.03), (.05, .3, .0), (.07, .285, .045), (.12, .3, .08)]      # seitlich, nicht vor dem Gesicht (js/lunte.js holt das bei älteren Modellen nach)
 def traggurt(k, c=LEA2): [k.tube(c, [(q * .07, .26, -.15), (q * .085, .2, -.06)], .012, 4) for q in (1, -1)]
