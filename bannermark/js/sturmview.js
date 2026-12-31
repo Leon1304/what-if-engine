@@ -7,11 +7,11 @@ const clipBy = (P, k, x, s) => { const R = []; for (let i = 0; i < P.length; i++
 const shade = (c, k) => [Math.min(255, c[0] * k), Math.min(255, c[1] * k), Math.min(255, c[2] * k), c[3], 0, 0];
 function box(out, x0, x1, y0, y1, z0, z1, c, skip = '') { const v = (x, y, z) => [x, y, z, ...c], q = (a, b, d, e) => out.push([a, b, d], [a, d, e]); if (!skip.includes('t')) q(v(x0, y1, z0), v(x0, y1, z1), v(x1, y1, z1), v(x1, y1, z0)); if (!skip.includes('i')) q(v(x0, y0, z1), v(x1, y0, z1), v(x1, y1, z1), v(x0, y1, z1)); if (!skip.includes('o')) q(v(x1, y0, z0), v(x0, y0, z0), v(x0, y1, z0), v(x1, y1, z0)); if (!skip.includes('e')) { q(v(x0, y0, z0), v(x0, y0, z1), v(x0, y1, z1), v(x0, y1, z0)); q(v(x1, y0, z1), v(x1, y0, z0), v(x1, y1, z0), v(x1, y1, z1)); } }
 const memo = new WeakMap();
-// Kennwerte eines Mauerarms: Höhe des Wehrgangs, häufigste Farbe der Wand
+// Kennwerte eines Mauerarms: Höhe des Wehrgangs, häufigste Farbe der Wand (Gras und Moos nur, wenn es nichts anderes gibt)
 function traits(f) {
   let o = memo.get(f); if (o) return o; let top = 0, half = 0; const C0 = new Map(); for (let i = 0; i < f.pos.length; i += 3) { top = Math.max(top, f.pos[i + 1]); half = Math.max(half, Math.abs(f.pos[i + 2])); }
   for (let i = 0; i < f.ix.length; i += 3) { const [a, b, c] = [0, 1, 2].map(k => f.ix[i + k]), p = k => [f.pos[k * 3], f.pos[k * 3 + 1], f.pos[k * 3 + 2]], A = p(a), B = p(b), D = p(c), u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], v = [D[0] - A[0], D[1] - A[1], D[2] - A[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n); if (l < 1e-6 || Math.abs(n[1] / l) > .6 || f.fl[a * 2]) continue; const k = [0, 1, 2, 3].map(q => f.col[a * 4 + q]), key = k.join(), e = C0.get(key) || { k, s: 0 }; e.s += l; C0.set(key, e); }
-  const body = [...C0.values()].sort((a, b) => b.s - a.s)[0]?.k || [150, 145, 135, 9]; o = { deck: Math.max(.5, Math.min(.72, top - .38)), half, body, top }; memo.set(f, o); return o;
+  const green = ([r, g, b]) => (g > r * 1.12 && g > b * 1.3 ? .15 : 1), body = [...C0.values()].sort((a, b) => b.s * green(b.k) - a.s * green(a.k))[0]?.k || [150, 145, 135, 9]; o = { deck: Math.max(.5, Math.min(.72, top - .38)), half, body, top }; memo.set(f, o); return o;
 }
 export const deckOf = f => traits(f).deck;
 export function thick(f) {

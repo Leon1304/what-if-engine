@@ -1,0 +1,16 @@
+// KI zu wehrgang.js: eigene Mauern besetzen, fremde erstürmen. „Leicht“ stürmt nie, „Mittel“ nur ohne Belagerungsgerät und nach längerem Warten, ab „Schwer“ wägt sie die Besatzung ab
+import { UNITS } from './data.js'; import { dist } from './num.js'; import { climber, LADDER } from './wehrgang.js';
+const rng = u => !!UNITS[u.t].rng;
+// Feinde vor dem Dorf: Schützen in der Nähe steigen auf das nächste eigene Mauerstück dort
+export function garrison(X, t) {
+  const { W, A, p, me } = X; if (W.t < (A.gnT || 0)) return; A.gnT = W.t + 20; let b = null, bd = 17; for (const q of W.B) { if (q.p !== me || q.t !== 'walls' || !q.done || q.dead) continue; const d = dist(q.cx, q.cy, t.x, t.y); if (d < bd) { bd = d; b = q; } } if (!b) return;
+  const max = [3, 6, 10, 16, 16][p.ai]; let n = 0; const L = []; for (const u of X.army) { if (u.in || !rng(u) || !climber(u)) continue; if (u.on || u.o?.k === 'man') { n++; continue; } const d = dist(u.x, u.y, b.cx, b.cy); if (d < 24 && dist(u.x, u.y, t.x, t.y) > 4) L.push([d, u]); } if (n >= max || !L.length) return;
+  L.sort((a, c) => a[0] - c[0] || a[1].id - c[1].id); W.act(me, { c: 'man', u: L.slice(0, max - n).map(q => q[1].id), b: b.id });
+}
+export const aloft = u => u.on > 0 || u.o?.k === 'man';
+// Vor einer feindlichen Steinmauer (w): 1 = Sturm läuft oder beginnt jetzt, 0 = lieber rammen
+export function escalade(X, w, army, si) {
+  const { W, A, p, me } = X; if (p.ai < 1 || !['walls', 'gates'].includes(w.t)) return 0; let on = 0; for (const u of army) if (u.o?.k === 'storm') on++; if (on > 2) return 1; if (W.t < (A.lsT || 0) || !W.can(p, LADDER)) return 0;
+  const L = army.filter(u => climber(u) && !u.on && dist(u.x, u.y, w.cx, w.cy) < 22), M = L.filter(u => !rng(u)); if (M.length < 5) return 0; let def = 0, low = 0; W.near(w.cx, w.cy, 11, u => { if (!W.foe(me, u.p) || !UNITS[u.t].atk || u.t === 'worker') return; if (u.on && !rng(u)) def += 1.6; else if (u.on) def++; else low += .6; });
+  const men = M.length + (L.length - M.length) * .4, odds = men / (def + low + 1); if (p.ai < 2 ? si.length || W.t - A.at < 900 || odds < 1.6 : si.length ? odds < 2.6 : odds < 1.5) return 0; A.lsT = W.t + 400; const r = W.act(me, { c: 'storm', u: M.map(u => u.id), b: w.id }); if (!r.ok) return 0; A.esc = (A.esc | 0) + 1; return 1;
+}
