@@ -2,6 +2,7 @@
 // block: 0 frei · 1 Wasser oder Fels · 2 Rohstoff · 3 Gebäude · 4 Spieße (sperren nur fremde Reiter). gate: Team + 1 = dieses Team darf durch, 255 = alle
 // team = Teamnummer, für Reiter + 32 (siehe World.pt)
 import { C } from './data.js';
+const FLOWS = 90;      // so viele Flussfelder bleiben im Speicher (je 4 Byte und Zelle). Mit 26 verdrängten sich in großen Partien die Ziele von mehr als 26 Bauern gegenseitig: jedes Feld wurde in jedem Takt neu gerechnet, bis 50 ms
 export class Paths {
   constructor(N) { this.N = N; this.block = new Uint8Array(N * N); this.gate = new Uint8Array(N * N); this.g = new Float64Array(N * N); this.from = new Int32Array(N * N); this.mark = new Int32Array(N * N); this.run = 0; this.heap = new Int32Array(N * N * 8 + 16); this.key = new Float64Array(N * N * 8 + 16); this.flows = new Map(); this.ver = 0; this.cut = 0; this.bk = []; this.fast = null; this.cheap = 1; this.kin = null; }      // fast = 1 auf der Kaiserstraße (land.js), cheap = Kosten je Zelle dort
   pass(i, team) { const b = this.block[i]; return !b || (b === 4 ? team < 32 || this.gate[i] === team - 31 || (this.kin !== null && this._kin(i, team)) : this.gate[i] === (team & 31) + 1 || this.gate[i] === 255 || (this.kin !== null && this._kin(i, team))); }
@@ -54,7 +55,7 @@ export class Paths {
   // Entfernung jeder Zelle zum Ziel (10 gerade, 14 schräg). Wird zwischengespeichert, solange nichts Neues im Weg steht
   flow(goal, team, t) {
     const k = goal * 64 + team, c = this.flows.get(k); if (c && (c.ver === this.ver || t - c.t < 12)) { c.use = t; return c.D; }
-    const { N, block } = this, F = this.fast, c10 = Math.round(10 * this.cheap), c14 = Math.round(14 * this.cheap), D = c?.D || new Int32Array(N * N); D.fill(1e9); D[goal] = 0; const B = this.bk; for (let i = 0; i < 16; i++) (B[i] ||= []).length = 0; B[0].push(goal); let left = 1;
+    const { N, block } = this, F = this.fast, c10 = Math.round(10 * this.cheap), c14 = Math.round(14 * this.cheap), D = c?.D || this.leer || new Int32Array(N * N); if (D === this.leer) this.leer = null; D.fill(1e9); D[goal] = 0; const B = this.bk; for (let i = 0; i < 16; i++) (B[i] ||= []).length = 0; B[0].push(goal); let left = 1;
     const ok = this.okc ||= new Uint8Array(N * N); for (let i = 0; i < ok.length; i++) ok[i] = !block[i] || this.pass(i, team) ? 1 : 0;
     for (let v = 0; left; v++) {
       const q = B[v & 15]; for (let h = 0; h < q.length; h++) {
@@ -63,7 +64,7 @@ export class Paths {
         if (l && u && ok[i - N - 1] && D[i - N - 1] > b) { D[i - N - 1] = b; Z.push(i - N - 1); left++; } if (r && u && ok[i - N + 1] && D[i - N + 1] > b) { D[i - N + 1] = b; Z.push(i - N + 1); left++; } if (l && d && ok[i + N - 1] && D[i + N - 1] > b) { D[i + N - 1] = b; Z.push(i + N - 1); left++; } if (r && d && ok[i + N + 1] && D[i + N + 1] > b) { D[i + N + 1] = b; Z.push(i + N + 1); left++; }
       } q.length = 0;
     }
-    this.flows.set(k, { D, ver: this.ver, t, use: t }); if (this.flows.size > 26) { let o = null, ot = 1e9; for (const [k, f] of this.flows) if (f.use < ot) { ot = f.use; o = k; } this.flows.delete(o); } return D;
+    this.flows.set(k, { D, ver: this.ver, t, use: t }); if (this.flows.size > FLOWS) { let o = null, ot = 1e9; for (const [k, f] of this.flows) if (f.use < ot) { ot = f.use; o = k; } this.leer = this.flows.get(o).D; this.flows.delete(o); } return D;
   }
   // Nächster Schritt bergab im Flussfeld
   down(D, i, team) { const N = this.N, x = i % N, y = (i / N) | 0; let b = i, bv = D[i]; const l = x > 0 && this.pass(i - 1, team), r = x < N - 1 && this.pass(i + 1, team), u = y > 0 && this.pass(i - N, team), d = y < N - 1 && this.pass(i + N, team), t = j => { if (D[j] < bv) { bv = D[j]; b = j; } };

@@ -306,12 +306,12 @@ const MOOD = [
 const GRIP = [0, 0, .6, 1, 1], mood = p => MOOD[p.trait] || MOOD[0], K1 = (p, k) => { const v = mood(p)[k]; return v == null ? 1 : 1 + (v - 1) * (GRIP[p.ai] ?? 1); };
 // Vor jedem Nachdenken: bevorzugtes Großes Werk, Spruch bei verlorener Halle, aufgeben, wenn alles verloren ist. true = hat aufgegeben
 // Aufgeben: keine Halle mehr (mit Halle: kaum noch Truppen), unter 6 Truppen und unter 12 Siedlern, der größte Gegner hat mindestens 40 Leute und sechsmal so viele.
-// Ab Minute 50 zählt auch die Lage mit Halle und bis zu 30 Siedlern, sonst zieht sich auf Inselkarten das Ende eine halbe Stunde hin, obwohl niemand mehr kämpft.
+// Ab Minute 50 zählt auch die Lage mit Halle und bis zu 40 Siedlern bei einem Viertel der Größe des stärksten Gegners, sonst zieht sich auf Inselkarten das Ende eine halbe Stunde hin, obwohl niemand mehr kämpft.
 // Das muss drei Minuten am Stück gelten (mit Halle fünf), frühestens nach zehn Minuten Spielzeit. Dann ein Spruch und dieselbe Niederlage wie ohne Halle
 function heart(X) {
   const { W, p, A } = X; if (A.pk == null) { A.pk = 1; const q = mood(p).path; if (q != null) A.path = [q, ...A.path.filter(i => i !== q)]; }
   const n = X.halls.length; if (n < (A.hn ?? n)) W.ev.push(['taunt', p.i, 'hall', -1]); A.hn = n; if (p.pack || W.t < 6000) return false;
-  let top = 0; for (const q of W.P) if (q.alive && W.foe(p.i, q.i)) top = Math.max(top, q.pop); const lost = !n && !X.found.some(b => b.t === 'hall'), late = W.t > 30000, weak = X.army.length < (lost ? 6 : late ? 8 : 3) && X.work.length < (lost ? 12 : late ? 30 : 4) && top >= 40 && top > p.pop * 6;
+  let top = 0; for (const q of W.P) if (q.alive && W.foe(p.i, q.i)) top = Math.max(top, q.pop); const lost = !n && !X.found.some(b => b.t === 'hall'), late = W.t > 30000, weak = X.army.length < (lost ? 6 : late ? 8 : 3) && X.work.length < (lost ? 12 : late ? 40 : 4) && top >= 40 && top > p.pop * (late ? 4 : 6);
   if (!weak) { A.gv = 0; return false; } if (!A.gv) { A.gv = W.t; return false; } if (W.t - A.gv < (lost ? 1800 : 3000)) return false;
   W.ev.push(['taunt', p.i, 'quit', -1]); W.act(p.i, { c: 'quit' }); return true;
 }
