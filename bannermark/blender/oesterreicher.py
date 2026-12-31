@@ -91,8 +91,8 @@ def blech(k, a, b, C=(KU, KU2, KU3), s=.3):
     """Dachkranz aus Blechbahnen zwischen zwei Rechtecken a, b = (halbe Breite, halbe Tiefe, Höhe)"""
     P = [(-1, 1), (1, 1), (1, -1), (-1, -1)]; g = lambda q, j: V3((P[j % 4][0] * q[0], q[2], P[j % 4][1] * q[1]))
     for j in range(4):
-        A, B, D, E = g(a, j), g(a, j + 1), g(b, j + 1), g(b, j); n = max(1, round((B - A).length / s)) if not isinstance(C, str) else 1
-        for i in range(n): c = C if isinstance(C, str) else C[(i * 7 + j) % len(C)]; V = [tuple(A.lerp(B, i / n)), tuple(A.lerp(B, (i + 1) / n)), tuple(E.lerp(D, (i + 1) / n)), tuple(E.lerp(D, i / n))]; k.add(V, [(0, 1, 2, 3)], c, mt(c), jit=.03)
+        A, B, D, E = g(a, j), g(a, j + 1), g(b, j + 1), g(b, j); n = max(1, round((B - A).length / s)) if isinstance(C, tuple) else 1
+        for i in range(n): c = C if not isinstance(C, tuple) else C[(i * 7 + j) % len(C)]; V = [tuple(A.lerp(B, i / n)), tuple(A.lerp(B, (i + 1) / n)), tuple(E.lerp(D, (i + 1) / n)), tuple(E.lerp(D, i / n))]; k.add(V, [(0, 1, 2, 3)], c, mt(c), jit=.03)
 KUP3, GRA3 = (KU, KU2, KU3), (MG, MG2, MG3)
 def mansard61(k, p, w, d, h, ry=0, C=KUP3, over=.14, ring=T, first=True, s=.3):
     """Mansarddach mit geschweiftem Fuß: Traufe schwingt aus, Knick mit Ring in Spielerfarbe, flacher Walm. Gibt (halbe Tiefe des Knicks, Höhe des Knicks) zurück"""
@@ -126,7 +126,7 @@ def fenster61(k, p, w=.17, h=.34, ry=0, art=0, licht=True):
     """Hohes Sprossenfenster im Stuckrahmen; art 1 = Segmentgiebel, 2 = Schürze in Spielerfarbe, 3 = beides, 4 = Rundbogen, 5 = grüne Läden"""
     with k.at(p, ry):
         g = GLOW if licht else 0x51606a; pl(k, WEI, (0, -.035, 0), (w + .08, h + .07, .02)); qd(k, g, (0, 0, .023), (w, h), 'g' if licht else 'v')
-        if art == 4: disc_half(k, WEI, (0, h, .021), w / 2 + .04, 8); disc_half(k, g, (0, h - .002, .0245), w / 2, 8) if not licht else k.add([(math.cos(i / 8 * PI) * w / 2, h - .002 + math.sin(i / 8 * PI) * w / 2, .0245) for i in range(9)], [tuple(range(9))], g, 'g', jit=0)
+        if art == 4: disc_half(k, WEI, (0, h, .014), w / 2 + .04, 8); disc_half(k, g, (0, h - .002, .0245), w / 2, 8) if not licht else k.add([(math.cos(i / 8 * PI) * w / 2, h - .002 + math.sin(i / 8 * PI) * w / 2, .0245) for i in range(9)], [tuple(range(9))], g, 'g', jit=0)
         qd(k, WEI, (0, 0, .027), (.017, h)); [qd(k, WEI, (0, h * t, .028), (w, .015)) for t in ((.35, .68) if h > .3 else (.5,))]; pl(k, WEI2, (0, -.058, 0), (w + .12, .026, .04))
         if art in (1, 3): k.add([(x * (w / 2 + .075), h + .045 + y * .085, .028) for x, y in ((-1, 0), (1, 0), (.72, .55), (.25, .95), (-.25, .95), (-.72, .55))], [(0, 1, 2, 3, 4, 5)], WEI, jit=0)
         if art in (2, 3): qd(k, T, (0, -.06 - h * .24, .006), (w + .02, h * .2))
@@ -145,7 +145,7 @@ def bau61(k, p, w, h, d, rh, ry=0, c=KG, st=2, nf=5, ris=0., tuer=True, ga=2, C=
         if arkade_: arkade(k, (0, s0 * .3, z + .004), w - .2, h1 - s0 - .02, max(3, round(w / .5)), 0, WEI, 0x5a4a3a, .04)
         dk, hk = mansard61(k, (0, h + .01, 0), w, d, rh, 0, C, .13, ring); X2 = [(i - (ga - 1) / 2) * w / ga for i in range(ga)] if not ris else [e * (ris / 2 + (w - ris) / 2 * (i + .5) / max(1, ga // 2)) for i in range(ga // 2) for e in (1, -1)]; zg = z - min(w, d) / 2 * .06; [auge61(k, (x, h + rh * .16, zg + .06), 0, min(.27, w / 6)) for x in X2]
         if ris:
-            zz = z + rt; bx(k, SOK, (0, 0, z + rt / 2), (ris + .05, s0, rt)); bx(k, unten if st > 1 else c, (0, s0, z + rt / 2), (ris, h1 - s0, rt), ohne=(0, 3)); st > 1 and (bx(k, c, (0, h1, z + rt / 2), (ris, h - h1, rt), ohne=(0, 3)), bx(k, WEI, (0, h1 - .03, z + rt / 2), (ris + .05, .05, rt + .05), ohne=())); bx(k, WEI, (0, h - .07, z + rt / 2), (ris + .12, .08, rt + .1), ohne=()); m = 4 if ris > .9 else 2; ya = h1 if st > 1 else s0
+            zz = z + rt; bx(k, SOK, (0, 0, z + rt / 2), (ris + .05, s0, rt)); bx(k, unten if st > 1 else c, (0, s0, z + rt / 2), (ris, h1 - s0, rt), ohne=(0, 3)); st > 1 and (bx(k, c, (0, h1, z + rt / 2), (ris, h - h1, rt), ohne=(0, 3)), bx(k, WEI, (0, h1 - .037, z + rt / 2), (ris + .05, .064, rt + .05), ohne=())); bx(k, WEI, (0, h - .078, z + rt / 2), (ris + .12, .096, rt + .1), ohne=()); m = 4 if ris > .9 else 2; ya = h1 if st > 1 else s0
             [pilaster(k, x, zz, ya, h - .05, .085, .035, WEI) for x in [(-1 + 2 * i / (m - 1)) * (ris / 2 - .07) for i in range(m)]]; nr = 3 if ris > 1. else 1
             for j in range(n2 if st > 1 else 0): [fenster61(k, ((i - (nr - 1) / 2) * ris / 3.1, h1 + q * j + q * .18, zz), min(.2, fw * 1.1), q * .5, 0, 4) for i in range(nr)]
             nr > 1 and [fenster61(k, (e * ris / 3.1, s0 + (h1 - s0) * .3, zz), fw, (h1 - s0) * .5) for e in (1, -1)]; tuer and tor61(k, (0, 0, zz), min(.36, ris * .42), (h1 - s0) * .62 + s0, stufen); schweif61(k, (0, h + .01, zz - .06), ris + .04, gh or ris * .62, 0, .14, c, zei); g_ = gh or ris * .62; q_ = .42; rf(k, (*C, .3, .04, .02), (0, h + .02, zz - .1 - q_ / 2), q_, ris * .62, min(g_ * .7, rh * .55), 0, PI / 2, 1, .28, None, None, 0, C[1])
@@ -155,11 +155,11 @@ def tor61(k, p, w=.34, h=.6, stufen=2, ry=0, c=T):
     """Portal: Rundbogen mit Stuckrahmen, Schlussstein, Doppeltür in Spielerfarbe, Oberlicht"""
     with k.at(p, ry):
         pl(k, WEI, (0, 0, 0), (w + .16, h, .04)); disc_half(k, WEI, (0, h, .04), w / 2 + .08, 10); qd(k, c, (0, 0, .044), (w, h)); k.add([(math.cos(i / 8 * PI) * w / 2, h + math.sin(i / 8 * PI) * w / 2, .045) for i in range(9)], [tuple(range(9))], GLOW, 'g', jit=0); qd(k, WEI, (0, h - .012, .05), (w, .024)); [k.beam(WEI, (0, h, .05), (math.cos(a) * w * .48, h + math.sin(a) * w * .48, .05), .014, .008, 0) for a in (PI / 4, PI / 2, 3 * PI / 4)]
-        [qd(k, GOLD if c == T else WEI, (e * w * .25, h * y, .048), (w * .3, .016)) for e in (1, -1) for y in (.12, .44, .54, .86)]; qd(k, DUN, (0, 0, .048), (.012, h)); k.ball(GOLD, (.035, h * .48, .056), .017, 0); pl(k, WEI, (0, h + w / 2 - .01, .04), (.08, .12, .03)); stufen and stu(k, (0, 0, .02), w + .26, stufen, .1, .045, SOK)
+        [qd(k, GOLD if c == T else WEI, (e * w * .25, h * y, .048), (w * .3, .016)) for e in (1, -1) for y in (.12, .44, .54, .86)]; qd(k, DUN, (0, 0, .048), (.012, h)); k.ball(GOLD, (.035, h * .48, .056), .017, 0); pl(k, WEI, (0, h + w / 2 - .01, .04), (.08, .12, .03)); stufen and stu(k, (0, 0, .034), w + .26, stufen, .1, .045, SOK)
 def turm61(k, p, w=.8, h=2.4, hz=None, st=3, uhr=True, c=KG, tuer=False, ry=0, glocke=True, C=KUP3, rund=False):
     """Quadratischer Barockturm mit Eckpilastern, Uhr, Schallöffnungen und Doppelzwiebel"""
     with k.at(p, ry):
-        bx(k, SOK, (0, 0, 0), (w + .1, .14, w + .1)); bx(k, c, (0, .14, 0), (w, h - .14, w)); [bx(k, WEI, (x * (w / 2 - .03), .14, z * (w / 2 - .03)), (.12, h - .16, .12)) for x in (1, -1) for z in (1, -1)]; Y = [.14 + (h - .14) * i / st for i in range(1, st)]; [bx(k, WEI, (0, y - .025, 0), (w + .05, .05, w + .05), ohne=()) for y in Y]; q = (h - .14) / st
+        bx(k, SOK, (0, 0, 0), (w + .1, .155, w + .1)); bx(k, c, (0, .14, 0), (w, h - .14, w)); [bx(k, WEI, (x * (w / 2 - .03), .14, z * (w / 2 - .03)), (.12, h - .16, .12)) for x in (1, -1) for z in (1, -1)]; Y = [.14 + (h - .14) * i / st for i in range(1, st)]; [bx(k, WEI, (0, y - .025, 0), (w + .05, .05, w + .05), ohne=()) for y in Y]; q = (h - .14) / st
         for a in range(4):
             with k.at((0, 0, 0), a * PI / 2):
                 for i in range(st):
@@ -182,7 +182,7 @@ def schopf61(k, p, w, L, h, over=.3, eo=.34, S=LS, rows=4, tw=.32, f=.66, ry=0, 
         W, y0 = w / 2 + over, -h * over / (w / 2); Z = L / 2 + eo; yk = h * f; xk = w / 2 * (1 - f); zf = max(.12, Z - (h - yk) * 1.05)
         with k.at((0, .05, 0)):
             for s in (1, -1): slope(k, (s * W, y0, s * Z), (s * W, y0, -s * Z), (s * xk, yk, -s * Z), (s * xk, yk, s * Z), S, max(2, rows - 1), max(2, round(2 * Z / tw)), None); slope(k, (s * xk, yk, s * Z), (s * xk, yk, -s * Z), (0, h, -s * zf), (0, h, s * zf), S, 1, max(2, round(2 * Z / tw)), None); slope(k, (-s * xk, yk, s * Z), (s * xk, yk, s * Z), (0, h, s * zf), (0, h, s * zf), S, 1, 2, None)
-            for e in (1, -1): z = e * (Z + .01); [k.beam(brett, (s * W, y0 - .035, z), (s * xk, yk - .035, z), .05, .13, 0, mt(brett)) for s in (1, -1)]; k.beam(brett, (-xk - .03, yk - .03, z), (xk + .03, yk - .03, z), .05, .1, 0, mt(brett)); [k.ball(WEI, (s * (W + xk) / 2, (y0 + yk) / 2 - .02, z + e * .025), .026, 0) for s in (1, -1)]
+            for e in (1, -1): z = e * (Z + .01); [k.beam(brett, (s * W, y0 - .052, z), (s * xk, yk - .052, z), .05, .13, 0, mt(brett)) for s in (1, -1)]; k.beam(brett, (-xk - .03, yk - .047, z), (xk + .03, yk - .047, z), .05, .1, 0, mt(brett)); [k.ball(WEI, (s * (W + xk) / 2, (y0 + yk) / 2 - .02, z + e * .025), .026, 0) for s in (1, -1)]
             k.rod(HOB, (0, h + .015, -zf), (0, h + .015, zf), .045, 5)
             if tuermchen is not None:                                   # Glockentürmchen mit Zwiebel
                 with k.at((0, h - .1, tuermchen)): bx(k, HOA, (0, 0, 0), (.26, .2, .26)); [bx(k, HOB, (a * .1, .2, b * .1), (.05, .2, .05)) for a in (1, -1) for b in (1, -1)]; lat(k, [(.075, .24), (.05, .34), (.02, .38)], GOLD, 7, cap=False); bx(k, HOB, (0, .4, 0), (.28, .03, .28), ohne=()); zwiebel61(k, (0, .43, 0), .17, .44, 8, KUP3, False)
@@ -196,9 +196,9 @@ def alm61(k, p, w=2.4, L=1.8, h0=.62, h1=.5, dh=.85, ry=0, tx=0., tuermchen=None
     H = h0 + h1
     with k.at(p, ry):
         bruch(k, (0, 0, 0), w + .06, .14, L + .06, 0, SOK2, 6); bruch(k, (0, .14, 0), w, h0 - .14, L, 0, 0xb3ab9c, 26) if stein else bx(k, WEI, (0, .14, 0), (w, h0 - .14, L)); X = [(i - (nf - 1) / 2) * w / nf for i in range(nf)]; bretter(k, w + .05, h0, H, L + .05); schopf61(k, (0, H, 0), w + .05, L + .05, dh, over, eo, LS, rows, .32, .66, 0, T, tuermchen)
-        [fen61(k, (x, .28, L / 2), .17, .2, 0, laden, not balk or True, True and not stein) for x in X if abs(x - tx) > .28]; btuer(k, (tx, 0, L / 2), .3, .4); [fen61(k, (x, h0 + .12, L / 2 + .025), .16, .2, 0, laden and nf < 4, False) for x in X]; balk and balkon61(k, L / 2 + .025, h0 + .02, w + .1, .26); giebelfenster and fen61(k, (0, H + dh * .16, L / 2 + .025), .16, .19, 0, False, True)
-        for e in (1, -1): [fen61(k, (e * w / 2, .28, z), .16, .2, e * PI / 2, laden, False) for z in (-L * .24, L * .24)]; [fen61(k, (e * (w / 2 + .025), h0 + .14, z), .15, .19, e * PI / 2, False, False) for z in (-L * .24, L * .24)]
-        hinten and [fen61(k, (x, y, -L / 2 - b), .15, .19, PI, False, False) for x in X[::2] for y, b in ((.28, 0), (h0 + .14, .025))]
+        o = .018 if stein else 0; [fen61(k, (x, .28, L / 2 + o), .17, .2, 0, laden, not balk or True, True and not stein) for x in X if abs(x - tx) > .28]; btuer(k, (tx, 0, L / 2 + o), .3, .4); [fen61(k, (x, h0 + .12, L / 2 + .025), .16, .2, 0, laden and nf < 4, False) for x in X]; balk and balkon61(k, L / 2 + .025, h0 + .02, w + .1, .26); giebelfenster and fen61(k, (0, H + dh * .16, L / 2 + .025), .16, .19, 0, False, True)
+        for e in (1, -1): [fen61(k, (e * (w / 2 + o), .28, z), .16, .2, e * PI / 2, laden, False) for z in (-L * .24, L * .24)]; [fen61(k, (e * (w / 2 + .025), h0 + .14, z), .15, .19, e * PI / 2, False, False) for z in (-L * .24, L * .24)]
+        hinten and [fen61(k, (x, y, -L / 2 - b), .15, .19, PI, False, False) for x in X[::2] for y, b in ((.28, o), (h0 + .14, .025))]
 def traufe(k, p, w, d, h, over, ry=0, c=T):
     """Dachrinne in Spielerfarbe an beiden Traufen eines rf-Dachs"""
     with k.at(p, ry): D = d / 2 + over; y = -h * over / (d / 2) - .035; [k.beam(c, (-w / 2, y, e * D), (w / 2, y, e * D), .06, .1, 0, mt(c)) for e in (1, -1)]
@@ -233,7 +233,7 @@ def brunnen61(k, p, r=.5, s=1.):
 def parterre(k, p, w=1., d=.8, ry=0):
     """Broderie-Beet: Buchsband, Blumen in Spielerfarbe und Weiß, Kegelbäumchen"""
     with k.at(p, ry):
-        bx(k, 0xe6d9b8, (0, 0, 0), (w, .045, d)); [bx(k, 0x3f7a45, (0, .0, e * (d / 2 - .03)), (w, .12, .06)) for e in (1, -1)]; [bx(k, 0x3f7a45, (e * (w / 2 - .03), 0, 0), (.06, .12, d - .12)) for e in (1, -1)]; [k.tube(0x4f8a45, [(e * w * .36, .07, -d * .3), (e * w * .12, .07, -d * .2), (e * w * .1, .07, d * .05), (e * w * .32, .07, d * .12), (e * w * .34, .07, d * .3), (e * w * .1, .07, d * .32)], .03, 4) for e in (1, -1)]; [k.ball((T, WEI)[i % 2], (x * w, .075, z * d), .042, 0, m=mt((T, WEI)[i % 2])) for i, (x, z) in enumerate(((.23, -.05), (-.23, -.05), (.22, .22), (-.22, .22), (.38, 0), (-.38, 0)))]; k.cone(0x3a7040, (0, .04, 0), .09, .36, 7)
+        bx(k, 0xe6d9b8, (0, 0, 0), (w - .03, .065, d - .03)); [bx(k, 0x3f7a45, (0, .0, e * (d / 2 - .03)), (w, .12, .06)) for e in (1, -1)]; [bx(k, 0x3f7a45, (e * (w / 2 - .03), 0, 0), (.06, .12, d - .12)) for e in (1, -1)]; [k.tube(0x4f8a45, [(e * w * .36, .07, -d * .3), (e * w * .12, .07, -d * .2), (e * w * .1, .07, d * .05), (e * w * .32, .07, d * .12), (e * w * .34, .07, d * .3), (e * w * .1, .07, d * .32)], .03, 4) for e in (1, -1)]; [k.ball((T, WEI)[i % 2], (x * w, .075, z * d), .042, 0, m=mt((T, WEI)[i % 2])) for i, (x, z) in enumerate(((.23, -.05), (-.23, -.05), (.22, .22), (-.22, .22), (.38, 0), (-.38, 0)))]; k.cone(0x3a7040, (0, .04, 0), .09, .36, 7)
 def fiaker(k, p, ry=0, s=1., kutscher=True):
     """Fiaker: zwei Schimmel vor offener schwarzer Kutsche mit Verdeck in Spielerfarbe, Kutscher mit Melone"""
     with k.at(p, ry, s):
@@ -295,7 +295,7 @@ def hall_1_61(k):                                                       # Landha
         tor61(k, (0, 0, z + .03), .34, .5, 2)
     turm61(k, (-1.0, 0, -1.2), .88, 2.75, 1.35, 3, True, KG, True); alm61(k, (-2.13, 0, -1.35), 1.3, 1.6, .62, .5, .6, 0, 0., None, True, 2, 3, .2, .22, False); kamin61(k, (1.4, 2.15, -1.75), .72)
     brunnen61(k, (1.55, 0, 1.25), .52); stand61(k, (-1.75, 0, .95), .5, 'brezn', 1.0); maibaum(k, (-.55, 0, 1.9), 2.6, .95); [sck(k, p, .9) for p in ((-2.35, 0, 1.5), (-2.15, 0, 1.62))]
-    lt61(k, (.35, 0, .45), .2, T, 1.05, 'kask', True); lt61(k, (.55, 0, 1.75), -.6, 0x6b4a7a, 1., 'zyl', haut=0xc89468); lt61(k, (.25, 0, 1.9), .8, T, .97, 'frau'); [fahne61(k, (x, 0, z), 2.1, .38, 1.1, r, q) for x, z, r, q in ((-.4, .35, .01, 'edel'), (2.55, .1, PI, 'krone'))]; [formbaum(k, (x, 0, z), s, 'kegel') for x, z, s in ((2.5, 2.3, .9), (-2.5, 2.35, .85))]; laterne61(k, (1.0, 0, 2.5)); k.mark('spots', (0, 0, 2.7), PI)
+    lt61(k, (.35, 0, .45), .2, T, 1.05, 'kask', True); lt61(k, (.55, 0, 1.75), -.6, 0x6b4a7a, 1., 'zyl', haut=0xc89468); lt61(k, (.25, 0, 1.9), .8, T, .97, 'frau'); [fahne61(k, (x, 0, z), 2.1, .38, 1.1, r, q) for x, z, r, q in ((-.4, .35, .01, 'edel'), (2.55, .1, PI, 'krone'))]; [formbaum(k, (x, 0, z), s, 'kegel') for x, z, s in ((2.42, 1.95, .9), (-2.3, 2.05, .85))]; laterne61(k, (1.0, 0, 2.5)); k.mark('spots', (0, 0, 2.7), PI)
 def pavillon61(k, p, w=.95, d=1.15, h=.95, ry=0):
     """Eckpavillon mit kleiner Zwiebel auf dem Mansarddach"""
     with k.at(p, ry): bau61(k, (0, 0, 0), w, h, d, .55, 0, KG, 1, 2, 0., True, 0, KUP3, 2, art=0, stufen=1); zwiebel61(k, (0, h + .5, 0), .2, .62, 8, KUP3, False)
@@ -304,18 +304,18 @@ def hall_2_61(k):                                                       # Lustsc
     bau61(k, (0, 0, -1.55), 4.7, 1.85, 1.7, 1.05, 0, KG, 3, 9, 1.55, True, 4, KUP3, 3, 1.15, 0, 'krone', 1, .16, True, eg=.4)
     [turm61(k, (e * 1.22, 0, -1.35), .74, 2.75, 1.2, 4) for e in (1, -1)]; [pavillon61(k, (e * 2.28, 0, .2)) for e in (1, -1)]
     brunnen61(k, (0, 0, 1.35), .56, 1.1); [parterre(k, (e * 1.75, 0, 1.75), 1.15, 1.15) for e in (1, -1)]; fiaker(k, (.78, 0, 1.2), 0.05, .9)
-    [fahne61(k, (e * 1.02, 0, .25), 2.3, .4, 1.2, .01 if e < 0 else PI, 'krone') for e in (1, -1)]; [lt61(k, (e * .5, 0, -.15), 0, T, 1.08, 'baer', True) for e in (1, -1)]; lt61(k, (-.75, 0, 1.75), .7, 0x7a4a6a, 1., 'zyl'); lt61(k, (-.95, 0, 2.0), .6, T, .97, 'frau', haut=0xb98058); [laterne61(k, (e * .98, 0, 2.6), 1.0) for e in (1, -1)]; [formbaum(k, (e * x, 0, z), s, a) for e in (1, -1) for x, z, s, a in ((2.6, 2.65, .8, 'kugel'), (1.05, .72, .75, 'kugel'))]; k.mark('spots', (0, 0, 2.8), PI)
+    [fahne61(k, (e * 1.02, 0, .25), 2.3, .4, 1.2, .01 if e < 0 else PI, 'krone') for e in (1, -1)]; [lt61(k, (e * .5, 0, -.15), 0, T, 1.08, 'baer', True) for e in (1, -1)]; lt61(k, (-.75, 0, 1.75), .7, 0x7a4a6a, 1., 'zyl'); lt61(k, (-.95, 0, 2.0), .6, T, .97, 'frau', haut=0xb98058); [laterne61(k, (e * .98, 0, 2.6), 1.0) for e in (1, -1)]; [formbaum(k, (e * x, 0, z), s, a) for e in (1, -1) for x, z, s, a in ((2.5, .98, .7, 'kugel'), (1.05, .72, .75, 'kugel'))]; k.mark('spots', (0, 0, 2.8), PI)
 # ====================================================================== Wohnhäuser
 def fhome_61_0(k):                                                      # a: Alm mit Zwiebeltürmchen, Heumandl, Ziege, Zaun
-    bod(k, 2.85, 2.85, WIE); alm61(k, (-.2, 0, -.5), 1.6, 1.3, .52, .42, .62, 0, 0., .25, True, 2, 3, .22, .24, False); kamin61(k, (.25, 1.2, -.85), .42, .17); heu61(k, (.95, 0, .3), .95); heu61(k, (1.15, 0, -.3), .75); kuh(k, (.75, 0, .95), -1.9, .8, 0x9a6a42, None, True); blumen_(k, (-.95, 0, .95)); holzbeige(k, (1.0, 0, -1.0), .55); tanne(k, (-1.2, 0, -1.2), .8); fahne61(k, (-1.15, 0, .55), 1.35, .27, .7)
+    bod(k, 2.85, 2.85, WIE); alm61(k, (-.2, 0, -.5), 1.6, 1.3, .52, .42, .62, 0, 0., .25, True, 2, 3, .22, .24, False); kamin61(k, (.25, 1.2, -.85), .42, .17); heu61(k, (1.0, 0, .2), .95); kuh(k, (.75, 0, .95), -1.9, .8, 0x9a6a42, None, True); blumen_(k, (-.95, 0, .95), 4); holzbeige(k, (1.0, 0, -.95), .5, 0, 2); tanne(k, (-1.2, 0, -1.2), .8); fahne61(k, (-1.15, 0, .55), 1.35, .27, .7)
 def blumen_(k, p, n=7, r=.24, C=(T, WEI, MES)):
     """Blumenbeet mit Holzrand"""
-    x, y, z = p; bx(k, 0x7a5536, (x, 0, z), (r * 2.2, .055, r * 1.5)); [(k.cone(0x4f8a45, (x + a, .05, z + b), .045, .1, 4), k.ball(C[i % 3], (x + a, .16, z + b), .034, 0, m=mt(C[i % 3]))) for i in range(n) for a, b in (((i / (n - 1) - .5) * r * 1.8, (.06, -.06)[i % 2]),)]
+    x, y, z = p; bx(k, 0x7a5536, (x, 0, z), (r * 2.2, .075, r * 1.5)); [(k.cone(0x4f8a45, (x + a, .05, z + b), .045, .1, 4), k.ball(C[i % 3], (x + a, .16, z + b), .034, 0, m=mt(C[i % 3]))) for i in range(n) for a, b in (((i / (n - 1) - .5) * r * 1.8, (.06, -.06)[i % 2]),)]
 def fhome_61_0_b(k):                                                    # b: Bergbauernhof quer zum Hang: First längs zur Straße, Laube über die ganze Breite, Harpfe
     bod(k, 2.85, 2.85, WIE)
     with k.at((-.1, 0, -.6)):
         w, d, h0, H = 1.9, 1.1, .5, .92; bruch(k, (0, 0, 0), w, h0, d, 0, 0xb3ab9c, 20); bretter(k, w + .05, h0, H, d + .05); rf(k, LS, (0, H, 0), w, d + .05, .6, .2, 0, 4, .3, None, T, .2, HOB); [giebel(k, (e * w / 2, H - .02, 0), d, .6, PI / 2) for e in (1, -1)]
-        btuer(k, (.3, 0, d / 2 + .01), .28, .34); [fen61(k, (x, .2, d / 2 + .012), .15, .17, 0, True, False) for x in (-.55,)]; [fen61(k, (x, h0 + .14, d / 2 + .025), .14, .16, 0, False, False) for x in (-.65, 0, .65)]; balkon61(k, d / 2 + .025, h0 + .02, w * .92, .22, .14); [fen61(k, (x, .22, -d / 2 - .01), .14, .16, PI, False, False) for x in (-.5, .5)]; [fen61(k, (e * (w / 2 + .025), h0 + .12, 0), .15, .17, e * PI / 2, True, False) for e in (1, -1)]; kamin61(k, (-.5, H + .3, -.2), .5, .17); zwiebel61(k, (.55, H + .56, 0), .13, .36, 8, KUP3, False)
+        btuer(k, (.3, 0, d / 2 + .022), .28, .34); [fen61(k, (x, .2, d / 2 + .024), .15, .17, 0, True, False) for x in (-.55,)]; [fen61(k, (x, h0 + .14, d / 2 + .025), .14, .16, 0, False, False) for x in (-.65, 0, .65)]; balkon61(k, d / 2 + .025, h0 + .02, w * .92, .22, .14); [fen61(k, (x, .22, -d / 2 - .024), .14, .16, PI, False, False) for x in (-.5, .5)]; [fen61(k, (e * (w / 2 + .025), h0 + .12, 0), .15, .17, e * PI / 2, True, False) for e in (1, -1)]; kamin61(k, (-.5, H + .3, -.2), .5, .17); zwiebel61(k, (.55, H + .56, 0), .13, .36, 8, KUP3, False)
     harpfe(k, (.75, 0, .75), .08, .95, .78); [gans(k, (x, 0, z), r) for x, z, r in ((-.4, .65, .3), (-.15, .85, 1.4))]; trog27(k, (-.8, 0, .85), .3, .62); tanne(k, (1.2, 0, -1.2), .85); fahne61(k, (1.22, 0, .15), 1.35, .27, .7, PI)
 def fhome_61_0_c(k):                                                    # c: Weinbauernhaus: niedriges gelbes Haus mit Strohbuschen über dem Tor, Rebzeilen, Heurigentisch
     bod(k, 2.85, 2.85, mix(WIE, KIE, .4))
@@ -335,7 +335,7 @@ def beet_(k, p, w=.55, d=.95):
     """Gemüsebeet mit Kraut und Kürbissen"""
     x, y, z = p; bx(k, 0x6d4c33, (x, 0, z), (w, .07, d)); [k.ball((0x7fae5a, 0x8f6aa0, 0xe88a2c)[(i + j) % 3], (x + (i - .5) * w * .5, .1, z + (j - 1) * d * .3), .075, 0) for i in range(2) for j in range(3)]
 def fhome_61_1_b(k):                                                    # b: Salzkammergut-Haus: hoher weißer Sockel, zwei Balkone, Holz und Garten
-    bod(k, 2.9, 2.9, WIE); alm61(k, (-.1, 0, -.5), 1.75, 1.6, .72, .62, .8, 0, -.35, .4, True, 3, 4, .26, .28, True, laden=False); balkon61_(k); kamin61(k, (.45, 1.75, -.95), .5, .19); blumen_(k, (.75, 0, .95)); holzbeige(k, (1.15, 0, -.35), .55, PI / 2); lt61(k, (.15, 0, .85), .3, T); formbaum(k, (-1.2, 0, .75), .65, 'kugel'); tanne(k, (1.2, 0, -1.2), .9); fahne61(k, (-1.18, 0, .3), 1.65, .3, .85, .01, 'lyra')
+    bod(k, 2.9, 2.9, WIE); alm61(k, (-.1, 0, -.5), 1.75, 1.6, .72, .62, .8, 0, -.35, .4, True, 3, 4, .26, .28, True, laden=False); balkon61_(k); kamin61(k, (.45, 1.75, -.95), .5, .19); blumen_(k, (.75, 0, .95)); holzbeige(k, (1.15, 0, -.35), .55, PI / 2); lt61(k, (.15, 0, .85), .3, T); formbaum(k, (-1.2, 0, .75), .65, 'kugel'); tanne(k, (1.18, 0, .28), .6); fahne61(k, (-1.18, 0, .3), 1.65, .3, .85, .01, 'lyra')
 def balkon61_(k):
     with k.at((-.1, 0, -.5)): balkon61(k, .825, 1.36, 1.0, .2, .13, True)
 def fhome_61_1_c(k):                                                    # c: Vierkanthof im Kleinen: gelbes Haus quer, Torbogen und Stadel, Hof mit Brunnen
@@ -358,7 +358,7 @@ def fhome_61_2_c(k):                                                    # c: Zin
 def uniq_61(k):                                                         # Kaffeehaus: gelbes Stadthaus, hohe Bogenfenster, Markise, Schanigarten mit vier Marmortischen, Konditorei-Vitrine, dampfende Kanne als Hauszeichen
     bod(k, 4.45, 4.45, PF2); pfl(k, (0, 0, 1.25), 4.0, 1.7, PF, PF2, .4); w, d, h1, h = 3.5, 1.9, 1.05, 2.05
     with k.at((0, 0, -1.0)):
-        z = d / 2; bx(k, SOK, (0, 0, 0), (w + .08, .12, d + .08)); bx(k, KG3, (0, .12, 0), (w, h1 - .12, d)); bx(k, KG, (0, h1, 0), (w, h - h1, d)); bx(k, WEI, (0, h1 - .02, 0), (w + .06, .06, d + .06), ohne=()); bx(k, WEI, (0, h - .07, 0), (w + .14, .09, d + .14), ohne=()); [bx(k, WEI, (x * (w / 2 - .05), .12, y * (z - .05)), (.16, h - .16, .16)) for x in (1, -1) for y in (1, -1)]
+        z = d / 2; bx(k, SOK, (0, 0, 0), (w + .08, .12, d + .055)); bx(k, KG3, (0, .12, 0), (w, h1 - .12, d)); bx(k, KG, (0, h1, 0), (w, h - h1, d)); bx(k, WEI, (0, h1 - .02, 0), (w + .06, .06, d + .06), ohne=()); bx(k, WEI, (0, h - .07, 0), (w + .14, .09, d + .14), ohne=()); [bx(k, WEI, (x * (w / 2 - .05), .12, y * (z - .05)), (.16, h - .16, .16)) for x in (1, -1) for y in (1, -1)]
         [fenster61(k, (x, .28, z), .4, .42, 0, 4) for x in (-1.35, -.72, .72, 1.35)]; [qd(k, HOB, (x + e * .1, .3, z + .03), (.022, .4)) for x in (-1.35, -.72, .72, 1.35) for e in (1, -1)]; tor61(k, (0, 0, z), .44, .56, 2); [fenster61(k, (x, 1.24, z), .21, .42, 0, 1) for x in (-1.4, -.95, .95, 1.4)]; [fenster61(k, (x, 1.22, z + .06), .24, .4, 0, 4) for x in (-.3, .3)]; [pilaster(k, x, z, h1 + .04, h - .07, .1, .06, WEI) for x in (-.62, 0, .62)]
         [fenster61(k, (x, y, -z), .22, q, PI, 5) for x in (-1.2, -.6, 0, .6, 1.2) for y, q in ((.36, .4), (1.26, .4))]; [fenster61(k, (e * w / 2, y, q), .22, r, e * PI / 2, 5) for e in (1, -1) for q in (-.5, .45) for y, r in ((.36, .4), (1.26, .4))]
         mansard61(k, (0, h + .02, 0), w, d, .95, 0, KUP3, .14, T); schweif61(k, (0, h + .02, z), 1.36, 1.05, 0, .16, KG, None); lyra(k, (0, h + .52, z + .09), .26); [auge61(k, (x, h + .2, z - .02), 0, .3) for x in (-1.2, 1.2)]; rf(k, (KU, KU2, KU3, .3, .04, .02), (0, h + .02, z - .28), .5, .8, .52, 0, PI / 2, 2, .3, None, None, 0, KU2); [auge61(k, (x, h + .2, -z + .02), PI, .28) for x in (-.9, .9)]; kamin61(k, (-1.0, h + .72, -.3), .5, .22)
@@ -382,7 +382,7 @@ def spiesse(k, p, ry=0, n=5, w=.8, h=1.25):
         for i in range(n): x = -w / 2 + w * (i + .5) / n; k.rod(HOC, (x, .03, .1), (x, h, -.07), .013, 4); k.cone(STEEL, (x, h, -.07), .024, .15, 4); i % 2 == 0 and k.add([(x, h - .02, -.068), (x + .13, h - .07, -.06), (x, h - .13, -.06)], [(0, 1, 2), (2, 1, 0)], T, 't', jit=0)
 def n61_barracks_0(k):                                                  # Landsturm: Blockhaus mit offener Waffenlaube, Spießgestell, Strohpuppen, Trommel
     bod(k, 4.45, 4.45, WIE); pfl(k, (.2, 0, .95), 2.6, 1.5, 0xc9b48a, 0xb89f74, .5); alm61(k, (-.9, 0, -.95), 1.9, 1.75, .6, .48, .72, 0, 0., .35, True, 3, 4, .24, .26, False); kamin61(k, (-1.4, 1.45, -1.35), .5, .18)
-    with k.at((1.15, 0, -1.05)): [bx(k, HOB, (x, 0, z), (.09, .95, .09)) for x in (-.65, .65) for z in (-.5, .5)]; bx(k, HOA, (0, 0, -.5), (1.3, .9, .07)); rf(k, LS, (0, .95, 0), 1.3, 1.05, .48, .16, 0, 3, .3, None, T, .12, HOB); [giebel(k, (e * .65, .94, 0), 1.05, .46, PI / 2) for e in (1, -1)]; [k.rod(HOC, (x, .05, -.3), (x, .85, -.43), .014, 4) for x in (-.4, -.2, 0, .2, .4)]; [k.cone(STEEL, (x, .8, -.42), .025, .14, 4) for x in (-.4, -.2, 0, .2, .4)]; crate(k, (-.3, 0, .1), .3); bar(k, (.35, 0, .1), .8)
+    with k.at((1.15, 0, -1.05)): [bx(k, HOB, (x, 0, z), (.09, .95, .09)) for x in (-.65, .65) for z in (-.5, .5)]; bx(k, HOA, (0, 0, -.5), (1.3, .9, .07)); rf(k, LS, (0, .95, 0), 1.3, 1.05, .48, .16, 0, 3, .3, None, T, .12, HOB); [giebel(k, (e * .65, .94, 0), 1.05, .46, PI / 2) for e in (1, -1)]; [k.rod(HOC, (x, .05, -.3), (x, .85, -.43), .014, 4) for x in (-.4, -.2, 0, .2, .4)]; [k.cone(STEEL, (x, .8, -.42), .025, .14, 4) for x in (-.4, -.2, 0, .2, .4)]; crate(k, (-.35, 0, .1), .34); bar(k, (.35, 0, .1), .8)
     [puppe31(k, (x, 0, z), r) for x, z, r in ((1.2, .35, -.3), (1.75, .75, -.6))]; spiesse(k, (-1.55, 0, .75), .15, 5, .85, 1.3); trommel(k, (.45, 0, 1.35)); lt61(k, (.35, 0, .55), 1.2, T); lt61(k, (.8, 0, 1.2), .5, T, 1., haut=0xc89468); lt61(k, (-.35, 0, 1.45), .2, 0x7a5a42, 1.); fahne61(k, (-.15, 0, .15), 1.9, .34, .95); fahne61(k, (2.05, 0, 1.45), 1.7, .32, .85, PI, 'krone'); tanne(k, (-1.95, 0, -1.95), 1.); k.mark('spots', (0, 0, 1.75), PI)
 def schild61(k, p, ry=0):
     """Schilderhaus: schräg gestreift in Spielerfarbe und Gelb, Kupferspitze"""
@@ -432,7 +432,7 @@ def n61_market_1(k):                                                    # Prater
         tor61(k, (0, 0, z + .1), .48, .6, 1); bx(k, KG3, (0, .0, z + .05), (.9, h, .1)); schweif61(k, (0, h, z + .04), 1.0, .8, 0, .14, KG, 'edel'); [awn(k, (e * .8, .92, z + .03), .56, .34, .14, 4, T, WEI) for e in (1, -1)]
     riesenrad(k, (1.35, 0, -1.3), 1.05, 0); stand61(k, (-1.5, 0, .55), .35, 'herz', 1.0); stand61(k, (1.6, 0, .35), -.45, 'brezn', 1.0)
     with k.at((.35, 0, .75), .3): bx(k, HOA, (0, .16, 0), (.36, .3, .24)); bx(k, T, (0, .46, 0), (.42, .04, .3), ohne=()); [k.cyl(MES, (-.12 + i * .06, .5, 0), .018, .12 + .03 * (2 - abs(i - 2)), 5) for i in range(5)]; [rad61(k, (e * .2, .12, 0), .12) for e in (1, -1)]; edelweiss(k, (0, .31, .124), .07)
-    lt61(k, (.3, 0, .4), .2, 0x3f4a63, 1., 'zyl'); lt61(k, (-.45, 0, 1.2), .3, T, 1., 'frau'); lt61(k, (-.7, 0, 1.3), 1.3, 0x5a5650, 1., 'zyl', haut=0xc89468); lt61(k, (.95, 0, 1.25), -.6, T); lt61(k, (1.15, 0, 1.4), -1.4, ROS, .75, 'frau'); [laterne61(k, (e * .85, 0, 1.75), .95) for e in (1, -1)]; [formbaum(k, (e * 1.95, 0, 1.6), .65, 'kugel') for e in (1, -1)]; fahne61(k, (-2.08, 0, 1.0), 1.95, .34, .95, .01, 'lyra'); k.mark('spots', (0, 0, 1.6), PI)
+    lt61(k, (.3, 0, .4), .2, 0x3f4a63, 1., 'zyl'); lt61(k, (-.45, 0, 1.2), .3, T, 1., 'frau'); lt61(k, (-.7, 0, 1.3), 1.3, 0x5a5650, 1., 'zyl', haut=0xc89468); lt61(k, (.95, 0, 1.25), -.6, T); lt61(k, (1.15, 0, 1.4), -1.4, ROS, .75, 'frau'); [laterne61(k, (e * .85, 0, 1.75), .95) for e in (1, -1)]; [formbaum(k, (x, 0, z), .65, 'kugel') for x, z in ((1.95, 1.2), (-1.35, 1.6))]; fahne61(k, (-2.08, 0, 1.0), 1.95, .34, .95, .01, 'lyra'); k.mark('spots', (0, 0, 1.6), PI)
 def kuppel61(k, p, r=.7, h=.9, n=12, tamb=.4, rahmen=WEI):
     """Kirchenkuppel: gelber Tambour mit Fenstern, Kupferschale mit weißen Rippen, Laterne mit Zwiebel"""
     with k.at(p):
