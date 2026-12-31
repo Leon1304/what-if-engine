@@ -19,7 +19,7 @@ export const FOOT = {
 export const foot = (k, r) => { const F = FOOT[k], h = F.length, w = F[0].length; return r & 1 ? [h, w, (i, j) => F[h - 1 - i][j] === '#'] : [w, h, (i, j) => F[j][i] === '#']; };
 
 // Werkzeug für alle vier Formen: Bauwerke setzen, rundum gleiche Plätze suchen
-function kit(g, k) {
+export function kit(g, k) {
   const { N, n, mid, ter, at, inn, dBase, seed, R, turn } = g, NN = N * N, L = g.land = { k, soil: null, fast: null, bed: null, beds: [], rings: [], cov: new Uint8Array(NN), props: [], shr: [], ponds: [], step: null }, ban = g.ban = new Uint8Array(NN), taken = [];      // ban = hier kein Handelsposten, kein Lager, kein Felsrücken · taken = belegte Kreise
   const A = Array.from({ length: n }, (_, i) => turn + i / n * TAU), room = (x, y, r, away = g.clr) => { if (dBase(x, y) < away + r || taken.some(q => dist(q[0], q[1], x, y) < q[2] + r)) return false; const m = Math.ceil(r); for (let j = -m; j <= m; j++) for (let i = -m; i <= m; i++) { const X = Math.floor(x) + i, Y = Math.floor(y) + j; if (dist(i, j, 0, 0) > r + .5) continue; if (!inn(X, Y) || X < 5 || Y < 5 || X > N - 6 || Y > N - 6 || ter[at(X, Y)] || ban[at(X, Y)]) return false; } return true; };
   const block = (x, y, r) => { for (let j = Math.floor(y - r); j <= y + r; j++) for (let i = Math.floor(x - r); i <= x + r; i++) if (inn(i, j) && dist(i + .5, j + .5, x, y) < r) ban[at(i, j)] = 1; };
@@ -32,7 +32,7 @@ function kit(g, k) {
   const near = (x, y) => { let d = 1e9; for (const p of L.ponds) d = Math.min(d, dist(x, y, p[0], p[1]) - p[2]); return d; };
   return { L, A, ban, room, block, sym, home, prop, pond, near };
 }
-const turnTo = q => ((Math.round((TAU / 4 - q) / (TAU / 4)) % 4) + 4) % 4;      // Vierteldrehung, mit der die Vorderseite am ehesten in Richtung q zeigt
+export const turnTo = q => ((Math.round((TAU / 4 - q) / (TAU / 4)) % 4) + 4) % 4;      // Vierteldrehung, mit der die Vorderseite am ehesten in Richtung q zeigt
 
 export const FORM_B = {
   // ---------- Oasen: jeder Startplatz liegt in einer, dazwischen Sand. Nahrung und gute Äcker gibt es nur dort, wo Wasser ist ----------
@@ -98,6 +98,6 @@ export const FORM_B = {
 // Zum Schluss: Wo eine Schneise gegraben wurde, verschwinden Bauwerk, Lava und Bett
 export function finish(g, ctx) {
   g.done?.(ctx); const { N, ter, land: L } = g; L.props = L.props.filter(p => { const [w, h, on] = foot(p.k, p.r); let ok = true; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (on(i, j) && ter[(p.y + j) * N + p.x + i] !== 3) ok = false; if (!ok) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const c = (p.y + j) * N + p.x + i; if (on(i, j)) { ter[c] = 0; L.cov[c] = 0; } } return ok; });
-  for (let c = 0; c < N * N; c++) { if (ter[c] !== 3) L.cov[c] = 0; if (ter[c] && L.bed) L.bed[c] = 0; if (ter[c] && L.soil) L.soil[c] = 0; if (ter[c] && L.fast) L.fast[c] = 0; } const Q = new Set(L.props.filter(p => p.k === 'eb_aque').map(p => p.y * N + p.x)); for (const p of L.props) if (p.k === 'eb_aque') { const d = p.r ? N * 3 : 3, c = p.y * N + p.x; p.to = Q.has(c + d) ? 1 : 0; p.of = Q.has(c - d) ? 1 : 0; }
+  for (let c = 0; c < N * N; c++) { if (ter[c] !== 3) L.cov[c] = 0; if (ter[c] && L.bed && !(L.wan && ter[c] === 2)) L.bed[c] = 0; if (ter[c] && L.soil) L.soil[c] = 0; if (ter[c] && L.fast) L.fast[c] = 0; } const Q = new Set(L.props.filter(p => p.k === 'eb_aque').map(p => p.y * N + p.x)); for (const p of L.props) if (p.k === 'eb_aque') { const d = p.r ? N * 3 : 3, c = p.y * N + p.x; p.to = Q.has(c + d) ? 1 : 0; p.of = Q.has(c - d) ? 1 : 0; }
   L.shr = L.shr.filter(([x, y]) => L.props.some(p => p.k === 'bb_shrine' && p.x + 1.5 === x && p.y + 1.5 === y)); return L;
 }

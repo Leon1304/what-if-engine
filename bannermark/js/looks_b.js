@@ -50,7 +50,7 @@ export function groundB(W, look, soft, S, H) {
   const of = f => { const a = new Float32Array(N * N); let any = 0; for (let c = 0; c < N * N; c++) if ((a[c] = f(c))) any = 1; return any ? a : null; }, fld = (f, r) => { const a = of(f); return a ? soft(a, r) : null; }, seed = (W.cfg.seed | 0) + 300;
   // Ohne eigene Bodenkarte ist grün, was an Wasser, Wald, Beeren oder einem Startplatz liegt
   const base = W.P.map(p => p.base).filter(Boolean), soil = L?.soil ? fld(c => L.soil[c], 2.2) : B?.sand ? fld(c => (ter[c] === 1 || ter[c] === 2 || ter[c] === 4 ? 1 : W.res0[c] === 1 || W.res0[c] === 4 ? .8 : base.some(([x, y]) => Math.hypot(c % N - x, ((c / N) | 0) - y) < 8) ? .8 : 0), 4) : null;
-  const nx = N * S + 1, step = L?.step ? fld(c => (L.step[c] ? 1 : 0), 1.2) : null, wall = step ? edges(L.step, N, S) : null, road = L?.fast ? fld(c => L.fast[c], 1.1) : null, bed = L?.bed ? fld(c => (L.bed[c] ? 1 : 0), 1.6) : null, hot = L?.cov ? fld(c => (L.cov[c] === 2 ? 1 : 0), 1.9) : null, old = L?.cov ? fld(c => (L.cov[c] === 1 ? 1 : 0), 2) : null, T = [1, 1, 1], ash = lookKey(look) === 'ash';
+  const nx = N * S + 1, step = L?.step ? fld(c => (L.step[c] ? 1 : 0), 1.2) : null, wall = step ? edges(L.step, N, S) : null, road = L?.fast ? fld(c => L.fast[c], 1.1) : null, bed = L?.bed && !L.wan ? fld(c => (L.bed[c] ? 1 : 0), 1.6) : null, hot = L?.cov ? fld(c => (L.cov[c] === 2 ? 1 : 0), 1.9) : null, old = L?.cov ? fld(c => (L.cov[c] === 1 ? 1 : 0), 2) : null, T = [1, 1, 1], ash = lookKey(look) === 'ash';
   return {
     soil, step, wall, road, bed, hot,
     // Halme und Blumen nur, wo etwas wächst
@@ -81,6 +81,6 @@ export function groundB(W, look, soft, S, H) {
 }
 // ---------- Minikarte: Bauwerke, Lava, Straße und fruchtbarer Boden; q = Farbe ohne das alles ----------
 export function landTone(M, i, look, r, q) {
-  const L = M.land, B = LOOK_B[lookKey(look)], t = M.ter[i]; if (!L) return q; if (t === 3 && L.cov[i]) return L.cov[i] === 2 ? [238, 104, 38] : [150, 128, 104]; if (t || r === 1) return q;
-  if (L.fast?.[i]) return [222, 206, 174]; if (L.bed?.[i]) return [126, 58, 46]; if (L.step?.[i]) return [118, 196, 112].map(v => v * (.86 + L.step[i] * .06)); if (L.soil?.[i]) return B?.green || [q[0] * .82, q[1] * .98, q[2] * .74]; return q;
+  const L = M.land, B = LOOK_B[lookKey(look)], t = M.ter[i]; if (!L) return q; if (L.so) return L.ridge?.[i] ? [104 + L.ridge[i] * 9, 98 + L.ridge[i] * 9, 112 + L.ridge[i] * 9].map(v => Math.min(214, v)) : L.dach?.[i] && !t ? [38, 84, 34] : L.fort && t === 3 && L.cov[i] ? [112, 72, 38] : q; if (L.wan && L.bed?.[i] && t === 2) return [168, 150, 112]; if (L.wan && L.k === 'avalanche' && t === 3 && L.cov[i]) return L.ridge[i] ? [198 + L.ridge[i] * 8, 206 + L.ridge[i] * 7, 216 + L.ridge[i] * 6].map(v => Math.min(252, v)) : [120, 126, 136]; if (t === 3 && L.cov[i]) return L.cov[i] === 2 ? [238, 104, 38] : [150, 128, 104]; if (t || r === 1) return q;
+  if (L.fast?.[i]) return [222, 206, 174]; if (L.wan) return L.bed?.[i] ? (L.k === 'avalanche' ? q.map(v => v * .82 + 30) : L.k === 'tide' ? [168, 150, 112] : L.bed[i] > 1 ? [q[0] * .82, q[1] * 1.02, q[2] * .7] : [70, 124, 150]) : q; if (L.bed?.[i]) return [126, 58, 46]; if (L.step?.[i]) return [118, 196, 112].map(v => v * (.86 + L.step[i] * .06)); if (L.soil?.[i]) return B?.green || [q[0] * .82, q[1] * .98, q[2] * .74]; return q;
 }
