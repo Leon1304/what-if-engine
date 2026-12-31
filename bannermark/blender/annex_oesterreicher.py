@@ -23,7 +23,7 @@ def girlande(k, a, b, h=1.1, n=5):
     for x, z in (a, b): bx(k, SOK, (x, 0, z), (.18, .08, .18)); stumpf(k, WEI, (x, .08, z), .13, .13, .07, .07, h - .08); lat(k, [(.079, h * .42), (.074, h * .5)], T, 6, (x, 0, z), cap=False); stumpf(k, WEI2, (x, h, z), .07, .07, .01, .01, .08); k.cone(MES, (x, h + .07, z), .04, .07, 4)
     q = lambda t: (x0 + (x1 - x0) * t, h - .06 - .5 * t * (1 - t), z0 + (z1 - z0) * t); m = n + 2; k.tube(0x3f7f45, [q(i / m) for i in range(m + 1)], .034, 4); L = math.dist(a, b); ry = -math.atan2(z1 - z0, x1 - x0); d = L / n * .3
     for i in range(n):
-        with k.at(q((i + .5) / n), ry): c = T if i % 2 == 0 else WEI; two_(k, [(-d, -.02, 0), (-d * .86, -.24, 0), (0, -.17, 0), (d * .86, -.24, 0), (d, -.02, 0)], c); [edelweiss(k, (0, -.085, e * .006), .055, 0 if e > 0 else PI, 6) for e in (1, -1) if c == T]
+        with k.at(q((i + .5) / n), ry): c = T if i % 2 == 0 else WEI; two_(k, [(-d, -.02, 0), (-d * .86, -.24, 0), (0, -.17, 0), (d * .86, -.24, 0), (d, -.02, 0)], c); [edelweiss(k, (0, -.085, e * .006), .062, 0 if e > 0 else PI, 0) for e in (1, -1) if c == T]
 def schlot(k, p, h, r=.15):
     """Achteckiger Schlot aus gelbem Klinker: weißer Sockel mit Feuertür, Bänder, Kranz mit Kupferrand"""
     with k.at(p):

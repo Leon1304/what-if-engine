@@ -12,11 +12,12 @@ LS = (0xbd9259, 0xa27b47, 0xd1aa70, .3, .05, .12)                               
 HOA, HOB, HOC, GRL, ROS, DUN = 0x80532f, 0x5c3a23, 0xaa7746, 0x3d7a52, 0xd8433f, 0x2a211c
 WIE, KIE, PF, PF2, MES = 0x8aa552, 0xd6c69e, 0xc8c1b2, 0xb0a898, 0xe2b23e
 # ====================================================================== Zeichen und Fahnen
-def edelweiss(k, p, s=.1, ry=0, n=8):
-    """Edelweiß: weiße Blütenblätter, lang und kurz im Wechsel, gelbe Köpfchen in der Mitte; s = Halbmesser"""
+def edelweiss(k, p, s=.1, ry=0, kn=5):
+    """Edelweiß als Blüte: zehn schmale Blätter, fünf lange und fünf kurze, aufrecht; große gelbe Mitte mit kn Köpfchen; s = Halbmesser.
+    Nie sechs Zacken (Davidstern) und nie vier lange schräge Blätter (Windrad), auch nicht in der Mitte"""
     with k.at(p, ry):
-        for i in range(n): a = i / n * TAU; r = s * (1 if i % 2 == 0 else .8); q = .27; f = lambda a, r: (math.sin(a) * r, math.cos(a) * r, 0); k.add([(0, 0, 0), f(a + q, r * .62), f(a, r), f(a - q, r * .62)], [(0, 1, 2, 3)], WEI if i % 2 == 0 else WEI2, jit=0)
-        disc(k, MES, (0, 0, .005), s * .25, 6); disc(k, 0xf8e08a, (0, 0, .008), s * .11, 5)
+        for i in range(10): a = i / 10 * TAU; r = s * (1. if i % 2 == 0 else .74); f = lambda a, r: (math.sin(a) * r, math.cos(a) * r, 0); k.add([(0, 0, 0), f(a + .23, r * .66), f(a, r), f(a - .23, r * .66)], [(0, 1, 2, 3)], WEI if i % 2 == 0 else WEI2, jit=0)
+        disc(k, MES, (0, 0, .005), s * .31, 5); [disc(k, 0xf8e08a, (math.sin(i / kn * TAU) * s * .17, math.cos(i / kn * TAU) * s * .17, .008), s * .085, 4) for i in range(kn)]
 def krone(k, p, s=.1, ry=0, c=GOLD):
     """Schlichte Krone mit fünf Zacken, s = halbe Breite"""
     with k.at(p, ry):
@@ -37,13 +38,14 @@ def fahne61(k, p, h=1.8, w=.34, l=.95, ry=0, zei='edel', r=.026):
         for u in (0, .5): k.add([g(u, 3), g(u + .5, 3), (a + (u + .25) * w, -l, .05)], [(0, 2, 1), (1, 2, 0)], T, 't', jit=0)
         for e in (.006, -.006):
             for u in (0, .9): V = [(X, Yy, Zz + e) for i in range(3) for X, Yy, Zz in (g(u, i + 1), g(u + .1, i + 1), g(u + .1, i), g(u, i))]; k.add(V, [q if e > 0 else q[::-1] for q in ((0, 1, 2, 3), (4, 5, 6, 7), (8, 9, 10, 11))], GOLD, jit=0)
-            zei and ZEI[zei](k, (a + w / 2, -l * .36, .04 if e > 0 else .022), w * .34, 0 if e > 0 else PI)
+            if zei:                                                      # Zeichen liegt geneigt auf der mittleren Stoffbahn, damit auf keiner Seite Blätter im Tuch verschwinden
+                with k.at((a + w / 2, -l * .495, .0125), 0, 1, math.atan(.045 / (l * .33))): ZEI[zei](k, (0, 0, .01 if e > 0 else -.01), w * (.41 if zei == 'edel' else .34), 0 if e > 0 else PI)
 def banner61(k, p, w=.3, h=.7, ry=0, zei='edel'):
     """Wandbehang in Spielerfarbe mit Goldborte und zwei Zungen"""
     with k.at(p, ry): k.rod(GOLD, (-w / 2 - .05, .01, .03), (w / 2 + .05, .01, .03), .017, 4); k.add([(-w / 2, 0, .034), (-w / 2, -h, .034), (0, -h * .84, .034), (w / 2, -h, .034), (w / 2, 0, .034)], [(0, 1, 2), (0, 2, 4), (4, 2, 3)], T, 't', jit=0); [qd(k, GOLD, (e * w * .44, -h * .8, .037), (w * .07, h * .8)) for e in (1, -1)]; ZEI[zei](k, (0, -h * .4, .04), w * .33)
 def kartusche(k, p, r=.15, ry=0, zei='krone', c=T):
     """Ovales Stuckfeld in Spielerfarbe mit Goldzeichen"""
-    with k.at(p, ry, (1, 1.2, 1)): disc(k, GOLD, (0, 0, .004), r * 1.22, 12); disc(k, c, (0, 0, .012), r, 12); ZEI[zei](k, (0, 0, .018), r * .6)
+    with k.at(p, ry, (1, 1.2, 1)): disc(k, GOLD, (0, 0, .004), r * 1.22, 12); disc(k, c, (0, 0, .012), r, 12); ZEI[zei](k, (0, 0, .018), r * (.86 if zei == 'edel' else .6))
 # ====================================================================== Figuren und Hof
 def lt61(k, p, ry=0, c=T, s=1., hut='hut', gewehr=False, haut=HAUT):
     """Zierfigur: hut = Tirolerhut mit Feder · baer = Grenadier mit Bärenfell · kask = Musketier im weißen Rock · frau = Dirndl · zyl = Bürger mit Zylinder · ober = Kellner mit Tablett"""
@@ -266,7 +268,7 @@ def konditorei(k, p, w=.7, h=.5, ry=0):
 def stand61(k, p, ry=0, art='brezn', w=1.05):
     """Kirtagstand: gestreifte Plane, Theke mit Brezn, Kürbissen, Lebkuchenherzen oder Loden"""
     with k.at(p, ry):
-        [k.rod(HOB, (x * w / 2, 0, z), (x * w / 2, .96 if z < 0 else .76, z), .03, 5) for x in (1, -1) for z in (-.3, .3)]; awn(k, (0, .98, -.34), w + .16, .74, .22, 6, T, WEI); bx(k, HOC, (0, .3, .05), (w - .06, .05, .46), ohne=()); bx(k, HOA, (0, 0, .05), (w - .14, .3, .36)); edelweiss(k, (0, .16, .234), .09)
+        [k.rod(HOB, (x * w / 2, 0, z), (x * w / 2, .96 if z < 0 else .76, z), .03, 5) for x in (1, -1) for z in (-.3, .3)]; awn(k, (0, .98, -.34), w + .16, .74, .22, 6, T, WEI); bx(k, HOC, (0, .3, .05), (w - .06, .05, .46), ohne=()); bx(k, HOA, (0, 0, .05), (w - .14, .3, .36)); edelweiss(k, (0, .16, .234), .09, 0, 0)
         for i in range(4):
             x = -w / 2 + w * (i + .5) / 4
             if art == 'brezn': k.tube(0xb06a32, [(x - .06, .37, .1), (x - .08, .37, .0), (x, .37, .05), (x + .08, .37, .0), (x + .06, .37, .1), (x, .37, .0), (x - .06, .37, .1)], .016, 4); i % 2 and k.blob(0xc98a4a, (x, .39, -.06), (.08, .045, .06), 0, 0)
@@ -409,7 +411,7 @@ def zaun61(k, a, b, h=.34):
     A, B = V3(a), V3(b); L = (B - A).length; n = max(1, round(L / .5)); u = (B - A).normalized(); P = [A + (B - A) * i / n for i in range(n + 1)]; [k.rod(HOB, tuple(p), (p.x, p.y + h, p.z), .022, 4) for p in P]; [k.beam(HOC, (p.x, p.y + h * t, p.z), (q.x, q.y + h * (t + .12), q.z), .022, .04, 0) for p, q in zip(P, P[1:]) for t in (.3, .72)]
 def n61_stable_0(k):                                                    # Rossstall: großer Stadel mit Boxen, Haflinger auf der Weide, Harpfe
     bod(k, 4.45, 4.45, WIE); alm61(k, (-1.0, 0, -.95), 1.95, 1.9, .66, .4, .78, 0, 0., None, False, 3, 4, .26, .28, True, True, True, True); qd(k, HOB, (-1.0, .02, .02), (.7, .62)); [k.beam(HOC, (-1.0 + e * .3, .05, .035), (-1.0 - e * .02, .6, .035), .045, .02, 0) for e in (1, -1)]; [bx(k, T, (-1.0 + e * .53, .02, .06), (.36, .62, .03)) for e in (1, -1)]; [k.beam(WEI, (-1.0 + e * .68, .06, .08), (-1.0 + e * .38, .6, .08), .03, .012, 0) for e in (1, -1)]
-    harpfe(k, (1.45, 0, -1.55), .05, 1.35, 1.0); zaun61(k, (.3, 0, .1), (2.05, 0, .1)); zaun61(k, (2.05, 0, .1), (2.05, 0, 1.75)); zaun61(k, (.3, 0, 1.75), (2.05, 0, 1.75)); nag(k, (.95, 0, .6), .7, 0xb8743a, 1.05, True, 0xf0dcb0); nag(k, (1.5, 0, 1.25), 2.2, 0xa8642e, 1., False, 0xf0dcb0); heu61(k, (.55, 0, -.6), .8); lt61(k, (-.4, 0, .6), .9, T); lt61(k, (-1.5, 0, 1.1), .3, 0x7a5a42, 1.); fahne61(k, (-2.0, 0, .75), 1.75, .34, .9); tanne(k, (-2.0, 0, -2.0), .9); k.mark('spots', (0, 0, 1.85), PI)
+    harpfe(k, (1.45, 0, -1.55), .05, 1.35, 1.0); zaun61(k, (.3, 0, .1), (2.05, 0, .1)); zaun61(k, (2.05, 0, .1), (2.05, 0, 1.75)); zaun61(k, (.3, 0, 1.75), (2.05, 0, 1.75)); nag(k, (.95, 0, .6), .7, 0xb8743a, 1.05, True, 0xf0dcb0); nag(k, (1.5, 0, 1.25), 2.2, 0xa8642e, 1., False, 0xf0dcb0); heu61(k, (.55, 0, -.6), .8); lt61(k, (-.4, 0, .6), .9, T); lt61(k, (-1.5, 0, 1.1), .3, 0x7a5a42, 1.); fahne61(k, (-2.0, 0, .75), 1.75, .34, .9, 0, 'krone'); tanne(k, (-2.0, 0, -2.0), .9); k.mark('spots', (0, 0, 1.85), PI)
 def lipizzaner(k, p, ry=0, s=1.05, reiter=True):
     """Schimmel mit Schabracke in Spielerfarbe, Bereiter im braunen Frack mit Zweispitz"""
     nag(k, p, ry, 0xf6f3ec, s, True, 0xe2ddd2)

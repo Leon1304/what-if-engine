@@ -14,23 +14,32 @@ fl = lambda k, P, c: k.add(P, [tuple(range(len(P)))], c, mt(c), jit=0)
 def kopf61(k, h=HH, c=B1, bart_=None, zopf=False, schnauz_=None):
     head(k, h, c, hairs=False); k.ball(c, (0, .5, -.03), (.086, .062, .064), 0, 0, (0, 0, 0)); bart_ and bart(k, c, bart_, .048); schnauz_ and schnauz(k, schnauz_ if schnauz_ != True else c)
     if zopf: k.rod(0x2b2624, (0, .5, -.085), (0, .37, -.11), .015, 4, .8); [k.ball(c, (s * .083, .505, .012), (.018, .026, .03), 0, 0, (0, 0, 0)) for s in (1, -1)]
-def edel(k, y, z, s=.03, x=0.):
-    """Edelweiß als Hut- oder Brustzeichen: sechs Blätter, gelbe Mitte"""
-    k.add([(x + math.sin(i / 12 * TAU) * s * (1 if i % 2 == 0 else .52), y + math.cos(i / 12 * TAU) * s * (1 if i % 2 == 0 else .52), z) for i in range(12)], [tuple(range(11, -1, -1))], WS, jit=0); k.add([(x + math.sin(i / 5 * TAU) * s * .3, y + math.cos(i / 5 * TAU) * s * .3, z + .003) for i in range(5)], [(4, 3, 2, 1, 0)], GOL, jit=0)
+def edel(k, y, z, s=.03, x=0., kn=0):
+    """Edelweiß als Blüte wie in oesterreicher.py: zehn schmale Blätter, fünf lange und fünf kurze, aufrecht, große gelbe Mitte; kn = helle Köpfchen darin (nur auf Fahne und Schild)"""
+    f = lambda a, r, d=0.: (x + math.sin(a) * r, y + math.cos(a) * r, z + d)
+    for i in range(10): a = i / 10 * TAU; r = s * (1.08 if i % 2 == 0 else .8); k.add([f(0, 0), f(a + .23, r * .66), f(a, r), f(a - .23, r * .66)], [(0, 1, 2, 3)], WS if i % 2 == 0 else WS2, jit=0)
+    k.add([f(i / 5 * TAU, s * .34, .003) for i in range(5)], [(4, 3, 2, 1, 0)], GOL, jit=0)
+    for b in [i / kn * TAU for i in range(kn)]: u, v, q = x + math.sin(b) * s * .18, y + math.cos(b) * s * .18, s * .09; k.add([(u, v + q, z + .005), (u - q, v, z + .005), (u, v - q, z + .005), (u + q, v, z + .005)], [(0, 1, 2, 3)], 0xf8e08a, jit=0)
+def strap(k, s, c, w=.03, y0=.4, y1=.235, o=.0, m=None, f=1., back=True):
+    """Schulterriemen, der dicht am Leib über die Hüfte läuft und im Gürtel verschwindet (keine abstehenden Enden)"""
+    P = [(.98, .408, 1.02), (.33, .355, 1.1), (-.4, .302, 1.1), (-1.2, .252, .98)]
+    for q in (1, -1) if back else (1,):
+        V = [(math.sin(s * a) * (.098 * f + .008 + o) * g, y, q * math.cos(a) * (.0745 * f + .008 + o) * g) for a, y, g in P]
+        for i, (A, B) in enumerate(zip(V, V[1:])): h = lambda j: w * .6 if j < 3 else w * .38; fq(k, [(A[0], A[1] - h(i), A[2]), (B[0], B[1] - h(i + 1), B[2]), (B[0], B[1] + h(i + 1), B[2]), (A[0], A[1] + h(i), A[2])], ((A[0] + B[0]) / 2, 0, q * .07), c, m or mt(c), jit=.02)
 def kron(k, y, z, s=.04, c=GOL): k.add([(x * s, y + v * s, z) for x, v in ((-.7, -.5), (.7, -.5), (1, .5), (.42, .05), (0, .8), (-.42, .05), (-1, .5))], [(0, 1, 3), (1, 2, 3), (0, 3, 5), (3, 4, 5), (0, 5, 6)], c, mt(c), jit=0)
 def tirol(k, c=GRN, band=T, r=.15, h=HH, haar=B1, bart_=None, zier='bart', hoch=.115, schn=None):
     """Tirolerhut: hoher Kegelstumpf, breites Band, Gamsbart, Hahnenfedern oder Blumen"""
-    kopf61(k, h, haar, bart_, False, schn); lat(k, [(r, .562), (.1, .55)], c, 9, (0, 0, -.004)); k.add([(math.sin(i / 9 * TAU) * r, .559, math.cos(i / 9 * TAU) * r - .004) for i in range(9)], [tuple(range(9))[::-1]], tint(c, .7)); lat(k, [(.1, .552), (.097, .592), (.074, .552 + hoch), (0, .56 + hoch)], [band, c, tint(c, 1.1)], 7, (0, 0, -.004))
+    n = 8 if zier == 'blume' else 9; kopf61(k, h, haar, bart_, False, schn); lat(k, [(r, .562), (.1, .55)], c, n, (0, 0, -.004)); k.add([(math.sin(i / n * TAU) * r, .559, math.cos(i / n * TAU) * r - .004) for i in range(n)], [tuple(range(n))[::-1]], tint(c, .7)); lat(k, [(.1, .552), (.097, .592), (.074, .552 + hoch), (0, .56 + hoch)], [band, c, tint(c, 1.1)], 7, (0, 0, -.004))
     if zier == 'bart': k.cone(GOL, (.085, .585, -.035), .016, .05, 4); lat(k, [(.008, 0), (.045, .1), (.03, .135), (0, .14)], [0x4a3626, 0x6b4c34, WS], 6, (.088, .61, -.04))
     elif zier == 'hahn': [two(k, [(.09, .58, -.02), (.12 + i * .012, .7, -.05 - i * .035), (.09 + i * .02, .74, -.12 - i * .03), (.1, .66, -.1 - i * .02)], [(0, 1, 2, 3)], cc, mt(cc)) for i, cc in enumerate((0x1f3d35, T, 0x2c2320))]
-    elif zier == 'blume': [(k.st.append(k.st[-1] @ Matrix.Translation((0, 0, -.004)) @ Matrix.Rotation(.75, 4, 'Y')), edel(k, .59, .104, .04), k.st.pop())]
+    elif zier == 'blume': [(k.st.append(k.st[-1] @ Matrix.Translation((0, 0, -.004)) @ Matrix.Rotation(.75, 4, 'Y')), edel(k, .59, .104, .044), k.st.pop())]
 def raupe(k, c=T, h=HH, haar=B1, kappe=0x26221f, front=MSG, hoch=.13, schn=None, zopf=False):
     """Raupenhelm: Lederglocke mit Messingschild und Krone, darüber die dicke wollene Raupe von vorn nach hinten"""
     kopf61(k, h, haar, None, zopf, schn); glocke(k, [(.102, .54), (.104, .6), (.075, .66), (0, .675)], kappe, 8, cap=False); two(k, [(-.075, .552, .078), (.075, .552, .078), (.052, .54, .14), (-.052, .54, .14)], [(0, 1, 2, 3)], kappe); fl(k, [(-.066, .56, .098), (.066, .56, .098), (.05, .64, .09), (0, .675, .085), (-.05, .64, .09)], front); kron(k, .605, .108, .028, 0xb23a30 if front == MSG else GOL)
     k.tube(c, [(0, .62, .125), (0, .645 + hoch * .32, .11), (0, .645 + hoch * .5, .02), (0, .635 + hoch * .3, -.08), (0, .56 + hoch * .2, -.135)], [.024, .042, .052, .046, .024], 6, m=mt(c)); [k.rod(front, (s * .1, .555, .01), (s * .07, .465, .05), .011, 4) for s in (1, -1)]
-def kaskett(k, c=0x26221f, front=T, h=HH, haar=B1, puschel=T, schn=None, zopf=True):
+def kaskett(k, c=0x26221f, front=T, h=HH, haar=B1, puschel=T, schn=None, zopf=True, zei='edel'):
     """Kaskett der Musketiere: niedrige schwarze Kappe, hochgeschlagener Frontschild in Spielerfarbe mit gelber Borte und Edelweiß"""
-    kopf61(k, h, haar, None, zopf, schn); glocke(k, [(.1, .545), (.104, .61), (.08, .645), (0, .65)], c, 8, cap=False); V = [(-.095, .55, .075), (.095, .55, .075), (.098, .67, .07), (.05, .7, .078), (-.05, .7, .078), (-.098, .67, .07)]; two(k, [(x, y, z + .008) for x, y, z in V], [(0, 1, 2, 3, 4, 5)], MSG); fl(k, [(x * .86, .56 + (y - .55) * .86, z + .014) for x, y, z in V], front); edel(k, .622, .098, .036); puschel and k.ball(puschel, (.09, .71, .06), (.024, .04, .024), 0, 0, m=mt(puschel))
+    kopf61(k, h, haar, None, zopf, schn); glocke(k, [(.1, .545), (.104, .61), (.08, .645), (0, .65)], c, 8, cap=False); V = [(-.095, .55, .075), (.095, .55, .075), (.098, .67, .07), (.05, .7, .078), (-.05, .7, .078), (-.098, .67, .07)]; two(k, [(x, y, z + .008) for x, y, z in V], [(0, 1, 2, 3, 4, 5)], MSG); fl(k, [(x * .86, .56 + (y - .55) * .86, z + .014) for x, y, z in V], front); edel(k, .622, .098, .04) if zei == 'edel' else kron(k, .622, .098, .036); puschel and k.ball(puschel, (.09, .71, .06), (.024, .04, .024), 0, 0, m=mt(puschel))
 def baer(k, H=.86, c=FELL, blech_=MSG, beutel=T, h=HH, haar=0xeae4d6, schn=B1, busch_=None, w=1.):
     """Bärenfellmütze: sehr hoch und oben breiter, großes Messingblech mit Krone, hinten Beutel in Spielerfarbe mit weißer Quaste und Schnur"""
     kopf61(k, h, haar, None, True, schn); d = H - .55; lat(k, [(.1 * w, .535), (.122 * w, .575), (.128 * w, .55 + d * .45), (.137 * w, .55 + d * .78), (.095 * w, .55 + d * .97), (0, H + .006)], [c, tint(c, 1.15), c, tint(c, 1.25), c], 9, (0, 0, -.014), jit=.12)
@@ -46,11 +55,11 @@ def riffelhelm(k, c=STL1, F=(T, WS, T), visier=True, h=HH, haar=B1, gold=True):
     if visier: k.add([(-.095, .56, .045), (.095, .56, .045), (0, .55, .15), (-.09, .47, .045), (.09, .47, .045), (0, .475, .12)], [(3, 5, 2, 0), (5, 4, 1, 2), (0, 2, 1)], tint(c, .92)); [k.add([(s * .012, .53, .143), (s * .075, .533, .072), (s * .075, .52, .072), (s * .012, .515, .14)], [(0, 1, 2, 3)[::1 if s < 0 else -1]], 0x1c1917, jit=0) for s in (1, -1)]
     gold and lat(k, [(.111, .468), (.109, .488)], GOL, 8, (0, 0, -.004), PI / 8, cap=False); F and federn(k, F, .65, .045, .2)
 def kapuze61(k, c=T, saum=LOD2, h=HB, haar=B3, bart_=.05): kopf61(k, h, haar, bart_); nackentuch(k, c, .6, .2, .092, .135, .03, 6, .66); lat(k, [(.1, .57), (.092, .62), (.055, .66), (0, .7)], c, 8, (0, 0, -.018), PI / 8, cap=False); kragen(k, c, .152, .34, .44, 8, saum)
-def postkappe(k): kopf61(k, HB, B4, None, False, True); lat(k, [(.1, .545), (.104, .58), (.108, .7), (0, .705)], [T, 0x26221f, 0x26221f], 8, (0, 0, -.006)); two(k, [(-.07, .555, .085), (.07, .555, .085), (.05, .545, .14), (-.05, .545, .14)], [(0, 1, 2, 3)], 0x26221f); edel(k, .645, .106, .034); k.ball(WS, (0, .74, .06), (.022, .06, .022), 0, 0)
+def postkappe(k): kopf61(k, HB, B4, None, False, True); lat(k, [(.1, .545), (.104, .58), (.108, .7), (0, .705)], [T, 0x26221f, 0x26221f], 8, (0, 0, -.006)); two(k, [(-.07, .555, .085), (.07, .555, .085), (.05, .545, .14), (-.05, .545, .14)], [(0, 1, 2, 3)], 0x26221f); kron(k, .645, .106, .034); k.ball(WS, (0, .74, .06), (.022, .06, .022), 0, 0)
 def zweispitz(k, c=0x26221f, trim=GOL, h=HH, haar=B5, F=(T, WS)):
     """Zweispitz quer, mit Borte und Federn"""
     kopf61(k, h, haar, None, True, True); lat(k, [(.098, .55), (.09, .62), (0, .635)], c, 8, (0, 0, -.006), cap=False); P = [(-.2, .575), (-.1, .56), (0, .555), (.1, .56), (.2, .575), (.13, .665), (0, .7), (-.13, .665)]
-    for z in (.082, -.09): two(k, [(x, y, z * (1 - abs(x) * 3.6)) for x, y in P], [(0, 1, 7), (1, 2, 6, 7), (2, 3, 5, 6), (3, 4, 5)], c); e = 1 if z > 0 else -1; [two(k, [(x0, y0, z * (1 - abs(x0) * 3.6) + e * .003), (x1, y1, z * (1 - abs(x1) * 3.6) + e * .003), (x1 * .94, y1 - .016, z * (1 - abs(x1) * 3.6) + e * .003), (x0 * .94, y0 - .016, z * (1 - abs(x0) * 3.6) + e * .003)], [(0, 1, 2, 3)], trim) for (x0, y0), (x1, y1) in zip(P[4:8], P[5:8] + P[:1])]
+    for z in (.082, -.09): two(k, [(x, y, z * (1 - abs(x) * 3.6)) for x, y in P], [(0, 1, 7), (1, 2, 6, 7), (2, 3, 5, 6), (3, 4, 5)], c); e = 1 if z > 0 else -1; [fq(k, [(x0, y0, z * (1 - abs(x0) * 3.6) + e * .003), (x1, y1, z * (1 - abs(x1) * 3.6) + e * .003), (x1 * .94, y1 - .016, z * (1 - abs(x1) * 3.6) + e * .003), (x0 * .94, y0 - .016, z * (1 - abs(x0) * 3.6) + e * .003)], (0, 0, e), trim, 'v', jit=.02) for (x0, y0), (x1, y1) in zip(P[4:8], P[5:8] + P[:1])]
     [k.ball(q, (.055 - i * .03, .715 + .03 * (1 - i), .03 - i * .05), (.03, .05, .045), 0, 0, m=mt(q)) for i, q in enumerate(F)]
 def stirntuch(k): kopf61(k, HG, B1); lat(k, [(.1, .55), (.104, .59), (.07, .635), (0, .645)], [T, WS, WS], 8, (0, 0, -.01), cap=False); two(k, [(-.05, .59, -.1), (.05, .59, -.1), (.07, .43, -.13), (-.07, .43, -.13)], [(0, 1, 2, 3)], WS); k.ball(B1, (0, .5, -.09), .04, 0)
 # ---------- Rumpf ----------
@@ -93,8 +102,8 @@ SCH = [(-.1, .13), (-.108, .02), (-.075, -.09), (0, -.155), (.075, -.09), (.108,
 def kronschild(k, p, ry, s=1., c=T, rand=WS, zei='krone'):
     """Geschweifter Schild in Spielerfarbe mit Krone oder Edelweiß"""
     form(k, p, ry, [(x * s, y * s) for x, y in SCH], c, rand, 1.12, .026)
-    with k.at(p, ry): kron(k, .01, .034, .062 * s) if zei == 'krone' else edel(k, .01, .034, .068 * s)
-def setztartsche(k, p, ry): form(k, (p[0], p[1] - .03, p[2] + .02), ry, [(-.1, .17), (-.105, -.17), (0, -.2), (.105, -.17), (.1, .17), (0, .2)], T, GOL, 1.1, .032); [(k.st.append(k.st[-1] @ Matrix.Translation(p) @ Matrix.Rotation(ry, 4, 'Y')), edel(k, .0, .056, .07), k.st.pop())]
+    with k.at(p, ry): kron(k, .01, .034, .062 * s) if zei == 'krone' else edel(k, .01, .034, .08 * s, 0., 5)
+def setztartsche(k, p, ry): form(k, (p[0], p[1] - .03, p[2] + .02), ry, [(-.1, .17), (-.105, -.17), (0, -.2), (.105, -.17), (.1, .17), (0, .2)], T, GOL, 1.1, .032); [(k.st.append(k.st[-1] @ Matrix.Translation(p) @ Matrix.Rotation(ry, 4, 'Y')), edel(k, .0, .056, .08, 0., 5), k.st.pop())]
 def partisane(k, H, L=1.05, low=-.26, lean=.1, s=1.):
     """Partisane: breites Blatt mit zwei Ohren, Quaste in Spielerfarbe"""
     b, a = schaft(k, H, L, low, HIR, .0135, lean); klinge_(k, b, a, [(-.014, -.06), (.014, -.06), (.02, -.02 * s), (.085 * s, .01 * s), (.04 * s, .05 * s), (.036 * s, .1 * s), (0, .24 * s), (-.036 * s, .1 * s), (-.04 * s, .05 * s), (-.085 * s, .01 * s), (-.02, -.02 * s)], 0xdde2e8, .014); k.cyl(T, (b[0], b[1] - .1, b[2] - .1 * lean), .03, .06, 5, .5, m='t')
@@ -115,8 +124,8 @@ def stab61(k, H): x, y, z = stab_(k, H, .62, c=HIR); licht(k, (x, y + .05, z)); 
 def arztkoffer(k, H): k.box(DLE, (H[0], H[1] - .06, H[2] + .03), (.12, .085, .06), b=0); k.box(WS, (H[0], H[1] - .06, H[2] + .062), (.05, .05, .004), b=0); edel(k, H[1] - .06, H[2] + .066, .02, H[0])
 def fahne61t(k, H):
     """Truppenfahne: hängt vom Querarm, Spielerfarbe mit gelber Borte, zwei Zungen, Edelweiß"""
-    x, y, z = mast_(k, H, 1.24, c=WS, knauf=GOL); y -= .07; k.rod(DLE, (x - .04, y, z), (x + .42, y, z), .011, 4); k.ball(GOL, (x + .43, y, z), .018, 0); a, w, h = x + .035, .36, .56; Z = (.0, .03, -.01); Y = (0, .28, .46); V = [(a + u * w, y - Y[i], z + Z[i]) for i in range(3) for u in (0, 1)]; two(k, V, [(0, 2, 3, 1), (2, 4, 5, 3)], T, 't'); [two(k, [(a + u * w, y - Y[2], z + Z[2]), (a + (u + .5) * w, y - Y[2], z + Z[2]), (a + (u + .25) * w, y - h - .04, z + .02)], [(0, 1, 2)], T, 't') for u in (0, .5)]
-    for e in (.006, -.006): [k.add([(a + u * w, y - Y[i], z + Z[i] + e), (a + (u + .1) * w, y - Y[i], z + Z[i] + e), (a + (u + .1) * w, y - Y[i + 1], z + Z[i + 1] + e), (a + u * w, y - Y[i + 1], z + Z[i + 1] + e)], [(3, 2, 1, 0) if e > 0 else (0, 1, 2, 3)], GOL, jit=0) for u in (0, .9) for i in range(2)]; k.st.append(k.st[-1] @ Matrix.Translation((a + w / 2, y - .22, z + .022 + e * 1.8)) @ Matrix.Rotation(0 if e > 0 else PI, 4, 'Y')); edel(k, 0, 0, .115); k.st.pop()
+    x, y, z = mast_(k, H, 1.24, c=WS, knauf=GOL); y -= .07; k.rod(DLE, (x - .04, y, z), (x + .42, y, z), .012, 3); k.cone(GOL, (x + .425, y, z), .02, .05, 4, (0, 0, -PI / 2)); a, w, h = x + .035, .36, .56; Z = (.0, .03, -.01); Y = (0, .28, .46); V = [(a + u * w, y - Y[i], z + Z[i]) for i in range(3) for u in (0, 1)]; two(k, V, [(0, 2, 3, 1), (2, 4, 5, 3)], T, 't'); [two(k, [(a + u * w, y - Y[2], z + Z[2]), (a + (u + .5) * w, y - Y[2], z + Z[2]), (a + (u + .25) * w, y - h - .04, z + .02)], [(0, 1, 2)], T, 't') for u in (0, .5)]
+    for e in (.006, -.006): [k.add([(a + u * w, y - Y[i], z + Z[i] + e), (a + (u + .1) * w, y - Y[i], z + Z[i] + e), (a + (u + .1) * w, y - Y[i + 1], z + Z[i + 1] + e), (a + u * w, y - Y[i + 1], z + Z[i + 1] + e)], [(3, 2, 1, 0) if e > 0 else (0, 1, 2, 3)], GOL, jit=0) for u in (0, .9) for i in range(2)]; k.st.append(k.st[-1] @ Matrix.Translation((a + w / 2, y - .148, z + .0159)) @ Matrix.Rotation(-math.atan(.107), 4, 'X') @ Matrix.Translation((0, 0, e * 1.5)) @ Matrix.Rotation(0 if e > 0 else PI, 4, 'Y')); edel(k, 0, 0, .115, 0., 3); k.st.pop()
 def korb61(k):
     """Kraxe: Tragegestell mit Käselaib, Brot und Enzianflasche"""
     [k.rod(HIR, (s * .08, .12, -.12), (s * .09, .47, -.12), .012, 4) for s in (1, -1)]; k.box(HIR, (0, .13, -.17), (.19, .02, .12), b=0); k.box(HIR, (0, .3, -.17), (.19, .02, .12), b=0); k.cyl(0xe8c05a, (0, .19, -.17), .075, .07, 8); k.box(T, (-.03, .36, -.17), (.11, .09, .09), b=0, m='t'); k.cyl(0x4f7f5a, (.055, .36, -.17), .028, .1, 6, .6)
@@ -186,5 +195,13 @@ SPAET.bein = {**V61.bein, 'sword_1': bn(WS, 0x26221f, 1.06, 0x26221f), 'skirm': 
 SPAET.arm = {**V61.arm, 'sword_1': a_(T, WS, 1.05, stulpe(GOL, 1.15)), 'skirm': a_(0x8f9aa0, None, 1.03, stulpe(T, 1.12), HD), 'knight': AS(WS, T, 1.05, WS, HB, 1.2)}
 SPAET.kopf = {**V61.kopf, 'gunner': lambda k: federhut(k), 'rider_1': lambda k: raupe(k, T, HB, B3, STL1, MSG, .14, True)}
 SPAET.ross = {**V61.ross, 'knight': lambda k: ross61(k, 0x2f2622, 0x17110e, True, MSG, 'krone')}; SPAET.sitz = {**V61.sitz, 'knight': (WS, 0x26221f)}
+def mit_riemen(f):
+    """Die gemeinsamen späten Figuren (spaet.py) mit den anliegenden Riemen dieses Volkes bauen"""
+    import spaet as SP
+    def g(k):
+        alt = SP.strap; SP.strap = strap
+        try: return f(k)
+        finally: SP.strap = alt
+    return g
 def eine61(r): return sparsam(M27.zwei(V61, r, 'speer', .0), [G61, G31]) if r == 'spear_1' else sparsam(figur(V61, r), [G61, G31])
-ALL = {n: U(eine61(r)) for r in ROLLEN for n in [f"u_{r.replace('_1', '')}_f61{'_1' if r.endswith('_1') else ''}"]} | {'u_f61': U(sparsam(u_f61, [G61, G31]))} | spaete(SPAET, g61, STL1, WS2, [G61, G31])
+ALL = {n: U(eine61(r)) for r in ROLLEN for n in [f"u_{r.replace('_1', '')}_f61{'_1' if r.endswith('_1') else ''}"]} | {'u_f61': U(sparsam(u_f61, [G61, G31]))} | {n: mit_riemen(f) for n, f in spaete(SPAET, g61, STL1, WS2, [G61, G31]).items()}
