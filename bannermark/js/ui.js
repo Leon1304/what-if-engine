@@ -4,7 +4,7 @@ import { upCard, riseCards, riseProd, ageTip, ageBar, drawTask, riseEvents } fro
 import * as route from './routeui.js'; import { nearBed } from './land.js';
 import { TRAITS } from './persona.js'; import { talk } from './taunt.js';
 import { kit, unitName, unitDesc, techName, techDesc, buildName, buildDesc, workDesc, cardName, cardPic } from './nation.js';      // Truppen je Volk
-import { heroBtn, heroChoice, heroDo, heroCards, heroInfo, placeInfo, heroNews } from './heroui.js'; import { isPlace } from './places.js'; import { mercCards, mercInfo, mercNews } from './mercui.js'; import { w1Cards, w1News } from './w1ui.js'; import { w2bCards, w2bNews, w2bInfo } from './w2bui.js'; import { sturmCards, sturmNews, flipCard } from './sturmui.js';
+import { heroBtn, heroChoice, heroDo, heroCards, heroInfo, placeInfo, heroNews } from './heroui.js'; import { isPlace } from './places.js'; import { mercCards, mercInfo, mercNews } from './mercui.js'; import { w1Cards, w1News } from './w1ui.js'; import { w2bCards, w2bNews, w2bInfo } from './w2bui.js'; import { w2aCards, w2aNews } from './w2aui.js'; import { sturmCards, sturmNews, flipCard } from './sturmui.js';
 import { dipDo, dipBar, dipDraw, dipNews, dipHide, dipOpen, won, wonWith } from './diploui.js';      // Diplomatie: Fenster, Knopf, Meldungen; dort liegt auch „Rohstoffe senden“
 import { stadtBar } from './stadtui.js';      // Viertel der letzten Stadt
 import { fitFeed, fitToast, fitRes, fitSea, under } from './room.js'; import { seasonChip, seasonNews } from './seasonui.js';
@@ -122,7 +122,7 @@ export class Hud {
     return { html: this.bImg(gt), n: t('gateB'), d: `${tx(d.n)}: ${t('gateBD')}`, d2: n ? t('gateAdd', n) : '', cost, time: d.time, why: g.why || W.allowed(p, gt) || (W.can(p, cost) ? '' : 'poor'), needAge: W.ageOf(p, d), ghost: g.why ? null : g, on: () => a.inp.gateAt(w.id) };
   }
   fName(i) { return tx(formText(i, this.p.f).n); }
-  drawCards() { const o = w2bCards(this, w1Cards(this, mercCards(this, heroCards(this, this.build())))); this.cards = o; this.el.card.classList.toggle('forms', this.page === 'form'); this.el.card.hidden = !o.some(Boolean); if (this.put('card', o.map((c, i) => (c ? `<button class="cd${c.why ? ' off' : ''}${c.act ? ' act' : ''}${c.hot ? ' hot' : ''}${c.tech ? ' tech' : ''}${c.own ? ' own' : ''}" data-a="card:${i}" aria-label="${esc(c.n)}">${c.html || svg(c.icon)}${c.badge ? `<b class="bd">${c.badge}</b>` : ''}${c.sq ? `<b class="sq">×${c.sq}</b>` : ''}${c.gold ? `<em>${c.gold}</em>` : c.why === 'age' ? `<em>${ROME[c.needAge]}</em>` : c.why === 'need' ? `<em>${svg('lock')}</em>` : ''}<kbd>${keyName(i)}</kbd></button>` : '<span class="cd no"></span>')).join('')) || this.tiN !== this.cards[this.ti]?.n) { if (this.ti >= 0) this.tip(this.ti, this.el.card.children[this.ti]); } }
+  drawCards() { const o = w2bCards(this, w2aCards(this, w1Cards(this, mercCards(this, heroCards(this, this.build()))))); this.cards = o; this.el.card.classList.toggle('forms', this.page === 'form'); this.el.card.hidden = !o.some(Boolean); if (this.put('card', o.map((c, i) => (c ? `<button class="cd${c.why ? ' off' : ''}${c.act ? ' act' : ''}${c.hot ? ' hot' : ''}${c.tech ? ' tech' : ''}${c.own ? ' own' : ''}" data-a="card:${i}" aria-label="${esc(c.n)}">${c.html || svg(c.icon)}${c.badge ? `<b class="bd">${c.badge}</b>` : ''}${c.sq ? `<b class="sq">×${c.sq}</b>` : ''}${c.gold ? `<em>${c.gold}</em>` : c.why === 'age' ? `<em>${ROME[c.needAge]}</em>` : c.why === 'need' ? `<em>${svg('lock')}</em>` : ''}<kbd>${keyName(i)}</kbd></button>` : '<span class="cd no"></span>')).join('')) || this.tiN !== this.cards[this.ti]?.n) { if (this.ti >= 0) this.tip(this.ti, this.el.card.children[this.ti]); } }
   costs(c, all) { const p = this.p; return c.map((v, i) => (v ? `<span class="${!all && p.res[i] < v ? 'bad' : ''}">${svg(RES[i])}${v}</span>` : '')).join(''); }
   // ---------- Erklärungen ----------
   tip(i, el) {
@@ -213,7 +213,7 @@ export class Hud {
   nm(i) { return this.W.P[i]?.name || t('wildN'); } teamN(T) { const L = this.W.P.filter(p => p.team === T); return L.length === 1 ? L[0].name : t('teamN', T + 1); }
   events() {
     talk(this); riseEvents(this); seasonNews(this);
-    heroNews(this); mercNews(this); w1News(this); w2bNews(this); dipNews(this);
+    heroNews(this); mercNews(this); w1News(this); w2bNews(this); w2aNews(this); dipNews(this);
     const { W, a } = this, me = a.me, v = a.view, col = i => COLORS[W.P[i]?.color]; a.ears.tick(W); sturmNews(this); if (me >= 0) for (const e of W.ev) if (e[0] === 'hit') { const u = W.id.get(e[1]), b = W.id.get(e[2]); if (u?.p === me && b?.k === 'b' && b.p >= 0 && W.foe(me, b.p)) storm(UNITS[u.t]?.tags.includes('siege')); }      // eigener Angriff auf feindliche Gebäude: Sturmhymne
     for (const e of W.ev) switch (e[0]) {
       case 'hit': { const d = this.gm?.get(e[2]); if (d != null && W.foe(me, W.id.get(e[1])?.p)) { const n = performance.now(); if (n - (this.gh[d] || -1e9) > 25000) { const u = W.id.get(e[2]); if (u && Math.hypot((u.x ?? u.cx) - v.tx, (u.y ?? u.cy) - v.tz) > v.span * .7) { const x = u.x ?? u.cx, y = u.y ?? u.cy, z = this.raid(x, y); this.alert(t('attackedG', d), { i: 'attack', c: 'bad', x, y, ping: 0 }); if (n - this.warnT > 3000) { this.warnT = z.warn = n; play('warn'); } } } this.gh[d] = n; } break; }
