@@ -33,11 +33,11 @@ def kapuze47(k, c=SCHW, saum=SAUM, tuch_=None, zipfel=1., r=1., stirn=1.):
         L = [V[0 * q], V[1 * q], V[2 * q], V[3 * q], V[S], V[3 * q + n], V[2 * q + n], V[1 * q + n], V[n]]; O = [(x * 1.12, y + (.014 if 3 <= i <= 5 else 0), z + .012) for i, (x, y, z) in enumerate(L)]; m = len(L); two(k, L + O, [(i, i + 1, m + i + 1, m + i) for i in range(m - 1)], saum, mt(saum))
 def tuchkopf(k, c=T, c2=SCHW, mund=SCHW, haut=H47):
     """Kopftuch und Mundtuch, nur die Augenpartie frei, Knoten mit zwei Enden im Nacken"""
-    head(k, haut, 0x2a2230, hairs=False); lat(k, [(.092, .535), (.094, .565), (.075, .62), (.03, .64)], [c2, c, c], 8, (0, 0, -.004), PI / 8, cap=c, m=None); lat(k, [(.088, .47), (.092, .54)], c, 8, (0, 0, -.012), PI / 8, cap=False)
+    head(k, haut, 0x2a2230, hairs=False); lat(k, [(.092, .535), (.094, .565), (.075, .62), (.03, .64)], [c2, c, c], 8, (0, 0, -.004), PI / 8, cap=c, m=None); A = [1.5 + i * (TAU - 3.) / 5 for i in range(6)]; two(k, [(math.sin(a) * e, y, math.cos(a) * e - .006) for e, y in ((.092, .44), (.096, .55)) for a in A], [(i, i + 1, 7 + i, 6 + i) for i in range(5)], c, mt(c))
     k.add([(-.088, .512, .03), (-.05, .51, .082), (0, .51, .096), (.05, .51, .082), (.088, .512, .03), (.07, .425, .03), (0, .405, .09), (-.07, .425, .03)], [(0, 7, 6, 1), (1, 6, 2), (2, 6, 3), (3, 6, 5, 4)], mund, mt(mund), jit=.02); [two(k, [(0, .55, -.09), (s * .035, .555, -.09), (s * .075, .4, -.16), (s * .03, .42, -.15)], [(0, 1, 2, 3)], c, mt(c)) for s in (1, -1)]
 def diebeskopf(k, c=SCHW2, saum=SAUM, mund=T, haut=H47):
     """Dieb: runde, weit offene Kapuze, helles Gesicht mit schwarzer Augenbinde, Tuch vor dem Mund"""
-    head(k, haut, 0x5a3a2c, hairs=False); n = 7; a0 = .8; A = [a0 + i * (TAU - 2 * a0) / n for i in range(n + 1)]; q = n + 1; R = [(.145, .36), (.112, .43), (.114, .54), (.086, .615)]; V = [(math.sin(a) * e, y, math.cos(a) * e - .008) for e, y in R for a in A] + [(0, .65, -.02), (0, .628, .07)]; t = 3 * q; S = len(V) - 2
+    head(k, haut, 0x5a3a2c, hairs=False); n = 7; a0 = .8; A = [a0 + i * (TAU - 2 * a0) / n for i in range(n + 1)]; q = n + 1; R = [(.145, .36), (.112, .43), (.114, .54), (.086, .615)]; V = [(math.sin(a) * e, y, math.cos(a) * e - .008) for e, y in R for a in A] + [(0, .65, -.02), (0, .605, .086)]; t = 3 * q; S = len(V) - 2
     two(k, V, [(j * q + i, j * q + i + 1, (j + 1) * q + i + 1, (j + 1) * q + i) for j in range(3) for i in range(n)] + [(t + i, t + i + 1, S) for i in range(n)] + [(t + n, S + 1, S), (S + 1, t, S)], c, mt(c)); L = [V[q], V[2 * q], V[t], V[S + 1], V[t + n], V[2 * q + n], V[q + n]]; O = [(x * 1.1, y + (.014 if 2 <= i <= 4 else 0), z + .012) for i, (x, y, z) in enumerate(L)]; m = len(L); two(k, L + O, [(i, i + 1, m + i + 1, m + i) for i in range(m - 1)], saum, mt(saum))
     k.add([(-.084, .505, .03), (-.05, .5, .083), (0, .498, .094), (.05, .5, .083), (.084, .505, .03), (.084, .55, .03), (.05, .55, .083), (0, .54, .094), (-.05, .55, .083), (-.084, .55, .03)], [(0, 1, 8, 9), (1, 2, 7, 8), (2, 3, 6, 7), (3, 4, 5, 6)], NACHT, jit=0); [k.add([(s * .02, .518, .093), (s * .046, .518, .088), (s * .046, .534, .088), (s * .02, .532, .093)], [(0, 1, 2, 3) if s > 0 else (3, 2, 1, 0)], 0xffffff, jit=0) for s in (1, -1)]
     k.add([(-.082, .485, .035), (-.048, .488, .084), (0, .488, .097), (.048, .488, .084), (.082, .485, .035), (.066, .415, .04), (0, .395, .095), (-.066, .415, .04)], [(0, 7, 6, 1), (1, 6, 2), (2, 6, 3), (3, 6, 5, 4)], mund, mt(mund), jit=.02)
@@ -57,7 +57,7 @@ def rabenhelm(k, c=SCHW2, f=SCHW, m=SIL, kamm_=T):
     schatten47(k, NACHT, None); lat(k, [(.145, .355), (.11, .42), (.1, .5), (.103, .56), (.075, .63), (.02, .655)], [SCHW, SCHW, c, c, tint(c, 1.15)], 8, (0, 0, -.014), PI / 8, cap=False)
     k.add([(-.07, .505, .062), (0, .505, .104), (.07, .505, .062), (.05, .43, .066), (0, .405, .098), (-.05, .43, .066)], [(0, 5, 4, 1), (1, 4, 3, 2)], m, jit=0); k.add([(-.085, .56, .062), (0, .545, .108), (.085, .56, .062), (.07, .6, .06), (0, .63, .082), (-.07, .6, .06)], [(0, 1, 4, 5), (1, 2, 3, 4)], m, jit=0)
     n = 7                                                               # Fächer aus Rabenfedern, quer hinter dem Helm
-    for i in range(n): a = (i - (n - 1) / 2) * .36; L = .27 - .022 * abs(i - 3); x, y = math.sin(a), math.cos(a); q = lambda r, e: (x * r + y * e, .56 + y * r - x * e, -.085 - r * .22 - .006 * (i % 2)); two(k, [q(.05, -.02), q(.05, .02), q(L * .78, .044), q(L, 0), q(L * .78, -.044)], [(0, 1, 2, 3, 4)], (f, tint(f, 1.35))[i % 2]); two(k, [q(L * .78, .046), q(L * 1.03, 0), q(L * .78, -.046), q(L * .86, 0)], [(0, 1, 3), (3, 1, 2)], SAUM)
+    for i in range(n): a = (i - (n - 1) / 2) * .36; L = .27 - .022 * abs(i - 3); x, y = math.sin(a), math.cos(a); q = lambda r, e: (x * r + y * e, .56 + y * r - x * e, -.085 - r * .22 - .006 * (i % 2)); two(k, [q(.05, -.02), q(.05, .02), q(L * .8, .044), q(L * .8, -.044)], [(0, 1, 2, 3)], (f, tint(f, 1.35))[i % 2]); two(k, [q(L * .8, .044), q(L * 1.05, 0), q(L * .8, -.044)], [(0, 1, 2)], SAUM)
     k.tube(kamm_, [(0, .62, .07), (0, .71, .02), (0, .73, -.07), (0, .64, -.16), (0, .48, -.2)], [.014, .034, .04, .034, .01], 4, mt(kamm_))
 # ---------- Rumpf ----------
 def spitzen47(k, c=T, n=6, w=1., y0=.235, l=.15, o=0., saum=None):
@@ -68,7 +68,7 @@ def spitzen47(k, c=T, n=6, w=1., y0=.235, l=.15, o=0., saum=None):
 def wams47(k, c=T, rock=T, w=1., gurt_=LED2, lang=False, aufschlag=None, schnalle=SIL):
     """Wickelwams: Rock und Brust, schräger Aufschlag mit heller Kante, Gürtelschnalle"""
     torso(k, c, mt(c), rock, mt(rock), gurt_, w, lang)
-    if aufschlag: k.add([(.07 * w, .425, .055 * w), (.035 * w, .43, .074 * w), (-.055 * w, .235, .084 * w), (.0, .235, .09 * w)], [(0, 1, 2, 3)], aufschlag, mt(aufschlag), jit=0)
+    if aufschlag: k.add([(.074 * w, .378, .088 * w), (.026 * w, .378, .1 * w), (-.058 * w, .237, .103 * w), (.0, .237, .109 * w), (.05 * w, .33, .104 * w), (-.008 * w, .33, .115 * w)], [(0, 1, 5, 4), (4, 5, 2, 3)], aufschlag, mt(aufschlag), jit=0)
     schnalle and k.add([(-.022, .2, .088 * w), (.022, .2, .088 * w), (.022, .236, .088 * w), (-.022, .236, .088 * w)], [(0, 1, 2, 3)], schnalle, jit=0)
 def halstuch47(k, c=T, l=.24, seite=1, voll=1.):
     """Halstuch, vorn gelegt, hinten zwei lange flatternde Enden"""
@@ -186,4 +186,6 @@ def p_schatten(k):
     """Schattenkugel: dunkelvioletter Kern, heller Glutring, Schweif nach −z"""
     k.cull = False; lat(k, [(.02, .098), (.062, .06), (.072, .02), (.056, -.02), (.034, -.09), (0, -.235)], [0x6a3fb0, 0x4a2a86, 0x4a2a86, 0x6a3fb0, 0x8d62d8], 8, cap=0x8d62d8, rx=PI / 2, m='v')
     for i in range(3): a = i / 3 * TAU; q = lambda r, z, w: (math.sin(a + w) * r, math.cos(a + w) * r, z); two(k, [q(.074, .045, -.35), q(.08, .035, .35), q(.05, -.1, .8), q(.012, -.2, 1.1)], [(0, 1, 2), (0, 2, 3)], VIO2, 'g')
-ALL = {n: U(sparsam(figur(V47, r), G47)) for r in ROLLEN for n in [f"u_{r.replace('_1', '')}_f47{'_1' if r.endswith('_1') else ''}"]} | {'u_f47': U(sparsam(figur(Assassine(), 'sword'), G47)), 'p_schatten': U(p_schatten)} | spaete(V47, rabenhelm, SIL2, SIL, G47)
+# Garde der Spätzeit ohne Brustpanzer, sonst stechen die Kreuzriemen durch
+V47G = Volk(47, H47, **{**{n: q for n, q in V47.__dict__.items() if n not in ('nr', 'haut')}, 'rumpf': {**V47.__dict__['rumpf'], 'sword_1': lambda k: (wams47(k, SCHW2, SCHW, 1.04, LED2), spitzen47(k, T, 6, 1.05, l=.15, saum=SAUM))}})
+ALL = {n: U(sparsam(figur(V47, r), G47)) for r in ROLLEN for n in [f"u_{r.replace('_1', '')}_f47{'_1' if r.endswith('_1') else ''}"]} | {'u_f47': U(sparsam(figur(Assassine(), 'sword'), G47)), 'p_schatten': U(p_schatten)} | spaete(V47G, rabenhelm, SIL2, SIL, G47)

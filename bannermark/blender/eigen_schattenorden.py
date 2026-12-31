@@ -25,7 +25,7 @@ def diebesgut(k):
     [k.rod(LED2, (s * .07, .425, .03), (s * .06, .4, -.12), .014, 4) for s in (1, -1)]; [k.rod(LED2, (s * .07, .425, .03), (s * .1, .28, .06), .014, 4) for s in (1, -1)]
 def wurfhaken(k, p=(-.13, .13, .055)):
     x, y, z = p; k.rod(SIL2, (x, y, z), (x, y - .07, z), .009, 4); [k.tube(SIL2, [(x, y - .07, z), (x + math.sin(a) * .035, y - .075, z + math.cos(a) * .035), (x + math.sin(a) * .045, y - .04, z + math.cos(a) * .045)], [.009, .008, .002], 3) for a in (.3, 2.4, 4.5)]
-def diebrumpf(k): P.wams47(k, T, T, 1.02, LED2, False, SAUM); P.seilrolle(k, (-.112, .2, .0), .06); wurfhaken(k); kiste(k, LED, (.112, .15, .045), (.045, .06, .06), ohne=()); perle(k, GOLD, (.115, .215, .045), .02)
+def diebrumpf(k): P.wams47(k, T, T, 1.02, LED2); P.seilrolle(k, (-.112, .2, .0), .06); wurfhaken(k); kiste(k, LED, (.112, .15, .045), (.045, .06, .06), ohne=()); perle(k, GOLD, (.115, .215, .045), .02)
 n47('sp47a', 'sword', None, rumpf=diebrumpf, kopf=lambda k: P.diebeskopf(k), klinge=lambda k, H: P.dolch(k, H, .28, .7, .05), schild=NIX, arm=lambda k: dict(c=SCHW2, faust=LED2, w=.98, zier=stulpe(SCHW3, 1.14, .3, .8), haut=None), bein=bn(SCHW2, LED2, .95, SCHW3), ruecken=diebesgut)
 def schattenstab(k, H):
     """Schwarzer Stab, nach vorn geneigt; dunkle Kugel, gehalten von drei Silberklingen, ringsum ein glimmender Ring"""
@@ -37,7 +37,7 @@ def schattenhand(k, H):
     """Rauchwirbel über der linken Hand"""
     x, y, z = H; [k.ball(c, (x + a, y + b, z + d), r, 0, .15) for a, b, d, r, c in ((0, .05, .025, .046, 0x4a3a78), (.02, .1, .035, .034, 0x6a4fa6), (-.01, .148, .03, .022, 0x9a78dc))]
 def magierrumpf(k):
-    P.wams47(k, SCHW, SCHW, 1.08, LED2, True, None); k.add([(-.085, .05, .134), (.085, .05, .134), (.045, .235, .094), (-.045, .235, .094)], [(0, 1, 2, 3)], T, 't', jit=.02); k.add([(-.045, .24, .088), (.045, .24, .088), (.03, .42, .083), (-.03, .42, .083)], [(0, 1, 2, 3)], T, 't', jit=.02)
-    for s in (1, -1): two(k, [(s * .085, .048, .136), (s * .105, .048, .13), (s * .058, .235, .092), (s * .045, .235, .097)], [(0, 1, 2, 3)], SAUM)
+    P.wams47(k, SCHW, SCHW, 1.08, LED2, True, None); k.add([(-.085, .05, .147), (.085, .05, .147), (.045, .235, .1), (-.045, .235, .1)], [(0, 1, 2, 3)], T, 't', jit=.02); k.add([(-.045, .24, .088), (.045, .24, .088), (.03, .42, .083), (-.03, .42, .083)], [(0, 1, 2, 3)], T, 't', jit=.02)
+    for s in (1, -1): two(k, [(s * .085, .048, .148), (s * .105, .048, .14), (s * .058, .235, .096), (s * .045, .235, .102)], [(0, 1, 2, 3)], SAUM)
     lat(k, [(.166, .048), (.163, .072)], SAUM, 10, s=(1, 1, .84), cap=False); P.halstuch47(k, T, .4, 1, 1.05); federkragen(k, SCHW2, SAUM, 9); [perle(k, VIO2, (x, .222, .098), .014, 'g') for x in (-.05, 0, .05)]
 n47('sp47b', 'healer', None, rumpf=magierrumpf, kopf=KZ(SCHW, HELL, None, 1.7, 1.08, 1.5), stab=schattenstab, linke=schattenhand, arm=lambda k: dict(c=SCHW2, faust=SCHW3, w=1.12, zier=stulpe(T, 1.3, .0, .55), haut=None), bein=bn(SCHW, SCHW2), ruecken=lambda k: P.umhang47(k, SCHW, .35, .145, SAUM))
