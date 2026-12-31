@@ -1,7 +1,7 @@
 // Regeln der letzten Stadt (Karte lastcity, maps_stadt.js): Jedes Viertel hat ein Wahrzeichen, das wie ein eroberbarer Ort (places.js) eingenommen wird und seinem Halter einen eigenen Vorteil bringt. Ohne DOM, bitgenau wie sim.js.
 // W.vt[Volk] = Wirkung der gehaltenen Viertel { n Viertel der Seite, atk, bau, lehre, buch, heil }. Folgt allein aus den Besitzern in W.places, wird jede Sekunde und nach dem Laden neu gerechnet und steht deshalb nicht im Spielstand.
 // Gegen Lawinen: Jeder Vorteil gilt nur einmal, der Palast zählt höchstens VIER.most Viertel, und wer mindestens zwei Viertel weniger hält als der Besitzer, nimmt dessen Wahrzeichen um die Hälfte schneller ein.
-import { cos, sin } from './num.js'; import { VIERTEL } from './maps_stadt.js';
+import { cos, sin, dist } from './num.js'; import { VIERTEL } from './maps_stadt.js';
 export { VIERTEL }; export const PALAST = 'vpalast', isViertel = t => t[0] === 'v' && VIERTEL.includes(t), isStadt = t => t === PALAST || isViertel(t);
 export const VIER = { atk: 1.08, bau: 1.25, lehre: 1.2, buch: 1.25, heil: 1, ruhe: 60, most: 4, je: .3, eile: 1.5, r: 8.6 };      // atk = Angriff (Schmiede) · bau, lehre, buch = Tempo beim Bauen, Ausbilden, Forschen · heil = Leben je Sekunde überall, ruhe Takte nach dem letzten Treffer · je = Gold und Nahrung je Sekunde und Viertel im Palast · r = Umkreis der Einnahme am Palast
 export const STADTORT = { vmarkt: { pay: [2, .8] }, vkorn: { pay: [0, 1] }, vschmied: {}, vtempel: { heal: 2, rad: 12, back: 0 }, vbau: {}, vstern: { sight: 23 }, vwache: {}, vbuch: {}, vpalast: { sight: 13 } };
@@ -28,5 +28,5 @@ export function wert(W, i, b) { const v = W.vt[i]; if (b.t === PALAST) return v.
 // Lebende Wächter eines Orts
 export const wache = (W, b) => { const c = W.chests.find(c => c.pl === b.id); return c && !c.got && c.g ? c.g.map(i => W.id.get(i)).filter(u => u && !u.dead) : []; };
 // Bauverbot in der Stadt: nur Mauern, Tore und Fallen
-export const stadtCheck = (W, d, c) => (W.land.quart[c] && !d.wall && !d.gate && !d.trap && !d.spiky ? 'ruins' : null);
+export const stadtCheck = (W, d, c) => (W.land.quart[c] && (!d.wall && !d.gate && !d.trap && !d.spiky || W.land.walls.some(w => w[4] === 7 && dist(w[0], w[1], c % W.N + .5, (c / W.N | 0) + .5) < w[6] / 2 + 1.2)) ? 'ruins' : null);
 export const viertelAt = (W, x, y) => { const L = W.land; if (!L?.city) return -1; return L.quart[W.pf.cell(x, y)] - 1; };
