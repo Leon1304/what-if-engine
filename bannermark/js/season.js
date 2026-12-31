@@ -11,8 +11,8 @@ export const SEASON = [
   { k: 'spring', last: 210, crop: 1 }, { k: 'summer', last: 240, crop: 1.1 }, { k: 'autumn', last: 210, crop: 1.32 }, { k: 'winter', last: 180, crop: .5 },
   { k: 'dry', last: 300, crop: .9 }, { k: 'rainy', last: 180, crop: 1.17 },
 ];
-// warn = Ankündigung vor jedem Wechsel, vor dem Frühling zugleich der Beginn der Risse · set = so lange nach Winteranfang trägt das Eis · calf = Herden wachsen im Frühling schneller · hurt = wer beim Aufbrechen noch auf dem Eis steht, verliert diesen Teil seines Lebens · run = Mindesttempo auf dem Weg vom Eis
-export const YEAR = { warn: 30, set: 10, calf: 1.5, hurt: .25, run: 2.4, hardy: .62, late: 70 };
+// warn = Ankündigung vor jedem Wechsel, vor dem Frühling zugleich der Beginn der Risse · set = so lange nach Winteranfang trägt das Eis · calf = Herden wachsen im Frühling schneller · spawn = Laichzug, Fang im Frühling in Flüssen und Seen · hurt = wer beim Aufbrechen noch auf dem Eis steht, verliert diesen Teil seines Lebens · run = Mindesttempo auf dem Weg vom Eis
+export const YEAR = { warn: 30, set: 10, calf: 1.5, spawn: 1.45, hurt: .25, run: 2.4, hardy: .62, late: 70 };
 const HARDY = 2, FISHER = 14, NB4 = N => [1, -1, N, -N], NB8 = N => [1, -1, N, -N, N + 1, N - 1, -N + 1, -N - 1];
 // Klima je Landschaft: Regenwald, Karibik, Wüste und Vulkanland kennen keinen Winter
 export const tropic = l => { const k = lookKey(l), b = baseLook(l); return b === 4 || b === 5 || k === 'desert' || k === 'ash'; };
@@ -38,6 +38,8 @@ const snowy = W => { for (const p of W.P) if (FACTIONS[p.f].mod.snow) W._restat(
 
 // ---------- Abfragen ----------
 export const crop = (W, p) => { const J = W.jz; return !J ? 1 : J.s === WINTER && p.f === HARDY ? YEAR.hardy : SEASON[J.s].crop; };
+// Laichzug: Im Frühling fangen Fischer in Flüssen und Seen mehr. Das gleicht aus, was ihnen das Eis nimmt (180 s halber Fang, 210 s · 0,45); das Meer friert nicht und bleibt, wie es ist
+export const run = (W, c) => (W.jz.s === SPRING && W.res[c] === 6 && W.fz[c] ? YEAR.spawn : 1);
 export const winter = W => W.jz?.s === WINTER;
 // Winter oder in weniger als sec Sekunden: Dann gibt es kein Hochwasser und kein Tauwetter auf dem Eissee
 export const frosty = (W, sec) => { const J = W.jz; return !!J && (J.s === WINTER || (J.s === AUTUMN && J.t1 - W.t < sec * HZ)); };
@@ -98,10 +100,10 @@ export function moored(W, u, p, s, d) {
 }
 
 // ---------- Computergegner ----------
-// Vorräte: Im Herbst wird mehr Nahrung gesammelt und zurückgelegt, im Winter arbeiten mehr Leute im Wald und in den Gruben. w = Wunschverteilung (wird geändert), Antwort = Bedarf
+// Vorräte: Im Herbst wird mehr Nahrung gesammelt und zurückgelegt, im Winter gehen bei vollem Speicher mehr Leute in den Wald. w = Wunschverteilung (wird geändert), Antwort = Bedarf
 export function larder(W, p, w, need) {
   const J = W.jz; if (!J || !p.ai || J.s >= DRY) return need; const k = [0, 0, 250, 400, 550, 700][Math.min(5, p.age + 1)] * W.host.gain; if (J.s === AUTUMN) { w[0] *= 1.12; return [need[0] + k, need[1], need[2], need[3]]; }
-  if (J.s === WINTER) { if (p.res[0] > 250 + need[0]) w[0] *= .72; w[1] *= 1.12; } return need;
+  if (J.s === WINTER && p.res[0] > 400 + need[0]) w[1] *= 1.12; return need;
 }
 // Führt der Weg zum Ziel t übers Eis und bleibt zu wenig Zeit hinüberzukommen?
 export function lateIce(X, t) { const { W, p } = X; if (W.jz?.st !== 1) return false; const N = W.N, g = W.pf.cell(t.x, t.y), L = W.pf.find(W.pf.cell(X.front[0], X.front[1]), [g % N, (g / N) | 0, g % N, (g / N) | 0], p.team, 3, 14000); let far = 0; L.forEach((c, i) => { if (W.iced[c] && !W.deck[c]) far = i + 1; }); return !!far && far * C / 1.7 + 12 > solid(W); }
