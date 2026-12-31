@@ -1,5 +1,6 @@
-// KI: eine Belagerung zu Ende bringen. Wohin kommt das Heer überhaupt (zugang), welches Ziel entscheidet (drang), geht es voran (zug), welche Baustelle ist verloren (tote). Läuft im Gleichschritt auf allen Rechnern.
-// Anlass: Partien blieben offen, weil beide Heere minutenlang vor einem Bau standen, der in einer Lücke mitten im Wald lag, weil jeder Angriff nach sechs Minuten abbrach, auch kurz vor dem Sieg, und weil das Heer Haus für Haus abriss, statt die letzte Halle zu nehmen
+// KI: eine Belagerung zu Ende bringen. Wohin kommt das Heer überhaupt (zugang), geht es voran (zug), welche Baustelle ist verloren (tote). Läuft im Gleichschritt auf allen Rechnern.
+// Anlass: Partien blieben offen, weil beide Heere minutenlang vor einem Bau standen, der in einer Lücke mitten im Wald lag, weil jeder Angriff nach sechs Minuten abbrach, auch kurz vor dem Sieg.
+// Ausprobiert und verworfen: bei Übermacht gleich zur Halle statt zu Mühle und Mine. Das dauert länger (36 Duelle: 33 statt 25 min), weil der Gegner seine Wirtschaft behält und immer neue Leute nachschickt
 import { C, UNITS, BUILDINGS } from './data.js'; import { dist, clamp } from './num.js';
 const FAR = 1e9, BREAK = { walls: 26, gates: 20, wallw: 9, gatew: 8 }, HOUSE = 7;      // so viele Schritte Umweg ist es wert, statt durch eine Steinmauer, ein Tor, eine Palisade, ein Haus zu gehen
 export const main = t => t === 'hall' || t === 'castle' || t === 'work';      // solange so etwas steht, ist ein Volk nicht besiegt
@@ -19,10 +20,6 @@ export function sperre(X, from, t) {
   const { W, p } = X, Z = wege(X, from), N = W.N; if (!Z) return null; const b = W.id.get(t.id), R = b ? [b.x, b.y, b.x + b.w - 1, b.y + b.h - 1] : [Math.floor(t.x / C), Math.floor(t.y / C), Math.floor(t.x / C), Math.floor(t.y / C)]; let c = -1, cd = FAR;
   for (let y = Math.max(0, R[1] - 1); y <= Math.min(N - 1, R[3] + 1); y++) for (let x = Math.max(0, R[0] - 1); x <= Math.min(N - 1, R[2] + 1); x++) { const k = y * N + x; if (Z.D[k] < cd && !(b && W.occ[k] === b.id)) { cd = Z.D[k]; c = k; } }
   let w = null, k = 0; X.vor = null; for (let i = c; i >= 0; i = Z.F[i]) { if (!W.pf.pass(i, p.team)) { w = W.id.get(W.occ[i]) || w; k = 0; } else if (w && ++k <= 6) X.vor = [(i % N + .5) * C, (((i / N) | 0) + .5) * C]; } return w;
-}
-// Wie sehr es das Heer zu Halle und Burg eines Gegners zieht (in Metern Umweg): je klarer die Übermacht über alles, was man von ihm gesehen hat, desto mehr. „Leicht“ reißt weiter Haus für Haus ab
-export function drang(X, o, own, worth, t) {
-  if (X.p.ai < 1) return 0; const M = X.dg ||= {}; if (M[o] == null) { let s = 3; const F = X.A.foes; for (const k in F) if (F[k][4] === o && UNITS[F[k][0]].atk && F[k][0] !== 'worker') s += worth(F[k][0]); M[o] = clamp((own / s - 1.1) * 60, 0, 110); } return t === 'castle' ? M[o] * .7 : M[o];
 }
 // Geht es voran? Merkt sich Abschüsse und abgerissene Gebäude. Gibt zurück, wie lange schon nichts mehr passiert ist (Takte)
 export function zug(X) { const { W, p, A } = X, n = p.sum.kill + p.sum.razed * 4; if (!A.zg || A.zg[0] !== n || A.zg[1] < A.at) A.zg = [n, W.t]; return W.t - A.zg[1]; }
