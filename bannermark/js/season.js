@@ -3,7 +3,7 @@
 // Winter: Binnengewässer (Flüsse, Seen) frieren zu und tragen alles, was läuft, reitet oder fährt; das Meer nie. Vor dem Tauwetter gibt es Risse: Ab dann betritt niemand mehr das Eis, wer darauf steht, geht selbst ans Ufer, möglichst nach Hause. Niemand geht unter.
 //   W.jz { s: Jahreszeit (SEASON), t0, t1: Anfang und Ende in Takten, st: Eis 0 offen · 1 trägt · 2 Risse, said: Wechsel angekündigt, X: Zellen, die offen bleiben, r: Restbesatz von Eis }
 //   W.fz  1 = Zelle kann zufrieren (fest je Karte)     W.iced  1 = trägt gerade
-import { C, UNITS, BUILDINGS, FACTIONS, baseLook, lookKey } from './data.js'; import { dist } from './num.js';
+import { C, UNITS, BUILDINGS, FACTIONS, baseLook, lookKey } from './data.js'; import { dist } from './num.js'; import { hardy } from './w3b.js';
 const HZ = 10;
 export const SPRING = 0, SUMMER = 1, AUTUMN = 2, WINTER = 3, DRY = 4, WET = 5;
 // last = Sekunden, crop = Ertrag von Feldern und Beeren (Faktor). Über ein Jahr gerechnet kommt gleich viel heraus wie ohne Jahreszeiten: (210 · 1 + 240 · 1,1 + 210 · 1,32 + 180 · 0,5) / 840 = 1,00
@@ -78,7 +78,7 @@ export function seasonTick(W) {
     J.s = next(l, J.s); J.t0 = J.t1; J.t1 = J.t0 + SEASON[J.s].last * HZ; J.said = 0; snowy(W); W.ev.push(['season', 1, J.s, SEASON[J.s].last]);
   }
   if (J.s === WINTER && !J.st && !J.said && W.t >= J.t0 + YEAR.set * HZ && W.fzL.length) { J.X = holes(W); J.st = 1; block(W); W.ev.push(['season', 2, J.s, Math.round(solid(W))]); }
-  if (!J.st && W.t - J.t0 < 60 * HZ) for (const u of W.U) if (onIce(W, u)) u.slow = Math.max(u.slow || 0, W.t + HZ + 2);
+  if (!J.st && W.t - J.t0 < 60 * HZ) for (const u of W.U) if (onIce(W, u) && !hardy(W, u)) u.slow = Math.max(u.slow || 0, W.t + HZ + 2);
 }
 // Entfernung jeder Eiszelle zum Ufer, bei r > 0 nur zum Ufer der Landfläche r. Folgt allein aus den Sperren, also nach dem Laden gleich
 function shore(W, r) {

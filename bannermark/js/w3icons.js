@@ -39,4 +39,6 @@ export const ICONS_W3A = {
   fyrd: '<path d="M4 22V5M4 1.500l1.800 4H2.200z" stroke="#a8713f" stroke-width="1.700" fill="#c9ccd2"/><path d="M20 22V9" stroke="#a8713f" stroke-width="1.700"/><path d="M16 9V3M20 9V3M24 9V3M15.500 9h9" stroke="#c9ccd2" stroke-width="1.500" transform="translate(-1)"/><path d="M8 9.500h6l-2-2.200M14 14.500H8l2 2.200" stroke="#ffd86a" stroke-width="1.700" fill="none"/>',
   karte: '<path d="M2 5l6-2.500 8 2.500 6-2.500v17L16 22l-8-2.500L2 22z" fill="#ecd9a8" stroke="#2a1b10" stroke-width=".8"/><path d="M8 2.500v17M16 5v17" stroke="#b9975c" stroke-width="1"/><path d="M4 15c3-4 6 1 9-3s4-3 7-5" stroke="#3f8fc0" stroke-width="1.700" fill="none"/><path d="M17.500 13l3 3M20.500 13l-3 3" stroke="#c0392b" stroke-width="1.600"/>',
 };
-export const ICONS_W3B = {};
+export const ICONS_W3B = {
+  rollen: '<path d="M2 9h20c-1 4-3.500 6-7 6H9c-3.500 0-6-2-7-6z" fill="#a8713f"/><path d="M12 9V1.500l6 5.500z" fill="#ecd9a8"/><circle cx="6" cy="18.500" r="2.200" fill="#c9a06a"/><circle cx="12" cy="18.500" r="2.200" fill="#c9a06a"/><circle cx="18" cy="18.500" r="2.200" fill="#c9a06a"/><path d="M1 22h22" stroke="#6fae5a" stroke-width="1.800"/>',
+};
