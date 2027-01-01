@@ -1,0 +1,18 @@
+/* Startbildschirm und Menüs im neuen Bildstil: blaues Tuch mit goldenem Saum wie die Banner im Dorf, geschnitztes rundes Holz, kräftige Goldknöpfe.
+   Diese Datei malt nur (Farben, Ränder, Rundungen); Maße und Umbrüche für kleine Fenster stehen in style.css und sandbox.css. */
+:root { --royal: #1c4c9c; --saum: #f0b93f }
+
+
+
+/* Hauptmenü: Banner an einem Holzbalken */
+#menu[data-p=main] { background: linear-gradient(90deg, rgb(30 14 24 / .5), transparent 46%) } #menu:not([data-p=main]) { background: radial-gradient(rgb(34 18 20 / .42), rgb(14 8 10 / .8)) }
+.flagm { filter: drop-shadow(0 12px 20px rgb(14 6 12 / .6)) } .flagm::before { background: linear-gradient(90deg, rgb(0 6 30 / .5), transparent 11% 30%, rgb(140 190 255 / .13) 40%, transparent 50% 66%, rgb(150 200 255 / .1) 76%, transparent 86%, rgb(0 6 30 / .46)), linear-gradient(rgb(0 6 30 / .34), transparent 16% 70%, rgb(0 6 36 / .42)), var(--cloth), var(--royal); background-blend-mode: normal, normal, soft-light, normal }
+.flagm::after { inset: 0 11px 15px; opacity: 1; background: linear-gradient(90deg, #b87a1f, #ffd873 50%, #c98a28) left / 5px 100% no-repeat, linear-gradient(90deg, #c98a28, #ffd873 50%, #b87a1f) right / 5px 100% no-repeat, linear-gradient(to top left, transparent calc(50% - 2.6px), var(--saum) calc(50% - 2px) calc(50% + 2px), transparent calc(50% + 2.6px)) left bottom / 50% 48px no-repeat, linear-gradient(to top right, transparent calc(50% - 2.6px), var(--saum) calc(50% - 2px) calc(50% + 2px), transparent calc(50% + 2.6px)) right bottom / 50% 48px no-repeat; clip-path: none }
+.flagm h1, #load h1 { color: #ffe9b4; font-weight: 800; text-shadow: 0 1px 0 #d8962c, 0 2px 0 #b8741d, 0 3px 0 #7f4a10, 0 5px 0 #0f2350, 0 8px 14px #0009 } .flagm h1 { position: relative } .flagm > p { text-wrap: balance; color: #dbe7ff; text-shadow: 0 1px 3px #0a1c48 } .flagm .lg a { color: #ffe9b4; text-shadow: 0 1px 3px #0a1c48; text-underline-offset: 3px }
+.flagm > .balken { position: absolute; left: -17px; right: -17px; top: -7px; height: 19px; z-index: 1; border-radius: 10px; background: linear-gradient(90deg, #ffe08a, #e7a22b 9px, #8a5212 15px, transparent 15px calc(100% - 15px), #8a5212 calc(100% - 15px), #e7a22b calc(100% - 9px), #ffe08a), linear-gradient(#a5693a, #74431f 45%, #43240f); box-shadow: 0 0 0 1.5px #24130a, 0 5px 9px rgb(4 10 34 / .6) }
+@media (min-height: 821px) { .flagm > .btn.go { min-height: 54px; font-size: 19px } }
+/* Tafeln: wärmeres Holz, Kopf als blaues Tuch mit goldenem Saum */
+
+
+
+.hc, input:not([type]), input[type=number], select { border-radius: 9px }    .hc .im { border-radius: 8px; background: radial-gradient(circle at 50% 36%, #c9dcf3, #7fa2c8 46%, #47648c 88%) }

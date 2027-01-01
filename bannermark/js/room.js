@@ -11,7 +11,9 @@ export function fitFeed(hud) {
   F.style.maxHeight = Math.max(h, ask ? ask.offsetHeight : 0, 0) + 'px';
 }
 // Kurzmeldung am Handy unter Zielen, Aufgabe, Ereignissen und offener Heldenwahl
-export function fitToast(T) { T.style.top = T.style.bottom = ''; if (!tight() || $('#hud').hidden || !$('#menu').hidden) return; T.style.top = Math.min(innerHeight - T.offsetHeight - 2, under(['#age', '#dipb', '#goals', '#task', '#evs', '#hint', '#hpick']) + 2) + 'px'; T.style.bottom = 'auto'; }
+export function fitToast(T) { T.style.top = T.style.bottom = ''; if (!tight() && !$('#hud').hidden && $('#menu').hidden) {      // Rechner: über Auswahl und Befehlen, bei offener Heldenwahl darunter
+    const q = T.getBoundingClientRect(), h = q.height, over = ['#info', '#cards'].map(seen).filter(r => r && r.right > q.left && r.left < q.right).map(r => r.top), p = seen('#hpick'); let y = Math.min(innerHeight - 200, ...over) - h - 14; if (p && p.bottom > y && p.top < y + h && p.right > q.left && p.left < q.right) y = p.bottom + 9; T.style.top = Math.max(4, Math.min(innerHeight - h - 4, y)) + 'px'; T.style.bottom = 'auto'; return; }
+  if (!tight() || $('#hud').hidden || !$('#menu').hidden) return; T.style.top = Math.min(innerHeight - T.offsetHeight - 2, under(['#age', '#dipb', '#goals', '#task', '#evs', '#hint', '#hpick']) + 2) + 'px'; T.style.bottom = 'auto'; }
 // Reicht die Rohstoffleiste bis ans Banner oder über den Rand, rückt sie zusammen (ohne die kleinen Siedlerzahlen, hoch auch kleiner)
 export function fitRes(hud) { const E = hud.el.res; E.classList.remove('eng'); const a = seen('#age button'), r = seen('#res'); if (a && r && (E.scrollWidth > E.clientWidth + 1 || (r.top < a.bottom && r.bottom > a.top && r.right > a.left - 8 && r.left < a.left))) E.classList.add('eng'); }
 // Jahreszeitenschild am Handy: klein (Symbol und Restzeit) neben dem Zeitalter, damit es keine eigene Zeile braucht. Passt es dort nicht, bleibt es bei den Ereignissen

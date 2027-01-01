@@ -1,0 +1,12 @@
+// Fenster „Einstellungen“: fünf Themen, jede Option mit Erklärung, sofort wirksam. m = Menu (menu.js), Werte in app.opt
+import { t, lang } from './lang.js'; import './menutext.js'; import { svg } from './icons.js';
+export const TOPICS = [['oGfx', 'eye'], ['oSnd', 'sound'], ['oCtl', 'speed'], ['oGame', 'hall'], ['oLang', 'chat']];
+export function optionen(m) {
+  const o = m.a.opt, z = (l, d, c, f = '') => `<${f ? `label for="${f}"` : 'div'} class="zeile"><span><b>${l}</b><small>${d}</small></span>${c}</${f ? 'label' : 'div'}>`, sg = (k, l, d, L) => z(l, d, m.seg(k, L, +o[k], false, 'opt')), r = k => z(t(k), t(k + 'D'), `<input id="o_${k}" class="regler" type="range" data-o="${k}" min="0" max="100" value="${Math.round(o[k] * 100)}" style="--v:${Math.round(o[k] * 100)}%"><output>${Math.round(o[k] * 100)} %</output>`, 'o_' + k), c = (k, v = o[k], d = t(k + 'D'), dis = false) => m.tog(k, v, t(k), d, dis, 'data-o').replace('class="tg inset', 'class="tg zeile');
+  const B = [
+    sg('ui', t('oUi'), t('oUiD'), [t('oUi0'), t('oUi1'), t('oUi2')]) + sg('low', t('gfxQ'), t('gfxD'), [t('gfx0'), t('gfx1')]) + ['ao', 'glow'].map(k => c(k, o[k] && !o.low, t(o.low ? 'fxLow' : k + 'D'), !!o.low)).join('') + c('shake', o.shake !== false && !o.calm, t(o.calm ? 'shakeOff' : 'shakeD'), o.calm),
+    r('sfx') + r('voice') + r('amb') + r('music'), c('edge') + c('wasd'),
+    sg('blood', t('blood'), t('bloodD'), [t('blood0'), t('blood1'), t('blood2')]) + c('bars') + c('nums') + c('tips'),
+    z(t('langs'), t('langsD'), `<div class="seg" role="group"><button data-m="lang:de" class="${lang === 'de' ? 'act' : ''}" aria-pressed="${lang === 'de'}">Deutsch</button><button data-m="lang:en" class="${lang === 'en' ? 'act' : ''}" aria-pressed="${lang === 'en'}">English</button></div>`) + sg('vlang', t('vlang'), t('vlangD'), [t('vlang0'), t('vlang1'), t('vlang2')])];
+  return `<div class="sheet opts">${m.head(t('opts'))}<div class="ozwei"><nav aria-label="${t('oNav')}">${TOPICS.map(([k, ic], i) => `<button data-m="ot:${i}" class="${i === (m.ot | 0) ? 'act' : ''}">${svg(ic)}${t(k)}</button>`).join('')}</nav><div class="body">${B.map((b, i) => `<section data-ot="${i}"><h3>${t(TOPICS[i][0])}</h3>${b}</section>`).join('')}</div></div><footer><span class="dim" role="status">${m.msg || t('oAuto')}</span>${m.btn('oreset', t(m.sure === 'opt' ? 'oSure' : 'oReset'), m.sure === 'opt' ? 'act' : '')}</footer></div>`;
+}

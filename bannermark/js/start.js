@@ -15,7 +15,7 @@ let tapped = 0; const hint = () => { $('#skip').textContent = intro.mute?.() && 
 let dog = 0, live = 0, held; const hold = new Promise(r => { held = r; });
 if (!off) {
   try {
-    cv = document.createElement('canvas'); cv.id = 'war'; L.prepend(cv); L.classList.add('intro'); const o = { w: innerWidth, h: innerHeight, dpr: devicePixelRatio, low, short: !full && (!!seen() || !!Q.get('join')) }; $('#skip').textContent = de ? 'Klick zum Überspringen' : 'Click to skip'; intro.on = true; intro.short = o.short;
+    cv = document.createElement('canvas'); cv.id = 'war'; L.prepend(cv); L.classList.add('intro'); const o = { w: innerWidth, h: innerHeight, dpr: devicePixelRatio, low, stil: Q.get('stil') !== '0', short: !full && (!!seen() || !!Q.get('join')) }; $('#skip').textContent = de ? 'Klick zum Überspringen' : 'Click to skip'; intro.on = true; intro.short = o.short;
     const main = async c => { const { run } = await import('./intro.js'); send = run(c, o, hear); };
     if (cv.transferControlToOffscreen && window.Worker) { w = new Worker(new URL('./intro-worker.js', import.meta.url), { type: 'module' }); w.onmessage = e => hear(e.data); w.onerror = e => hear({ k: 'fail', m: e.message || 'Worker' }); const c = cv.transferControlToOffscreen(); w.postMessage({ cv: c, o }, [c]); send = m => w?.postMessage(m); } else main(cv).catch(e => hear({ k: 'fail', m: String(e) }));
     // Ist das Spiel fertig und das Startbild hängt noch, geht es ohne weiter
