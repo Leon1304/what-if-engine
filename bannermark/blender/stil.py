@@ -311,10 +311,16 @@ def malen(obs):
             for li in p.loop_indices:
                 v = me.loops[li].vertex_index; k = max(-.55, min(.5, (cv[v] - .13) * 1.5)); f = (1 + k) * (1 + .1 * no[v].z) * (.84 if tm else 1.); c = ca.data[li].color; w = 1 + max(0, k) * .12; mark = c[1] < c[0] * .06 and c[2] > c[0] * .2
                 ca.data[li].color = (min(1, c[0] * f * (1 if mark else w)), min(1, c[1] * f), min(1, c[2] * f * (1 if mark else 1 / w)), 1)
-if __name__ == '__main__':
+def bauen(volk, ALLE):
+    """Alle Figuren eines Volkes in beiden Fassungen bauen und als st<volk>/sh<volk> nach assets/raw legen"""
     RAW = os.path.join(HERE, '..', 'assets', 'raw'); os.makedirs(RAW, exist_ok=True); bpy.ops.wm.read_factory_settings(use_empty=True)
     for f, fein in (('st', False), ('sh', True)):
         FEIN[0] = fein; coll = bpy.data.collections.new(f); bpy.context.scene.collection.children.link(coll)
-        for n, b in ALL.items():
+        for n, b in ALLE.items():
             k = Kit(1); k.ao = .16; k.aos = .78; k.jit = 0; k.cull = False; b(k); t = sum(len(x) - 2 for v, F, _, _ in k.L.values() for x in F); print(f, n, t, 'Dreiecke', flush=True); alt = set(coll.objects); o = k.build(f'{f}_{n}', coll); malen([p for p in coll.objects if p not in alt]); [setattr(p, 'parent', o) for p in coll.objects if p.get('part') and p.parent is None and p.get('m') == o['m']]
-        export(os.path.join(RAW, f + '0.glb'), coll); [bpy.data.objects.remove(o) for o in list(coll.objects)]
+        export(os.path.join(RAW, f'{f}{volk}.glb'), coll); [bpy.data.objects.remove(o) for o in list(coll.objects)]
+    liste(f'{volk}f', ALLE)
+def liste(name, ALLE):
+    """Welche Modelle es gibt: daraus lesen tools/pack.mjs und das Spiel, welche Völker neu sind"""
+    import json; D = os.path.join(HERE, 'neustil'); os.makedirs(D, exist_ok=True); open(os.path.join(D, name + '.json'), 'w').write(json.dumps(sorted(ALLE)) + '\n')
+if __name__ == '__main__': bauen(0, ALL)

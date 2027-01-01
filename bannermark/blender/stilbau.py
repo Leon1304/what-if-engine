@@ -213,8 +213,10 @@ def kaserne5(k): kessel(k, (1.95, 0, .3), .85); rohre(k, [(1.95, .7, .3), (2.1, 
 def haus4(k): mastlaterne(k, (.0, 0, 1.2), .95)
 def haus5(k): schlot(k, (0, 2.1, -.95), 1.15, .1)
 ALL = {'l4_hall_2_0': halle4, 'l5_hall_2_0': halle5, 'l4_n0_barracks_1': kaserne4, 'l5_n0_barracks_1': kaserne5, **{f'l4_fhome_0_0{v}': haus4 for v in ('', '_b', '_c')}, **{f'l5_fhome_0_0{v}': haus5 for v in ('', '_b', '_c')}, 'fhome_0_0': lambda k: haus(k, 0), 'fhome_0_0_b': lambda k: haus(k, 1), 'fhome_0_0_c': lambda k: haus(k, 2), 'n0_barracks_1': kaserne, 'hall_2_0': halle}
-if __name__ == '__main__':
+def bauen(volk, ALLE):
+    """Alle Gebäude eines Volkes bauen und als sb<volk> nach assets/raw legen"""
     RAW = os.path.join(HERE, '..', 'assets', 'raw'); os.makedirs(RAW, exist_ok=True); bpy.ops.wm.read_factory_settings(use_empty=True); coll = bpy.data.collections.new('sb'); bpy.context.scene.collection.children.link(coll); stil.FEIN[0] = True
-    for n, b in ALL.items():
+    for n, b in ALLE.items():
         k = Kit(len(n)); k.jit = .05; k.ao = .9; k.aos = .78; b(k); P = [p for v, *_ in k.L.values() for p in v]; print(n, k.tris(), 'Dreiecke', [round(f(p[i] for p in P), 2) for i in (0, 1, 2) for f in (min, max)], flush=True); k.build('st_' + n, coll)
-    export(os.path.join(RAW, 'sb0.glb'), coll)
+    export(os.path.join(RAW, f'sb{volk}.glb'), coll); stil.liste(f'{volk}b', ALLE)
+if __name__ == '__main__': bauen(0, ALL)

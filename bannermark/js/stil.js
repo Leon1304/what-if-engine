@@ -1,10 +1,11 @@
 // Neuer Bildstil (Probe): warmes Licht, ruhiges sattes Gras, großblättriges Laub, Dächer in Spielerfarbe, kräftigere Figuren. Nur Bild, keine Regeln.
 // ?stil=0 zeigt den alten Stil. Licht, Boden und Laub gelten für alle; Figuren und Dächer werden beim Laden umgebaut (assets.js ruft umbau), zunächst nur für die Völker in VOLK.
+import { FIGUREN, HAEUSER } from './stil_liste.js';      // geschrieben von tools/pack.mjs
 const q = typeof location === 'undefined' ? null : new URLSearchParams(location.search);
-export const STIL = { on: q?.get('stil') !== '0' }, VOLK = new Set([0]);
+export const STIL = { on: q?.get('stil') !== '0' }, VOLK = new Set(FIGUREN), BAUTEN = new Set(HAEUSER);      // VOLK: neue Figuren, BAUTEN: neue Häuser und Dächer in Spielerfarbe
 const FIGUR = /^(?:hi_)?u_(?:\w+_)?[fv](\d+)(?:_1)?$/, HAUS = /^(?:fhome_(\d+)_|hall_\d_(\d+)$|uniq_(\d+)$|n(\d+)_(?!walls|gates))/;
 const num = m => m && +m.slice(1).find(v => v != null), sm = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
-export function umbau(e) { if (!STIL.on) return; const f = num(FIGUR.exec(e.name)), h = num(HAUS.exec(e.name)); if (VOLK.has(f)) figur(e); else if (VOLK.has(h)) dach(e); }
+export function umbau(e) { if (!STIL.on) return; const f = num(FIGUR.exec(e.name)), h = num(HAUS.exec(e.name)); if (VOLK.has(f)) figur(e); else if (BAUTEN.has(h)) dach(e); }
 const MATS = ['v', 't', 'g'], pos = g => g.attributes.position.array, neu = g => { g.attributes.position.needsUpdate = true; g.computeBoundingSphere(); g.computeBoundingBox(); };
 // Zusammenhängende Körper eines Netzes: Punkte an derselben Stelle gehören zusammen (Farben trennen nicht). Gibt je Körper { v: Punkte, t: Dreiecke, lo, hi }
 function teile(g) {
@@ -69,10 +70,12 @@ const netz = (G, pa, ka, xa) => { const Attr = G.attributes.position.constructor
 // ---------- Weiche Flächen: neue Truppen aus blender/stil.py (st0, sh0) ----------
 // Je Ecke eine gemittelte Richtung, scharfe Kanten (über 52°) bleiben scharf. figs.js nimmt das Feld normal, wenn es da ist, sonst schattiert es flach
 // Haare tragen in Blender eine Kennfarbe (Purpur, HAAR in stil.py); daraus wird Braun mit Stoff 22 + Gruppe (0 alle, 1–3 Bart nur für ein Drittel der Männer). Die Haarfarbe je Mann mischt DETF in assets.js
-export function glatt(e) { for (const t of [e, ...e.parts]) for (const m of MATS) if (t[m]) { if (m === 'v') haar(t[m].attributes.color.array); t[m] = weich(t[m]); } }
+export function glatt(e) { for (const t of [e, ...e.parts]) for (const m of MATS) if (t[m]) { if (m === 'v') { haar(t[m].attributes.color.array); if (/[fv]8(?:_1)?$/.test(e.name)) bronze(t[m].attributes.color.array); } t[m] = weich(t[m]); } }
 // Neue Gebäude (blender/stilbau.py): Schindeln sind leicht bläulich angelegt und bleiben ohne aufgelegtes Muster, Stoff (Banner, Schilde) behält sein Gewebe
 export function ziegel(e) { const c = e.t?.attributes.color.array; if (c) for (let i = 0; i < c.length; i += 4) if (c[i + 2] >= c[i]) c[i + 3] = 0;
   const d = e.v?.attributes.color.array; if (d) for (let i = 0; i < d.length; i += 4) { const M = Math.max(d[i], d[i + 1], d[i + 2]), s = M ? (M - Math.min(d[i], d[i + 1], d[i + 2])) / M : 0; if (M > 40 && s < .17) d[i + 3] = 0; else if (M > 60 && s < .42 && d[i] >= d[i + 1] && d[i + 1] > d[i + 2]) d[i + 3] = 12; } }      // Steine sind einzeln geformt und brauchen kein Foto, Putz bleibt Putz
+// Römer: Bronze und Messing sind Metall, sonst riete skinny (assets.js) Leder oder Stroh
+function bronze(c) { for (let i = 0; i < c.length; i += 4) { const g = c[i + 1] / c[i], b = c[i + 2] / c[i]; if (c[i] > 40 && g > .69 && g < .86 && b < .34) c[i + 3] = 14; } }
 function haar(c) { for (let i = 0; i < c.length; i += 4) { const r = c[i], q = c[i + 2] / r; if (r < 18 || c[i + 1] > r * .34 || q < .42) continue; c[i + 3] = 22 + (q > .91 ? 0 : q > .75 ? 1 : q > .59 ? 2 : 3); c[i] = Math.min(255, r * .56); c[i + 1] = Math.min(255, r * .33); c[i + 2] = Math.min(255, r * .184); } }
 function weich(g) {
   const p = pos(g), c = g.attributes.color.array, x = g.index.array, n = x.length, at = new Map(), id = new Int32Array(p.length / 3), F = new Float32Array(n), L = [];
