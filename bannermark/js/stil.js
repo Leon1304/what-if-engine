@@ -70,6 +70,9 @@ const netz = (G, pa, ka, xa) => { const Attr = G.attributes.position.constructor
 // Je Ecke eine gemittelte Richtung, scharfe Kanten (über 52°) bleiben scharf. figs.js nimmt das Feld normal, wenn es da ist, sonst schattiert es flach
 // Haare tragen in Blender eine Kennfarbe (Purpur, HAAR in stil.py); daraus wird Braun mit Stoff 22 + Gruppe (0 alle, 1–3 Bart nur für ein Drittel der Männer). Die Haarfarbe je Mann mischt DETF in assets.js
 export function glatt(e) { for (const t of [e, ...e.parts]) for (const m of MATS) if (t[m]) { if (m === 'v') haar(t[m].attributes.color.array); t[m] = weich(t[m]); } }
+// Neue Gebäude (blender/stilbau.py): Schindeln sind leicht bläulich angelegt und bleiben ohne aufgelegtes Muster, Stoff (Banner, Schilde) behält sein Gewebe
+export function ziegel(e) { const c = e.t?.attributes.color.array; if (c) for (let i = 0; i < c.length; i += 4) if (c[i + 2] >= c[i]) c[i + 3] = 0;
+  const d = e.v?.attributes.color.array; if (d) for (let i = 0; i < d.length; i += 4) { const M = Math.max(d[i], d[i + 1], d[i + 2]), s = M ? (M - Math.min(d[i], d[i + 1], d[i + 2])) / M : 0; if (M > 40 && s < .17) d[i + 3] = 0; else if (M > 60 && s < .42 && d[i] >= d[i + 1] && d[i + 1] > d[i + 2]) d[i + 3] = 12; } }      // Steine sind einzeln geformt und brauchen kein Foto, Putz bleibt Putz
 function haar(c) { for (let i = 0; i < c.length; i += 4) { const r = c[i], q = c[i + 2] / r; if (r < 18 || c[i + 1] > r * .34 || q < .42) continue; c[i + 3] = 22 + (q > .91 ? 0 : q > .75 ? 1 : q > .59 ? 2 : 3); c[i] = Math.min(255, r * .56); c[i + 1] = Math.min(255, r * .33); c[i + 2] = Math.min(255, r * .184); } }
 function weich(g) {
   const p = pos(g), c = g.attributes.color.array, x = g.index.array, n = x.length, at = new Map(), id = new Int32Array(p.length / 3), F = new Float32Array(n), L = [];

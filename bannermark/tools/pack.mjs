@@ -144,6 +144,7 @@ for (const n of Object.values(want).flat()) if (n.startsWith('u_') && !parts[n])
 for (const n of Object.values(want).flat()) { const v = /^u_(?:(?!(?:war|gun|cog|troop|boat|fire|sp51a)_)[a-z0-9]+_[fv](\d+)(?:_1)?|f(?!(?:14|50|51)$)(\d+(?:_1)?)|(pathf)(?:_1)?)$/.exec(n); if (v) { put('hi' + (v[3] ? 'held' : v[1] || parseInt(v[2])), 'hi_' + n); parts['hi_' + n] = parts[n]; } }
 // Neuer Bildstil (blender/stil.py): dieselben Figuren neu modelliert, st<volk> für fern, sh<volk> für nah
 const NEUSTIL = { 0: 'sword_v0 spear_f0 spear_f0_1 archer_v0 archer_f0_1 xbow_f0 worker_f0 worker_f0_1 knight_f0 rider_f0 rider_f0_1' }; for (const f in NEUSTIL) for (const u of NEUSTIL[f].split(' ')) for (const a of ['st', 'sh']) { put(a + f, `${a}_u_${u}`); parts[`${a}_u_${u}`] = parts['u_' + u]; }
+  for (const n of ['fhome_0_0', 'fhome_0_0_b', 'fhome_0_0_c', 'n0_barracks_1', 'hall_2_0']) for (const a of ['', 'l4_', 'l5_']) put('sb0', 'st_' + a + n);      // Gebäude aus stilbau.py
 let bad = 0, sum = 0; const err = t => { bad++; console.log('FEHLT', t); };
 for (const g in want) {
   const f = path.join(A, g + '.glb'); if (!fs.existsSync(f)) { err(g + '.glb'); continue; } const doc = await io.read(f), M = new Map(), P = new Map(); let tris = 0;

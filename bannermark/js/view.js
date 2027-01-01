@@ -25,7 +25,7 @@ const PIX = [4.5e6, 2e6], FLOOR = .55;
 // Modelle eines Volkes nachladen (fehlt die Datei noch, tragen die allgemeinen Modelle)
 // Nahmodelle (blender/fein.py) kommen erst, wenn jemand nah heranzoomt: je Volk eine Datei, dazu der Kundschafter; fehlt eine, bleiben die einfachen Figuren
 const HI = new Set(), loadFine = W => { for (const n of ['held', ...W.P.map(p => p.f)]) if (!HI.has(n)) { HI.add(n); FEIN.push((STIL.on && VOLK.has(n) ? loadFile('sh' + n).catch(() => null) : Promise.resolve()).then(() => loadFile('hi' + n)).catch(() => null)); } }, FEIN = [];
-export const loadNation = f => Promise.all(['n' + f, 'v' + f, ...(f === 21 ? ['v19'] : []) /* Feuerpfeile p_flame für Hwacha und Schildkrötenschiff */, ...shipFiles(f), ...(STIL.on && VOLK.has(f) ? ['st' + f] : [])].map(n => loadFile(n)).map(q => q.catch(() => null))), loadLate = () => loadFile('late').catch(() => null);      // late: Truppen und Werke der Kaiser- und Dampfzeit, kommen nach dem Start dazu
+export const loadNation = f => Promise.all(['n' + f, 'v' + f, ...(f === 21 ? ['v19'] : []) /* Feuerpfeile p_flame für Hwacha und Schildkrötenschiff */, ...shipFiles(f), ...(STIL.on && VOLK.has(f) ? ['st' + f, 'sb' + f] : [])].map(n => loadFile(n)).map(q => q.catch(() => null))), loadLate = () => loadFile('late').catch(() => null);      // late: Truppen und Werke der Kaiser- und Dampfzeit, kommen nach dem Start dazu
 // Modellname eines Gebäudes: Volk zuerst, dann Baustil nach Zeitalter
 export const look = (b, p) => late(plain(b, p), p);
 function plain(b, p) {
