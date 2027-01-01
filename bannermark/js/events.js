@@ -51,7 +51,7 @@ export function events(W) {
 // Blitz: meist irgendwo, manchmal in ein Gebäude oder den Wald
 function strike(W) {
   const N = W.N, b = rnd(W) < .3 ? W.B.filter(b => b.p >= 0 && !b.dead && b.done && !BUILDINGS[b.t].flat && !BUILDINGS[b.t].wall) : []; let x, y; if (b.length) { const q = b[Math.floor(rnd(W) * b.length)]; x = q.cx; y = q.cy; W._harm(q, Math.min(q.hp * .25, 160)); if (!q.dead) W._kindle(q); } else { x = (4 + rnd(W) * (N - 8)) * C; y = (4 + rnd(W) * (N - 8)) * C; }
-  W.ev.push(['bolt', x, y]); W.near(x, y, 1.5, u => W._harm(u, 55)); if (W.air) W.bolt(x, y); const c = W.pf.cell(x, y); if (W.res[c] === 1 && W.E.burn.length < 30) W.E.burn.push([c, W.t + sec(12)]);
+  W.ev.push(['bolt', x, y]); W.near(x, y, 1.5, u => { if (!(u.nvg > W.t)) W._harm(u, 55); }); if (W.air) W.bolt(x, y); const c = W.pf.cell(x, y); if (W.res[c] === 1 && W.E.burn.length < 30) W.E.burn.push([c, W.t + sec(12)]);
 }
 function burning(W, E) {
   const N = W.N, on = new Set(E.burn.map(b => b[0])), keep = [], wet = W.rain, full = E.burn.length > 70 || (E.n = (E.n || 0) + 1) > 260; for (const b of E.burn) {

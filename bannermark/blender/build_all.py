@@ -81,7 +81,7 @@ WELLE1 = {'u_khanzelt': 'n39', 'u_sp41b_v41_1': 'v41', 'p_rakete': 'v37', 'p_las
 # Welle 2 (45–53): Geschosse, Zubehör und Zusatzmodelle, die der Name allein nicht zuordnet
 WELLE2 = {'p_phiole': 'v45', 'p_ratten': 'v45', 'p_irrlicht': 'v46', 'p_wurzel': 'v46', 'p_schoessling': 'v46', 'p_schatten': 'v47', 'p_strahl': 'v48', 'p_welle': 'v48', 'p_scherben': 'v49', 'u_sp51b_v51_1': 'v51', 'p_schrott': 'v52', 'p_erdhaufen': 'v53'}
 # Welle 3 (54–67): wie WELLE2, Namen in modellnamen_w3.md
-WELLE3 = {'p_rollen': 'v62', 'u_archer_v59_1': 'v59'}
+WELLE3 = {'p_rollen': 'v62', 'u_archer_v59_1': 'v59', 'u_archer_v67_1': 'v67'}
 def group(n):
     if n.startswith('hi_'): return 'hi' + (re.search(r'_[fv](\d+)(?:_1)?$', n) or ('', 'held'))[1]      # Nahmodelle (fein.py)
     if n in NEU2: return 'soeldner'                              # Söldner mit Fähigkeit und ihr Zubehör (merc2.py, js/mercs.js)
