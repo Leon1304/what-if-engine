@@ -438,7 +438,7 @@ def disc_(k, e, x, y, z):
     with k.at((e * x, y + .06, z), e * PI / 2 - e * .45): disc(k, MA, (0, 0, .01), .045, 7); disc(k, DU, (0, 0, .015), .02, 6)
 def n38_harbor_0(k):                                                    # Kriegshafen: zwei Schiffshäuser mit Trierenbug auf der Helling, Leuchtturm, Kai
     with k.at((0, 0, -1.55)): bod(k, 4.35, 2.85, GND)
-    see(k); bx(k, QU2, (0, -.45, -.25), (4.35, .65, 1.05)); bx(k, QU3, (0, -.45, -.25), (4.39, .3, 1.09)); pfl(k, (0, 0, -.25), 4.25, 1.0, MA2, MA3, .4, .205); [steg(k, x, .7, .25, 2.7, (HO, HO2), HOD) for x in (-1.45, .45)]; stu(k, (1.45, -.45, .55), .5, 5, .1, .13, MA2)
+    see(k); bx(k, QU2, (0, -.45, -.25), (4.35, .65, 1.05)); bx(k, QU3, (0, -.45, -.25), (4.39, .3, 1.09)); pfl(k, (0, 0, -.25), 4.25, 1.0, MA2, MA3, .4, .205); [steg(k, x, .7, .25, 2.7, (HO, HO2), HOD) for x in (-1.45, .45)]; stu(k, (1.45, -.45, .27), .5, 5, .1, .13, MA2)
     for x in (-1.45, -.15):                                              # Schiffshäuser
         [saule(k, (x + e * .56, .0, -.86), .95, .06, n=6) for e in (1, -1)]; bx(k, PZ, (x, 0, -2.6), (1.24, .98, .12)); [bx(k, PZ, (x + e * .58, 0, -1.85), (.1, .98, 1.55)) for e in (1, -1)]; [bx(k, KRA, (x + e * .58, 0, -1.85), (.12, .22, 1.56)) for e in (1, -1)]; fenster(k, (x, .4, -2.66), .18, .26, PI); bx(k, MA, (x, .95, -1.75), (1.3, .06, 1.85)); bx(k, BL, (x, 1.01, -.84), (1.28, .1, .06)); dach(k, (x, 1.1, -1.75), 1.75, 1.15, .42, .1, PI / 2, 2, .32, mb(.17), zier=.18, eo=.06); [giebelfeld(k, (x, 1.1, z), 1.15, .42, r) for z, r in ((-.92, 0), (-2.58, PI))]
         with k.at((x, .1, -1.2)):                                       # Trierenbug auf der Helling
