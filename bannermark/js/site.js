@@ -1,9 +1,10 @@
 // Baustellen und Schornsteine, nur Bild (liest W, ändert nichts).
 // Gerüst: Stangen, Riegel, Bretterlagen, Streben und Leiter wachsen mit dem Bau; große Bauten bekommen einen Tretradkran, mittlere einen Galgen mit Seil. Ist der Bau fertig, wird das Gerüst
 // in gut 2,5 s von oben nach unten abgebaut (Geländer, Bohlen, Riegel, dann die Stangen, die Leiter zuletzt), der Kran wird umgelegt; kaum Staub.
-// Schornsteine: dünner Rauch aus Wohnhäusern und Werkstätten, nicht überall zugleich, abends und im Winter etwas mehr. Harte Obergrenze je Bild, reine Funktion der Zeit.
+// Rauch: heller Herdrauch aus Schornsteinen und Rauchlöchern der Wohnhäuser (am Tag gut jedes zweite, morgens und abends fast alle, im Winter mehr), dunkler mit Funken an der Schmiede,
+// weißer Dampf an Werkstätten der Dampfzeit; die Schwaden ziehen mit dem Wind. Harte Obergrenze je Bild (RAUCH).
 import * as THREE from 'three';
-import { C, BUILDINGS, baseLook } from './data.js'; import { LIB } from './assets.js'; import { hash } from './num.js'; import { J } from './figs.js'; import { deck } from './pose.js';
+import { C, BUILDINGS, baseLook } from './data.js'; import { LIB } from './assets.js'; import { hash } from './num.js'; import { J } from './figs.js'; import { T as TILE } from './fx.js'; import { yard } from './hof.js';
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), X1 = new THREE.Vector3(1, 0, 0), M1 = new THREE.Matrix4(), WHITE = new THREE.Color(1, 1, 1), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = t => t * t * (3 - 2 * t);
 const BARK = 0x6b4a2e, WOOD = 0x8d6239, WOOD2 = 0xa87a48, CUT = 0xc9a06a, CUT2 = 0xb38b58, ROPE = 0xd9c79a, IRON = 0x4a4a4e, STONE = 0xb3aa9c, STONE2 = 0x9a938a;
 // ---------- Bauteile als Netze (Holz bekommt die Fotolage 8 wie die Modelle aus Blender) ----------
@@ -111,28 +112,41 @@ export function strike(v, b, s, t) {
   if (k > .72 && !G.puff) { G.puff = 1; const H = G.ph + 1; PV.set(cx + cx / l * H * .9, 0, cz + cz / l * H * .9).applyMatrix4(G.M); v.fx.dust(PV.x, PV.y, PV.z, .3, 3, 0xd8c8a8, .45, .4); }      // ein kleiner Hauch, wo die Spitze aufliegt
 }
 // ---------- Schornsteine ----------
-// Wo raucht es? Erst die Schornsteinmarke aus Blender, sonst der höchste Punkt des Dachs (zum Giebel hin versetzt, wie ein Kamin am First)
-const CHIM = new Map(); function vent(n, w, h) {
-  if (CHIM.has(n)) return CHIM.get(n); const e = LIB[n]; let o = null; if (e?.smoke?.length) o = e.smoke[0].slice(0, 3);
-  else if (e) { let top = 0; const P = []; for (let j = 0; j <= 6; j++) for (let i = 0; i <= 6; i++) { const x = (i / 6 - .5) * w * .74, z = (j / 6 - .5) * h * .74, y = deck(n, x, z); P.push([x, y, z]); top = Math.max(top, y); } const hi = P.filter(p => p[1] > top * .94); hi.sort((a, b) => Math.abs(b[0]) + Math.abs(b[2]) * .5 - Math.abs(a[0]) - Math.abs(a[2]) * .5); const q = hi[Math.min(hi.length - 1, 1)]; if (q && top > .5) o = [q[0] * .8, deck(n, q[0] * .8, q[2]) + .04, q[2]]; }
-  CHIM.set(n, o); return o;
+// Wo raucht es? Alle Schornsteinmarken aus Blender (höchstens drei je Haus, zwei an Werkstätten); Häuser ohne Marke (Jurte, Zelt, Rundhütte, alte Modelle) haben ein Rauchloch am First:
+// breite Dachstelle aus yard (hof.js), nie Spitze, Mast oder Fahnenstange. Flachdächer mit offener Feuerstelle im Hof rauchen dort (hof.js reicht k 4 herein), solange der Hof zu sehen ist
+const CHIM = new Map(); let bau = -1; function vents(v, n, k) {
+  const e = LIB[n], c = CHIM.get(n); if (c && c.e === e) return c; if (!e?.smoke?.length && bau === v.fx.t) return null; let L = []; if (e.smoke?.length) { for (const m of e.smoke) if (L.length < (k === 1 ? 2 : 3) && L.every(q => Math.hypot(q[0] - m[0], q[2] - m[2]) > .3)) L.push([m[0], m[1], m[2], 0]); } else { bau = v.fx.t; const y = yard(n)?.vent; if (y) L.push([...y, 1]); }
+  L.e = e; CHIM.set(n, L); return L;
 }
-const CV = new THREE.Vector3(), KIND = { house: 0, smithy: 1, powdermill: 1, tavern: 2, hall: 2 };
-// Kandidat sammeln (aus _buildings); gezeichnet wird in chimneys()
-export function chimney(v, b, s, e) { const k = KIND[b.t] ?? (e.smoke?.length && b.w > 1 ? 1 : -1); if (k < 0) return; const q = vent(s.n, b.w * C, b.h * C); if (!q) return; v._rot(b, q[0], q[2], CV); (v._chim ||= []).push({ x: CV.x, y: s.y + q[1], z: CV.z, k, id: b.id, d: Math.abs(b.cx - v.tx) + Math.abs(b.cy - v.tz) }); }
-// Wie oft brennt ein Feuer: Wohnhaus morgens und abends, Werkstatt tagsüber, Wirtshaus und Halle bis in die Nacht; im Winter öfter
-function want(k, h, cold) { const morn = h > .2 && h < .34, day = h >= .34 && h < .7, eve = h >= .7 && h < .88; const p = k === 0 ? (morn ? .55 : day ? .18 : eve ? .75 : .32) : k === 1 ? (morn ? .5 : day ? .72 : eve ? .5 : .12) : (morn ? .45 : day ? .45 : eve ? .85 : .55); return Math.min(.95, p + cold * (k === 1 ? .1 : .25)); }
-const GC = new THREE.Color(0xdcd8d0), GREY = [GC.r, GC.g, GC.b], GW = new THREE.Color(0x9c9fa6), GREYW = [GW.r, GW.g, GW.b];     // im Schnee etwas dunkler, sonst verschwindet der Rauch vor Weiß
+const CV = new THREE.Vector3(), KIND = { house: 0, smithy: 3, powdermill: 1, tavern: 2, hall: 2 };
+// Kandidat sammeln (aus _buildings); gezeichnet wird in chimneys(). k: 0 Wohnhaus, 1 Werkstatt, 2 Wirtshaus und Halle, 3 Schmiede, 4 offene Feuerstelle; loch = Rauchloch; dampf = Dampfzeit
+export function chimney(v, b, s, e) {
+  const k = KIND[b.t] ?? (e.smoke?.length && b.w > 1 ? 1 : -1); if (k < 0) return; const L = vents(v, s.n, k); if (!L) return; if (k === 0 && v.zoom < 44 && !v.o.low) { const y = v.life?.vil.get(b.p)?.hoefe?.get(b.id); if (y?.g.some(g => g.k === 'herd')) return; }
+  const d = Math.abs(b.cx - v.tx) + Math.abs(b.cy - v.tz), dampf = (v.W.P[b.p]?.age ?? 0) >= 5; L.forEach((q, i) => { v._rot(b, q[0], q[2], CV); (v._chim ||= []).push({ x: CV.x, y: s.y + q[1], z: CV.z, k, id: b.id, i, loch: q[3], dampf, d: d + i * 6 }); });
+}
+// Wie oft brennt ein Feuer: Wohnhaus am Tag gut zur Hälfte, morgens und abends fast immer, Werkstatt tagsüber, Wirtshaus und Halle bis in die Nacht; im Winter öfter
+export function want(k, h, cold) { const morn = h > .2 && h < .34, day = h >= .34 && h < .7, eve = h >= .7 && h < .9; const p = k === 4 ? 1 : k === 0 ? (morn ? .92 : day ? .57 : eve ? .94 : .3) : k === 3 ? (morn ? .9 : day ? .97 : eve ? .75 : .15) : k === 1 ? (morn ? .7 : day ? .85 : eve ? .6 : .15) : (morn ? .75 : day ? .6 : eve ? .95 : .55); return Math.min(1, p + cold * (k === 1 || k === 3 ? .05 : .25)); }
+// Brennt es an diesem Haus zur Zeit t (Fenster von 38–62 s)? 0–1, weich an den Rändern. Jedes Fenster entscheidet sich einmal (A: Merkzettel je Haus), sonst verschwänden beim Wechsel der Tageszeit ganze Fahnen auf einen Schlag
+// Brennt es auch davor oder danach, geht der Rauch ohne Lücke weiter
+const brennt = (A, id, t, p) => { const sd = hash(id, 41), w = (t + sd * 97) / (38 + sd * 24), n = Math.floor(w), f = w - n; let a = A.get(id); if (!a) A.set(id, a = new Map()); const an = k => { let q = a.get(k); if (q == null) { a.set(k, q = hash(id, k, 43) < p); if (a.size > 5) a.delete(a.keys().next().value); } return q; }; if (!an(n)) return 0; return Math.min(1, f < .125 && !an(n - 1) ? f * 8 : 1, f > .875 && !an(n + 1) ? (1 - f) * 8 : 1); };
+const ton = c => { const q = new THREE.Color(c); return [q.r, q.g, q.b]; }, HELL = ton(0xe4dfd6), HELLW = ton(0x7f838c), LOCH = ton(0xcfc8bb), DUNKEL = ton(0x37322f), DUNKELW = ton(0x45444a), WERK = ton(0xaaa49b), DAMPF = ton(0xf6f8fa), DAMPFW = ton(0xa9b1bc), GLUT = [1, .5, .14];      // im Schnee dunkler, sonst verschwindet der Rauch vor Weiß
+// Obergrenze je Bild: Rauchfahnen und Schwaden je Fahne
+export const RAUCH = { cap: 48, n: 9 }, RAUCHL = { cap: 12, n: 3 };
 export function chimneys(v) {
-  const L = v._chim; if (!L?.length) return; v._chim = []; const fx = v.fx, t = fx.t, h = v.light?.hour ?? .45, cold = baseLook(v.W.cfg.look) === 2 ? 1 : 0, eve = h >= .7 && h < .9 ? 1 : 0, cap = v.o.low ? 8 : 24, n = v.o.low ? 3 : 6, P = 9, [wx, wz] = fx.wind, rain = v.light?.gloom || 0;
+  const L = v._chim; v.rauch = { haus: 0, hof: 0, dunkel: 0, dampf: 0, loch: 0, da: 0 }; if (!L?.length) return; v._chim = []; if (v._feuer?.W !== v.W) { v._feuer = new Map(); v._feuer.W = v.W; } const A = v._feuer, Z = v.rauch, fx = v.fx, t = fx.t, h = v.light?.hour ?? .45, cold = baseLook(v.W.cfg.look) === 2 ? 1 : 0, eve = h >= .7 && h < .9 ? 1 : 0, low = v.o.low, { cap, n } = low ? RAUCHL : RAUCH, calm = v.o.calm ? .5 : 1, [wx, wz] = fx.wind, rain = v.light?.gloom || 0, fern = Math.min(1, Math.max(0, (v.zoom - 22) / 20));
+  const hell = 1 + (v.light?.night || 0) * 1.1, licht = c => hell > 1.02 ? [c[0] * hell, c[1] * hell, c[2] * hell] : c;      // nachts etwas heller, sonst geht der Rauch im Dunkeln unter
   L.sort((a, b) => a.d - b.d); let shown = 0;
   for (const q of L) {
-    if (shown >= cap) break; const p = want(q.k, h, cold), sd = hash(q.id, 41), win = 38 + sd * 24, base = (q.k === 1 ? .7 : .6) * (1 + cold * .25 + eve * .15) * (1 - rain * .3), sz = (q.k === 1 ? 1.15 : 1) * (1 + cold * .12 + eve * .1); let any = 0;
+    if (!q.i && q.k === 0) Z.da++; if (shown >= cap) continue; const p = want(q.k, h, cold), sd = hash(q.id + (q.i || 0) * 77, 41), dunkel = q.k === 3, P = q.k === 4 ? 7 : 10, H = dunkel ? 3.3 : q.k === 4 ? 1.9 : q.loch ? 2.3 : 2.9;
+    const base = (dunkel ? 1.35 : q.k === 1 ? .95 : q.k === 4 ? .55 : q.loch ? .78 : .95) * (1 + cold * .2 + eve * .12) * (1 - rain * .25), sz = (dunkel ? 1.3 : q.k === 4 ? .7 : q.loch ? 1.12 : 1) * (q.i ? .8 : 1) * (1 + cold * .12 + eve * .1 + fern * .25); let any = 0;
     for (let i = 0; i < n; i++) {
-      const vv = t / P + i / n + sd * 7.1, u = vv - Math.floor(vv), tb = t - u * P, wv = (tb + sd * 97) / win, f = wv - Math.floor(wv), on = hash(q.id, Math.floor(wv), 43) < p ? Math.min(1, f * 8, (1 - f) * 8) : 0; if (on <= 0) continue; any = 1;
-      const w = Math.floor(vv) * 7.3 + i * 3.1 + q.id, k = u * u, a = base * on * Math.min(1, u * 14) * (1 - u) * (1 - u * .3);
-      fx.put(q.x + k * wx * 2.4 + Math.sin(w) * .05 + Math.sin(u * 4 + w) * .06 * u, q.y + u * 2.4, q.z + k * wz * 2.4 + Math.cos(w * 1.7) * .05, (.1 + u * .56) * sz, cold ? GREYW : GREY, a, w + u * .7, (w | 0) & 3, 0);
+      const vv = t / P + i / n + sd * 7.1, u = vv - Math.floor(vv), on = brennt(A, q.id, t - u * P, p); if (on <= 0) continue; any = 1; const w = Math.floor(vv) * 7.3 + i * 3.1 + q.id, weiss = q.dampf && (q.k === 1 || (dunkel && i % 2)), c = weiss ? (cold ? DAMPFW : DAMPF) : dunkel ? (cold ? DUNKELW : DUNKEL) : cold ? HELLW : q.k === 1 ? WERK : q.loch ? LOCH : HELL;
+      // Der Wind greift erst über dem First: unten steigt der Rauch, oben zieht er davon und fächert auf
+      const zug = (u * u * 3.4 + u * .35) * calm * (1 + rain * .4), a = base * on * Math.min(1, u * (q.loch ? 7 : 14)) * (1 - u) * (weiss ? 1.25 * (1 - u * .55) : 1 - u * .25), auf = H * (weiss ? 1.15 : 1) * (u * 1.25 - u * u * .25), s0 = q.loch ? .2 : .12;
+      fx.put(q.x + zug * wx + Math.sin(w) * (q.loch ? .11 : .05) + Math.sin(u * 4 + w) * .1 * u * calm, q.y + auf, q.z + zug * wz + Math.cos(w * 1.7) * (q.loch ? .11 : .05), (s0 + u * .86) * sz, licht(c), a, w + u * .9 * calm, (w | 0) & 3, 0);
     }
-    if (any) shown++;
+    if (any) { shown++; if (!q.i) { Z[q.k === 0 ? 'haus' : q.k === 4 ? 'hof' : 'dunkel'] += q.k === 0 || q.k === 4 || dunkel ? 1 : 0; if (q.dampf && (q.k === 1 || dunkel)) Z.dampf++; if (q.loch) Z.loch++; } }
+    // Schmiede: einzelne Funken steigen mit dem Rauch auf
+    if (any && dunkel && !low && calm === 1 && v.zoom < 40) for (let i = 0; i < 3; i++) { const vv = t / 1.5 + i / 3 + sd * 3, u = vv - Math.floor(vv), w = Math.floor(vv) * 5.7 + i * 2.3; if (hash(q.id, Math.floor(vv), i + 44) > .55) continue; fx.put(q.x + Math.sin(w) * .12 * (.4 + u) + u * wx * .5, q.y + u * 1.15, q.z + Math.cos(w * 1.3) * .12 * (.4 + u) + u * wz * .5, .03 * (1.2 - u), GLUT, (1 - u) * brennt(A, q.id, t, p), 0, TILE.dot, -1, 1); }
   }
 }

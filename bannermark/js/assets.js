@@ -3,7 +3,7 @@
 import * as THREE from 'three'; import { JAHRU, BODEN, LAUB, DACH, WEG } from './seasonfx.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'; import { BAU, belege, BLECH, blech, EDEL, edel } from './stoffe.js';
-import { STIL, umbau, glatt, ziegel } from './stil.js'; import { trim } from './torstumpf.js'; import { lunte } from './lunte.js';
+import { STIL, VOLK, BAUTEN, GERAET, umbau, glatt, ziegel, geraet } from './stil.js'; import { FERTIG } from './stil_liste.js'; import { trim } from './torstumpf.js'; import { lunte } from './lunte.js';
 export const LIB = {};
 const dummy = new THREE.DataTexture(new Uint8Array([255]), 1, 1, THREE.RedFormat); dummy.needsUpdate = true; const black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); black.needsUpdate = true; const grey = new THREE.DataArrayTexture(new Uint8Array(4 * 12).fill(128), 1, 1, 12); grey.needsUpdate = true;
 export const TIME = { value: 0 }, SNOW = { value: 0 }, UP = { value: new THREE.Vector3(0, 1, 0) }, FOG = { value: dummy }, FOGS = { value: 0 }, DARK = { value: new THREE.Color(0x1b2433) };
@@ -155,25 +155,35 @@ function chew() {
 }
 function* bake(list, off, kind = '') {                                   // mehrere Netze gleichen Materials → eine Geometrie
   let n = 0, k = 0; for (const { mesh: m } of list) { n += m.geometry.attributes.position.count; k += m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count; }
-  const pos = new Float32Array(n * 3), col = new Uint8Array(n * 4), ix = n > 65535 ? new Uint32Array(k) : new Uint16Array(k); let a = 0, b = 0;
-  for (const { mesh: m, mat } of list) { const g = m.geometry, p = g.attributes.position, c = g.attributes.color, q = g.index; for (let i = 0; i < p.count; i++) { P.fromBufferAttribute(p, i).applyMatrix4(mat); pos[(a + i) * 3] = P.x - off[0]; pos[(a + i) * 3 + 1] = P.y - off[1]; pos[(a + i) * 3 + 2] = P.z - off[2]; col[(a + i) * 4] = c.getX(i) * 255 + .5; col[(a + i) * 4 + 1] = c.getY(i) * 255 + .5; col[(a + i) * 4 + 2] = c.getZ(i) * 255 + .5; col[(a + i) * 4 + 3] = stuff(col[(a + i) * 4], col[(a + i) * 4 + 1], col[(a + i) * 4 + 2], kind); } const l = q ? q.count : p.count; for (let i = 0; i < l; i++) ix[b + i] = a + (q ? q.getX(i) : i); a += p.count; b += l; g.dispose(); yield; }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 4, true)); g.setIndex(new THREE.BufferAttribute(ix, 1)); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
+  const pos = new Float32Array(n * 3), col = new Uint8Array(n * 4), ix = n > 65535 ? new Uint32Array(k) : new Uint16Array(k); let a = 0, b = 0, bl = null;      // bl: 1 = Dreieck ist aus keiner Spielkamera zu sehen (tools/blind.mjs), figs.js lässt es in der Ferne weg
+  for (const { mesh: m, mat } of list) { const g = m.geometry, B = g.userData.b, p = g.attributes.position, c = g.attributes.color, q = g.index; for (let i = 0; i < p.count; i++) { P.fromBufferAttribute(p, i).applyMatrix4(mat); pos[(a + i) * 3] = P.x - off[0]; pos[(a + i) * 3 + 1] = P.y - off[1]; pos[(a + i) * 3 + 2] = P.z - off[2]; col[(a + i) * 4] = c.getX(i) * 255 + .5; col[(a + i) * 4 + 1] = c.getY(i) * 255 + .5; col[(a + i) * 4 + 2] = c.getZ(i) * 255 + .5; col[(a + i) * 4 + 3] = stuff(col[(a + i) * 4], col[(a + i) * 4 + 1], col[(a + i) * 4 + 2], kind); } const l = q ? q.count : p.count; for (let i = 0; i < l; i++) ix[b + i] = a + (q ? q.getX(i) : i); if (B) { bl ||= new Uint8Array(k / 3); const s = atob(B); for (let i = 0; i < l / 3; i++) bl[b / 3 + i] = s.charCodeAt(i >> 3) >> (i & 7) & 1; } a += p.count; b += l; g.dispose(); yield; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 4, true)); g.setIndex(new THREE.BufferAttribute(ix, 1)); if (bl) g.blind = bl; g.computeBoundingSphere(); g.computeBoundingBox(); return g;
 }
 // Reittier: Beine, Rumpf und Hals (unter dem Reiter, davor und dahinter) sind Fell, nicht Leder oder Haut
 function coat(e, ab = -9) { const ele = e.parts.some(p => p.name === 'trunk'), to = ele ? 17 : 19;      // Elefant: faltige Haut (wie Leder). ab: nur vor dieser Tiefe (Streitwagen: Helme und Gesichter der Mannschaft hinten bleiben glatt)
   for (const g of [e, ...e.parts.filter(p => (ele ? /^(leg|head|trunk)/ : /^leg/).test(p.name))]) if (g.v) { const c = g.v.attributes.color.array, p = g.v.attributes.position.array; for (let i = 0; i < c.length / 4; i++) { const k = c[i * 4 + 3]; if ((k === 17 || k === 18 || k === 13) && (g !== e || p[i * 3 + 2] > ab) && (g !== e || Math.abs(p[i * 3 + 2]) > .2 || p[i * 3 + 1] < .52)) c[i * 4 + 3] = to; } } }
+// Belagerungsgeräte eines Volkes heißen in den Dateien u_cat_f8, im Spiel s_cat_f8: So gelten für sie überall dieselben Regeln wie für die gemeinsamen (Holz statt Gewebe, Ruß statt Blut, Trümmer statt Leichen, keine Ausrüstung, kein Nahmodell)
+const SG = /^u_(?=(?:ram|cat|bal|treb|can|bomb|how|gat)_f\d+$)/;
 export const LOADS = { n: 0, d: 0, on: null };      // begonnene und fertige Dateien, für das Startbild
+// Neuer Stil: Zu einer alten Datei eines Volkes (n, v, l, hi) gehören seine neuen (st, sb, sg, sh). Sie laden mit; alte Modelle, die es neu gibt, werden gar nicht erst aufgebaut, und steht die alte Datei in FERTIG
+// (alles darin gibt es neu), bleibt sie ungeladen. Fehlt eine neue Datei oder ein Modell darin, tragen die alten
+const neueZu = f => { const m = STIL.on && /^(n|v|l|hi)(\d+)$/.exec(f), n = m && +m[2]; return !m ? [] : m[1] === 'hi' ? (VOLK.has(n) ? ['sh' + n] : []) : [VOLK.has(n) && 'st' + n, BAUTEN.has(n) && 'sb' + n, GERAET.has(n) && 'sg' + n].filter(Boolean); };
 export function loadFile(f) {
-  if (!jobs.has(f)) LOADS.n++, jobs.set(f, loader.loadAsync(new URL(`../assets/${f}.glb`, import.meta.url).href).then(G => work(function* () {
+  if (!jobs.has(f)) { LOADS.n++; const N = neueZu(f), vor = N.length ? Promise.all(N.map(n => loadFile(n).then(() => true, () => false))) : null; jobs.set(f, (vor && FERTIG.includes(f) ? vor.then(r => { if (!r.every(Boolean)) return hole(f); LOADS.d++; LOADS.on?.(); }) : hole(f, vor)).catch(e => { jobs.delete(f); throw e; })); } return jobs.get(f);
+}
+// Eine Modelldatei; mit gzip verkleinerte (node tools/pack.mjs --gzip) erkennt der Browser an den ersten zwei Zeichen und packt sie selbst aus
+async function datei(f) { const u = new URL(`../assets/${f}.glb`, import.meta.url).href, r = await fetch(u); if (!r.ok) throw new Error(`${r.status} ${u}`); let b = await r.arrayBuffer(); const m = new Uint8Array(b, 0, 2); if (m[0] === 31 && m[1] === 139) b = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); return loader.parseAsync(b, u.slice(0, u.lastIndexOf('/') + 1)); }
+function hole(f, vor) {
+  return datei(f).then(async G => { await vor; return work(function* () {
     const NEW = {}; G.scene.updateMatrixWorld(true); for (const root of [...G.scene.children]) {
-      const u = root.userData, neu = /^s([th])_(.+)$/.exec(u.m || root.name), e = { name: neu ? (neu[1] === 'h' ? 'hi_' : '') + neu[2] : u.m || root.name, parts: [], smoke: JSON.parse(u.smoke || '[]'), fire: JSON.parse(u.fire || '[]') }, by = new Map(); I.copy(root.parent.matrixWorld).invert();
+      const u = root.userData, neu = /^s([th])_(.+)$/.exec(u.m || root.name), e = { name: neu ? (neu[1] === 'h' ? 'hi_' : '') + neu[2].replace(SG, 's_') : u.m || root.name, parts: [], smoke: JSON.parse(u.smoke || '[]'), fire: JSON.parse(u.fire || '[]') }, by = new Map(); if (!neu && LIB[e.name]?.neu) continue; I.copy(root.parent.matrixWorld).invert();
       root.traverse(o => { if (!o.isMesh) return; let q = o; while (q && q !== root && !q.userData.part) q = q.parent; const part = q?.userData.part ? q : null, key = part?.userData.part || ''; if (!by.has(key)) by.set(key, { node: part, mats: {} }); (by.get(key).mats[o.material.name[0]] ||= []).push({ mesh: o, mat: new THREE.Matrix4().multiplyMatrices(I, o.matrixWorld) }); });
       for (const [key, { node, mats }] of by) { const off = node ? node.userData.p : [0, 0, 0], t = key ? { name: key, p: off, spin: node.userData.spin?.some(Boolean) ? node.userData.spin : null } : e; for (const m in mats) t[m] = yield* bake(mats[m], off, m !== 'v' ? (m === 't' ? 'c' : 'x') : /^a_/.test(e.name) ? 'a' : /^(hi_|u_|t_|c_|p_)/.test(e.name) ? 'u' : /^k[rw]_/.test(e.name) ? 's' : MODERN.test(e.name) ? 'w' : /^([ol]b|kgr)_/.test(e.name) ? 'd' : /^eb_/.test(e.name) ? 'e' : ''); if (t.v && BAU.test(e.name)) belege(t.v, BAU.exec(e.name)[1], e.name); if (t.v && EDEL.test(e.name)) edel(t.v, e.name, by.has('leg2')); if (t.v && BLECH.test(e.name)) blech(t.v, e.name); if (key) e.parts.push(t); }
       if (/^(hi_)?u_(?!sp54b)/.test(e.name) && e.parts.some(p => p.name === 'leg2')) coat(e, /u_f57$/.test(e.name) ? 0 : undefined);      // Armbrustpaar der Khmer: vier Beine, aber zwei Männer
-      if (neu) { if (/^(hi_)?u_/.test(e.name)) glatt(e); else ziegel(e); e.neu = true; } else umbau(e); e.parts.sort((a, b) => a.name < b.name ? -1 : 1); e.top = Math.max(.1, ...[e.v, e.t, e.g].filter(Boolean).map(g => g.boundingBox.max.y)); trim(e); lunte(e); NEW[e.name] = e; yield;
+      if (neu) { if (/^(hi_)?u_/.test(e.name)) glatt(e); else if (/^s_/.test(e.name)) geraet(e); else ziegel(e); e.neu = true; } else umbau(e); e.parts.sort((a, b) => a.name < b.name ? -1 : 1); e.top = Math.max(.1, ...[e.v, e.t, e.g].filter(Boolean).map(g => g.boundingBox.max.y)); trim(e); lunte(e); NEW[e.name] = e; yield;
     }
     for (const k in NEW) if (NEW[k].neu || !LIB[k]?.neu) LIB[k] = NEW[k]; LOADS.d++; LOADS.on?.();      // erst alles zusammen zeigen, nie eine halbe Datei
-  }())).catch(e => { jobs.delete(f); throw e; })); return jobs.get(f);
+  }()); });
 }
 // Viele gleiche Körper in einem Zeichenaufruf; jedes Bild: begin(), put(…), end(). Wächst bei Bedarf mit
 export class Inst {

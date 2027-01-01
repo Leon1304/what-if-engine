@@ -1,6 +1,6 @@
 // Planung am Boden: Raster mit freien und gesperrten Zellen, durchscheinende Gebäude, Mauerzug, Brücke, Wirkungskreise, geplante Aufstellung. Nur Bild, entscheidet nichts.
 import * as THREE from 'three';
-import { C, BUILDINGS, NEAR_R, NEAR_SEA, UPS } from './data.js'; import { ghost, model, MAT } from './assets.js'; import { look, yaw } from './view.js'; import { GATE_K } from './sim.js';
+import { C, BUILDINGS, NEAR_R, NEAR_SEA, UPS } from './data.js'; import { ghost, model, MAT } from './assets.js'; import { look, yaw } from './view.js'; import { GATE_K } from './sim.js'; import { Marken } from './aufstellen.js';
 let Walls = null; import('./walls.js').then(m => { Walls = m; }).catch(() => {});
 const COL = { ok: 0xd9ffc4, bad: 0xff8f7c }, GR = 10, S = GR * 2 + 1, flat = o => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, fog: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, side: THREE.DoubleSide, ...o });
 // Umkreise beim Bauen, in Welteinheiten: [Radius, Farbe]
@@ -34,7 +34,10 @@ export class Plan {
   wall(L, p) { if (!Walls || BUILDINGS[this.t].face) return this.pieces(L.map(q => ({ ...q, w: 1, h: 1 }))); const key = L.map(q => q.x + ',' + q.y + (q.ok ? '' : '!')).join(); if (key === this.wkey) { if (this.wg) this.wg.visible = true; return; } this.wkey = key; this._wall(null); const G = new THREE.Group(); for (const k of ['ok', 'bad']) { const A = L.filter(q => !!q.ok === (k === 'ok')).map(q => [q.x, q.y]); if (!A.length) continue; const g = Walls.wallMesh(this.W, A, this.t, p); if (!g) continue; g.traverse(o => { if (o.isMesh) { o.material = this.mat[k][o.material === MAT.t ? 't' : o.material === MAT.g ? 'g' : 'v']; o.castShadow = o.receiveShadow = false; } }); G.add(g); } this._wall(G); }
   _wall(G) { if (this.wg) { this.wg.removeFromParent(); this.wg.traverse(o => { if (o.isMesh && !o.userData.keep) o.geometry.dispose(); }); } this.wg = G; if (G) this.v.scene.add(G); }
   ring(x, z, L) { const fx = this.v.fx; for (const [r, c] of L) fx.range(x, z, r, c); }
-  // Aufstellung: Punkte an den Plätzen, Pfeil in Blickrichtung
-  form(P, dir, front) { const fx = this.v.fx, ter = this.v.ter; for (const [, x, y] of P) fx.ring(x, ter.gy ? ter.gy(x, y) : ter.h(x, y), y, .26, 0xffe9b0); if (!dir) return; const [x, y] = front, a = this.arrow; if (!a.parent) this.v.scene.add(a); a.visible = true; a.position.set(x + dir[0] * 1.6, ter.top(x, y) + .12, y + dir[1] * 1.6); a.rotation.y = Math.atan2(dir[0], dir[1]); }
+  // Aufstellung: je Platz eine Bodenmarke (aufstellen.js), beim Ziehen dazu die Frontlinie und der Pfeil in Blickrichtung. P = Plätze aus World.layout, L = laufender Zug, war = Angriffsmarsch
+  form(P, L, al = 1, war = 0) { (this.marks ||= new Marken(this.v)).show(P, L, al, war); if (!L) return; const k = L.solo ? .2 : .5; this.point(L.m[0] + L.D[0] * k, L.m[1] + L.D[1] * k, L.D, war, L.solo ? .7 : 1); }
+  noForm() { this.marks?.hide(); }
+  // Pfeil am Boden ab (x, y) in Richtung dir
+  point(x, y, dir, war = 0, s = 1) { const a = this.arrow, X = x + dir[0] * 1.6 * s, Y = y + dir[1] * 1.6 * s; if (!a.parent) this.v.scene.add(a); a.visible = true; a.scale.setScalar(s); a.material.color.setHex(war ? 0xff7a3c : 0xffd97a); a.position.set(X, this.v.ter.top(X, Y) + .12, Y); a.rotation.y = Math.atan2(dir[0], dir[1]); }
   noArrow() { if (this.arrow.parent) { this.arrow.removeFromParent(); this.arrow.visible = false; } }
 }

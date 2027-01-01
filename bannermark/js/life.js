@@ -3,12 +3,13 @@
 // Die Simulation kennt nichts davon, nichts ist anwählbar, kein Zustand geht zurück. Wie viele unterwegs sind, wächst mit den Wohnhäusern (feste Obergrenzen CAP,
 // bei geringer Grafik LOW, Glühwürmchen und Funken dann aus). Wer kommt oder geht, läuft von der Tür des nächsten Hauses los, wenn der Weg frei ist. Kinder machen Truppen
 // (und allen anderen, die vorbeikommen) Platz; kommen Feinde ins Dorf, rennen sie ins nächste Haus oder in die Halle und bleiben drinnen, bis die Feinde fort sind.
-// Modelle: assets/life.glb (blender/dorf.py), Erwachsene sind die Arbeiter des jeweiligen Volkes. Aufruf je Bild aus view.js: life(view, dt, on).
+// Modelle: assets/life.glb (blender/dorf.py), Erwachsene sind die Arbeiter des jeweiligen Volkes in ungefärbter Alltagskleidung (kleid). Aufruf je Bild aus view.js: life(view, dt, on).
+// Arbeit in den Höfen, Gänge durchs Dorf, Tiere, Wäsche, Türen und Läden: hof.js.
 import { TONE_W1 } from './voelker_w1.js'; import { TONE_W2 } from './voelker_w2.js';
-import * as THREE from 'three'; import { LIB, loadFile } from './assets.js'; import { J, fuse } from './figs.js'; import { T as TILE } from './fx.js'; import { C, UNITS, baseLook } from './data.js'; import { hash } from './num.js'; import { HZ } from './sim.js';
+import * as THREE from 'three'; import { LIB, loadFile } from './assets.js'; import { J, fuse } from './figs.js'; import { T as TILE } from './fx.js'; import { C, UNITS, baseLook } from './data.js'; import { hash } from './num.js'; import { HZ } from './sim.js'; import { hof, hofplan, ladeHof, kleid } from './hof.js';
 const M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), M3 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), V2 = new THREE.Vector3(), S = new THREE.Vector3(), E = new THREE.Euler(), UP = new THREE.Vector3(0, 1, 0);
 const FS = 1.18, PI = Math.PI, TAU = PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = t => t * t * (3 - 2 * t), lerp = (a, b, t) => a + (b - a) * t, sm = (a, b, x) => ease(clamp((x - a) / (b - a), 0, 1));
-const yaw = b => (b.dir != null ? b.dir * PI / 4 : (b.r || 0) * PI / 2), turn = (a, b, k) => { let d = (b - a) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; return a + d * Math.min(1, k); };
+export const yaw = b => (b.dir != null ? b.dir * PI / 4 : (b.r || 0) * PI / 2), turn = (a, b, k) => { let d = (b - a) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; return a + d * Math.min(1, k); };
 // Obergrenzen je Dorf: Kinder, Leute am Brunnen, am Feuer, Händler je Markt, Kunden je Markt; Glühwürmchen gesamt
 export const CAP = { kid: 8, well: 4, fire: 5, sell: 3, buy: 2, fly: 22 }, LOW = { kid: 3, well: 2, fire: 2, sell: 1, buy: 0, fly: 0 };
 // Hautton der Kinder je Volk (0 hell, 1 mittel, 2 dunkel), passend zu den Trachten in blender/volk_*.py
@@ -24,8 +25,8 @@ const RING = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [.7, .7], [-.7, .7], [.7
 
 export function life(v, dt, on) {
   const W = v.W; if (!W || !v.ter) return; let L = v.life; if (!L || L.W !== W) L = v.life = { W, vil: new Map(), next: 0, ld: 0, ff: [], fc: null, kids: 0, ads: 0, fires: 0, flies: 0, sparks: 0 };
-  if (!L.ld) { L.ld = 1; loadFile('life').then(() => { L.ld = 2; }, () => { L.ld = 3; }); }
-  L.kids = L.ads = L.fires = L.flies = L.wins = 0; if (L.probe) L.kxz = []; const low = !!v.o.low, cap = low ? LOW : CAP; if (v.zoom > (low ? 30 : 44)) return;
+  if (!L.ld) { L.ld = 1; loadFile('life').then(() => { L.ld = 2; }, () => { L.ld = 3; }); } ladeHof(L);
+  L.kids = L.ads = L.fires = L.flies = L.wins = 0; L.leute = L.geher = L.tier = L.ding = L.waesche = L.blatt = 0; if (L.probe) { L.kxz = []; L.hxz = []; } const low = !!v.o.low, cap = low ? LOW : CAP; if (v.zoom > (low ? 30 : 44)) return;
   const t = v.fx.t; if (t >= L.next) { L.next = t + .9; plan(v, L, cap); }
   for (const q of L.vil.values()) if (q.near) village(v, L, q, dt, on, cap);
   if (cap.fly) flies(v, L, on, cap);
@@ -42,7 +43,7 @@ function plan(v, L, cap) {
     q.near = near; if (!near) continue; q.fresh = v.fx.t - q.t0 < 12 ? 1 : 0; Object.assign(q, g); q.cx = c.cx; q.cz = c.cy; q.f = W.P[p]?.f ?? 0; q.n = g.houses.length;
     // Feinde im Dorf: nah an der Halle, an einem Spielplatz oder an einem Haus
     let foe = 0; const fo = u => { if (!foe && W.foe(p, u.p)) foe = 1; }; W.near(q.cx, q.cz, 13, fo); for (const s of q.spots || []) if (!foe) W.near(s.x, s.z, 9, fo); for (const b of g.houses) if (!foe) W.near(b.cx, b.cy, 5, fo); q.foe = foe;
-    const sig = [q.n, c.id, ...g.wells.map(b => b.id), ...g.shops.map(b => b.id), W.B.length].join('|'); if (sig !== q.sig || v.fx.t - q.at > (q.fresh ? 2 : 6)) { q.sig = sig; q.at = v.fx.t; spots(v, q, cap); }
+    const sig = [q.n, c.id, ...g.wells.map(b => b.id), ...g.shops.map(b => b.id), W.B.length].join('|'); if (sig !== q.sig || v.fx.t - q.at > (q.fresh ? 2 : 6)) { q.sig = sig; q.at = v.fx.t; spots(v, q, cap); } hofplan(v, L, q, !!v.o.low);
   }
 }
 // Freier, ebener Boden im Umkreis r (kein Haus, Wasser, Baum, Feld, Ding am Wegrand)
@@ -149,25 +150,25 @@ const SHOP = new Map(); export function stalls(n) {
 
 // ---------- Je Bild ----------
 function village(v, L, q, dt, on, cap) {
-  const W = v.W, fx = v.fx, t = fx.t, h = v.light.hour, N = v.light.night, col = v.col(q.p), K = L.ld === 2, adult = j => v.model('worker', q.p, q.p * 7 + j);
+  const W = v.W, fx = v.fx, t = fx.t, h = v.light.hour, N = v.light.night, col = v.col(q.p), K = L.ld === 2, adult = j => v.model('worker', q.p, q.p * 7 + j); q.thr = threats(v, q); hof(v, L, q, dt, on, !!v.o.low);
   // Feuerstelle mit Sitzstämmen, abends mit Flamme und Licht
   const F = q.fire, lit = EVE(h) || N > .45; if (F && K && LIB.d_campfire && on(F.x, F.z) && v.sees(F.x, F.z)) { const y = fx.gy(F.x, F.z); J.fill(0); M.compose(V.set(F.x, y - .01, F.z), Q.setFromAxisAngle(UP, F.a), S.setScalar(1.05)); v.put('d_campfire', M, col, 0, 0, q.p); L.fires++; if (lit) { const k = sm(0, .3, N + (EVE(h) ? .3 : 0)); fx.flame(F.x, y + .07, F.z, .3, k); v.light.put(F.x, y + .55, F.z, 3.8, .85 * k); } }
   if (N > .3 && v.zoom < 32 && !v.o.low) glow(v, L, q, N, on);
   // Kinder
   // Kinder: spielen und machen Platz; bei Feinden im Dorf (oder wer schon losgerannt ist) ins nächste Haus
-  const kc = q.crews.kid, kw = !kc?.go && DAY(h) && N < .3 && !q.foe; if (kc && K) { q.thr = threats(v, q); const G = new Map(); for (const a of kc.L) { if (q.foe || a.run) { flee(v, L, q, a, dt, on, col); continue; } let g = G.get(a.s); if (!g) G.set(a.s, g = []); g.push(a); } for (const [s, A] of G) play(v, L, q, s, A, kw, dt, on, col); }
+  const kc = q.crews.kid, kw = !kc?.go && DAY(h) && N < .3 && !q.foe; if (kc && K) { const G = new Map(); for (const a of kc.L) { if (q.foe || a.run) { flee(v, L, q, a, dt, on, col); continue; } let g = G.get(a.s); if (!g) G.set(a.s, g = []); g.push(a); } for (const [s, A] of G) play(v, L, q, s, A, kw, dt, on, col); }
   // Plausch am Brunnen
-  const wc = q.crews.well; if (wc) { const w = !wc.go && CHAT(h) && N < .45 && !q.foe; for (const a of wc.L) { const r = a.w.r, b = Math.atan2(q.cx - a.w.x, q.cz - a.w.z) + .9, n = a.n, f = b + (a.j - (n - 1) / 2) * (.62 / r), x = a.w.x + Math.sin(f) * r, z = a.w.z + Math.cos(f) * r; const m = go(v, a, w, x, z, dt, 1); if (m === 1 || !show(v, a, on)) continue; if (m === 2) { walker(v, L, a, adult(a.j), col); continue; }
+  const wc = q.crews.well; if (wc) { const w = !wc.go && CHAT(h) && N < .45 && !q.foe; for (const a of wc.L) { const r = a.w.r, b = Math.atan2(q.cx - a.w.x, q.cz - a.w.z) + .9, n = a.n, f = b + (a.j - (n - 1) / 2) * (.62 / r), x = a.w.x + Math.sin(f) * r, z = a.w.z + Math.cos(f) * r; const m = go(v, a, w, x, z, dt, 1); if (m === 1 || !show(v, a, on)) continue; if (m === 2) { walker(v, L, a, adult(a.j), kleid(a.sd)); continue; }
     const sp = Math.floor((t + q.p * 3.7) / 3.4) % n, me = sp === a.j, o = a.sd; J.fill(0); let face, lean = .02 + Math.sin(t * 1.3 + o) * .015;
     if (n === 1 || a.j === 0 && n > 2) { face = Math.atan2(a.w.x - x, a.w.z - z); const c = Math.sin(t * 2.6 + o); J[0] = -1.05 + c * .3; J[1] = -1.05 - c * .3; lean = .14; }
     else { const gx = a.w.x + Math.sin(b) * r * .4, gz = a.w.z + Math.cos(b) * r * .4, ox = a.w.x + Math.sin(b + (sp - (n - 1) / 2) * (.62 / r)) * r, oz = a.w.z + Math.cos(b + (sp - (n - 1) / 2) * (.62 / r)) * r; face = me ? Math.atan2(gx - x, gz - z) : Math.atan2(lerp(gx, ox, .6) - x, lerp(gz, oz, .6) - z); if (me) { J[0] = -.55 + Math.sin(t * 4.3 + o) * .32; J[6] = Math.sin(t * 2.1 + o) * .22; J[1] = -.25 + Math.sin(t * 3.1 + o) * .14; } else { J[0] = -.08; J[1] = a.j % 2 ? -.9 : -.06; J[7] = a.j % 2 ? .5 : 0; } }
-    a.a = turn(a.a, face, dt * 4); body(v, adult(a.j), a.x, a.z, a.a, lean, 0, col, a.sd); L.ads++; } }
+    a.a = turn(a.a, face, dt * 4); body(v, adult(a.j), a.x, a.z, a.a, lean, 0, kleid(a.sd), a.sd, FS * .96); L.ads++; } }
   // Abends am Feuer: im Kreis auf den Stämmen, Füße zur Glut
-  const fc = q.crews.fire; if (fc && F) { const w = !fc.go && EVE(h) && !q.foe, ORD = [0, 2, 4, 1, 3, 5]; for (const a of fc.L) { const s = ORD[a.j % 6], g = [.4, 2.5, 4.6][s >> 1] + F.a, e = (s & 1 ? .17 : -.17), x = F.x + Math.sin(g) * .65 + Math.cos(g) * e, z = F.z + Math.cos(g) * .65 - Math.sin(g) * e; const m = go(v, a, w, x, z, dt, 1); if (m === 1 || !show(v, a, on)) continue; if (m === 2) { walker(v, L, a, adult(a.j + 2), col); continue; }
-    const o = a.sd, me = Math.floor((t + q.p) / 4.1) % fc.L.length === a.j; J.fill(0); J[2] = J[3] = -1.0; J[0] = me ? -.7 + Math.sin(t * 3.7 + o) * .35 : -.72 + Math.sin(t * .7 + o) * .05; J[1] = me ? -.4 : -.74; J[6] = me ? Math.sin(t * 2 + o) * .2 : 0; a.a = turn(a.a, Math.atan2(F.x - x, F.z - z) + (me ? Math.sin(t * .9) * .15 : 0), dt * 5); body(v, adult(a.j + 2), x, z, a.a, .14, .12 - .19 * FS, col, a.sd); L.ads++; } }
+  const fc = q.crews.fire; if (fc && F) { const w = !fc.go && EVE(h) && !q.foe, ORD = [0, 2, 4, 1, 3, 5]; for (const a of fc.L) { const s = ORD[a.j % 6], g = [.4, 2.5, 4.6][s >> 1] + F.a, e = (s & 1 ? .17 : -.17), x = F.x + Math.sin(g) * .65 + Math.cos(g) * e, z = F.z + Math.cos(g) * .65 - Math.sin(g) * e; const m = go(v, a, w, x, z, dt, 1); if (m === 1 || !show(v, a, on)) continue; if (m === 2) { walker(v, L, a, adult(a.j + 2), kleid(a.sd)); continue; }
+    const o = a.sd, me = Math.floor((t + q.p) / 4.1) % fc.L.length === a.j; J.fill(0); J[2] = J[3] = -1.0; J[0] = me ? -.7 + Math.sin(t * 3.7 + o) * .35 : -.72 + Math.sin(t * .7 + o) * .05; J[1] = me ? -.4 : -.74; J[6] = me ? Math.sin(t * 2 + o) * .2 : 0; a.a = turn(a.a, Math.atan2(F.x - x, F.z - z) + (me ? Math.sin(t * .9) * .15 : 0), dt * 5); body(v, adult(a.j + 2), x, z, a.a, .14, .12 - .19 * FS, kleid(a.sd), a.sd, FS * .96); L.ads++; } }
   // Markt: Händler hinter ihrer Theke mit Blick über sie zum Platz (sie kommen und gehen über das Thekenende), Kunden davor kommen und gehen
-  const sc = q.crews.shop; if (sc) for (const a of sc.L) { const P = a.p, w = !sc.go && OPEN(h) && N < .35 && !q.foe && (!a.buy || hash(Math.floor((t + a.j * 11) / 24), a.j, q.p) < .62); const m = go(v, a, w, P.x, P.z, dt, 1); if (m === 1 || !show(v, a, on)) continue; if (m === 2) { walker(v, L, a, adult(a.j + 4), col); continue; }
-    const o = a.sd, st = v.bs.get(P.b.id), dy = st ? st.y + P.y - fx.gy(a.x, a.z) : 0; J.fill(0); if (a.buy) { const p = Math.sin(t * .8 + o) > .55; J[0] = p ? -1.35 : -.1; J[1] = -.08; } else { const c = Math.sin(t * 1.3 + o); J[0] = c > .45 ? -1.25 + Math.sin(t * 6 + o) * .3 : -.12; J[1] = c < -.6 ? -.9 : -.1; J[7] = c < -.6 ? .4 : 0; } a.a = turn(a.a, P.f, dt * 4); body(v, adult(a.j + 4), a.x, a.z, a.a, 0, dy, col, a.sd); L.ads++; }
+  const sc = q.crews.shop; if (sc) for (const a of sc.L) { const P = a.p, w = !sc.go && OPEN(h) && N < .35 && !q.foe && (!a.buy || hash(Math.floor((t + a.j * 11) / 24), a.j, q.p) < (h > .42 && h < .58 ? .95 : .6)); const m = go(v, a, w, P.x, P.z, dt, 1); if (m === 1 || !show(v, a, on)) continue; if (m === 2) { walker(v, L, a, adult(a.j + 4), kleid(a.sd)); continue; }
+    const o = a.sd, st = v.bs.get(P.b.id), dy = st ? st.y + P.y - fx.gy(a.x, a.z) : 0; J.fill(0); if (a.buy) { const p = Math.sin(t * .8 + o) > .55; J[0] = p ? -1.35 : -.1; J[1] = -.08; } else { const c = Math.sin(t * 1.3 + o); J[0] = c > .45 ? -1.25 + Math.sin(t * 6 + o) * .3 : -.12; J[1] = c < -.6 ? -.9 : -.1; J[7] = c < -.6 ? .4 : 0; } a.a = turn(a.a, P.f, dt * 4); body(v, adult(a.j + 4), a.x, a.z, a.a, 0, dy, kleid(a.sd), a.sd, FS * .96); L.ads++; }
   // Schmiede: ab und zu ein Funkenschauer an der Esse (nicht bei ruhiger Darstellung)
   if (!cap.fly || v.o.calm || v.zoom > 40) return; for (const b of q.forges) { const s = v.bs.get(b.id), e = s && LIB[s.n]; if (!e?.fire || !on(b.cx, b.cy) || !v.seesB(b)) continue; if (t < (s.spk ?? 0)) continue; s.spk = t + 1.6 + fx.rnd() * 2.6; const f = e.fire[0], a = yaw(b), cs = Math.cos(a), sn = Math.sin(a), X = b.cx + f[0] * cs + f[2] * sn, Z = b.cy - f[0] * sn + f[2] * cs, r = fx.r(0, TAU); fx.sparks(X, s.y + f[1] + .1, Z, Math.sin(r) * .4, Math.cos(r) * .4, 2 + (fx.rnd() < .4 ? 1 : 0)); L.sparks++; }
 }
@@ -205,7 +206,7 @@ function go(v, a, want, x, z, dt, sp) {
   const sw = Math.sin(a.cp); J.fill(0); J[2] = sw * .62; J[3] = -sw * .62; J[0] = -sw * .4; J[1] = sw * .4; return 2;
 }
 // Erwachsener unterwegs: Schritt aus go()
-function walker(v, L, a, n, col) { body(v, n, a.x, a.z, a.a, .04, Math.abs(Math.cos(a.cp)) * .022, col, a.sd); L.ads++; }
+function walker(v, L, a, n, col) { body(v, n, a.x, a.z, a.a, .04, Math.abs(Math.cos(a.cp)) * .022, col, a.sd, FS * .96); L.ads++; }
 function show(v, a, on) { return on(a.x, a.z) && v.sees(a.x, a.z); }
 function body(v, n, x, z, f, lean, dy, col, sd, s = FS) { E.set(lean, f, 0, 'YXZ'); M.compose(V.set(x, v.fx.gy(x, z) + dy, z), Q.setFromEuler(E), S.setScalar(s)); v.put(n, M, col, 0, 0, sd); return M; }
 // Eine Kindergruppe: s = Spielplatz, A = Kinder
@@ -258,7 +259,7 @@ function push(X, Z, T, side = 0) {
 }
 // Seite der Kolonne, auf der (x, z) liegt: quer zu ihrer mittleren Richtung, gemessen an ihrer Mitte; 0 = niemand marschiert
 function sideOf(x, z, T) { let n = 0, cx = 0, cz = 0, vx = 0, vz = 0; for (const t of T) if (Math.hypot(t[2], t[3]) > .25) { n++; cx += t[0]; cz += t[1]; vx += t[2]; vz += t[3]; } return n ? ((z - cz / n) * vx - (x - cx / n) * vz < 0 ? -1 : 1) : 0; }
-function dodge(a, x, z, T, dt) {
+export function dodge(a, x, z, T, dt) {
   const ox = a.ox || 0, oz = a.oz || 0; let tx = 0, tz = 0; if (T.length && push(x, z, T)[2] > 0) { a.sd2 ||= sideOf(x + ox, z + oz, T); tx = ox; tz = oz; for (let it = 0; it < 6; it++) { const [mx, mz, e] = push(x + tx, z + tz, T, a.sd2); if (!e) break; tx += mx; tz += mz; } }
   else if (T.length && Math.hypot(ox, oz) > .05 && [0, .25, .5, .75].some(k => push(x + ox * (1 - k), z + oz * (1 - k), T)[2] > 0)) { a.sd2 ||= sideOf(x + ox, z + oz, T); tx = ox; tz = oz; for (let it = 0; it < 6; it++) { const [mx, mz, e] = push(x + tx, z + tz, T, a.sd2); if (!e) break; tx += mx; tz += mz; } }      // der eigene Platz ist frei, der Weg dorthin nicht: bei den Truppen warten, statt zwischen ihnen durchzulaufen
   else if (!ox && !oz || Math.hypot(ox, oz) < .05) a.sd2 = 0;

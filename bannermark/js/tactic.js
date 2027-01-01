@@ -17,9 +17,9 @@ export const STEP = 2.6;
 // Belagerungsgerät lässt sich bis 1,3 m verschieben, ehe es zurückrollt: Sonst drängeln sich breite Geräte auf engen Plätzen endlos hin und her
 export function holdOn(W, u, e, s, d, spd) {
   u.fe ||= W.t; if (e) { const ex = e.k === 'b' ? e.cx : e.x, ey = e.k === 'b' ? e.cy : e.y, near = u.fm !== 18 && !(u.ln && d.rng) && e.k === 'u' && !u.on && !W.ship(u) && !UNITS[u.t].tags.includes('siege') && dist(ex, ey, u.hx, u.hy) < Math.max(s.rng || 0, d.r + .8) + STEP && dist(u.x, u.y, u.hx, u.hy) < STEP; if (W._fight(u, e, s, near)) return; }
-  const sg = UNITS[u.t].tags.includes('siege'), D = dist(u.x, u.y, u.hx, u.hy);
-  if (sg && !e && D > 1.3) { u.hw ||= W.t; if (W.t - u.hw > 80 && D < 8) { u.hx = u.x; u.hy = u.y; u.hw = 0; u.mv = null; return; } } else if (u.hw) u.hw = 0;      // acht Sekunden vergeblich gerollt: Der Platz ist verstellt, dann bleibt es hier stehen
-  if (D > (sg ? 1.3 : .5)) W.go(u, u.hx, u.hy, .3, null, spd); else if (u.mv) u.mv = null;
+  const sg = UNITS[u.t].tags.includes('siege'), D = dist(u.x, u.y, u.hx, u.hy), far = sg && !u.hn ? 1.3 : .5;      // u.hn: gezogene Aufstellung (js/aufstellen.js), auch Geräte rücken genau auf ihren Platz
+  if (sg && !e && D > far) { u.hw ||= W.t; if (W.t - u.hw > 80 && D < 8) { u.hx = u.x; u.hy = u.y; u.hw = 0; u.mv = null; return; } } else if (u.hw) u.hw = 0;      // acht Sekunden vergeblich gerollt: Der Platz ist verstellt, dann bleibt es hier stehen
+  if (D > far) W.go(u, u.hx, u.hy, .3, null, spd); else if (u.mv) u.mv = null;
 }
 // Aufgestellte Reihe (u.ln, sechs und mehr, nicht bei Locker und Schützenkette): Nach einem Laufbefehl (nicht nach dem Angriffsmarsch) läuft niemand von selbst los, sonst stehen die Schützen dahinter allein. 2 = Schützen dabei, bleibt immer. 1 = nur Nahkämpfer: Wer drei Sekunden beschossen wird, ohne jemanden zu erreichen, greift nach Haltung an. true = steht
 export function row(W, u, e) { if (u.ln === 2 || u.st || e || W.t - (u.ht ?? -99) > 30) { u.lw = 0; return true; } u.lw = u.lw || W.t; if (W.t - u.lw > 30) { u.ln = 0; return false; } return true; }
