@@ -1,15 +1,23 @@
-// Bilder zum Beurteilen des neuen Stils, ohne Fenster: Truppen oder Gebäude eines Volkes in Reihen, auf Wunsch alt und neu
+// Bilder zum Beurteilen des neuen Stils, ohne Fenster: Truppen, Gebäude oder Belagerungsgeräte eines Volkes in Reihen, auf Wunsch alt und neu
 //   node tools/stilbild.mjs <ordner> <volk> figuren|bauten [--alt] [--zoom=8] [--nur=sword,spear] [--alter=3]      → <ordner>/<volk>_figuren_neu.png
+//   node tools/stilbild.mjs <ordner> <volk> geraete [--alt] [--nur=ram,cat] [--phase=stand,fahrt,laden,schuss,treffer] [--dreh=.6] [--zoom=18]      Belagerungsgeräte samt Mannschaft, je Phase eine Reihe (Haltung festgehalten, keine Partie)
+//   schuss: kurz nach dem Abschuss (Arm oben, Rohr zurück, Ramme vorn), treffer: halb zerstört. Weg des Geschosses und Zerstörung zeigt eine echte Partie
 import { serve, browser } from './lib.mjs'; import fs from 'fs';
 const [O, f, was = 'figuren'] = process.argv.slice(2).filter(a => !a.startsWith('--')), opt = k => process.argv.find(a => a.startsWith('--' + k + '='))?.split('=')[1], alt = process.argv.includes('--alt'), nur = opt('nur')?.split(','), alter = opt('alter') || 3; fs.mkdirSync(O, { recursive: true });
 const S = await serve(), b = await browser(), p = await b.newPage({ viewport: { width: 1800, height: 1100 } }), err = []; p.on('pageerror', e => err.push(e.message)); p.on('console', m => m.type() === 'error' && err.push(m.text()));
 await p.goto(`${S.url}tools/stage.html?map=plain&size=1&f=${f},3&lv=-1&age=${alter}&start=2&events=0&relief=0&reveal&seed=5&hour=.42&stil=${alt ? 0 : 1}`); await p.waitForFunction(() => window.__ready, null, { timeout: 60000 });
-const n = await p.evaluate(async ([f, was, nur, zoom]) => {
+const n = await p.evaluate(async ([f, was, nur, zoom, phase, dreh]) => {
   const v = window.__v, W = window.__W, D = await import('/bannermark/js/data.js'), { LIB } = await import('/bannermark/js/assets.js'), C = D.C, N = W.N, c = N >> 1, X = (c - 10.5) * C, Z = (c + .5) * C; for (let j = c - 24; j <= c + 12; j++) for (let i = c - 24; i <= c + 6; i++) if (i >= 0 && j >= 0 && W.res[j * N + i]) W._deplete(j * N + i);
-  v.tx = X; v.tz = Z; if (was === 'figuren') {
+  v.tx = X; v.tz = Z; if (was === 'geraete') {
+    await (await import('/bannermark/js/view.js')).loadLate();      // Haubitze und Drehkanone des alten Stils
+    const L = 'ram cat bal treb can bomb how gat'.split(' ').filter(t => !nur || nur.includes(t)), H = [], ab = nur ? 2.5 : 2.3, HIT = { ram: .1, cat: .16, treb: .5, bal: .1, can: .07, bomb: .07, how: .07, gat: .1 }; phase.forEach((q, j) => L.forEach((t, i) => { const u = W._spawn(t, 0, X + (i - (L.length - 1) / 2) * ab, Z + (j - (phase.length - 1) / 2) * 3.1); if (u) H.push([u, q]); }));
+    window.__go = 0; W.tick(); v.tick(); const frame = v.frame.bind(v); v.frame = (dt, mix) => { const T = v.fx.t + dt; for (const [u, q] of H) { const s = v.us.get(u.id); if (q === 'treffer') u.hp = W.P[0].st[u.t].hp * .35; if (!s) continue; s.a = dreh; u.act = q === 'laden' || q === 'schuss' ? 2 : 0; u.vx = Math.sin(dreh); u.vy = Math.cos(dreh); u.cd = q === 'laden' ? 3 : 2.4; s.h = q === 'schuss' ? T - HIT[u.t] : q === 'laden' ? T - 1.5 : -99; const m = q === 'fahrt' ? .12 : 0; s.x = u.x; s.y = u.y; s.px = s.x - Math.sin(dreh) * m; s.py = s.y - Math.cos(dreh) * m; if (m) { u.mvd = W.t; u.o = { k: 'move' }; } } frame(dt, 1); };
+    v.zoom = zoom || Math.max(7, L.length * ab * .78, phase.length * 3.1 * 1.25); return L.map(t => `${t}:${v.model(t, 0, 0)}`);
+  }
+  if (was === 'figuren') {
     const T = new Set(); for (const q of Object.keys(LIB)) { const m = /^u_(?:(\w+?)_[fv](\d+)|f(\d+))(?:_1)?$/.exec(q); if (m && +(m[2] ?? m[3]) === +f) T.add(m[1] || 'f' + m[3]); } const L = [...T].filter(t => D.UNITS[t] && !/^(war|cog|troop|gun|boat|fire)$/.test(t) && (!nur || nur.includes(t))).sort(), k = Math.min(8, Math.ceil(Math.sqrt(L.length * 1.9)));
     L.forEach((t, i) => { const r = i / k | 0, w = Math.min(k, L.length - r * k), u = W._spawn(t, 0, X + (i % k - (w - 1) / 2) * 1.55, Z + (r - (Math.ceil(L.length / k) - 1) / 2) * 1.9); if (u) { u.vx = 0; u.vy = 1; u.f = 0; } }); v.zoom = zoom || Math.max(3.6, k * 1.35); return L;
   }
   const L = 'hall house barracks range stable siege market temple smithy know tower castle uniq mill lumber mine harbor'.split(' ').filter(t => D.BUILDINGS[t] && (!nur || nur.includes(t))), k = Math.min(5, Math.ceil(Math.sqrt(L.length * 1.5))), ok = []; L.forEach((t, i) => { const q = W._put(t, 0, c - 20 + i % k * 5, c - 14 + (i / k | 0) * 5, 0, true); if (q) ok.push(t); }); v.tx = (c - 20 + (k - 1) * 2.5 + 1) * C; v.tz = (c - 14 + (Math.ceil(L.length / k) - 1) * 2.5 + 1) * C; v.zoom = zoom || 10 + k * 6; return ok;
-}, [f, was, nur, +opt('zoom') || 0]).catch(e => { err.push(e.message); return []; });
-await p.waitForTimeout(3500); const out = `${O}/${f}_${was}${nur ? '_' + nur.join('-').slice(0, 30) : ''}${+alter !== 3 ? '_a' + alter : ''}_${alt ? 'alt' : 'neu'}.png`; await p.screenshot({ path: out }); console.log(out, n.length, n.join(' ')); console.log(err.length ? 'FEHLER ' + [...new Set(err)].slice(0, 4).join(' | ') : 'keine Fehler'); await b.close(); S.close();
+}, [f, was, nur, +opt('zoom') || 0, (opt('phase') || 'stand,fahrt,laden,schuss').split(','), +(opt('dreh') ?? .6)]).catch(e => { err.push(e.message); return []; });
+await p.waitForTimeout(3500); const out = `${O}/${f}_${was}${nur ? '_' + nur.join('-').slice(0, 30) : ''}${+alter !== 3 ? '_a' + alter : ''}${opt('phase') ? '_' + opt('phase').replaceAll(',', '-') : ''}_${alt ? 'alt' : 'neu'}.png`; await p.screenshot({ path: out }); console.log(out, n.length, n.join(' ')); console.log(err.length ? 'FEHLER ' + [...new Set(err)].slice(0, 4).join(' | ') : 'keine Fehler'); await b.close(); S.close();
