@@ -1,7 +1,7 @@
 // Das Bild zur Simulation: Kamera, Figuren, Gebäude je Volk, Baustellen, Einstürze, Mauern, Schiffe, Brücken, Geschosse, Pulver, Wetter, Nebel.
 // Liest nur aus W (sim.js) und ändert dort nichts. tick() nach jedem Simulationstakt, frame() für jedes Bild.
 import { kurs } from './kurs.js';
-import * as THREE from 'three';
+import { STIL, VOLK } from './stil.js'; import * as THREE from 'three';
 import * as D from './data.js'; import { SeasonView } from './seasonview.js'; import { staked } from './arms.js'; import { C, UNITS, BUILDINGS, COLORS, baseLook } from './data.js'; import { HZ, GAME_HP, GATE_K } from './sim.js'; import { LIB, MAT, Inst, model, cut, tint, loadFile, loadDetail, FOG, FOGS, TIME, SNOW, UP, SOFT, work } from './assets.js'; import { Terrain, WATER } from './terrain.js'; import { Light } from './light.js'; import { hash } from './num.js';
 import { Fx } from './fx.js'; import { Figs, J, COARSE, FINE, SWAP, stock } from './figs.js'; import { gear, flagged, seat, touches } from './gear.js'; import { Bars } from './bars.js'; import { Gore, SPOT } from './gore.js'; import { Walls, GROUND } from './walls.js'; import { Links } from './linkview.js'; import { Ruin, WHOLE } from './ruin.js'; import { Fields, plot } from './field.js'; import { figure, ship, deck, SHIELD } from './pose.js'; import { crew, disband, CREW } from './crew.js'; import { late } from './late.js';
 import { RouteView, loadRoute } from './routeview.js'; import { LandView, loadLand, spanOf } from './landview.js'; import { beast } from './looks_b.js';
@@ -24,8 +24,8 @@ const VAR = ['', '_b', '_c'];
 const PIX = [4.5e6, 2e6], FLOOR = .55;
 // Modelle eines Volkes nachladen (fehlt die Datei noch, tragen die allgemeinen Modelle)
 // Nahmodelle (blender/fein.py) kommen erst, wenn jemand nah heranzoomt: je Volk eine Datei, dazu der Kundschafter; fehlt eine, bleiben die einfachen Figuren
-const HI = new Set(), loadFine = W => { for (const n of ['held', ...W.P.map(p => p.f)]) if (!HI.has(n)) { HI.add(n); FEIN.push(loadFile('hi' + n).catch(() => null)); } }, FEIN = [];
-export const loadNation = f => Promise.all(['n' + f, 'v' + f, ...(f === 21 ? ['v19'] : []) /* Feuerpfeile p_flame für Hwacha und Schildkrötenschiff */, ...shipFiles(f)].map(n => loadFile(n)).map(q => q.catch(() => null))), loadLate = () => loadFile('late').catch(() => null);      // late: Truppen und Werke der Kaiser- und Dampfzeit, kommen nach dem Start dazu
+const HI = new Set(), loadFine = W => { for (const n of ['held', ...W.P.map(p => p.f)]) if (!HI.has(n)) { HI.add(n); FEIN.push((STIL.on && VOLK.has(n) ? loadFile('sh' + n).catch(() => null) : Promise.resolve()).then(() => loadFile('hi' + n)).catch(() => null)); } }, FEIN = [];
+export const loadNation = f => Promise.all(['n' + f, 'v' + f, ...(f === 21 ? ['v19'] : []) /* Feuerpfeile p_flame für Hwacha und Schildkrötenschiff */, ...shipFiles(f), ...(STIL.on && VOLK.has(f) ? ['st' + f] : [])].map(n => loadFile(n)).map(q => q.catch(() => null))), loadLate = () => loadFile('late').catch(() => null);      // late: Truppen und Werke der Kaiser- und Dampfzeit, kommen nach dem Start dazu
 // Modellname eines Gebäudes: Volk zuerst, dann Baustil nach Zeitalter
 export const look = (b, p) => late(plain(b, p), p);
 function plain(b, p) {

@@ -65,3 +65,16 @@ function dach(e) {
   netz(T, P, K, X); netz(g, p, c, rest);
 }
 const netz = (G, pa, ka, xa) => { const Attr = G.attributes.position.constructor; G.setAttribute('position', new Attr(new Float32Array(pa), 3)); G.setAttribute('color', new Attr(new Uint8Array(ka), 4, true)); G.setIndex(new Attr(pa.length / 3 > 65535 ? new Uint32Array(xa) : new Uint16Array(xa), 1)); G.computeBoundingSphere(); G.computeBoundingBox(); };
+
+// ---------- Weiche Flächen: neue Truppen aus blender/stil.py (st0, sh0) ----------
+// Je Ecke eine gemittelte Richtung, scharfe Kanten (über 52°) bleiben scharf. figs.js nimmt das Feld normal, wenn es da ist, sonst schattiert es flach
+export function glatt(e) { for (const t of [e, ...e.parts]) for (const m of MATS) if (t[m]) t[m] = weich(t[m]); }
+function weich(g) {
+  const p = pos(g), c = g.attributes.color.array, x = g.index.array, n = x.length, at = new Map(), id = new Int32Array(p.length / 3), F = new Float32Array(n), L = [];
+  for (let i = 0; i < id.length; i++) { const k = `${Math.round(p[i * 3] * 4000)},${Math.round(p[i * 3 + 1] * 4000)},${Math.round(p[i * 3 + 2] * 4000)}`; let j = at.get(k); if (j == null) { at.set(k, j = L.length); L.push([]); } id[i] = j; }
+  for (let i = 0; i < n; i += 3) { const a = x[i] * 3, b = x[i + 1] * 3, d = x[i + 2] * 3, ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[d] - p[a], vy = p[d + 1] - p[a + 1], vz = p[d + 2] - p[a + 2]; F[i] = uy * vz - uz * vy; F[i + 1] = uz * vx - ux * vz; F[i + 2] = ux * vy - uy * vx; for (let k = 0; k < 3; k++) L[id[x[i + k]]].push(i); }
+  const P = [], K = [], N = [], X = new Uint32Array(n), da = new Map();
+  for (let i = 0; i < n; i += 3) { const l = Math.hypot(F[i], F[i + 1], F[i + 2]) || 1e-12; for (let k = 0; k < 3; k++) { const v = x[i + k]; let a = 0, b = 0, d = 0; for (const f of L[id[v]]) { const q = Math.hypot(F[f], F[f + 1], F[f + 2]) || 1e-12; if ((F[i] * F[f] + F[i + 1] * F[f + 1] + F[i + 2] * F[f + 2]) / (l * q) > .615) { a += F[f]; b += F[f + 1]; d += F[f + 2]; } }
+    const s = 127 / (Math.hypot(a, b, d) || 1); a = Math.round(a * s); b = Math.round(b * s); d = Math.round(d * s); const key = `${v},${a},${b},${d}`; let j = da.get(key); if (j == null) { da.set(key, j = P.length / 3); P.push(p[v * 3], p[v * 3 + 1], p[v * 3 + 2]); K.push(c[v * 4], c[v * 4 + 1], c[v * 4 + 2], c[v * 4 + 3]); N.push(a, b, d); } X[i + k] = j; } }
+  const o = g.clone(), B = g.attributes.position.constructor; o.setAttribute('position', new B(new Float32Array(P), 3)); o.setAttribute('color', new B(new Uint8Array(K), 4, true)); o.setAttribute('normal', new B(new Int8Array(N), 3, true)); o.setIndex(new B(P.length / 3 > 65535 ? X : new Uint16Array(X), 1)); o.computeBoundingSphere(); o.computeBoundingBox(); return o;
+}

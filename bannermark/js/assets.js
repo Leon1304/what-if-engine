@@ -3,7 +3,7 @@
 import * as THREE from 'three'; import { JAHRU, BODEN, LAUB, DACH, WEG } from './seasonfx.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'; import { BAU, belege, BLECH, blech, EDEL, edel } from './stoffe.js';
-import { STIL, umbau } from './stil.js'; import { trim } from './torstumpf.js'; import { lunte } from './lunte.js';
+import { STIL, umbau, glatt } from './stil.js'; import { trim } from './torstumpf.js'; import { lunte } from './lunte.js';
 export const LIB = {};
 const dummy = new THREE.DataTexture(new Uint8Array([255]), 1, 1, THREE.RedFormat); dummy.needsUpdate = true; const black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); black.needsUpdate = true; const grey = new THREE.DataArrayTexture(new Uint8Array(4 * 12).fill(128), 1, 1, 12); grey.needsUpdate = true;
 export const TIME = { value: 0 }, SNOW = { value: 0 }, UP = { value: new THREE.Vector3(0, 1, 0) }, FOG = { value: dummy }, FOGS = { value: 0 }, DARK = { value: new THREE.Color(0x1b2433) };
@@ -164,13 +164,13 @@ export const LOADS = { n: 0, d: 0, on: null };      // begonnene und fertige Dat
 export function loadFile(f) {
   if (!jobs.has(f)) LOADS.n++, jobs.set(f, loader.loadAsync(new URL(`../assets/${f}.glb`, import.meta.url).href).then(G => work(function* () {
     const NEW = {}; G.scene.updateMatrixWorld(true); for (const root of [...G.scene.children]) {
-      const u = root.userData, e = { name: u.m || root.name, parts: [], smoke: JSON.parse(u.smoke || '[]'), fire: JSON.parse(u.fire || '[]') }, by = new Map(); I.copy(root.parent.matrixWorld).invert();
+      const u = root.userData, neu = /^s([th])_(.+)$/.exec(u.m || root.name), e = { name: neu ? (neu[1] === 'h' ? 'hi_' : '') + neu[2] : u.m || root.name, parts: [], smoke: JSON.parse(u.smoke || '[]'), fire: JSON.parse(u.fire || '[]') }, by = new Map(); I.copy(root.parent.matrixWorld).invert();
       root.traverse(o => { if (!o.isMesh) return; let q = o; while (q && q !== root && !q.userData.part) q = q.parent; const part = q?.userData.part ? q : null, key = part?.userData.part || ''; if (!by.has(key)) by.set(key, { node: part, mats: {} }); (by.get(key).mats[o.material.name[0]] ||= []).push({ mesh: o, mat: new THREE.Matrix4().multiplyMatrices(I, o.matrixWorld) }); });
       for (const [key, { node, mats }] of by) { const off = node ? node.userData.p : [0, 0, 0], t = key ? { name: key, p: off, spin: node.userData.spin?.some(Boolean) ? node.userData.spin : null } : e; for (const m in mats) t[m] = yield* bake(mats[m], off, m !== 'v' ? (m === 't' ? 'c' : 'x') : /^a_/.test(e.name) ? 'a' : /^(hi_|u_|t_|c_|p_)/.test(e.name) ? 'u' : /^k[rw]_/.test(e.name) ? 's' : MODERN.test(e.name) ? 'w' : /^([ol]b|kgr)_/.test(e.name) ? 'd' : /^eb_/.test(e.name) ? 'e' : ''); if (t.v && BAU.test(e.name)) belege(t.v, BAU.exec(e.name)[1], e.name); if (t.v && EDEL.test(e.name)) edel(t.v, e.name, by.has('leg2')); if (t.v && BLECH.test(e.name)) blech(t.v, e.name); if (key) e.parts.push(t); }
       if (/^(hi_)?u_(?!sp54b)/.test(e.name) && e.parts.some(p => p.name === 'leg2')) coat(e, /u_f57$/.test(e.name) ? 0 : undefined);      // Armbrustpaar der Khmer: vier Beine, aber zwei Männer
-      umbau(e); e.parts.sort((a, b) => a.name < b.name ? -1 : 1); e.top = Math.max(.1, ...[e.v, e.t, e.g].filter(Boolean).map(g => g.boundingBox.max.y)); trim(e); lunte(e); NEW[e.name] = e; yield;
+      if (neu) { glatt(e); e.neu = true; } else umbau(e); e.parts.sort((a, b) => a.name < b.name ? -1 : 1); e.top = Math.max(.1, ...[e.v, e.t, e.g].filter(Boolean).map(g => g.boundingBox.max.y)); trim(e); lunte(e); NEW[e.name] = e; yield;
     }
-    Object.assign(LIB, NEW); LOADS.d++; LOADS.on?.();      // erst alles zusammen zeigen, nie eine halbe Datei
+    for (const k in NEW) if (NEW[k].neu || !LIB[k]?.neu) LIB[k] = NEW[k]; LOADS.d++; LOADS.on?.();      // erst alles zusammen zeigen, nie eine halbe Datei
   }())).catch(e => { jobs.delete(f); throw e; })); return jobs.get(f);
 }
 // Viele gleiche Körper in einem Zeichenaufruf; jedes Bild: begin(), put(…), end(). Wächst bei Bedarf mit

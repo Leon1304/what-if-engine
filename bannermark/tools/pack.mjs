@@ -142,6 +142,8 @@ for (const n of want.gear) if (/^k_(plate|mail)/.test(n)) parts[n] = /mail/.test
 for (const n of Object.values(want).flat()) if (n.startsWith('u_') && !parts[n]) parts[n] = [...(['u_scout', 'u_rider_0', 'u_rider_1', 'u_knight_1', 'u_f1', 'u_f4', 'u_drag', 'u_cuir', 'u_f11', 'u_f19'].includes(n) || /^u_(scout|rider|knight|drag|cuir)_[fv]/.test(n) && !FUSS.some(f => n === 'u_scout_f' + f) ? L4 : L2), ...AR];
 // Nahmodelle (blender/fein.py): zu jeder Figur eines Volkes hi_<figur> mit denselben Teilen
 for (const n of Object.values(want).flat()) { const v = /^u_(?:(?!(?:war|gun|cog|troop|boat|fire|sp51a)_)[a-z0-9]+_[fv](\d+)(?:_1)?|f(?!(?:14|50|51)$)(\d+(?:_1)?)|(pathf)(?:_1)?)$/.exec(n); if (v) { put('hi' + (v[3] ? 'held' : v[1] || parseInt(v[2])), 'hi_' + n); parts['hi_' + n] = parts[n]; } }
+// Neuer Bildstil (blender/stil.py): dieselben Figuren neu modelliert, st<volk> für fern, sh<volk> für nah
+const NEUSTIL = { 0: 'sword_v0 spear_f0 spear_f0_1 archer_v0 archer_f0_1 xbow_f0 worker_f0 worker_f0_1 knight_f0 rider_f0 rider_f0_1' }; for (const f in NEUSTIL) for (const u of NEUSTIL[f].split(' ')) for (const a of ['st', 'sh']) { put(a + f, `${a}_u_${u}`); parts[`${a}_u_${u}`] = parts['u_' + u]; }
 let bad = 0, sum = 0; const err = t => { bad++; console.log('FEHLT', t); };
 for (const g in want) {
   const f = path.join(A, g + '.glb'); if (!fs.existsSync(f)) { err(g + '.glb'); continue; } const doc = await io.read(f), M = new Map(), P = new Map(); let tris = 0;

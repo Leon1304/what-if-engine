@@ -25,12 +25,14 @@ export function flagged(L, p, t, id) {
 }
 export const blade = L => BLADE * (L && L.blade || 0);
 // Reiter sitzen höher: Abstand der Schultern zum Fußvolk
-const SIT = new Map(); export function seat(n) { let o = SIT.get(n); if (!o) { const a = LIB[n]?.parts.find(q => q.name === 'armR')?.p || [0, .385, 0], cav = /^u_f(46|52)/.test(n) || !!LIB[n]?.parts.some(q => q.name === 'leg3'); SIT.set(n, o = cav ? [a[1] - .385, a[2]] : [0, 0]); } return o; }
+const SIT = new Map(); export function seat(n) { let o = SIT.get(n); if (!o) { const a = LIB[n]?.parts.find(q => q.name === 'armR')?.p || [0, .385, 0], cav = /^u_f(46|52)/.test(n) || !!LIB[n]?.parts.some(q => q.name === 'leg3'); const s = mass(n); SIT.set(n, o = cav ? [a[1] - .385 * s, a[2], s] : [0, 0, s]); } return o; }
+// Die neu modellierten Truppen (stil.js) sind größer als die alten: Ausrüstung wächst im selben Maß mit
+export const mass = n => (LIB[n]?.neu ? 1.27 : 1);
 // Welche Truppen eine Forschung sichtbar verändert (zum Aufleuchten)
 export function touches(tech, k, t) { if (tech?.unit) return tech.unit === t; const u = UNITS[t], g = u.tags; if (!g.includes('inf') && !g.includes('cav') || t === 'worker' || t === 'scout') return false; return /^(plate|mail)\d/.test(k) || (u.rng ? /^shot\d/ : /^melee\d/).test(k); }
 // Ein Stück anlegen: put(Modell, Lage, ausgeblendete Teile). hide wie bei der Figur; der Schnitt am Hals lässt Umhang und Fahnen stehen
 export function dress(L, n, B, hide, put) {
-  if (!L || !L.length) return; hide %= BLADE; const [dy, dz] = seat(n); for (const m of L) {
-    if (/^k_(ele|war)/.test(m)) { put(m, B, 0); continue; } const ross = m[2] === 'r' && m[3] === 'o'; M.copy(B); if (dy) M.multiply(T.makeTranslation(0, dy, dz)); let h = hide; if (ross) h = 0; else { if (h > 255) { const wide = Math.floor(h / 1024) % 2; h = m[2] === 'r' && !wide ? h & 255 : h - 2048 * Math.round(dy * 100); } if (dy) h |= LEGS; } put(m, M, h);
+  if (!L || !L.length) return; hide %= BLADE; const [dy, dz, gs] = seat(n); for (const m of L) {
+    if (/^k_(ele|war)/.test(m)) { put(m, B, 0); continue; } const ross = m[2] === 'r' && m[3] === 'o'; M.copy(B); if (dy) M.multiply(T.makeTranslation(0, dy, dz)); if (gs !== 1) { if (ross) M.copy(B); else M.multiply(T.makeScale(gs, gs, gs)); } let h = hide; if (ross) h = 0; else { if (h > 255) { const wide = Math.floor(h / 1024) % 2; h = m[2] === 'r' && !wide ? h & 255 : h % 2048 + 2048 * Math.round((Math.floor(h / 2048) / 100 - dy) / gs * 100); } if (dy) h |= LEGS; } put(m, M, h);
   }
 }
