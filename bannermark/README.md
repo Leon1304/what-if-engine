@@ -225,6 +225,7 @@ Regeln dahinter: Flieger stehen nicht im Bodenraster (`World.near`), sondern in 
 | `blender/*.py` → `tools/pack.mjs` → `assets/*.glb` | Modelle: `Blender -b --factory-startup --python bannermark/blender/build_all.py`, dann `node bannermark/tools/pack.mjs` |
 
 ## Prüfen
+- `node tools/ruckeln.mjs duell|vier|acht [Sekunden]` misst Bildabstände im echten Spiel (unsichtbar) und nennt die schlimmsten Bilder mit Ursache. `THR=4` bremst den Prozessor, `SPEED=3` Tempo, `HEER=200` Schlacht, `DEEP=1` Verursacher je Bild. Allein laufen lassen, sonst stimmen die Zahlen nicht
 - `node tools/physics.mjs` → `PHYSICS OK` (Hindernisse, Furten, Tore, schräge Tore im Gedränge von Freund und Feind, Zerstörungszeiten, Gedränge, gleicher Ablauf, Laden, Cheat-Sperre)
 - `node tools/sandbox.mjs` → `SANDBOX OK` und `node tools/editor.mjs` → `EDITOR OK` (Befehle, Sperre außerhalb der Sandbox, Karten einlesen und prüfen, danach beides im Browser samt Handy; mit `kurz` nur die Logik)
 - `node tools/geraet.mjs` → `GERAET OK` (stehendes Belagerungsgerät dreht sich nicht hin und her).
