@@ -18,7 +18,10 @@ const SCH = 1.24, TIEF = 1.14, KOPF = .88, HUB = .07, HUFT = .19, SHO = .385, HA
 // Helles Leinen an Rumpf und Ärmeln wird Waffenrock in Spielerfarbe
 function rock(e) {
   for (const t of [e, ...e.parts.filter(p => /^arm/.test(p.name))]) { const g = t.v; if (!g || !t.t && !e.t) continue; const p = pos(g), c = g.attributes.color.array, x = g.index.array, d = t === e ? e.parts.find(a => /^arm/.test(a.name)).p[1] - SHO : -9;
-    const ja = i => { const [r, gr, b, k] = [c[i * 4], c[i * 4 + 1], c[i * 4 + 2], c[i * 4 + 3]], M = Math.max(r, gr, b), y = p[i * 3 + 1] - d; return k === 13 && M > 150 && r >= gr && (M - Math.min(r, gr, b)) / M < .4 && (t !== e ? Math.hypot(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]) < .2 : y > .2 && y < HALS + .01 && Math.hypot(p[i * 3], p[i * 3 + 2]) < .16); };
+    const blau = new Set();      // entschieden wird je Körper, nicht je Punkt, sonst wird der Stoff fleckig
+    for (const q of teile(g)) { const m = [0, 0, 0], k = { metall: 0 }; for (const i of q.v) { for (let a = 0; a < 3; a++) m[a] += c[i * 4 + a] / q.v.length; if (c[i * 4 + 3] === 14) k.metall++; } const M = Math.max(...m), X = (q.lo[0] + q.hi[0]) / 2, Y = (q.lo[1] + q.hi[1]) / 2 - d, Z = (q.lo[2] + q.hi[2]) / 2;
+      if (k.metall > q.v.length * .5 || M < 150 || m[0] < m[1] || (M - Math.min(...m)) / M > .36) continue; if (t !== e ? Math.hypot(X, Y + d, Z) < .15 && Math.max(q.hi[0] - q.lo[0], q.hi[2] - q.lo[2]) < .2 && q.v.length > 11 : Y > .17 && Y < HALS + .01 && Math.hypot(X, Z) < .1 && q.hi[1] - d < HALS + .05) for (const i of q.v) blau.add(i); }
+    const ja = i => blau.has(i);
     const T = t.t || (t.t = g.clone()), frisch = T.index.count === x.length && T.attributes.position.count === p.length / 3, P = frisch ? [] : [...pos(T)], K = frisch ? [] : [...T.attributes.color.array], X = frisch ? [] : [...T.index.array], rest = [], map = new Map();
     for (let i = 0; i < x.length; i += 3) { if (!ja(x[i]) || !ja(x[i + 1]) || !ja(x[i + 2])) { rest.push(x[i], x[i + 1], x[i + 2]); continue; } for (let k = 0; k < 3; k++) { const a = x[i + k]; let b = map.get(a); if (b == null) { b = P.length / 3; map.set(a, b); P.push(p[a * 3], p[a * 3 + 1], p[a * 3 + 2]); K.push(c[a * 4] * .92 | 0, c[a * 4] * .9 | 0, c[a * 4] * .94 | 0, 13); } X.push(b); } }
     if (!X.length) { delete t.t; continue; } netz(T, P, K, X); if (rest.length) netz(g, p, c, rest); else delete t.v; }
@@ -42,7 +45,8 @@ function glied(t) {
   let H = [0, 0, 0], n = 0; if (t.v) { const c = t.v.attributes.color.array, p = pos(t.v); for (let i = 0; i < c.length / 4; i++) if (c[i * 4 + 3] === 18) { H[0] += p[i * 3]; H[1] += p[i * 3 + 1]; H[2] += p[i * 3 + 2]; n++; } } H = n > 8 ? H.map(v => v / n) : [t.p[0] > 0 ? .02 : -.02, -.125, .105];
   for (const m of MATS) { const g = t[m]; if (!g) continue; const p = pos(g), c = g.attributes.color.array; for (const q of teile(g)) {
     const M = [0, 1, 2].map(k => (q.lo[k] + q.hi[k]) / 2), w = [0, 1, 2].map(k => q.hi[k] - q.lo[k]), big = Math.max(...w); if (big > .17) continue; const a = Math.hypot(M[0] - H[0], M[1] - H[1], M[2] - H[2]), hand = a < .055 && big < .09, ober = Math.hypot(...M) < .13 && big > .05; if (!hand && !ober && c[q.v[0] * 4 + 3] !== 18) continue;
-    const o = hand ? H : M, f = hand ? 1.34 : 1.26; for (const i of q.v) for (let k = 0; k < 3; k++) p[i * 3 + k] = o[k] + (p[i * 3 + k] - o[k]) * f; } neu(g); }
+    const o = hand ? H : M, f = hand ? 1.34 : 1.26; for (const i of q.v) for (let k = 0; k < 3; k++) { const v = o[k] + (p[i * 3 + k] - o[k]) * f; p[i * 3 + k] = k === 1 && !hand ? Math.min(v, q.hi[1], .03) : v; } }      // nach oben nicht dicker, sonst stößt der Arm durch die Schulterplatte
+    neu(g); }
 }
 // ---------- Dächer: Schindeln (oft eine ganze Reihe aneinander) sind flache, schräge Körper; sie wandern aus dem festen Netz in das der Spielerfarbe und bekommen die Ziegellage ----------
 function dach(e) {
