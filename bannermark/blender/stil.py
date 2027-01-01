@@ -5,8 +5,9 @@
 import sys, os, bpy, math; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..', '..', 'eonvale', 'blender')); sys.path.insert(0, HERE)
 from kit import Kit, export, rgb, tint, mix, lin, PI, TAU, Vector
 from common import T
-HIP, SHO, HX, SX = .27, .495, .058, .128
+HIP, SHO, HX, SX, UP = .27, .495, .056, .121, .05      # UP: so viel länger sind die Beine des Fußvolks, der Oberkörper rückt mit
 HAUT, HAUT2 = 0xe2a077, 0xc98558; LED, LED2, LED3 = 0x8a5a34, 0x5f3b22, 0xa8713f; STAHL, STAHL2 = 0xa3adb8, 0x747d88; GOLD = 0xe8b23c; HOLZ, HOLZ2 = 0x8a5a32, 0x6a4225; LEIN = 0xeadfc4; BRAUN, SCHWARZ, ROTB = 0x6e4223, 0x3a2519, 0xa2562a; GRUEN, GRUEN2 = 0x4f7a3a, 0x3c5f2e
+HAAR = [(.5, .01, .5 * b) for b in (1., .7, .45, .27)]      # Kennfarben: Haar für alle, Bart A, B, C
 FEIN = [True]
 q = lambda a, b: a if FEIN[0] else b
 def faces(k, V, F, C, m='v'):
@@ -16,7 +17,7 @@ def faces(k, V, F, C, m='v'):
 def cr(a, b, c, d, t): return tuple(.5 * (2 * y + (z - x) * t + (2 * x - 5 * y + 4 * z - w) * t * t + (3 * y - x - 3 * z + w) * t ** 3) for x, y, z, w in zip(a, b, c, d))
 def rohr(k, c, P, n=12, sub=3, m='v', g=(1., 1.), ends=(True, True), fold=None, up=(0, 0, 1)):
     """Weicher Schlauch durch P = [(x, y, z, rx, rz)]: rx quer, rz entlang up. g = Helligkeit von Anfang bis Ende, fold(t, Winkel) = Faktor auf den Radius"""
-    n, sub = q(n, max(5, round(n * .46))), q(sub, 1 if sub < 4 else 2); S = []; L = len(P)
+    n, sub = q(n, max(5, round(n * .36))), q(sub, 1); S = []; L = len(P)
     for i in range(L - 1):
         for j in range(sub): S.append(cr(P[max(0, i - 1)], P[i], P[i + 1], P[min(L - 1, i + 2)], j / sub))
     S.append(tuple(P[-1])); N = len(S); V, F, C = [], [], []; u = Vector(up); c = rgb(c)
@@ -36,7 +37,7 @@ def kugel(k, c, p, d, n=12, m='v', g=(.82, 1.08), r=(0, 0, 0)):
     d = d if isinstance(d, tuple) else (d, d, d); n = q(n, max(6, n // 2)); h = max(4, n // 2); dreh(k, c, [(math.sin(PI * i / h), -math.cos(PI * i / h)) for i in range(h + 1)], n, m, p, r, d, g)
 def dreh(k, c, P, n=16, m='v', p=(0, 0, 0), r=(0, 0, 0), s=(1, 1, 1), g=(1., 1.), defo=None):
     """Drehkörper aus (Radius, Höhe); c = Farbe oder Liste je Ring, defo(Winkel, r, y) → (r, y)"""
-    n = q(n, max(7, round(n * .48))); V, F, C = [], [], []; cs = c if isinstance(c, list) else [c] * (len(P) - 1)
+    n = q(n, max(6, round(n * .4))); V, F, C = [], [], []; cs = c if isinstance(c, list) else [c] * (len(P) - 1)
     for R, y in P:
         for w in range(n): h = w / n * TAU; a, b = defo(h, R, y) if defo else (R, y); V.append((math.sin(h) * a, b, math.cos(h) * a))
     for i in range(len(P) - 1):
@@ -58,46 +59,53 @@ def platte(k, c, O, d, p=(0, 0, 0), r=(0, 0, 0), wolb=0., m='v', fase=.25, c2=No
     with k.at(p, r[1], 1, r[0], r[2]): faces(k, V, F, C, m)
 mt = lambda c: 't' if c == T else 'v'
 # ---------- Körper ----------
-RUMPF = [(.262, .094, .078, 0), (.305, .098, .082, .002), (.36, .112, .091, .006), (.42, .126, .094, .006), (.465, .128, .086, 0), (.498, .1, .07, -.004), (.52, .055, .05, -.004)]
+RUMPF = [(.262, .084, .071, 0), (.305, .087, .074, .002), (.36, .102, .085, .006), (.42, .117, .091, .006), (.465, .119, .083, 0), (.498, .093, .067, -.004), (.52, .053, .049, -.004)]
 def rad(y, dy=0):
     y -= dy; P = RUMPF
     for a, b in zip(P, P[1:]):
         if a[0] <= y <= b[0]: t = (y - a[0]) / (b[0] - a[0]); return tuple(a[i] + (b[i] - a[i]) * t for i in (1, 2, 3))
     return P[0][1:] if y < P[0][0] else P[-1][1:]
-def rumpf(k, c=T, dy=0., w=1., saum=LEIN, rock=True, guertel=LED2, kragen=LEIN, offen=True, rc=None):
-    m = mt(c); rohr(k, c, [(0, y + dy, z, a * w, b * w) for y, a, b, z in RUMPF], 20, 3, m, (.74, 1.06))
+def rumpf(k, c=T, dy=0., w=1., saum=LEIN, rock=True, fold=None, guertel=LED2, kragen=LEIN, offen=True, rc=None):
+    m = mt(c); rohr(k, c, [(0, y + dy, z, a * w, b * w) for y, a, b, z in RUMPF], 36 if fold else 20, 3, m, (.74, 1.06), fold=fold)
+    wb = w * .9
     if rock:
         rc = rc or c; fold = lambda t, h: 1 + (1 - t) * .075 * math.cos(h * 9 + .6)
-        rohr(k, rc, [(0, .178 + dy, .004, .14 * w, .12 * w), (0, .215 + dy, .003, .122 * w, .104 * w), (0, .25 + dy, 0, .104 * w, .088 * w), (0, .285 + dy, 0, .099 * w, .084 * w)], 36, 3, mt(rc), (.66, .98), fold=fold)
-        if saum: rohr(k, saum, [(0, .176 + dy, .004, .1435 * w, .1232 * w), (0, .192 + dy, .004, .1355 * w, .1165 * w)], 36, 1, 'v', fold=lambda t, h: 1 + (1 - t * .1) * .075 * math.cos(h * 9 + .6))
+        rohr(k, rc, [(0, .178 + dy, .004, .14 * wb, .12 * wb), (0, .215 + dy, .003, .122 * wb, .104 * wb), (0, .25 + dy, 0, .104 * wb, .088 * wb), (0, .285 + dy, 0, .099 * wb, .084 * wb)], 36, 3, mt(rc), (.66, .98), fold=fold)
+        if saum: rohr(k, saum, [(0, .176 + dy, .004, .1435 * wb, .1232 * wb), (0, .192 + dy, .004, .1355 * wb, .1165 * wb)], 36, 1, 'v', fold=lambda t, h: 1 + (1 - t * .1) * .075 * math.cos(h * 9 + .6))
     if guertel:
-        rohr(k, guertel, [(0, .262 + dy, 0, .106 * w, .091 * w), (0, .268 + dy, 0, .111 * w, .096 * w), (0, .296 + dy, 0, .111 * w, .096 * w), (0, .302 + dy, 0, .106 * w, .091 * w)], 20, 1, 'v', (.9, 1.1))
-        platte(k, GOLD, [(-.024, -.02), (.024, -.02), (.024, .02), (-.024, .02)], .014, (0, .282 + dy, .1 * w)); q(1, 0) and platte(k, guertel, [(-.013, -.01), (.013, -.01), (.013, .01), (-.013, .01)], .012, (0, .282 + dy, .106 * w))
-        if q(1, 0): rohr(k, guertel, [(.03, .275 + dy, .102 * w, .01, .004), (.042, .235 + dy, .112 * w, .01, .004), (.046, .195 + dy, .124 * w, .009, .004)], 6, 2)
+        rohr(k, guertel, [(0, .262 + dy, 0, .106 * wb, .091 * wb), (0, .268 + dy, 0, .111 * wb, .096 * wb), (0, .296 + dy, 0, .111 * wb, .096 * wb), (0, .302 + dy, 0, .106 * wb, .091 * wb)], 20, 1, 'v', (.9, 1.1))
+        platte(k, GOLD, [(-.024, -.02), (.024, -.02), (.024, .02), (-.024, .02)], .014, (0, .282 + dy, .1 * wb)); q(1, 0) and platte(k, guertel, [(-.013, -.01), (.013, -.01), (.013, .01), (-.013, .01)], .012, (0, .282 + dy, .106 * wb))
+        if q(1, 0): rohr(k, guertel, [(.03, .275 + dy, .102 * wb, .01, .004), (.042, .235 + dy, .112 * wb, .01, .004), (.046, .195 + dy, .124 * wb, .009, .004)], 6, 2)
     if kragen: rohr(k, kragen, [(0, .497 + dy, 0, .086 * w, .066 * w), (0, .512 + dy, 0, .08, .064), (0, .532 + dy, .002, .062, .054)], 16, 2, mt(kragen), (.85, 1.05))
     if offen and q(1, 0): platte(k, LEIN, [(-.02, .05), (0, -.045), (.02, .05)], .008, (0, .462 + dy, .088 * w), (-.16, 0, 0)); [rohr(k, LED2, [(-.016, .485 - i * .022 + dy, .092 * w, .003, .003), (.016, .478 - i * .022 + dy, .092 * w, .003, .003)], 5, 1) for i in range(2)]
-def riemen(k, s=1, c=LED, w=.032, dy=0., n=10, o=.006, hinten=True):
+def riemen(k, s=1, c=LED, w=.03, dy=0., n=12, o=.011, hinten=True):
     """Schultergurt über Brust (und Rücken), liegt auf dem Rumpf auf"""
+    rohr(k, c, [(-s * .07, .484 + dy, .078, .003, .0135), (-s * .078, .512 + dy, .054, .0045, .015), (-s * .08, .525 + dy, .0, .0045, .016), (-s * .08, .512 + dy, -.05, .0045, .016), (-s * .078, .478 + dy, -.078, .0045, .016)], 8, 3, up=(1, 0, 0))
     for vorn in ((1, -1) if hinten else (1,)):
         V, F = [], []; n_ = q(n, 6)
         for i in range(n_ + 1):
-            t = i / n_; y = .5 - .215 * t; x = s * (-.085 + .175 * t); nx, ny = .78 * s, .62
+            t = i / n_; y = .492 - .2 * t; x = s * (-.08 + .15 * t); nx, ny = .78 * s, .62
             for e in (-.5, .5):
                 X, Y = x + nx * e * w, y + ny * e * w; a, b, z = rad(Y); z += vorn * b * math.sqrt(max(.03, 1 - min(1, X / a) ** 2)); V += [(X, Y + dy, z + vorn * o), (X, Y + dy, z - vorn * .004)]
         for i in range(n_): a, b = i * 4, i * 4 + 4; F += [(a, a + 2, b + 2, b), (a + 1, a, b, b + 1), (a + 2, a + 3, b + 3, b + 2)]
         A, B, C_ = (Vector(V[F[0][i]]) for i in (0, 1, 2)); flip = (B - A).cross(C_ - A).z * vorn < 0; F = [tuple(reversed(f)) for f in F] if flip else F; faces(k, V, F, [rgb(c)] * len(F))
-def kopf(k, haut=HAUT, haar=BRAUN, bart='voll', dy=0., haare=True):
+def kopf(k, haut=HAUT, haar=None, bart='voll', dy=0., haare=True):
     """Kopf leicht im Nacken, damit man das Gesicht von oben sieht"""
+    haar = HAAR[0]
     with k.at((0, .525 + dy, 0), 0, 1.1, -.34):
         rohr(k, haut, [(0, -.03, 0, .04, .038), (0, .03, .002, .038, .037)], 10, 1, 'v', (.7, .8)); rohr(k, haut, [(0, .012, .014, .03, .032), (0, .03, .014, .053, .056), (0, .062, .01, .066, .068), (0, .1, .004, .071, .074), (0, .135, -.002, .062, .066), (0, .158, -.004, .034, .036)], 18, 3, 'v', (.9, 1.06))
         rohr(k, tint(haut, 1.04), [(0, .102, .07, .009, .008), (0, .088, .082, .0115, .0115), (0, .073, .088, .0155, .0135), (0, .064, .078, .012, .01)], 10, 2)
         for s in (1, -1):
-            kugel(k, 0xf6f0e2, (s * .027, .0965, .0655), (.0138, .0085, .0095), 10, g=(1, 1)); kugel(k, 0x1c120c, (s * .0255, .0965, .0735), (.0068, .0078, .005), 8, g=(1, 1)); rohr(k, tint(haut, .86), [(s * .013, .1035, .073, .004, .005), (s * .028, .1065, .0725, .006, .0075), (s * .043, .1025, .064, .004, .005)], 7, 2); rohr(k, haar, [(s * .007, .1085, .079, .0055, .0065), (s * .028, .1175, .0765, .0078, .0076), (s * .051, .111, .058, .0045, .005)], 7, 2)
-            q(1, 0) and (kugel(k, tint(haut, 1.0), (s * .07, .09, .0), (.011, .02, .014), 10), kugel(k, mix(haut, 0xe06a4a, .28), (s * .039, .074, .0575), (.017, .013, .012), 10, g=(1, 1.03)))
-        if bart in ('voll', 'schnauz'):
-            for s in (1, -1): rohr(k, tint(haar, 1.25), [(0, .061, .083, .011, .009), (s * .022, .056, .079, .0115, .0095), (s * .043, .043, .063, .007, .007), (s * .05, .032, .054, .002, .002)], 8, 3)
-        if bart == 'voll': rohr(k, haar, [(0, .066, .03, .066, .044), (0, .042, .038, .064, .046), (0, .012, .044, .05, .037), (0, -.022, .05, .028, .023), (0, -.046, .052, .006, .006)], 20, 3, 'v', (1.15, .8), fold=lambda t, h: 1 + .07 * math.cos(h * 9) * t ** .4)
-        elif q(1, 0): rohr(k, tint(haut, .55), [(-.016, .049, .0715, .003, .003), (0, .047, .0745, .0035, .0035), (.016, .049, .0715, .003, .003)], 5, 1)
+            kugel(k, 0xf6f0e2, (s * .027, .0965, .0655), (.0138, .0085, .0095), 10, g=(1, 1)); kugel(k, 0x1c120c, (s * .0255, .0965, .0735), (.0068, .0078, .005), 8, g=(1, 1)); rohr(k, tint(haut, .86), [(s * .013, .1035, .073, .004, .005), (s * .028, .1065, .0725, .006, .0075), (s * .043, .1025, .064, .004, .005)], 7, 2); rohr(k, haar, [(s * .009, .1135, .078, .005, .006), (s * .029, .1205, .0755, .0074, .0072), (s * .051, .112, .058, .004, .0045)] if bart else [(s * .012, .117, .0765, .0025, .003), (s * .03, .123, .0735, .004, .004), (s * .05, .114, .058, .002, .0025)], 7, 2)
+            q(1, 0) and (kugel(k, tint(haut, 1.0), (s * .07, .09, .0), (.011, .02, .014), 10), kugel(k, mix(haut, 0xe06a4a, .28), (s * .037, .0735, .0515), (.02, .0145, .0125), 12, g=(1, 1.02)))
+        q(1, 0) and rohr(k, tint(haut, .5), [(-.018, .047, .071, .003, .003), (0, .046, .0745, .0038, .0035), (.018, .047, .071, .003, .003)], 5, 1)
+        if bart:
+            for s in (1, -1): rohr(k, haar, [(0, .0615, .083, .011, .009), (s * .022, .057, .08, .012, .0098), (s * .043, .045, .064, .008, .008), (s * .053, .036, .053, .002, .002)], 9, 3, 'v', (1.15, .9), fold=lambda t, h: 1 + .09 * math.cos(h * 5))
+            A, B, C_ = HAAR[1:]; z = lambda t, h: 1 + (.05 + .13 * t) * math.cos(h * 11 + .5 * math.sin(h * 3) + t * 2)
+            rohr(k, A, [(0, .066, .028, .066, .044), (0, .04, .036, .065, .047), (0, .012, .043, .053, .039), (0, -.02, .05, .034, .027), (0, -.047, .054, .008, .007)], 34, 4, 'v', (1.15, .85), fold=z)
+            if q(1, 0): [rohr(k, A, [(x, .044, .076 - abs(x) * .5, .003, .003), (x * .97, .022, .083 - abs(x) * .5, .0075, .006), (x * .85, .0, .088 - abs(x) * .5, .0085, .0065), (x * .5, -.036 + abs(x) * .5, .078 - abs(x) * .3, .002, .002)], 6, 3, 'v', (1.3, 1.)) for x in (-.038, -.02, .0, .02, .038)]
+            rohr(k, B, [(0, .041, .066, .019, .013), (0, .022, .07, .024, .02), (0, -.004, .07, .016, .015), (0, -.032, .07, .003, .003)], 16, 3, 'v', (1.1, .9), fold=z)
+            for s in (1, -1): rohr(k, C_, [(s * .061, .104, .028, .008, .012), (s * .059, .07, .031, .0105, .018), (s * .05, .044, .04, .0115, .019), (s * .042, .03, .047, .004, .007)], 9, 3, 'v', (1.05, .9)); rohr(k, C_, [(s * .036, .046, .068, .009, .009), (s * .05, .05, .056, .009, .009), (s * .062, .066, .042, .003, .003)], 7, 2)
         if haare: rohr(k, haar, [(0, .03, -.03, .052, .04), (0, .07, -.026, .071, .054), (0, .1, -.02, .075, .062), (0, .118, -.016, .06, .05)], 20, 3, 'v', (.8, 1.15), fold=lambda t, h: 1 + .045 * math.cos(h * 10))
 def hut(k, c, band=T, r=.138, feder=None, dy=0., hoch=.082):
     """Filzhut: geschwungene Krempe, hinten hoch, Krone mit Kniff"""
@@ -124,7 +132,7 @@ def busch(k, dy=0., c=T):
         for s, l in ((0, 1.1), (1, .92), (-1, .92)): rohr(k, c, [(0, .0, 0, .01, .012), (s * .016, .06 * l, .004, .02, .026), (s * .034, .096 * l, -.045, .024, .03), (s * .042, .075 * l, -.11, .022, .024), (s * .044, .01, -.15, .005, .006)], 12, 3, mt(c), (.72, 1.08), fold=lambda t, h: 1 + .1 * math.cos(h * 5 + t * 9))
 def beine(k, hose=0x6b533c, stiefel=LED2, stulpe=LED, metall=None):
     for i, s in enumerate((1, -1)):
-        with k.part(f'leg{i}', (s * HX, HIP, 0)):
+        with k.part(f'leg{i}', (s * HX, HIP, 0)), k.at((0, 0, 0), 0, (.94, (HIP + UP) / HIP, 1)):
             c, b = metall or hose, metall or stiefel; rohr(k, c, [(0, .02, 0, .05, .054), (s * .003, -.05, .006, .052, .054), (s * .004, -.115, .007, .043, .045), (s * .004, -.16, 0, .04, .042)], 14, 2, 'v', (.7, 1.0))
             rohr(k, b, [(s * .004, -.125, .002, .046, .048), (s * .004, -.17, -.002, .042, .046), (s * .004, -.215, -.002, .037, .042), (s * .004, -.25, .002, .038, .044)], 14, 2, 'v', (1.12, .9)); rohr(k, b, [(s * .004, -.243, -.05, .02, .016), (s * .005, -.236, -.034, .036, .03), (s * .006, -.232, .005, .041, .036), (s * .009, -.242, .05, .044, .027), (s * .011, -.25, .084, .036, .018), (s * .011, -.254, .099, .016, .009)], 14, 3, 'v', (.9, 1.12), up=(0, 1, 0))
             platte(k, tint(b, .5), [(-.038, -.05), (.04, -.05), (.05, .05), (.036, .098), (-.022, .098), (-.036, .05)], .014, (s * .006, -.263, 0), (PI / 2, 0, 0)); rohr(k, tint(metall, 1.15) if metall else stulpe, [(s * .004, -.15, .001, .047, .05), (s * .004, -.145, .001, .053, .056), (s * .004, -.118, .002, .055, .058), (s * .004, -.112, .002, .048, .05)], 14, 1, 'v', (.85, 1.1))
@@ -135,7 +143,7 @@ def faust(k, H, s, c=HAUT, d=(0, 0, 1)):
     if q(1, 0):
         for i in range(4): yy = y + .02 - i * .0135; rohr(k, tint(c, 1.05), [(x + s * .022, yy, z + .012, .0085, .0085), (x + s * .008, yy, z + .032, .0092, .0092), (x - s * .014, yy, z + .03, .0088, .0088), (x - s * .023, yy, z + .012, .0075, .0075)], 7, 2, up=(0, 1, 0))
         rohr(k, tint(c, 1.05), [(x - s * .022, y + .014, z - .006, .01, .01), (x - s * .024, y + .026, z + .012, .0098, .0098), (x - s * .01, y + .03, z + .03, .008, .008)], 7, 2)
-def arm(k, s, E, H, c=T, haut=HAUT, hand=None, kurz=True, schiene=LED, w=1., auf=None):
+def arm(k, s, E, H, c=T, haut=HAUT, hand=None, kurz=True, schiene=LED, w=.94, auf=None):
     """Kräftiger Arm: Schulter, Ärmel bis über den Ellbogen, Unterarm mit Armschiene, Faust"""
     e, h = Vector(E), Vector(H); d = h - e; A = e + d * .12; B = e + d * .84; m = mt(c); pu = lambda a, r1, r2: (*a, r1 * w, r2 * w)
     kugel(k, c, (-s * .004, .0, 0), (.056 * w, .05 * w, .058 * w), 16, m, (.95, 1.06)); rohr(k, c, [pu(tuple(e * .05), .05, .053), pu(tuple(e * .25), .0535, .0555), pu(tuple(e * .5), .052, .053), pu(tuple(e * .85), .045, .046), pu(tuple(A), .042, .042)], 14, 3, m, (1.06, .8))
@@ -172,7 +180,7 @@ def rundschild(k, p, r, ry, rx=0., C=T):
 def stern(r, n=8, i=.42, ph=0.): return [(math.sin(ph + j * PI / n) * (r if j % 2 == 0 else r * i), math.cos(ph + j * PI / n) * (r if j % 2 == 0 else r * i)) for j in range(2 * n)]
 def wappenschild(k, p, w, h, ry, rx=0.):
     O = [(-w, h), (-w * .5, h * 1.03), (0, h * 1.07), (w * .5, h * 1.03), (w, h), (w * 1.0, -h * .1), (w * .86, -h * .5), (w * .5, -h * .83), (0, -h * 1.05), (-w * .5, -h * .83), (-w * .86, -h * .5), (-w * 1.0, -h * .1)][::-1]
-    with k.at(p, ry, 1, rx): platte(k, GOLD, [(x * 1.09, y * 1.07) for x, y in O], .018, (0, 0, -.004), wolb=.012); platte(k, T, O, .016, (0, 0, .006), wolb=.022, m='t'); platte(k, GOLD, stern(w * .62)[::-1], .012, (0, h * .08, .027), wolb=.008)
+    with k.at(p, ry, 1, rx): platte(k, HOLZ2, [(x * 1.02, y * 1.01) for x, y in O], .012, (0, 0, -.015), wolb=.004); rohr(k, LED, [(-w * .7, 0, -.02, .012, .005), (0, 0, -.036, .012, .005), (w * .7, 0, -.02, .012, .005)], 6, 2, up=(0, 0, 1)); platte(k, GOLD, [(x * 1.09, y * 1.07) for x, y in O], .018, (0, 0, -.004), wolb=.012); platte(k, T, O, .016, (0, 0, .006), wolb=.022, m='t'); platte(k, GOLD, stern(w * .62)[::-1], .012, (0, h * .08, .027), wolb=.008)
 def bogen(k, H, L=.37):
     with k.at(H, 0, 1, 0, .2):
         rohr(k, LED3, [(0, -L, -.1, .007, .006), (0, -L * .86, -.088, .01, .009), (0, -L * .5, -.018, .0165, .0125), (0, -.05, .02, .0145, .0145), (0, .05, .02, .0145, .0145), (0, L * .5, -.018, .0165, .0125), (0, L * .86, -.088, .01, .009), (0, L, -.1, .007, .006)], 9, 3, up=(1, 0, 0)); rohr(k, LED2, [(0, -.045, .021, .018, .018), (0, .045, .021, .018, .018)], 9, 1, up=(1, 0, 0)); rohr(k, 0xf2ead6, [(0, -L * .97, -.1, .0028, .0028), (0, L * .97, -.1, .0028, .0028)], 5, 1, up=(1, 0, 0)); [kugel(k, 0xf0e6cc, (0, e * L, -.1), .0115, 8) for e in (1, -1)]
@@ -193,22 +201,44 @@ def rechts(k, waffe, **kw):
 def links(k, waffe=None, **kw):
     sp = kw.pop('platte', None)
     with k.part('armL', (-SX, SHO, 0)): H = arm(k, -1, kw.pop('E', EL), kw.pop('H', HL), **kw); waffe and waffe(k, H); sp and schulter(k, -1, sp)
-def sword(k): rumpf(k); riemen(k, 1); kopf(k, HAUT, BRAUN, 'voll'); eisenhut(k); beine(k); tasche(k); rolle(k); rechts(k, hellebarde, platte=STAHL); links(k, None, E=(-.05, -.12, -.005), H=(-.035, -.215, .055), platte=STAHL)
+KETTE, STEPP = 0x767f89, 0xcdb98c
+def kettenhaube(k):
+    """Kettenhaube mit Kragen auf den Schultern, Gesicht frei, darüber spitze Beckenhaube"""
+    ri = lambda t, h: 1 + .018 * math.cos(h * 18) * math.cos(t * 40)
+    rohr(k, KETTE, [(0, .452, -.002, .132, .1), (0, .482, -.003, .128, .098), (0, .515, -.004, .1, .082), (0, .54, -.004, .078, .07)], 30, 4, 'v', (.72, 1.1), fold=lambda t, h: 1 + (1 - t) ** 3 * .05 * math.cos(h * 12) + .012 * math.cos(h * 20))
+    with k.at((0, .525, 0), 0, 1.1, -.34):
+        n, m = q(26, 12), q(9, 4); V, F, C = [], [], []
+        for j in range(m + 1):
+            t = j / m; y = -.02 + .15 * t; R = .062 + .028 * math.sin(min(1, t * 1.25) * PI / 2); a0 = .62 + .34 * math.sin(t * PI)
+            for i in range(n + 1): a = a0 + (TAU - 2 * a0) * i / n; e = .006 if i in (0, n) else 0; V.append((math.sin(a) * (R + e), y, math.cos(a) * (R + e) * 1.02 - .004))
+        for j in range(m):
+            for i in range(n): a = j * (n + 1) + i; F.append((a, a + 1, a + n + 2, a + n + 1)); C.append(tuple(x * (.85 + .3 * ((i + j) % 2) * .4 + .15 * j / m) for x in rgb(KETTE)))
+        faces(k, V, F, C); faces(k, V, [tuple(reversed(f)) for f in F], [tuple(x * .4 for x in c) for c in C]); rohr(k, KETTE, [(-.05, .02, .062, .012, .012), (0, -.008, .072, .014, .014), (.05, .02, .062, .012, .012)], 9, 3)
+        with k.at((0, .108, -.012), 0, 1, -.1): dreh(k, [tint(STAHL, .8), tint(STAHL, 1.2), STAHL, STAHL, STAHL, STAHL, STAHL], [(.086, -.004), (.092, .0), (.0925, .012), (.0885, .016), (.082, .05), (.06, .09), (.03, .122), (0, .146)], 26, g=(.8, 1.15)); rohr(k, tint(STAHL, 1.15), [(0, .014, .0905, .006, .005), (0, .05, .083, .005, .005), (0, .09, .061, .005, .005), (0, .14, .008, .004, .004)], 6, 2, up=(1, 0, 0)); q(1, 0) and [kugel(k, GOLD, (math.sin(a) * .0925, .006, math.cos(a) * .0925), .005, 6) for a in [i / 9 * TAU for i in range(9)]]
+def sword(k):
+    rohr(k, KETTE, [(0, .142, .003, .125, .11), (0, .18, .003, .117, .101), (0, .22, .002, .105, .09)], 30, 2, 'v', (.6, .95), fold=lambda t, h: 1 + (1 - t) * .05 * math.cos(h * 12)); rumpf(k, kragen=None, offen=False, saum=GOLD); riemen(k, 1); platte(k, GOLD, stern(.03)[::-1], .009, (0, .4, .099), (-.06, 0, 0), wolb=.004); kopf(k, HAUT, None, 'voll', haare=False); kettenhaube(k); beine(k, 0x5d5148); tasche(k); umhang(k, T, .24, kragen=False, w=.1, off=.022)
+    rechts(k, hellebarde, c=KETTE, auf=T, platte=STAHL); links(k, None, E=(-.05, -.12, -.005), H=(-.035, -.215, .055), c=KETTE, auf=T, platte=STAHL)
 def spear(k, stufe=0):
-    rumpf(k); riemen(k, 1); kopf(k, HAUT2, SCHWARZ if stufe else BRAUN, 'schnauz' if stufe else 'voll'); beine(k); tasche(k); rolle(k, c=LEIN)
-    eisenhut(k) if stufe else hut(k, 0x8f5630, T, feder=[(0, 1, 0xf2e6c8), (.02, .8, 0x9cc24a)]); kw = dict(platte=STAHL) if stufe else {}
-    rechts(k, speer, haut=HAUT2, **kw); links(k, lambda k, H: rundschild(k, (-.045, H[1] + .0, H[2] + .045), .135, -.42, -.12), haut=HAUT2, **kw)
+    rumpf(k); riemen(k, 1); kopf(k, HAUT2, None, 'voll'); beine(k); tasche(k); rolle(k, c=LEIN)
+    (eisenhut(k), umhang(k, T, .3)) if stufe else hut(k, 0x8f5630, T, feder=[(0, 1, 0xf2e6c8), (.02, .8, 0x9cc24a)]); kw = dict(platte=STAHL) if stufe else {}
+    rechts(k, speer, haut=HAUT2, **kw); links(k, lambda k, H: rundschild(k, (-.045, H[1] + .0, H[2] + .045), .158, -.42, -.12), haut=HAUT2, **kw)
 def archer(k, stufe=0):
-    rumpf(k, kragen=None); riemen(k, 1); kopf(k, HAUT, ROTB, 'schnauz' if stufe else 'voll'); hut(k, 0x5d8742, T, .134, [(0, 1.1, 0xd8482e if stufe else 0xf2e6c8)], hoch=.076); beine(k, 0x6a5638); umhang(k, GRUEN, .33); koecher(k); tasche(k)
+    rumpf(k, kragen=None); riemen(k, 1); kopf(k, HAUT, None, 'voll'); hut(k, 0x5d8742, T, .134, [(0, 1.1, 0xd8482e if stufe else 0xf2e6c8)], hoch=.076); beine(k, 0x6a5638); umhang(k, GRUEN, .33); koecher(k); tasche(k)
     with k.part('armR', (SX, SHO, 0)):
         H = arm(k, 1, (.07, -.095, -.02), (-.04, -.06, .11), c=GRUEN, auf=GRUEN2); rohr(k, HOLZ, [(H[0] + .01, H[1], H[2] - .03, .005, .005), (H[0] - .2, H[1] + .014, H[2] + .28, .005, .005)], 6, 1); stufe and schulter(k, 1, LED, LED3)
     with k.part('armL', (-SX, SHO, 0)): bogen(k, arm(k, -1, (-.04, -.065, .1), (-.006, -.05, .225), c=GRUEN, auf=GRUEN2)); stufe and schulter(k, -1, LED, LED3)
 def xbow(k):
-    rumpf(k); riemen(k, -1); kopf(k, HAUT, SCHWARZ, 'schnauz'); eisenhut(k); beine(k); tasche(k, 1); wappenschild(k, (0, .36, -.135), .135, .18, PI, .06); rechts(k, armbrust, H=(.0, -.15, .12), platte=STAHL); links(k, None, E=(-.045, -.12, .03), H=(.045, -.14, .185), platte=STAHL)
+    """Gesteppter Waffenrock, Wappenstreifen in Spielerfarbe, großer Setzschild auf dem Rücken, keine Schulterplatten"""
+    st = lambda t, h: 1 + .022 * abs(math.cos(h * 9)) ** .5; rumpf(k, STEPP, kragen=STEPP, offen=False, fold=st, rc=STEPP, saum=LED3)
+    for vz in (1, -1):
+        for y0, y1, z0, z1 in ((.3, .5, .087, .084), (.17, .265, .121, .096)):
+            z = vz * .5 * (z0 + z1); rohr(k, T, [(0, y0, vz * z0, .052, .006), (0, (y0 + y1) / 2, vz * ((z0 + z1) / 2 + (.012 if y0 > .25 else 0)), .05, .006), (0, y1, vz * z1, .046, .006)], 8, 2, 't', (.8, 1.05))
+    platte(k, GOLD, stern(.032)[::-1], .009, (0, .405, .106), (-.06, 0, 0), wolb=.004); kopf(k, HAUT, None, 'voll'); eisenhut(k); dreh(k, T, [(.098, .5), (.104, .512), (.092, .536), (.07, .548), (.06, .55)], 20, 't', g=(.75, 1.05), defo=lambda h, R, y: (R * (1 + .05 * math.cos(h * 7)), y)); beine(k); tasche(k, 1); wappenschild(k, (0, .33, -.14), .145, .215, PI, .06)
+    kw = dict(c=STEPP, auf=T); rechts(k, armbrust, H=(.0, -.15, .12), **kw); links(k, None, E=(-.045, -.12, .03), H=(.045, -.14, .185), **kw)
 def worker(k, frau=0):
-    c = T; rumpf(k, c, guertel=LED2, rock=True, saum=LEIN); beine(k, 0x77603f); platte(k, LED3 if not frau else LEIN, [(-.07, -.11), (.07, -.11), (.055, .1), (-.055, .1)], .012, (0, .225, .124), (-.16, 0, 0))
-    if frau: kopf(k, HAUT, ROTB, None); rohr(k, ROTB, [(.0, .6, -.07, .028, .028), (.02, .54, -.1, .027, .025), (.01, .46, -.115, .021, .02), (.015, .4, -.118, .008, .008)], 12, 3); dreh(k, T, [(.07, -.03), (.086, .0), (.09, .035), (.082, .07), (.055, .098), (0, .108)], 22, 't', (0, .635, -.058), (-.62, 0, 0), g=(.8, 1.05)); rohr(k, ROTB, [(s_ * .0, .692, .005, .012, .014) if s_ == 0 else (s_ * .06, .645, .014, .01, .016) for s_ in (-1, 0, 1)], 10, 3)
-    else: kopf(k, HAUT2, BRAUN, 'voll'); hut(k, 0xdcb45a, T, .15, hoch=.07)
+    c = T; rumpf(k, c, guertel=LED2, rock=True, saum=LEIN); beine(k, 0x77603f); platte(k, LED3 if not frau else LEIN, [(-.07, -.11), (.07, -.11), (.055, .1), (-.055, .1)], .012, (0, .228, .113), (-.14, 0, 0))
+    if frau: kopf(k, HAUT, ROTB, None); rohr(k, HAAR[0], [(.0, .6, -.07, .028, .028), (.02, .54, -.1, .027, .025), (.01, .46, -.115, .021, .02), (.015, .4, -.118, .008, .008)], 12, 3); dreh(k, T, [(.07, -.03), (.086, .0), (.09, .035), (.082, .07), (.055, .098), (0, .108)], 22, 't', (0, .635, -.058), (-.62, 0, 0), g=(.8, 1.05)); rohr(k, HAAR[0], [(0, .69, .002, .011, .014) if s_ == 0 else (s_ * .066, .668, -.012, .008, .014) for s_ in (-1, 0, 1)], 10, 3)
+    else: kopf(k, HAUT2, None, 'voll'); hut(k, 0xdcb45a, T, .15, hoch=.07)
     for s, n in ((1, 'armR'), (-1, 'armL')):
         with k.part(n, (s * SX, SHO, 0)): arm(k, s, (s * .035, -.105, .0), (s * .01, -.21, .045), c=LEIN if frau else T, auf=LEIN, haut=HAUT if frau else HAUT2, schiene=None)
 # ---------- Reiter: Sitz .235 höher als zu Fuß ----------
@@ -259,15 +289,32 @@ def knight(k):
     with k.part('armL', (-SX * 1.03, SHO + DY, SZ)): H = arm(k, -1, (-.05, -.115, .0), (-.055, -.16, .11), c=STAHL2, auf=STAHL, haut=STAHL2, hand=STAHL, schiene=STAHL); wappenschild(k, (-.1, -.12, .085), .1, .135, -1.15, -.1); schulter(k, -1, STAHL)
 def rider(k, stufe=0):
     pferd(k); rohr(k, T, [(0, .47, -.17, .124, .1), (0, .472, -.12, .13, .106), (0, .47, .03, .128, .106), (0, .47, .09, .123, .1)], 18, 1, 't', (.75, 1.), up=(0, 1, 0)); [rohr(k, GOLD, [(0, .47, z, .1275, .1045), (0, .47, z + .014, .1285, .1055)], 18, 1, up=(0, 1, 0)) for z in (-.175, .08)]; sattel(k); rohr(k, LED2, [(0, .44, .2, .113, .125), (0, .443, .222, .108, .12)], 18, 1, up=(0, 1, 0))
-    with k.at((0, 0, SZ)): rumpf(k, T, DY + .0, rock=False); riemen(k, 1, dy=DY); kopf(k, HAUT2, BRAUN, 'schnauz' if stufe else 'voll', DY); eisenhut(k, DY) if stufe else hut(k, 0x8f5630, T, feder=[(0, 1, 0xf2e6c8), (.02, .8, 0x9cc24a)], dy=DY); rolle(k, DY)
+    with k.at((0, 0, SZ)): rumpf(k, T, DY + .0, rock=False); riemen(k, 1, dy=DY); kopf(k, HAUT2, None, 'voll', DY); eisenhut(k, DY) if stufe else hut(k, 0x8f5630, T, feder=[(0, 1, 0xf2e6c8), (.02, .8, 0x9cc24a)], dy=DY); rolle(k, DY)
     reitbeine(k, 0x6b533c, LED2); kw = dict(haut=HAUT2)
     with k.part('armR', (SX, SHO + DY, SZ)): speer(k, arm(k, 1, ER, HR, **kw)); stufe and schulter(k, 1)
     with k.part('armL', (-SX, SHO + DY, SZ)): H = arm(k, -1, EL, (-.05, -.16, .11), **kw); rundschild(k, (-.095, -.14, .1), .115, -1.0, -.1); stufe and schulter(k, -1)
-ALL = {'u_sword_v0': sword, 'u_spear_f0': spear, 'u_spear_f0_1': lambda k: spear(k, 1), 'u_archer_v0': archer, 'u_archer_f0_1': lambda k: archer(k, 1), 'u_xbow_f0': xbow, 'u_worker_f0': worker, 'u_worker_f0_1': lambda k: worker(k, 1), 'u_knight_f0': knight, 'u_rider_f0': rider, 'u_rider_f0_1': lambda k: rider(k, 1)}
+def fuss(f):
+    def g(k):
+        with k.at((0, UP, 0)): f(k)
+    return g
+ALL = {'u_sword_v0': fuss(sword), 'u_spear_f0': fuss(spear), 'u_spear_f0_1': fuss(lambda k: spear(k, 1)), 'u_archer_v0': fuss(archer), 'u_archer_f0_1': fuss(lambda k: archer(k, 1)), 'u_xbow_f0': fuss(xbow), 'u_worker_f0': fuss(worker), 'u_worker_f0_1': fuss(lambda k: worker(k, 1)), 'u_knight_f0': knight, 'u_rider_f0': rider, 'u_rider_f0_1': lambda k: rider(k, 1)}
+def malen(obs):
+    """Wie mit dem Pinsel: vorstehende Kanten heller und wärmer, Falten und Ecken dunkler, Oberseiten heller. Rechnet aus der Krümmung je Punkt"""
+    for o in obs:
+        me = o.data; n = len(me.vertices); S = [0.] * n; Z = [0] * n; co = [v.co for v in me.vertices]; no = [v.normal for v in me.vertices]
+        for e in me.edges:
+            a, b = e.vertices; d = co[a] - co[b]; l = d.length
+            if l > 1e-6: S[a] += no[a].dot(d) / l; S[b] -= no[b].dot(d) / l; Z[a] += 1; Z[b] += 1
+        cv = [s / max(1, z) for s, z in zip(S, Z)]; ca = me.color_attributes.active_color; team = [m.name[0] == 't' for m in me.materials]
+        for p in me.polygons:
+            tm = team[p.material_index]
+            for li in p.loop_indices:
+                v = me.loops[li].vertex_index; k = max(-.55, min(.5, (cv[v] - .13) * 1.5)); f = (1 + k) * (1 + .1 * no[v].z) * (.84 if tm else 1.); c = ca.data[li].color; w = 1 + max(0, k) * .12; mark = c[1] < c[0] * .06 and c[2] > c[0] * .2
+                ca.data[li].color = (min(1, c[0] * f * (1 if mark else w)), min(1, c[1] * f), min(1, c[2] * f * (1 if mark else 1 / w)), 1)
 if __name__ == '__main__':
     RAW = os.path.join(HERE, '..', 'assets', 'raw'); os.makedirs(RAW, exist_ok=True); bpy.ops.wm.read_factory_settings(use_empty=True)
     for f, fein in (('st', False), ('sh', True)):
         FEIN[0] = fein; coll = bpy.data.collections.new(f); bpy.context.scene.collection.children.link(coll)
         for n, b in ALL.items():
-            k = Kit(1); k.ao = .13; k.aos = .62; k.jit = 0; k.cull = False; b(k); t = sum(len(x) - 2 for v, F, _, _ in k.L.values() for x in F); print(f, n, t, 'Dreiecke', flush=True); o = k.build(f'{f}_{n}', coll); [setattr(p, 'parent', o) for p in coll.objects if p.get('part') and p.parent is None and p.get('m') == o['m']]
+            k = Kit(1); k.ao = .16; k.aos = .78; k.jit = 0; k.cull = False; b(k); t = sum(len(x) - 2 for v, F, _, _ in k.L.values() for x in F); print(f, n, t, 'Dreiecke', flush=True); alt = set(coll.objects); o = k.build(f'{f}_{n}', coll); malen([p for p in coll.objects if p not in alt]); [setattr(p, 'parent', o) for p in coll.objects if p.get('part') and p.parent is None and p.get('m') == o['m']]
         export(os.path.join(RAW, f + '0.glb'), coll); [bpy.data.objects.remove(o) for o in list(coll.objects)]

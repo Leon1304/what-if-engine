@@ -43,11 +43,13 @@ const RELIEF = `#ifdef USE_COLOR_ALPHA
 `;
 // Figuren (skin(1) in figs.js): eigene Oberfläche je Stoff (Alphawert 13 Gewebe, 14 Metall, 17 Leder und Holz, 18 Haut, 19 Fell, 20 Stroh; Lagen 12–17 aus detail_fig.webp, tools/figtex.py), gedämpfte Farben,
 // Staub an Stiefeln und Saum, dazu je Figur (vSd) ein eigener Ton für Stoff, Leder, Haut und Fell. Code 17 heißt nur hier Leder, an Bäumen ist es Rinde (DETC). Die Spielerfarbe (vFg.x) bleibt kräftiger als der Rest
-const DETF = DETC.replace('bool bark = la == 17;', 'bool bark = false;').replace('la = fig ? 11 : la - 1; float sc = fig ? 2.6 :', 'int fk = la; la = ! fig ? la - 1 : la == 13 ? 12 : la == 17 ? 13 : la == 14 ? 14 : la == 18 ? 15 : la == 19 ? 16 : 17; float sc = fig ? ( fk == 13 ? 3.1 : fk == 14 ? 2.2 : 2.7 ) :')
-  .replace('( la == 11 ? .6', '( fig ? ( vFg.x > .5 ? 1.7 : 2. ) : la == 11 ? .6')
+const DETF = DETC.replace('bool bark = la == 17;', 'bool bark = false;').replace('la = fig ? 11 : la - 1; float sc = fig ? 2.6 :', 'int fk = la; la = ! fig ? la - 1 : la == 13 ? 12 : la == 17 ? 13 : la == 14 ? 14 : la == 18 ? 15 : la == 19 || la == 22 ? 16 : 17; float sc = fig ? ( fk == 13 ? 3.1 : fk == 14 ? 2.2 : 2.7 ) :')
+  .replace('( la == 11 ? .6', '( fig ? ( vNo.w > .5 ? ( fk == 14 ? .25 : vFg.x > .5 ? .35 : .8 ) : vFg.x > .5 ? 1.7 : 2. ) : la == 11 ? .6')
   .replace('diffuseColor.rgb *= fig ? mix( .7,', `if ( fig ) { float a = fract( sin( vSd * 12.9898 + 1.7 ) * 43758.5 ), b = fract( sin( vSd * 78.233 + 4.1 ) * 24634.6 ), lu = dot( diffuseColor.rgb, vec3( .3, .59, .11 ) ); int k = int( vMa * 255. + .5 ); bool own = vFg.x > .5;
-  diffuseColor.rgb = mix( vec3( lu ), diffuseColor.rgb, own ? .87 : .76 ) * ( own ? vec3( 1. ) : vec3( 1.02, .98, .92 ) );
-  diffuseColor.rgb *= own ? vec3( .95 + .1 * a ) : k == 18 ? mix( vec3( .8, .74, .7 ), vec3( 1.06, 1.05, 1.04 ), a ) : k == 14 ? vec3( .92 + .12 * a ) : mix( vec3( .8, .78, .76 ), vec3( 1.12, 1.08, 1. ), k == 13 ? a : b );
+  diffuseColor.rgb = mix( vec3( lu ), diffuseColor.rgb, own ? .87 : vNo.w > .5 ? .9 : .76 ) * ( own ? vec3( 1. ) : vec3( 1.02, .98, .92 ) );
+  // Haarfarbe je Mann: braun, dunkel, rot, blond, grau
+  if ( k == 22 ) { float hq = floor( fract( floor( vSd + .5 ) * .6180339 + .2 ) * 5. ); diffuseColor.rgb = ( hq < .5 ? vec3( .15, .062, .024 ) : hq < 1.5 ? vec3( .04, .024, .016 ) : hq < 2.5 ? vec3( .34, .1, .026 ) : hq < 3.5 ? vec3( .44, .255, .085 ) : vec3( .3, .285, .26 ) ) * lu / .081; }
+  else diffuseColor.rgb *= own ? vec3( .95 + .1 * a ) : k == 18 ? mix( vec3( .8, .74, .7 ), vec3( 1.06, 1.05, 1.04 ), a ) : k == 14 ? vec3( .92 + .12 * a ) : mix( vec3( .8, .78, .76 ), vec3( 1.12, 1.08, 1. ), k == 13 ? a : b );
   float gr = texture( uDet, vec3( vLp.xz * 1.7 + vLp.y + b, 15. ) ).g * 2. - 1.; diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .15, .11, .068 ), smoothstep( .2, .0, vLp.y + gr * .16 ) * ( .3 + .3 * b ) * ( 1. - uSnow * .7 ) * ( own ? .7 : 1. ) ); }
  diffuseColor.rgb *= fig ? mix( .7,`);
 // Glanz auf Metall und Gold

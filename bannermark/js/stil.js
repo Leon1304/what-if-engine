@@ -68,7 +68,9 @@ const netz = (G, pa, ka, xa) => { const Attr = G.attributes.position.constructor
 
 // ---------- Weiche Flächen: neue Truppen aus blender/stil.py (st0, sh0) ----------
 // Je Ecke eine gemittelte Richtung, scharfe Kanten (über 52°) bleiben scharf. figs.js nimmt das Feld normal, wenn es da ist, sonst schattiert es flach
-export function glatt(e) { for (const t of [e, ...e.parts]) for (const m of MATS) if (t[m]) t[m] = weich(t[m]); }
+// Haare tragen in Blender eine Kennfarbe (Purpur, HAAR in stil.py); daraus wird Braun mit Stoff 22 + Gruppe (0 alle, 1–3 Bart nur für ein Drittel der Männer). Die Haarfarbe je Mann mischt DETF in assets.js
+export function glatt(e) { for (const t of [e, ...e.parts]) for (const m of MATS) if (t[m]) { if (m === 'v') haar(t[m].attributes.color.array); t[m] = weich(t[m]); } }
+function haar(c) { for (let i = 0; i < c.length; i += 4) { const r = c[i], q = c[i + 2] / r; if (r < 18 || c[i + 1] > r * .34 || q < .42) continue; c[i + 3] = 22 + (q > .91 ? 0 : q > .75 ? 1 : q > .59 ? 2 : 3); c[i] = Math.min(255, r * .56); c[i + 1] = Math.min(255, r * .33); c[i + 2] = Math.min(255, r * .184); } }
 function weich(g) {
   const p = pos(g), c = g.attributes.color.array, x = g.index.array, n = x.length, at = new Map(), id = new Int32Array(p.length / 3), F = new Float32Array(n), L = [];
   for (let i = 0; i < id.length; i++) { const k = `${Math.round(p[i * 3] * 4000)},${Math.round(p[i * 3 + 1] * 4000)},${Math.round(p[i * 3 + 2] * 4000)}`; let j = at.get(k); if (j == null) { at.set(k, j = L.length); L.push([]); } id[i] = j; }
