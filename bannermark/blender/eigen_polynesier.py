@@ -31,3 +31,4 @@ def u_sp67b(k):
             w, h = .125, .165; S = lambda a, b, r=.0065: stange(k, HO3, (*a, 0), (*b, 0), r, 3); [S(a, b) for a, b in (((-w, 0), (w, 0)), ((-w, h), (w, h)), ((-w, 0), (-w, h)), ((w, 0), (w, h)), ((-w, 0), (w, h)), ((-w, h), (w, 0)))]; schlauch(k, HO, [(-w, h * .3, .004), (0, h * .55, .004), (w, h * .3, .004)], [.006] * 3, 3); [perle(k, c, (x * w, y * h, .008), .0165) for x, y, c in ((-.6, .8, MU), (0, .52, GELB), (.55, .78, MU), (.62, .22, MU), (-.45, .2, MU))]
     arms(k, R, L, w=1.05)
 ALL['u_sp67b_v67'] = U(sparsam(u_sp67b, [G67, globals()]))
+for s in ('', '_1'): ALL[f'u_archer_v67{s}'] = U(sparsam(P.WERFER['archer' + s], [G67, globals()]))      # Speerwerfer von Hawaiʻi: beide Ausbaustufen mit der Wurfhaltung
