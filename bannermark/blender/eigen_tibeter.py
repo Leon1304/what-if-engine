@@ -11,7 +11,7 @@ n66('xbow', 'archer', {'*': 'xbow'}, rumpf=lambda k: (P.chuba(k, T, 1.04, True, 
 n66('musk', 'musk', None, rumpf=lambda k: (P.chuba(k, T, 1.05, True, FUX, SAF, WO), P.bandelier(k, 4)), kopf=lambda k: P.pelzmuetze(k, 'c', FUX, T, HA66, 1.04), arm=AR(WO, 'c', 1.04, T, FUX), bein=bs(DU, LED2, KOR), gewehr=dict(L=.84, r=.014), ruecken=lambda k: k.box(LED2, (0, .2, -.13), (.13, .1, .05), b=0))
 n66('guard', 'musk', None, rumpf=lambda k: (P.lamellen(k, 1.06, T, GO, EI2, True, 1, KOR), schulter(k, T, w=1.04)), kopf=lambda k: P.turban66(k, 'a', T, SAF, .26), arm=LA(T, 'a', 1.05, GO), bein=bs(DU, LED2, SAF), gewehr=dict(L=.7, r=.016, bay=True, gabel=False, lunte=False), ruecken=lambda k: P.wimpel66(k, 2, .42, (T, SAF)))
 n66('skirm', 'skirm', None, rumpf=lambda k: (P.chuba(k, LAM, 1.05, False, YAK2, T, KOR), P.bandelier(k, 4)), kopf=lambda k: P.filzhut(k, 'd', YAK2, T, GRAU, .165, True), arm=AR(T, 'd', 1.02, LAM, YAK2), bein=bn(YAK2, 'd', LED, 1.02, WO2), gewehr=dict(L=.94, r=.0135, lunte=False), ruecken=lambda k: ruecklast(k, T, (.15, .09, .06), .26))
-n66('gren', 'gren', None, bombe=lambda k, H: P.steintopf(k, H, 1.2), rumpf=lambda k: (P.lamellen(k, 1.07, T, EI2, LED, reihen=1, gurt=SAF), schuerze(k, LED, .12, .16, .09, .135), strap(k, 1, LED2, .03, f=1.1, o=.012)), kopf=lambda k: P.helm66(k, 'b', EI2, GO, T, .13, bart=HA66), arm=AR(KOR, 'b', 1.06, None), bein=bs(DU2, LED2, SAF), ruecken=lambda k: (k.box(LED, (0, .2, -.135), (.19, .17, .08), b=0), [k.ball(c, (x, .39, -.14 + z), .045, 0, .15) for x, z, c in ((-.045, 0, 0x9a958c), (.045, .005, 0x7f7a72), (0, -.02, 0xaaa59a))]))
+n66('gren', 'gren', None, bombe=lambda k, H: P.steintopf(k, H, 1.2), rumpf=lambda k: (P.lamellen(k, 1.07, T, EI2, LED, reihen=1, gurt=SAF), schuerze(k, LED, .12, .16, .09, .135), strap(k, 1, LED2, .03, f=1.1, o=.012)), kopf=lambda k: P.helm66(k, 'b', EI2, GO, T, .13, bart=HA66), arm=AR(SAF, 'b', 1.06, None), bein=bs(DU2, LED2, SAF), ruecken=lambda k: (k.box(LED, (0, .2, -.135), (.19, .17, .08), b=0), [k.ball(c, (x, .39, -.14 + z), .045, 0, .15) for x, z, c in ((-.045, 0, 0x9a958c), (.045, .005, 0x7f7a72), (0, -.02, 0xaaa59a))]))
 def spiegel(k, r=.062, y=.32, z=.108):
     """Polierte runde Eisenplatte auf der Brust, vier Riemen"""
     lat(k, [(r * 1.2, 0), (r * 1.15, .012), (r * .8, .016), (r * .5, .024), (0, .028)], [GO, GO, EI3, 0xe6ecf0], 10, (0, y, z), rx=PI / 2, cap=False)
@@ -62,7 +62,7 @@ def u_sp66b(k):
         stange(k, 0x3a2016, g(1.006), g(.93), .112, 7, .5, ende=True)
         two(k, [g(.4), g(.62), tuple(q(.6) - O + Vector((0, -.17, 0))), tuple(q(.51) - O + Vector((0, -.12, 0))), tuple(q(.42) - O + Vector((0, -.17, 0)))], [(0, 1, 2, 3, 4)], T, 't')
     a = q(.17) + Vector((.016, -.02, 0)); b = q(.3) + Vector((-.016, -.024, 0))
-    def R(k): E, H = (.035, -.075, .06), tuple(a - O); arm(k, 1, KOR, 'v', HT[h], w=w, E=E, H=H); horn(k)
+    def R(k): E, H = (.035, -.075, .06), tuple(a - O); arm(k, 1, SAF, 'v', HT[h], w=w, E=E, H=H); horn(k)
     def L(k): E, H = (-.02, -.06, .13), tuple(b - Vector((-SX * w, SHO, 0))); arm(k, -1, T, 't', HT[h], w=w, E=E, H=H); P.mantelarm(T, LAM, w)(k, -1, E, H)
     arms(k, R, L, w=w)
 Vector = __import__('mathutils').Vector
