@@ -1,6 +1,6 @@
 // Pflanzen aus Blattkarten: Laub-, Nadel-, Steppen- und Regenwaldbäume, Büsche, Farne, Gräser, Schilf, Seerosen. Blätter werden beim Start auf eine Fläche gemalt, nichts wird geladen.
 import * as THREE from 'three';
-import { LIB, MAT, card } from './assets.js'; import { hash } from './num.js'; import { LOOKS_A } from './looks_a.js'; import { kindA } from './flora_a.js'; import { LOOK_B, ART_B, plants, extend, extendPlants } from './looks_b.js'; import { lookKey } from './data.js';
+import { LIB, MAT, card } from './assets.js'; import { hash } from './num.js'; import { STIL } from './stil.js'; import { LOOKS_A } from './looks_a.js'; import { kindA } from './flora_a.js'; import { LOOK_B, ART_B, plants, extend, extendPlants } from './looks_b.js'; import { lookKey } from './data.js';
 const T = 256, G = 4, rgb = (h, l = 1) => [((h >> 16) & 255) * l, ((h >> 8) & 255) * l, (h & 255) * l], css = (h, l = 1) => `rgb(${rgb(h, l).map(v => Math.min(255, Math.round(v))).join()})`;
 let seed = 1; const R = (a = 1, b) => { const v = hash(seed++, 17, 5); return b == null ? v * a : a + v * (b - a); };
 // ---------- Blattfläche malen ----------
@@ -22,6 +22,9 @@ const ART = [
   x => { for (const [X, Y, r] of [[78, 92, 58], [176, 74, 46], [150, 176, 60], [62, 190, 38]]) { const g = x.createRadialGradient(X, Y, 4, X, Y, r); g.addColorStop(0, '#a9b878'); g.addColorStop(1, '#6f8a55'); x.fillStyle = g; x.beginPath(); x.moveTo(X, Y); x.arc(X, Y, r, .35 + X, .35 + X + 5.7); x.fill(); x.strokeStyle = '#93a868'; x.lineWidth = 1.4; for (let k = 0; k < 11; k++) { x.beginPath(); x.moveTo(X, Y); x.lineTo(X + Math.cos(X + .6 + k * .5) * r * .94, Y + Math.sin(X + .6 + k * .5) * r * .94); x.stroke(); } } x.fillStyle = '#f5d7e2'; for (let k = 0; k < 9; k++) { x.beginPath(); x.ellipse(120 + Math.cos(k * .7) * 11, 128 + Math.sin(k * .7) * 11, 12, 6, k * .7, 0, 7); x.fill(); } x.fillStyle = '#e6b93c'; x.beginPath(); x.arc(120, 128, 6, 0, 7); x.fill(); },
   x => { for (let i = 0; i < 330; i++) { const a = R(6.28), r = Math.sqrt(R()) * 106; leaf(x, 128 + Math.cos(a) * r, 128 + Math.sin(a) * r, R(6.28), R(9, 14), R(3.4, 5), [0x8d9a68, 0x788657, 0xa4ae7c, 0x667449][i & 3], 0); } },
   x => { for (let i = 0; i < 60; i++) { const X = 128 + R(-60, 60), a = -1.57 + (X - 128) / 190 + R(-.2, .2); leaf(x, X, 254, a, R(110, 220), R(2, 3.4), [0xd3c690, 0xbfae78, 0xe3d8aa][i % 3], 0); } }];
+// Neuer Stil: wenige große, einzeln erkennbare Blätter mit heller Mittelrippe; die hinteren dunkel, die vorderen hell
+if (STIL.on) { const gross = (n, rad, l0, l1, w0, w1, C) => x => { for (let i = 0; i < n; i++) { const r = Math.sqrt(R()) * rad, a = R(6.28), f = .62 + .5 * i / n; leaf(x, 128 + Math.cos(a) * r, 128 + Math.sin(a) * r, a + R(-.9, .9), R(l0, l1), R(w0, w1), C[i % C.length].reduce((h, v) => h << 8 | Math.min(255, v * f | 0), 0)); } }, G1 = [[128, 158, 82], [112, 144, 74], [146, 172, 92], [100, 130, 68]];
+  ART[0] = gross(74, 88, 38, 54, 14, 20, G1); ART[1] = gross(92, 92, 30, 42, 12, 17, G1); ART[14] = gross(96, 92, 28, 40, 11, 16, G1); }
 const TEX = [];
 function atlas(kind = 0) {
   let tex = TEX[kind]; if (tex) return tex; const art = kind ? ART.map((f, i) => ART_B[i]?.({ R, leaf }) || f) : ART, W = T * G, c = document.createElement('canvas'); c.width = c.height = W; const x = c.getContext('2d', { willReadFrequently: true }); art.forEach((f, i) => { seed = 100 + i * 5000; x.save(); x.beginPath(); x.rect((i % G) * T, ((i / G) | 0) * T, T, T); x.clip(); x.translate((i % G) * T, ((i / G) | 0) * T); f(x); x.restore(); });

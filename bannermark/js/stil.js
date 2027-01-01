@@ -1,0 +1,63 @@
+// Neuer Bildstil (Probe): warmes Licht, ruhiges sattes Gras, großblättriges Laub, Dächer in Spielerfarbe, kräftigere Figuren. Nur Bild, keine Regeln.
+// ?stil=0 zeigt den alten Stil. Licht, Boden und Laub gelten für alle; Figuren und Dächer werden beim Laden umgebaut (assets.js ruft umbau), zunächst nur für die Völker in VOLK.
+const q = typeof location === 'undefined' ? null : new URLSearchParams(location.search);
+export const STIL = { on: q?.get('stil') !== '0' }, VOLK = new Set([0]);
+const FIGUR = /^(?:hi_)?u_(?:\w+_)?[fv](\d+)(?:_1)?$/, HAUS = /^(?:fhome_(\d+)_|hall_\d_(\d+)$|uniq_(\d+)$|n(\d+)_(?!walls|gates))/;
+const num = m => m && +m.slice(1).find(v => v != null), sm = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
+export function umbau(e) { if (!STIL.on) return; const f = num(FIGUR.exec(e.name)), h = num(HAUS.exec(e.name)); if (VOLK.has(f)) figur(e); else if (VOLK.has(h)) dach(e); }
+const MATS = ['v', 't', 'g'], pos = g => g.attributes.position.array, neu = g => { g.attributes.position.needsUpdate = true; g.computeBoundingSphere(); g.computeBoundingBox(); };
+// Zusammenhängende Körper eines Netzes: Punkte an derselben Stelle gehören zusammen (Farben trennen nicht). Gibt je Körper { v: Punkte, t: Dreiecke, lo, hi }
+function teile(g) {
+  const p = pos(g), x = g.index.array, n = p.length / 3, up = new Int32Array(n), at = new Map(), root = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+  for (let i = 0; i < n; i++) { const k = `${Math.round(p[i * 3] * 2000)},${Math.round(p[i * 3 + 1] * 2000)},${Math.round(p[i * 3 + 2] * 2000)}`, j = at.get(k); up[i] = j ?? i; if (j == null) at.set(k, i); }
+  for (let i = 0; i < x.length; i += 3) { const a = root(x[i]); up[root(x[i + 1])] = a; up[root(x[i + 2])] = a; }
+  const out = new Map(); for (let i = 0; i < n; i++) { const r = root(i); let c = out.get(r); if (!c) out.set(r, c = { v: [], t: [], lo: [9, 9, 9], hi: [-9, -9, -9] }); c.v.push(i); for (let k = 0; k < 3; k++) { c.lo[k] = Math.min(c.lo[k], p[i * 3 + k]); c.hi[k] = Math.max(c.hi[k], p[i * 3 + k]); } } for (let i = 0; i < x.length; i += 3) out.get(root(x[i])).t.push(i); return [...out.values()];
+}
+// ---------- Figuren: breite Schultern, kräftige Arme, große Hände und Stiefel, längere Beine, kleinerer Kopf. Gelenke wandern mit, die Haltungen in pose.js bleiben gültig ----------
+const SCH = 1.24, TIEF = 1.14, KOPF = .88, HUB = .07, HUFT = .19, SHO = .385, HALS = .415;
+// Helles Leinen an Rumpf und Ärmeln wird Waffenrock in Spielerfarbe
+function rock(e) {
+  for (const t of [e, ...e.parts.filter(p => /^arm/.test(p.name))]) { const g = t.v; if (!g || !t.t && !e.t) continue; const p = pos(g), c = g.attributes.color.array, x = g.index.array, d = t === e ? e.parts.find(a => /^arm/.test(a.name)).p[1] - SHO : -9;
+    const ja = i => { const [r, gr, b, k] = [c[i * 4], c[i * 4 + 1], c[i * 4 + 2], c[i * 4 + 3]], M = Math.max(r, gr, b), y = p[i * 3 + 1] - d; return k === 13 && M > 150 && r >= gr && (M - Math.min(r, gr, b)) / M < .4 && (t !== e ? Math.hypot(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]) < .2 : y > .2 && y < HALS + .01 && Math.hypot(p[i * 3], p[i * 3 + 2]) < .16); };
+    const T = t.t || (t.t = g.clone()), frisch = T.index.count === x.length && T.attributes.position.count === p.length / 3, P = frisch ? [] : [...pos(T)], K = frisch ? [] : [...T.attributes.color.array], X = frisch ? [] : [...T.index.array], rest = [], map = new Map();
+    for (let i = 0; i < x.length; i += 3) { if (!ja(x[i]) || !ja(x[i + 1]) || !ja(x[i + 2])) { rest.push(x[i], x[i + 1], x[i + 2]); continue; } for (let k = 0; k < 3; k++) { const a = x[i + k]; let b = map.get(a); if (b == null) { b = P.length / 3; map.set(a, b); P.push(p[a * 3], p[a * 3 + 1], p[a * 3 + 2]); K.push(c[a * 4] * .92 | 0, c[a * 4] * .9 | 0, c[a * 4] * .94 | 0, 13); } X.push(b); } }
+    if (!X.length) { delete t.t; continue; } netz(T, P, K, X); if (rest.length) netz(g, p, c, rest); else delete t.v; }
+}
+function figur(e) {
+  const reit = e.parts.some(p => p.name === 'leg2'), arm = e.parts.find(p => p.name === 'armR' || p.name === 'armL'); if (!arm) return; rock(e); const d = arm.p[1] - SHO, hub = reit ? 0 : HUB;      // d = Sitzhöhe eines Reiters
+  for (const m of MATS) { const g = e[m]; if (!g) continue; const p = pos(g); for (let i = 0; i < p.length; i += 3) {
+    const x = p[i], y = p[i + 1] - d, z = p[i + 2]; let k = 1; if (reit) { k = sm(HUFT - .03, HUFT + .05, y) * (1 - sm(.15, .24, Math.abs(z))); if (!k) continue; }
+    const s = sm(HALS - .01, HALS + .035, y), b = 1.1 + (SCH - 1.1) * sm(HUFT, SHO - .02, y), fx = b + (KOPF - b) * s, fz = TIEF + (KOPF - TIEF) * s, ny = y > HALS ? HALS + (y - HALS) * (KOPF + .02) : y;
+    const r = Math.hypot(x, z), kr = s && r > .1 && z > -.1 ? 1 - s * .5 * (r - .1) / r : 1;      // Hutkrempen schmaler, sonst verdecken sie von oben das Gesicht
+    p[i] = x * (1 + (fx * kr - 1) * k); p[i + 2] = z * (1 + (fz * kr - 1) * k); p[i + 1] = d + y + (ny - y) * k + (reit ? 0 : hub * sm(.04, HUFT, y));
+  } neu(g); }
+  for (const t of e.parts) {
+    if (/^arm/.test(t.name)) { t.p = [t.p[0] * SCH, t.p[1] + hub, t.p[2] * TIEF]; glied(t); continue; }
+    if (reit || !/^leg/.test(t.name)) continue; t.p = [t.p[0] * 1.2, t.p[1] + hub, t.p[2]];
+    for (const m of MATS) { const g = t[m]; if (!g) continue; const p = pos(g), fy = (HUFT + hub) / HUFT; for (let i = 0; i < p.length; i += 3) { const u = sm(-.1, -.14, p[i + 1]), f = 1.2 + .1 * u; p[i] *= f; p[i + 2] = p[i + 2] * f + .006 * u; p[i + 1] *= fy; } neu(g); }
+  }
+}
+// Arm: nur die Körper des Arms selbst werden dicker (je um die eigene Mitte), Hand und Finger gemeinsam um die Handfläche; Waffe und Schild bleiben, wie sie sind
+function glied(t) {
+  let H = [0, 0, 0], n = 0; if (t.v) { const c = t.v.attributes.color.array, p = pos(t.v); for (let i = 0; i < c.length / 4; i++) if (c[i * 4 + 3] === 18) { H[0] += p[i * 3]; H[1] += p[i * 3 + 1]; H[2] += p[i * 3 + 2]; n++; } } H = n > 8 ? H.map(v => v / n) : [t.p[0] > 0 ? .02 : -.02, -.125, .105];
+  for (const m of MATS) { const g = t[m]; if (!g) continue; const p = pos(g), c = g.attributes.color.array; for (const q of teile(g)) {
+    const M = [0, 1, 2].map(k => (q.lo[k] + q.hi[k]) / 2), w = [0, 1, 2].map(k => q.hi[k] - q.lo[k]), big = Math.max(...w); if (big > .17) continue; const a = Math.hypot(M[0] - H[0], M[1] - H[1], M[2] - H[2]), hand = a < .055 && big < .09, ober = Math.hypot(...M) < .13 && big > .05; if (!hand && !ober && c[q.v[0] * 4 + 3] !== 18) continue;
+    const o = hand ? H : M, f = hand ? 1.34 : 1.26; for (const i of q.v) for (let k = 0; k < 3; k++) p[i * 3 + k] = o[k] + (p[i * 3 + k] - o[k]) * f; } neu(g); }
+}
+// ---------- Dächer: Schindeln (oft eine ganze Reihe aneinander) sind flache, schräge Körper; sie wandern aus dem festen Netz in das der Spielerfarbe und bekommen die Ziegellage ----------
+function dach(e) {
+  const g = e.v; if (!g || !e.t) return; const p = pos(g), c = g.attributes.color.array, x = g.index.array, geh = new Map(), teil = new Map(); let nr = 0;
+  for (const q of teile(g)) {
+    if (q.v.length < 6 || q.hi[1] < .75) continue; let gr = 0; const N = [0, 0, 0];      // größte Fläche: ihre Neigung entscheidet
+    for (const i of q.t) { const [a, b, d] = [x[i] * 3, x[i + 1] * 3, x[i + 2] * 3], u = [0, 1, 2].map(k => p[b + k] - p[a + k]), v = [0, 1, 2].map(k => p[d + k] - p[a + k]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], f = Math.hypot(...n); if (f > gr && n[1] > 0) { gr = f; N[0] = n[0] / f; N[1] = n[1] / f; N[2] = n[2] / f; } }
+    if (!gr || N[1] < .3 || N[1] > .96) continue; let lo = 9, hi = -9, l1 = 9, h1 = -9, l2 = 9, h2 = -9; const l = Math.hypot(N[0], N[2]), A = [N[2] / l, 0, -N[0] / l], B = [-N[0] * N[1] / l, l, -N[2] * N[1] / l];
+    for (const i of q.v) { const P = [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]], s = (Q => P[0] * Q[0] + P[1] * Q[1] + P[2] * Q[2]), n = s(N), a = s(A), b = s(B); lo = Math.min(lo, n); hi = Math.max(hi, n); l1 = Math.min(l1, a); h1 = Math.max(h1, a); l2 = Math.min(l2, b); h2 = Math.max(h2, b); }
+    const dick = hi - lo, br = h1 - l1, la = h2 - l2; if (dick > .32 || br < .12 || la < .14 || la > 1.9 || la > br * 4.5 || dick > Math.min(br, la) * .98) continue; nr++; const ton = i => { const a = Math.floor((p[i * 3] * A[0] + p[i * 3 + 2] * A[2]) * 4.3) + nr * 31; return .74 + .44 * ((Math.abs(a) * 7919 % 97) / 97); }; for (const i of q.t) { const [a, b, d] = [x[i] * 3, x[i + 1] * 3, x[i + 2] * 3], u = [0, 1, 2].map(k => p[b + k] - p[a + k]), v = [0, 1, 2].map(k => p[d + k] - p[a + k]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], f = Math.hypot(...n) || 1; geh.set(i, Math.abs(n[0] * N[0] + n[1] * N[1] + n[2] * N[2]) / f > .8 ? 1 : .5); } for (const i of q.v) teil.set(i, ton(i));
+  }
+  // First: das Moos weicht einem Holzbalken
+  for (const q of teile(g)) { const w = [0, 1, 2].map(k => q.hi[k] - q.lo[k]).sort((a, b) => a - b); if (c[q.v[0] * 4 + 3] === 1 && q.hi[1] > 1 && w[2] > .9 && w[1] < .5) for (const i of q.v) { const l = (c[i * 4] + c[i * 4 + 1]) / 150; c[i * 4] = Math.min(255, 104 * l); c[i * 4 + 1] = Math.min(255, 74 * l); c[i * 4 + 2] = Math.min(255, 48 * l); c[i * 4 + 3] = 8; } }
+  if (nr < 4) return; const T = e.t, tp = pos(T), tc = T.attributes.color.array, tx = T.index.array, map = new Map(), P = [...tp], K = [...tc], X = [...tx], rest = []; let L0 = 0; for (const i of teil.keys()) L0 += Math.max(c[i * 4], c[i * 4 + 1], c[i * 4 + 2]); L0 /= teil.size;
+  for (let i = 0; i < x.length; i += 3) { if (!geh.has(i)) { rest.push(x[i], x[i + 1], x[i + 2]); continue; } const kante = geh.get(i); for (let k = 0; k < 3; k++) { const a = x[i + k], key = a * 2 + (kante < 1); let b = map.get(key); if (b == null) { b = P.length / 3; map.set(key, b); P.push(p[a * 3], p[a * 3 + 1], p[a * 3 + 2]); const s = kante * teil.get(a) * (.55 + .45 * Math.max(c[a * 4], c[a * 4 + 1], c[a * 4 + 2]) / L0), q = v => Math.max(0, Math.min(255, Math.round(v * s))); K.push(q(156), q(154), q(186), 11); } X.push(b); } }
+  netz(T, P, K, X); netz(g, p, c, rest);
+}
+const netz = (G, pa, ka, xa) => { const Attr = G.attributes.position.constructor; G.setAttribute('position', new Attr(new Float32Array(pa), 3)); G.setAttribute('color', new Attr(new Uint8Array(ka), 4, true)); G.setIndex(new Attr(pa.length / 3 > 65535 ? new Uint32Array(xa) : new Uint16Array(xa), 1)); G.computeBoundingSphere(); G.computeBoundingBox(); };
