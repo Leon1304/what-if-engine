@@ -34,7 +34,7 @@ function fishes() {
 // Schmetterlinge: Kohlweißling, Zitronenfalter, Fuchs, Bläuling (im Regenwald groß und blau)
 const FLY = [[0xf4f1e6, 0x2c2a28], [0xf2dc4a, 0xc9a42a], [0xe07a2a, 0x2a1e18], [0x5a8ee8, 0x2a4fa8]];
 // Größe der Falter und der Spuren (halbe Länge × halbe Breite in m) beim üblichen Spielabstand gut sichtbar; features.mjs (Teil natur) rechnet die Bildpunkte nach
-export const FLYS = 3.1, PRINT = { foot: [.12, .2], hoof: [.16, .16], wheel: [.4, .3] };
+export const FLYS = 1.4, PRINT = { foot: [.12, .2], hoof: [.16, .16], wheel: [.4, .3] };
 function flies() {
   if (LIB.a_fly0) return; const B = 0x2a2420; FLY.forEach(([c1, c2], k) => {
     const body = [[[0, .004, .03], [.006, 0, 0], [-.006, 0, 0], B], [[0, .004, -.034], [-.006, 0, 0], [.006, 0, 0], B], [[0, .006, .03], [.003, .008, .05], [.01, .008, .06], B], [[0, .006, .03], [-.003, .008, .05], [-.01, .008, .06], B]];
@@ -201,7 +201,7 @@ export class Nature {
     } J.fill(0);
   }
   // ---------- Schmetterlinge: tagsüber, ohne Regen, nicht im Winter, über Blumen (im Regenwald über Farn) ----------
-  // Beim üblichen Abstand (Zoom 34) gut 20 Bildpunkte Spannweite: dreifach vergrößert, Flügel meist offen (kurze Schläge, längeres Gleiten), damit sie von oben als Farbtupfer lesbar sind
+  // Beim üblichen Abstand (Zoom 34) knapp 10 Bildpunkte Spannweite: leicht vergrößert, aber deutlich kleiner als ein Mann, Flügel meist offen (kurze Schläge, längeres Gleiten), damit sie von oben als Farbtupfer lesbar sind
   _flies(on) {
     const v = this.v, W = this.W, L = v.light, t = v.fx.t, look = baseLook(W.cfg.look), n = this.cap('flies'); if (!n || look === 2 || look === 3 || v.jahr?.now?.snow > .2 || v.zoom > 50 || L.night > .04 || L.gloom > .15 || L.hour < .26 || L.hour > .74) return;
     if (!this.meadows || t > this.mT) { this.mT = t + 60; const B = new Map(), want = look === 4 ? /^f_fern/ : /^f_flower/; for (const [, A] of v.ter.at) for (const e of A) if (want.test(e.name)) { const k = ((e.q[1] / 6) | 0) * 4096 + ((e.q[0] / 6) | 0), b = B.get(k); if (b) { b[0] += e.q[0]; b[1] += e.q[1]; b[2]++; } else B.set(k, [e.q[0], e.q[1], 1, k]); } this.meadows = [...B.values()].filter(b => b[2] >= 2).map(b => ({ x: b[0] / b[2], z: b[1] / b[2], id: b[3] })); }

@@ -511,7 +511,7 @@ if (!only || only === 'natur') {
     ok(`Natur ${tag}: calm ohne Blitzlicht`, R.calm === 0, R.calm); }
   ok('Natur: Spuren, Falter und Talnebel nur ohne low', A.prints > 0 && A.mist && L.prints === -1 && !L.mist && L.flies === 0, `normal ${A.prints}/${A.mist} low ${L.prints}/${L.mist}/${L.flies}`);
   ok('Natur: Schwärme, Reste und Krähen erscheinen', A.flocks > 0 && A.debris > 0 && A.crows > 0, A.flocks, A.debris, A.crows);
-  ok('Natur: Falter und Spuren beim üblichen Abstand groß genug (Falter ≥ 16, Fußspur ≥ 10 × 7,5 Bildpunkte bei 860 Punkten Bildhöhe)', A.px.fly >= 16 && A.px.foot >= 10 && A.px.footW >= 7.5, JSON.stringify(A.px));
+  ok('Natur: Falter und Spuren beim üblichen Abstand groß genug (Falter 7–12, Fußspur ≥ 10 × 7,5 Bildpunkte bei 860 Punkten Bildhöhe)', A.px.fly >= 7 && A.px.fly <= 12 && A.px.foot >= 10 && A.px.footW >= 7.5, JSON.stringify(A.px));
   ok('Natur: Regenbogen ist ein Ding in der Szene (Tiefe, nicht an der Kamera), höchstens einer', A.bow?.scene && A.bow.depth && A.bow.cam > .1 && A.bow.n <= A.CAP.bow[0], JSON.stringify(A.bow));
   ok('Natur: Regenbogen der Sonne gegenüber, bleibt beim Verschieben stehen und zieht mit der Welt übers Bild', A.bow?.vis && A.bow.sun < 0 && A.bow.still < 1e-6 && A.bow.shift > .1, JSON.stringify(A.bow));
   ok('Natur: mit low kein Regenbogen', L.bow === null, JSON.stringify(L.bow));
