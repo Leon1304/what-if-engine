@@ -97,6 +97,7 @@ def fale(k, p, L=1.8, B=1.1, h=.68, dh=.85, ry=0, plat=.12, wand=None, rollen=Tr
                         if s > 0: [fl(k, TA2, [q(w * .62, u + .02, d), q(w * .62, u + .48, d), q(w * .92, u + .25, d)]) for u in (0, .5)]; fl(k, TA3, [q(.0, 0, d), q(0, 1, d), q(w * .1, 1, d), q(w * .1, 0, d)][::s])
                     k.rod(HO2, (x0, h * wh, z0), (x1, h * wh, z1), .018, 4)
                 elif rollen and i % 2 == (0 if ns % 2 == 0 else 1) and abs(zm) > B * .3: d = .86; rollmatte(k, (x0 * d + xm * (1 - d), h - .1, z0 * 1.02), (x1 * d + xm * (1 - d), h - .1, z1 * 1.02), .036, T if (i // 2) % 2 == 0 else SI)
+            for q in ((1, -1) if L > 1.25 else (1,)): x = q * L * .2; z = B / 2 - .11; stange(k, HO2, (x, h, z), (x, h - .17, z), .007, 3); lat(k, [(.035, -.15), (.056, -.11), (.05, -.03), (.02, 0)], 0xffd98a, 6, (x, h - .17, z), cap=HO2, m='g')      # Lampen aus Kerzennüssen, nachts hell
             if inhalt: korb(k, (L * .3, .014, -B * .2), .8, 0x9a6a3c, SI2); topf(k, (-L * .3, .014, -B * .24), .8, KOK, None, 2)
             return blattdach(k, L, B, h, dh, rb=rb, ns=ns, ne=ne, m=m, **D) + y
 hinten = lambda i, x, z: z < -.05                                                  # Mattenwand nur hinten und an den Enden
@@ -110,7 +111,11 @@ def leiter_(k, a, b, w=.2):
 def insel(k, w, d, gras=((-.36, -.34, .3, .26), (.38, .3, .24, .3), (.36, -.38, .24, .2), (-.38, .36, .22, .2))):
     """Heller Sandboden mit Grasflecken; gras = (x, z, Breite, Tiefe) als Anteil"""
     bod(k, w, d, SAND)
-    for i, (x, z, a, b) in enumerate(gras): P = ring(a * w / 2 * 1.1, b * d / 2 * 1.1, 11, 2.4, x * w, z * d, .06, i * 1.3); fl(k, (WIE, WIE2)[i % 2], [(max(-w * .43, min(w * .43, q)), .05, max(-d * .43, min(d * .43, r))) for q, r in P])
+    drin = lambda q, r: abs(q) < w * .44 and abs(r) < d * .44 and abs(q) / w + abs(r) / d < .78
+    for i, (x, z, a, b) in enumerate(gras):
+        P = []
+        for q, r in ring(a * w / 2 * 1.1, b * d / 2 * 1.1, 11, 2.4, x * w, z * d, .06, i * 1.3): t = next((t / 20 for t in range(20, 3, -1) if drin(x * w + (q - x * w) * t / 20, z * d + (r - z * d) * t / 20)), .15); P.append((x * w + (q - x * w) * t, .05, z * d + (r - z * d) * t))      # nicht über die abgeschrägten Ecken des Bodens
+        fl(k, (WIE, WIE2)[i % 2], P)
 def platz(k, p, w, d, c=SAND2, y=.056): fl(k, c, [(x, y, z) for x, z in ring(w / 2, d / 2, 14, 3., p[0], p[2], .02, 1.)])
 def blatt_(k, c, B, ri, r, h, l=.1, n=2, fall=.3):
     """Überhängender Palmwedel, in der Mitte geknickt, mit gezacktem Rand"""
@@ -328,7 +333,7 @@ def n67_barracks_1(k):                                                  # Kriegs
     fale(k, (-1.5, 0, .6), 1.25, .85, .56, .72, PI / 2, .1, rundum(1.25), m=3); ausguck(k, (1.6, 0, .55), 1.15, .62); [mauerstueck(k, (q * .62, 2.02), (q * 2.02, 2.02), .34) for q in (1, -1)]; paddeltor(k, (0, 0, 2.02), .95, 1.35); [uebpfahl(k, (x, 0, .45)) for x in (-.3, .35)]; keulengestell(k, (1.4, 0, 1.45), -.3, .85); trommel(k, (-1.45, 0, 1.6))
     lt(k, (-.3, 0, .95), PI, T, 'krieger'); lt(k, (.4, 0, .95), PI, TA3, 'krieger', 1, HAUT2); lt(k, (.75, 0, 1.45), -.7, T, 'krieger', 1, HAUT4); hibiskus(k, (2., 0, -.1), .7); [fahne(k, (q * 1.95, 0, 1.7), 1.75) for q in (1, -1)]; k.mark('spots', (0, 0, 1.6), PI)
 def n67_range_0(k):                                                     # Schleuderplatz: Haus, Kokosnüsse und Matten als Ziel, Haufen geschliffener Steine
-    insel(k, 4.45, 4.45); platz(k, (.5, 0, .25), 2.9, 3.1); fale(k, (-1.4, 0, -.75), 1.9, 1.1, .62, .9, PI / 2, .1, (lambda i, x, z: z < 0), m=4); [ziel(k, (x, 0, -1.6), 0, a) for x, a in ((-.05, 0), (.8, 1), (1.6, 0))]; [lt(k, (x, 0, 1.0), PI, c, a, 1, h) for x, c, a, h in ((.0, T, 'mann', HAUT4), (.8, TA3, 'frau', HAUT3), (1.55, T, 'mann', HAUT2))]; [wurfsteine(k, (x, .06, 1.15), 1.1) for x in (.3, 1.15, 1.85)]
+    insel(k, 4.45, 4.45); platz(k, (.5, 0, .25), 2.9, 3.1); fale(k, (-1.4, 0, -.75), 1.9, 1.1, .62, .9, PI / 2, .1, (lambda i, x, z: z < 0), m=4); [ziel(k, (x, 0, -1.6), 0, a) for x, a in ((-.05, 0), (.8, 1), (1.6, 0))]; [lt(k, (x, 0, 1.0), PI, c, a, 1, h) for x, c, a, h in ((.0, T, 'mann', HAUT4), (.8, TA3, 'frau', HAUT3), (1.55, T, 'mann', HAUT2))]; [wurfsteine(k, (x, .06, 1.15), 1.15) for x in (.35, 1.2)]
     korb(k, (-.55, .06, 1.25), 1., LA3, SI2); palme(k, (-1.95, 0, 1.6), .85, .6); hibiskus(k, (1.95, 0, -.5), .8, BL3); [fahne(k, (x, 0, 1.98), 1.6) for x in (-.75, 1.98)]; k.mark('spots', (.7, 0, 1.75), PI)
 def flinten(k, p, ry=0, n=4):
     with k.at(p, ry): [stange(k, HO2, (q * .3, 0, 0), (q * .3, .42, 0), .026, 5, ende=True) for q in (1, -1)]; stange(k, HO3, (-.36, .39, 0), (.36, .39, 0), .02, 4, anfang=True, ende=True); [(stange(k, 0x6a4426, (-.2 + i * .13, 0, .14), (-.2 + i * .13, .3, .04), .02, 4), stange(k, EIS, (-.2 + i * .13, .25, .055), (-.2 + i * .13, .68, -.06), .012, 4, ende=True)) for i in range(n)]
@@ -431,10 +436,10 @@ def basaltsaeulen(k, p, s=1., ry=0, n=9):
     with k.at(p, ry, s):
         for i in range(n): r = i % 3; c = i // 3; lat(k, [(.155, 0), (.15, (.95, .7, .5)[r] * (1 - .13 * ((c * 2 + r) % 3)) + .08 * (c % 2))], (LA, LA2, LA3, LA4)[(i * 3) % 4], 6, ((c - (n // 3 - 1) / 2) * .27 + (.13 if r % 2 else 0), 0, (r - 1) * .235), cap=LA3)
 def n67_arms_0(k):                                                      # Keulenwerkstatt: Hartholz, Haizähne, Schleifstein; hinten Esse für Schiffsbüchsen
-    insel(k, 2.85, 2.85); fale(k, (-.5, 0, -.5), 1.45, 1.05, .6, .88, 0, .1, hinten, m=4); schutzdach(k, (.85, 0, -.2), 1.05, .72, .72, PI / 2, .36, 2, (1,)); lat(k, [(.24, 0), (.22, .3), (.1, .42), (.085, 1.45)], [LA2, LA, LA3], 7, (.95, 0, -1.08), cap=DU); bx(k, EMBER, (.95, .1, -.87), (.18, .13, .04), m='g'); k.mark('smoke', (.95, 1.52, -1.08)); k.mark('fire', (.95, .24, -.8)); k.cyl(HO2, (.85, 0, -.3), .1, .2, 7); bx(k, EIS, (.85, .2, -.3), (.11, .08, .22))
+    insel(k, 2.85, 2.85); fale(k, (-.5, 0, -.5), 1.45, 1.05, .6, .88, 0, .1, hinten, m=4, inhalt=False); schutzdach(k, (.85, 0, -.2), 1.05, .72, .72, PI / 2, .36, 2, (1,)); lat(k, [(.24, 0), (.22, .3), (.1, .42), (.085, 1.45)], [LA2, LA, LA3], 7, (.95, 0, -1.08), cap=DU); bx(k, EMBER, (.95, .1, -.87), (.18, .13, .04), m='g'); k.mark('smoke', (.95, 1.52, -1.08)); k.mark('fire', (.95, .24, -.8)); k.cyl(HO2, (.85, 0, -.3), .1, .2, 7); bx(k, EIS, (.85, .2, -.3), (.11, .08, .22))
     bx(k, HO3, (-.45, .2, .55), (.85, .05, .3), ohne=()); [bx(k, HO, (-.45 + q * .36, 0, .55), (.06, .2, .24)) for q in (1, -1)]
     with k.at((-.5, .27, .55), 0, 1, 0, PI / 2): haikeule(k, .62)
-    keulengestell(k, (-1.0, 0, 1.05), .25, .55, 3); k.rock(LA2, (.35, .07, .85), .17, 9); bx(k, LA3, (.35, .15, .85), (.26, .05, .18), (0, 0, .06)); lt(k, (.35, 0, .55), 0, TA3, 'mann', 1, HAUT2); lt(k, (.85, 0, .12), PI, T, 'mann', 1, HAUT4); fahne(k, (1.2, 0, 1.08), 1.4, .46); k.mark('spots', (.05, 0, 1.25), PI)
+    keulengestell(k, (-1.0, 0, 1.05), .25, .5, 2); k.rock(LA2, (.35, .07, .85), .17, 9); bx(k, LA3, (.35, .15, .85), (.26, .05, .18), (0, 0, .06)); lt(k, (.35, 0, .55), 0, TA3, 'mann', 1, HAUT2); lt(k, (.85, 0, .12), PI, T, 'mann', 1, HAUT4); fahne(k, (1.2, 0, 1.08), 1.4, .46); k.mark('spots', (.05, 0, 1.25), PI)
 def haikeule(k, L=.55, s=1.):
     """Flache Paddelkeule mit Haizähnen an beiden Kanten (Beiwerk), y = Stiel"""
     with k.at((0, 0, 0), 0, s): stange(k, HO2, (0, -.1, 0), (0, L * .35, 0), .016, 5, anfang=True); P = [(-.016, L * .3), (.016, L * .3), (.055, L * .5), (.06, L * .85), (.03, L), (-.03, L), (-.06, L * .85), (-.055, L * .5)]; k.add([(x, y, .014) for x, y in P] + [(x, y, -.014) for x, y in P], [tuple(range(8)), tuple(range(15, 7, -1))] + [(i, 8 + i, 8 + (i + 1) % 8, (i + 1) % 8) for i in range(8)], HO2); [two_(k, KO3, [(q * .054, L * (.5 + .1 * i), 0), (q * .058, L * (.59 + .1 * i), 0), (q * .092, L * (.56 + .1 * i), 0)]) for i in range(4) for q in (1, -1)]

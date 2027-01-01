@@ -1,6 +1,6 @@
 # Schiffe von Volk 67 Polynesier, Gruppe m67, aus dem Baukasten schiffe.py: Doppelrumpfkanu (u_war_v67) aus zwei gleich langen Rümpfen, darauf ein Deck mit kleiner Hütte und zwei Krebsscherensegel ·
 # Auslegerkanu (u_cog_v67) mit Schwimmer an der Seite, Setzlingen, Hühnern und Krebsscherensegel · Großes Auslegerkanu (u_troop_v67) mit Mattenhütte. Keine Bugfiguren: nur hohe Steven, Muscheln, Blattbüschel und Tapa-Dreiecke (y = 0 ist die Wasserlinie).
-# Besatzung des Doppelrumpfkanus (HULL): vorn [.3, .43, 1.22], Mitte [.32, .43, .0], achtern [0, .43, −1.42]; außen 1.3-mal so breit wie üblich.
+# Besatzung des Doppelrumpfkanus (HULL, js/voelker_w3b.js): vorn [.3, .46, 1.2], Mitte [.34, .46, .1], achtern [0, .46, −1.42]; außen 1.3-mal so breit wie üblich.
 from schiffe import *
 import polynesier as P
 from mathutils import Vector
@@ -54,11 +54,11 @@ def u_war_v67(k):                                                       # Doppel
     def M(k): segel(k, 0, 2.35, .72, .6, PI / 2 - .7, r=.045); segel(k, -1.02, 1.75, .72, .95, PI / 2 - .7, (T, TA, T, T), .78, r=.036)
     mast_(k, M, .44, .78)
 def u_cog_v67(k):                                                       # Auslegerkanu mit Fracht
-    L, D = 4.0, .32; h = einzelrumpf(k, L, .36, .34, .3, .34, .2, 14, .6, -.33); steven(k, h, 1, .48, .07); steven(k, h, -1, .56, .07); zacken(k, h, [-.7 + i * .117 for i in range(13)], .3, .17); deckbretter(k, .43, -1.25, 1.3, D + .02, 9); ausleger(k, .98, 2.9, D + .05, (-.7, .62)); huette(k, (0, D, -.72), .6, .62, .28, .2)
+    L, D = 4.0, .32; h = einzelrumpf(k, L, .36, .34, .3, .34, .2, 14, .6, -.33); steven(k, h, 1, .48, .07); steven(k, h, -1, .56, .07); zacken(k, h, [-.7 + i * .117 for i in range(13)], .3, .17); deckbretter(k, .43, -1.25, 1.3, D + .01, 9); ausleger(k, .98, 2.9, D + .05, (-.7, .62)); huette(k, (0, D, -.72), .6, .62, .28, .2)
     paddel(k, lambda z: h.x(z / h.L, .3) + .03, D + .12, 3, -.32, .42, .26, -.4); [P.korb(k, (x, D, z), .85, c, P.SI2) for x, z, c in ((-.26, -.18, P.BL3), (.26, -.2, 0xc86a4a))]; [P.taro(k, (x, D, z), .75, 4) for x, z in ((-.27, .6), (-.05, .72))]; P.huhn(k, (.14, D, .58), 2.2, .9); P.huhn(k, (-.02, D, 1.12), -.6, .8, 0xf0e6d4); P.nussberg(k, (-.28, D, .26), .75)
     mast_(k, lambda k: segel(k, 0, 2.15, .85, .4, PI / 2 - .8), D, .24)
 def u_troop_v67(k):                                                     # Großes Auslegerkanu
-    L, D = 5.6, .5; h = einzelrumpf(k, L, .5, .5, .34, .42, .34, 18, .62, -.38); steven(k, h, 1, .6, .085); steven(k, h, -1, .72, .085); zacken(k, h, [-.76 + i * .101 for i in range(16)], .36, .19, TA, .046); deckbretter(k, .6, -1.95, 1.85, D + .02, 12); ausleger(k, 1.28, 4.0, D + .05, (-1.25, -.1, 1.05), r=.095); huette(k, (0, D, -1.2), .92, 1.05, .42, .3, 6, 5)
+    L, D = 5.6, .5; h = einzelrumpf(k, L, .5, .5, .34, .42, .34, 18, .62, -.38); steven(k, h, 1, .6, .085); steven(k, h, -1, .72, .085); zacken(k, h, [-.76 + i * .101 for i in range(16)], .36, .19, TA, .046); deckbretter(k, .6, -1.95, 1.85, D + .01, 12); ausleger(k, 1.28, 4.0, D + .05, (-1.25, -.1, 1.05), r=.095); huette(k, (0, D, -1.2), .92, 1.05, .42, .3, 6, 5)
     paddel(k, lambda z: h.x(z / h.L, .45) + .05, D + .14, 5, -.45, .4, .36, -.6); [P.korb(k, (x, D, z), 1., c, P.SI2) for x, z, c in ((-.4, -.42, P.BL3), (.4, -.45, 0xc86a4a), (-.42, -.1, 0x8aa648))]; [P.taro(k, (x, D, z), .85, 4) for x, z in ((.4, .75), (.18, .88))]; P.huhn(k, (-.3, D, .85), .8); P.nussberg(k, (.38, D, -.08), .9); [k.rod(HO3, (s * .56, D, z), (s * .56, D + .22, z), .017, 4) for s in (1, -1) for z in (.6, 1.1, 1.65)]; [k.rod(ROPE, (s * .56, D + .2, .6), (s * .56, D + .2, 1.65), .013, 3) for s in (1, -1)]
     mast_(k, lambda k: segel(k, 0, 2.9, .85, .5, PI / 2 - .8, r=.055), D, .25)
 ALL = {'u_war_v67': lift(u_war_v67), 'u_cog_v67': lift(u_cog_v67), 'u_troop_v67': lift(u_troop_v67)}
