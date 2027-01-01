@@ -46,6 +46,13 @@ export class Physik {
     yield* this._tragen(o); for (let i = 0; i < o.L.length; i++) { if (i % 10 === 0) yield; o.L[i].sh = this._hull(o.L[i]); } o.f = f; this.mod.set(n, o); return o;
   }
   _da(n) { const o = this.mod.get(n); return o && o.f === fuse(n) ? o : null; }
+  bereit(n) { return !!this._da(n); }
+  // Ein unsichtbar kleines Dreieck, damit die Grafikkarte das Programm der Trümmer (und ihres Schattens) schon im Ladebildschirm übersetzt. Gibt die Funktion zum Wegräumen zurück
+  probe() { if (!this.J) return null; const g = new THREE.BufferGeometry(); for (const [k, a, s, u] of [['position', new Float32Array(9), 3], ['color', new Uint8Array(12), 4, true], ['aFl', new Uint8Array(6), 2], ['aPc', new Float32Array(3), 1]]) g.setAttribute(k, new THREE.BufferAttribute(a, s, u)); const m = new THREE.Mesh(g, this.m); m.customDepthMaterial = this.z; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.v.scene.add(m); return () => { m.removeFromParent(); g.dispose(); }; }
+  // Welches Modell als Nächstes? Zuerst beschädigte Häuser, dann der Rest
+  _naechst() { let b = null, q = 2; for (const s of this.v.bs.values()) { const m = s.n || s.vn; if (m && s.b.done && Math.max(s.b.w, s.b.h) > 1 && !BUILDINGS[s.b.t].flat && LIB[m] && !this._da(m)) { const h = s.b.hp / this.v.W.maxHp(s.b); if (h < q) { q = h; b = m; } } } return b; }
+  // Im Ladebildschirm ms Millisekunden vorarbeiten. Ergebnis false: nichts mehr zu tun
+  vorrat(ms) { if (!this.J || !this.on) return false; const a = performance.now(); while (performance.now() - a < ms) { if (!this.job) { const n = this._naechst(); if (!n) return false; this.job = this._vor(n); } if (this.job.next().done) this.job = null; } return true; }
   vor(n) { return this._da(n) || run(this._vor(n)); }
   // Wer trägt wen? Zwei Blöcke hängen zusammen, wenn sich ihre Flächen wirklich berühren (Punkte im Raster FEIN), Nähe allein reicht nicht. nb[i] = [Nachbar, Wegkosten, wie viel er trägt], last = Weg zum Boden: von unten getragen kostet nichts, seitlich angehängt 1, von oben gehalten 1,5
   * _tragen(o) {
@@ -131,7 +138,7 @@ export class Physik {
   frame(dt) {
     const a = performance.now(), v = this.v, fx = v.fx, T = fx.t, d = this.d, B = this.b, J = this.J; if (!J) return;
     // Modelle aller stehenden Gebäude nach und nach zerschneiden, höchstens gut 2 ms je Bild
-    if (this.on && !this.job && T > (this.wait || 0)) { this.wait = T + .25; this._fegen(T); for (const s of v.bs.values()) if (s.n && s.b.done && Math.max(s.b.w, s.b.h) > 1 && !BUILDINGS[s.b.t].flat && LIB[s.n] && !this._da(s.n)) { this.job = this._vor(s.n); break; } } if (!this.eilt && this.eil.size) { const [n] = this.eil; this.eil.delete(n); if (LIB[n] && !this._da(n)) this.eilt = this._vor(n); } if (this.eilt) { while (performance.now() - a < 4) if (this.eilt.next().done) { this.eilt = null; break; } } else if (this.job) while (performance.now() - a < 2.2) if (this.job.next().done) { this.job = null; this.wait = 0; break; }
+    if (this.on && !this.job && T > (this.wait || 0)) { this.wait = T + .25; this._fegen(T); const n = this._naechst(); if (n) this.job = this._vor(n); } if (!this.eilt && this.eil.size) { const [n] = this.eil; this.eil.delete(n); if (LIB[n] && !this._da(n)) this.eilt = this._vor(n); } if (this.eilt) { while (performance.now() - a < 4) if (this.eilt.next().done) { this.eilt = null; break; } } else if (this.job) while (performance.now() - a < 2.2) if (this.job.next().done) { this.job = null; this.wait = 0; break; }
     let live = 0, puff = 0; for (const E of this.L) for (const p of E.P) if (!p.still) live = 1; this.acc = Math.min(.05, this.acc + dt);
     // Kostet ein Schritt viel (tk = Mittel in ms), gibt es höchstens einen je Bild: Die Trümmer fallen dann etwas langsamer. Früher holten drei Schritte die Zeit nach, das Bild wurde noch später fertig und blieb bei drei
     let sec = 0; if (live) while (this.acc >= STEP) { const q = performance.now(); this.w.Step(STEP, 1); this.tk = (this.tk || 0) * .9 + (performance.now() - q) * .1; sec += STEP; this.acc -= STEP; if (this.tk > 3) { this.acc = Math.min(this.acc, STEP * .9); break; } } const ruh = this.tk > 3 ? .3 : .12;

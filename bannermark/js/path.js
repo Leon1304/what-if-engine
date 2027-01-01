@@ -55,6 +55,8 @@ export class Paths {
   // Entfernung jeder Zelle zum Ziel (10 gerade, 14 schräg). Wird zwischengespeichert, solange nichts Neues im Weg steht
   flow(goal, team, t) {
     const k = goal * 64 + team, c = this.flows.get(k); if (c && (c.ver === this.ver || t - c.t < 12)) { c.use = t; return c.D; }
+    // Ein neues Gebäude macht alle Felder auf einmal alt. Je Takt werden höchstens drei aufgefrischt, der Rest läuft ein paar Takte länger mit dem alten Feld: Alle zugleich (bis 13) kosteten auf großen Karten 15 bis 25 ms in einem einzigen Takt
+    if (this.ft !== t) { this.ft = t; this.fz = 0; } if (c && this.fz >= 3) { c.use = t; return c.D; } if (c) this.fz++;
     const { N, block } = this, F = this.fast, c10 = Math.round(10 * this.cheap), c14 = Math.round(14 * this.cheap), D = c?.D || this.leer || new Int32Array(N * N); if (D === this.leer) this.leer = null; D.fill(1e9); D[goal] = 0; const B = this.bk; for (let i = 0; i < 16; i++) (B[i] ||= []).length = 0; B[0].push(goal); let left = 1;
     const ok = this.okc ||= new Uint8Array(N * N); for (let i = 0; i < ok.length; i++) ok[i] = !block[i] || this.pass(i, team) ? 1 : 0;
     for (let v = 0; left; v++) {
