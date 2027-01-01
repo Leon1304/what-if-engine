@@ -1,0 +1,20 @@
+# Eigene Truppen und Spezialeinheiten von Volk 57 Hethiter (Gruppe v57), nach dem Muster von eigen_araber.py: xbow Bergschütze im Schaffell · musk Feuerrohrschütze im langen Mantel · guard Palastwache mit Löwenfell ·
+# skirm Pfadfinder mit Filzhut · gren Feuerkrugwerfer im Schuppenhemd · cuir Panzerreiter auf eisern gewappnetem Pferd · u_sp57a Eisenspeerträger · u_sp57b Bergbogner
+from eigen import *
+import volk_hethiter as P
+from volk_hethiter import V57 as v, G57, T, H57, HB57, HC57, HAAR, HAAR2, HAAR3, HAAR4, LEI, OCK, ROT, WAL, BLG, BRZ, BRZ2, EIS, EIS2, STA, LED, LED2, HO, HO2, TON, TON2, LOEW, sb, AS, nackt, kurz, fl
+from neuvolk import sparsam
+from schlank import schlauch, stange, kiste, perle, rohr
+ALL = {}
+def n57(einheit, rolle, von=None, **feld): ALL[f'u_{einheit}_v57'] = U(sparsam(figur(Neu(v, von, **feld), rolle), [G57, globals()]))
+n57('xbow', 'xbow', None, rumpf=lambda k: (P.wickel(k, T, LEI, ROT, LED, 1.03), kragen(k, WAL, .16)), kopf=lambda k: P.filzhut(k, LEI, T, HC57, HAAR3, 0, .76, .05, False), arm=AS(T, WAL, 1.04), bein=sb(WAL, LED), ruecken=lambda k: P.koecher(k, 4, LED))
+n57('musk', 'musk', None, rumpf=lambda k: (P.mantel57(k, T, OCK, LED, 1.03, True), beutel(k, LED)), kopf=lambda k: P.kappe(k, LEI, T, HB57, HAAR, 1, .65), arm=AS(T, OCK), bein=sb(ROT, LED2, s=.65), gewehr=dict(L=.88, r=.0145, lunte=True, stock=HO2, metal=BRZ), ruecken=lambda k: deckenrolle(k, T))
+n57('guard', 'musk', None, rumpf=lambda k: (torso(k, T, 't', T, 't', ROT, 1.05), P.schuppen(k, BRZ, BRZ2, 1.04), P.fransen(k, 1.05)), kopf=lambda k: P.kammhelm(k, BRZ, T, HC57, HAAR2, .72, .44), arm=AS(T, BRZ, 1.03), bein=sb(LEI, ROT, 1., None, BRZ), gewehr=dict(L=.68, r=.017, bay=True, stock=HO2, metal=BRZ2), ruecken=lambda k: P.loewenfell(k, .28))
+n57('skirm', 'skirm', None, rumpf=lambda k: (P.wickel(k, T, BLG, LEI, LED, 1.), strap(k, -1, LED, .026, f=1.05), horn_(k)), kopf=lambda k: P.filzhut(k, WAL, T, H57, HAAR, 1, .72, .08, False), arm=AS(LEI, ROT, 1.03), bein=sb(H57, LED, 1., LEI), gewehr=dict(L=.92, r=.012, stock=HO, metal=BRZ2), ruecken=lambda k: P.umhang(k, T, .24, .12))
+n57('gren', 'gren', None, bombe=lambda k, H: P.feuerkrug(k, H, 1.2), rumpf=lambda k: (torso(k, T, 't', LED, 'v', LED2, 1.07), P.schuppen(k, EIS, EIS2, 1.06, 3), schuerze(k, T, .13, .16, .09, .135)), kopf=lambda k: P.spitzhelm(k, EIS, T, HB57, HAAR, 1, .73, BRZ, .24, .9), arm=a_(LED, None, 1.08, stulpe(EIS2, 1.12, .3, .8), HB57), ruecken=lambda k: (kiste(k, HO, (0, .17, -.15), (.19, .14, .09)), kiste(k, T, (0, .22, -.15), (.196, .03, .096), m='t', ohne=(0, 1)), [perle(k, TON, (q * .05, .32, -.15), .036) for q in (1, -1)]))
+n57('cuir', 'knight', None, rumpf=lambda k: (torso(k, T, 't', T, 't', LED2, 1.06), P.schuppen(k, EIS2, EIS, 1.05)), kopf=lambda k: P.kammhelm(k, EIS, T, HB57, HAAR, .72, .42), schild=NIX, lanze=lambda k, H: P.kriegsbeil(k, H, .46, 1.15), arm=AS(EIS2, BRZ, 1.06, None, HB57), ruecken=lambda k: P.umhang(k, T, .29, .135, z=-.095), ross=lambda k: (P.ross57(k, 0x3c2c22, 0x17100c, OCK, False, BRZ, low=.27), rossstirn(k, EIS), brust(k, EIS, .33, .352, False))[0], sitz=(EIS2, BRZ2))
+# ---------- Spezialeinheiten ----------
+n57('sp57a', 'spear', None, speer=lambda k, H: P.speer57(k, H, 1.14, 1.35, T, EIS), schild=lambda k, p, ry: P.achtschild(k, (p[0], p[1] - .005, p[2] + .012), ry, .142, .215, T, EIS, 'hirsch', LEI), kopf=lambda k: P.spitzhelm(k, EIS, T, H57, HAAR, 0, .8, BRZ, .44, 1.2),
+    rumpf=lambda k: (torso(k, T, 't', T, 't', ROT, 1.05), P.schuppen(k, EIS, EIS2, 1.04), P.fransen(k, 1.05), schulter(k, EIS2)), arm=AS(T, EIS, 1.04), bein=sb(LEI, ROT, 1.02, None, EIS, 1.15), ruecken=lambda k: P.umhang(k, T, .28, .135, z=-.092))
+def fellkragen(k): lat(k, [(.158, .355), (.13, .415), (.062, .452)], [WAL, tint(WAL, 1.25)], 9, s=(1, 1, .88), cap=False, jit=.14)
+n57('sp57b', 'archer', None, kopf=lambda k: P.filzhut(k, T, LEI, HB57, HAAR, 1, .93, .09), rumpf=lambda k: (P.wickel(k, T, LEI, T, ROT, 1.), fellkragen(k), P.dolch(k)), arm=nackt(HB57, BRZ, 1.03), bein=sb(HB57, ROT, 1., None, LEI, 1.25), bogen=dict(L=.34, wood=0x5a3a22, rec=True, tip=BRZ), ruecken=lambda k: P.koecher(k, 5, ROT))
