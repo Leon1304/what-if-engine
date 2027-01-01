@@ -217,7 +217,10 @@ function play(v, L, q, s, A, want, dt, on, col) {
   s.dg = A.some(a => Math.hypot(a.ox || 0, a.oz || 0) > .12); for (const a of A) {
     const j = a.j, u = g.u - j * .95 * (s.kind === 'chase' ? g.d : 1); let face;
     const [x, z] = dodge(a, ...(s.kind === 'ball' ? spot(s, j, n) : W2(...P(u))), q.thr, dt);
-    const m = go(v, a, want, x, z, dt, 1.5); if (m === 1 || !show(v, a, on)) continue; if (L.probe) L.kxz.push([a.x, a.z, m]); if (m === 2) { J[2] *= 1.3; J[3] *= 1.3; body(v, a.m, a.x, a.z, a.a, .1, Math.abs(Math.cos(a.cp)) * .03, col, a.sd); L.kids++; continue; }
+    const halt = a.e > 0 && a.e < 1 && q.thr.length && [0, .6, 1.2].some(k => push(a.x + Math.sin(a.a) * k, a.z + Math.cos(a.a) * k, q.thr)[2] > 0), m = go(v, a, want, x, z, halt ? 0 : dt, 1.5);      // Truppen kreuzen den Weg: erst vorbeilassen
+    // Auch auf dem Weg zwischen Haus und Spielplatz ausweichen (a.w = Versatz dort); wer ankommt, behält ihn und geht von da auf seinen Platz
+    if (m === 2) { a.w ||= {}; [a.x, a.z] = dodge(a.w, a.x, a.z, q.thr, dt); } else if (a.w) { if (!m) { a.ox = (a.ox || 0) + (a.w.ox || 0); a.oz = (a.oz || 0) + (a.w.oz || 0); a.sd2 ||= a.w.sd2; } a.w = null; }
+    if (m === 1 || !show(v, a, on)) continue; if (L.probe) L.kxz.push([a.x, a.z, m]); if (m === 2) { J[2] *= 1.3; J[3] *= 1.3; body(v, a.m, a.x, a.z, a.a, .1, Math.abs(Math.cos(a.cp)) * .03, col, a.sd); L.kids++; continue; }
     // Beim Ausweichen: ein paar schnelle Schritte zur Seite, beim Ballspiel bleiben alle stehen und schauen den Truppen nach
     if (a.dv > .5 || (s.kind === 'ball' && s.dg)) { const f = a.dv > .5 ? Math.atan2(a.vx, a.vz) : look(q.thr, x, z, a.a); a.a = turn(a.a, f, dt * 8); a.cp += dt * a.dv * 5.5; const sw = Math.sin(a.cp) * Math.min(1, a.dv / 1.5); J.fill(0); J[2] = sw * .9; J[3] = -sw * .9; J[0] = -sw * .7 - .2; J[1] = sw * .7 - .2; body(v, a.m, x, z, a.a, .12 * Math.min(1, a.dv / 2), Math.abs(Math.cos(a.cp)) * .03 * Math.min(1, a.dv), col, a.sd); L.kids++; continue; }
     J.fill(0); let lean = 0, bob = 0;
@@ -256,7 +259,9 @@ function push(X, Z, T, side = 0) {
 // Seite der Kolonne, auf der (x, z) liegt: quer zu ihrer mittleren Richtung, gemessen an ihrer Mitte; 0 = niemand marschiert
 function sideOf(x, z, T) { let n = 0, cx = 0, cz = 0, vx = 0, vz = 0; for (const t of T) if (Math.hypot(t[2], t[3]) > .25) { n++; cx += t[0]; cz += t[1]; vx += t[2]; vz += t[3]; } return n ? ((z - cz / n) * vx - (x - cx / n) * vz < 0 ? -1 : 1) : 0; }
 function dodge(a, x, z, T, dt) {
-  const ox = a.ox || 0, oz = a.oz || 0; let tx = 0, tz = 0; if (T.length && push(x, z, T)[2] > 0) { a.sd2 ||= sideOf(x + ox, z + oz, T); tx = ox; tz = oz; for (let it = 0; it < 6; it++) { const [mx, mz, e] = push(x + tx, z + tz, T, a.sd2); if (!e) break; tx += mx; tz += mz; } } else if (!ox && !oz || Math.hypot(ox, oz) < .05) a.sd2 = 0;
+  const ox = a.ox || 0, oz = a.oz || 0; let tx = 0, tz = 0; if (T.length && push(x, z, T)[2] > 0) { a.sd2 ||= sideOf(x + ox, z + oz, T); tx = ox; tz = oz; for (let it = 0; it < 6; it++) { const [mx, mz, e] = push(x + tx, z + tz, T, a.sd2); if (!e) break; tx += mx; tz += mz; } }
+  else if (T.length && Math.hypot(ox, oz) > .05 && [0, .25, .5, .75].some(k => push(x + ox * (1 - k), z + oz * (1 - k), T)[2] > 0)) { a.sd2 ||= sideOf(x + ox, z + oz, T); tx = ox; tz = oz; for (let it = 0; it < 6; it++) { const [mx, mz, e] = push(x + tx, z + tz, T, a.sd2); if (!e) break; tx += mx; tz += mz; } }      // der eigene Platz ist frei, der Weg dorthin nicht: bei den Truppen warten, statt zwischen ihnen durchzulaufen
+  else if (!ox && !oz || Math.hypot(ox, oz) < .05) a.sd2 = 0;
   const l = Math.hypot(tx, tz); if (l > 5) { tx *= 5 / l; tz *= 5 / l; } const ex = tx - ox, ez = tz - oz, el = Math.hypot(ex, ez), st = Math.min(el, dt * (T.length && push(x + ox, z + oz, T)[2] > .35 ? 5 : 3.4));
   a.dv = dt > 0 ? lerp(a.dv || 0, st / dt, Math.min(1, dt * 10)) : 0; if (el > 1e-4) { a.ox = ox + ex / el * st; a.oz = oz + ez / el * st; a.vx = ex; a.vz = ez; } return [x + (a.ox || 0), z + (a.oz || 0)];
 }
