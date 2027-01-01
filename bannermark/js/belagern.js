@@ -56,3 +56,9 @@ export function sammeln(X, army, c, own, foe, strength) {
   if (go.length < 14 || W.t < (A.smT || 0) || dist(...c, t.x, t.y) > 60) return false; const all = strength(W, go); if (own > all * .55 || all < foe || (own > foe * 2.5 && !turm(X, t))) return false;
   const L = go.map(u => [dist(u.x, u.y, t.x, t.y), u]).sort((a, b) => a[0] - b[0] || a[1].id - b[1].id), m = L[L.length >> 1]; if (m[0] < 24) return false; A.sm = [m[1].x, m[1].y, W.t + 450]; at(L.filter(q => q[0] < m[0] - 8).map(q => q[1]), 'move', m[1].x, m[1].y); at(L.filter(q => q[0] >= m[0] - 8).map(q => q[1]), 'amove', m[1].x, m[1].y); return true;
 }
+// Die freie Zelle, die der Zielmitte am nächsten liegt, kann eine zugebaute Lücke zwischen Häusern sein. Dorthin führt kein Weg, der Marschbefehl verfällt sofort, und das Heer stand bis zu vier Minuten lang davor.
+// Steht mehr als die halbe Schar so fest, geht sie statt zur Mitte an die Stelle neben dem Gebäude, die wirklich zu erreichen ist
+export function luecke(X, idle, c) {
+  const { W, p, A, me } = X, b = W.id.get(A.tgt.id); if (!b || idle.length < 6 || idle.filter(u => !u.o && W.t - (u.jam ?? -999) < 30).length <= idle.length * .5) return false; const P = ebene(W, p), N = W.N, s = P.near(Math.floor(c[0] / C), Math.floor(c[1] / C), p.team, 12); if (s < 0) return false;
+  const l = P.find(s, [b.x, b.y, b.x + b.w - 1, b.y + b.h - 1], p.team, 1, 14000); if (l.part) return false; W.act(me, { c: 'amove', u: idle.map(u => u.id), x: (l.end % N + .5) * C, y: (((l.end / N) | 0) + .5) * C }); return true;
+}

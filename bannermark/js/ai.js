@@ -3,7 +3,7 @@
 // Stufen stehen in data.js (LEVELS): wie oft sie nachdenkt, wie viele Siedler sie will, wann und wie groß sie angreift, ob sie kontert, ausweicht und stört.
 import { C, UNITS, BUILDINGS, FACTIONS, LEVELS, TECH, STEP_COST, SPOT, CARDS, UPS, RUMOR, LAST, lift, hero } from './data.js';
 import { garrison, aloft, escalade, shortcut } from './sturmki.js';
-import { hin, sperre, zug, tote, offen, spitze, nieder, sammeln } from './belagern.js';      // Belagerung zu Ende bringen
+import { hin, sperre, zug, tote, offen, spitze, nieder, sammeln, luecke } from './belagern.js';      // Belagerung zu Ende bringen
 import { SEE, seehandel } from './seehandel.js';      // Häfen auf Inselkarten ab Minute 40
 import { abholen, platz, umsteigen, vorrang, genug, trotz, flotte, boote, kuerzen, mehr, warten, posten } from './seeki.js';      // Übersetzen, wenn sonst niemand mehr fährt
 import { rnd, dist, clamp } from './num.js'; import { arm, pike } from './arms.js';
@@ -202,6 +202,7 @@ function military(X) {
     // Stehen wir vor einer Mauer? Gesucht wird ab der nächsten freien Zelle: Liegt die Heeresmitte auf einem Haus oder Baum, galt der Weg sonst als frei, und das Heer blieb für immer stehen
     const idle = army.filter(u => !u.o || u.o.k === 'move'); if ((W.t / HZ | 0) % 4 === p.i % 4 || idle.length > army.length * .4) { const PF = swimmer(X) ? W.pw : W.pf, s = Math.max(0, PF.near(Math.floor(c[0] / C), Math.floor(c[1] / C), p.team, 12)), g = W.pf.cell(A.tgt.x, A.tgt.y), q = [g % W.N, (g / W.N) | 0], b = W.id.get(A.tgt.id), R = b ? [b.x, b.y, b.x + b.w - 1, b.y + b.h - 1] : [q[0], q[1], q[0], q[1]], l = PF.pass(s, p.team) ? PF.find(s, R, p.team, 1, 14000) : { part: false }; if (l.part) { const w = sperre(X, c, A.tgt), [ex, ey] = X.vor || c; A.ram = w && BUILDINGS[w.t].wall ? 1 : 0; if (w && dist(ex, ey, ...c) > 22) { const I = idle.filter(u => dist(u.x, u.y, ex, ey) > 6); if (I.length) W.act(me, { c: 'amove', u: ids(I), x: ex, y: ey }); return; } if (w) { const si = army.filter(u => UNITS[u.t].tags.includes('siege')), o = !BUILDINGS[w.t].wall || w.t[w.t.length - 1] === 'w' ? army.filter(u => !UNITS[u.t].rng) : si; if (o.length) W.act(me, { c: 'atk', u: ids(o.filter(u => u.o?.id !== w.id)), t: w.id }); const esc = escalade(X, w, army, si), rest = idle.filter(u => !o.includes(u) && u.o?.k !== 'storm' && dist(u.x, u.y, ex, ey) > 7); if (rest.length) W.act(me, { c: 'amove', u: ids(rest), x: ex, y: ey }); if (!esc && !o.length && !F.length && W.t - A.at > 900) { A.st = 'home'; } return; } } else { A.ram = 0; if (shortcut(X, l, army, idle, c)) return; } }
     if (own > foe * 1.6) nieder(X, army, c);
+    if (luecke(X, idle, c)) return;
     if (idle.length) W.act(me, { c: 'amove', u: ids(idle), x: A.tgt.x, y: A.tgt.y }); const late = X.army.filter(u => !V.has(u.id) && dist(u.x, u.y, ...X.front) < 12 && !u.o); if (late.length > Math.max(6, L.micro ? army.length * .3 : 0)) W.act(me, { c: 'amove', u: ids(late), x: A.tgt.x, y: A.tgt.y });
   }
 }
