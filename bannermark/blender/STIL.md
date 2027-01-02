@@ -27,6 +27,13 @@ Bisher teilen sich alle Völker dieselben acht Modelle (`s_ram`, `s_cat`, `s_bal
 - Am Umriss zu erkennen, nicht nur an der Farbe: Bauweise, Holz, Bespannung, Schutzdach, Räder, Zier (Rammkopf, Drachenmaul, Adler, Schnitzwerk, Fell, Messing). Spielerfarbe an Dach, Schild oder Wimpel. Die Art des Geräts bleibt auf einen Blick klar.
 - Höchstens 4.000 Dreiecke je Gerät, `sg` ≤ 0,8 MB.
 
+## Schiffe
+Alle 192 Schiffe entstehen in einem Lauf: `stils_alle.py` (Aufruf oben in der Datei), Dateien `ss.glb` (gemeinsame) und `ss<f>.glb`, Listen `neustil/s.json` und `<f>s.json`, danach `node tools/pack.mjs ss ss0 …`.
+- Ausstattung je Volk als Tabelle: `stils_krieg.py` (Kriegsschiffe), `stils_last.py` (Last- und Truppenschiff aus einem Eintrag), `stils_gemein.py` (Boot, Kanu, Brander, Kanonenschiff, Panzerdampfer …). Was die Schlüssel bedeuten, steht in `stils_bau.py`, Bauteile (Rumpfformen, Segel, Steven, Figuren, Ladung) in `stilskit.py`.
+- `schiffe.json` hält Drehpunkte, Hülle, Standplätze der Mannschaft und Rauchstellen der alten Schiffe fest. Nur die Teile `mast`, `oarL`, `oarR`, `schlot`, `wheel0/1`, `fessel` bewegen sich, mit denselben Drehpunkten. Die Decksmitte bleibt frei, dort stehen die Passagiere.
+- Grenzen: 4.000 Dreiecke, Boot und Kanu 1.500, 400 KB je Datei. Der Stoff (Holz, Matten, Tuch, Lack) folgt im Spiel nur aus Farbton und Sättigung: `planken()` in `js/assets.js`.
+- Ansehen: `node tools/schiffbild.mjs <ordner> 8,24 [--phase=fahrt,schuss,brand,untergang] [--voll] [--hafen]`.
+
 ## Obergrenzen (Ladezeit und Bildrate)
 | | Dreiecke | Datei je Volk |
 |---|---|---|

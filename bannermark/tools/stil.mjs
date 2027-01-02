@@ -1,4 +1,4 @@
-// Prüft die Völker im neuen Bildstil (Listen in blender/neustil/, Dateien st, sh, sb, sg): alle Namen da, Teile und Drehpunkte wie beim alten Modell, Maße in Toleranz, Grenzen für Dreiecke und Dateigrößen aus blender/STIL.md
+// Prüft die Völker im neuen Bildstil (Listen in blender/neustil/, Dateien st, sh, sb, sg, ss): alle Namen da, Teile und Drehpunkte wie beim alten Modell, Maße in Toleranz, Grenzen für Dreiecke und Dateigrößen aus blender/STIL.md
 //   node tools/stil.mjs [volk …] [--alles]      → Endzeile STIL OK. --alles nennt auch, was an einem Volk noch fehlt, und die Werte je Modell. Ein halb fertiges Volk ist kein Fehler: Was es nicht neu gibt, zeigt das Spiel alt
 import fs from 'fs'; import path from 'path'; import { gunzipSync } from 'zlib';
 const B = new URL('../', import.meta.url), A = new URL('assets/', B), N = new URL('blender/neustil/', B), nur = process.argv.slice(2).filter(a => /^\d+$/.test(a)).map(Number), alles = process.argv.includes('--alles');
@@ -17,6 +17,18 @@ export { lies, GER };
 // Obergrenzen wie in STIL.md: [Muster, Dreiecke]; das erste passende gilt
 const HAUS = [[/^(hall_|uniq_|n\d+_castle)/, 14000], [/^n\d+_(barracks|range|stable|market|temple|harbor|siege|gates|gatew)/, 8000], [/./, 4000]], KB = { st: 921, sh: 2662, sb: 3584, sg: 819 }      /* 0,9 · 2,6 · 3,5 · 0,8 MB zu 1.024 KB zu 1.024 Byte, abgerundet */, MASS = { figur: [.6, 1.7, .78, 1.42], haus: [.8, 1.25, .75, 1.5], geraet: [.75, 1.3, .7, 1.4] };      // Breite/Tiefe von–bis, Höhe von–bis, als Anteil am alten Modell
 const weg = (a, b) => a.map((v, i) => Math.abs(v - b[i]));
+// Schiffe (ss.glb gemeinsame, ss<volk>.glb eigene, Listen s.json und <volk>s.json): dieselben Teile, Drehpunkte und Rauchstellen wie beim alten Schiff, Länge und Breite nah daran
+function schiffe() {
+  const Q = fs.existsSync(N) ? fs.readdirSync(N).filter(f => /^\d*s\.json$/.test(f) && (!nur.length || nur.includes(parseInt(f)))) : [], M = [.8, 1.25, .7, 1.3], vor = bad; let zahl = 0, kb = 0; const S = /\bSCHIFFE = \[([^\]]*)\]/.exec(fs.readFileSync(new URL('js/stil_liste.js', B), 'utf8'))?.[1].split(',').map(s => s.trim().replace(/'/g, '')) || [];
+  for (const q of Q) {
+    const f = q.slice(0, -6), g = 'ss' + f, o = lies(g); let L; try { L = JSON.parse(fs.readFileSync(new URL(q, N), 'utf8')); } catch (e) { err(`blender/neustil/${q} unlesbar: ${e.message}`); continue; } if (!o) { err(`${g}.glb fehlt`); continue; } if (!S.includes(f)) err(`${g}: fehlt in js/stil_liste.js (SCHIFFE), node tools/pack.mjs ${g}`); kb += o.kb; if (o.kb > 400) err(`${g}.glb ${Math.round(o.kb)} KB, erlaubt 400`); for (const t of o.lose) err(`${g}: Teil ${t} liegt neben dem Modell statt darunter: neu packen`);
+    for (const n of L) {
+      const e = o.M.get('st_' + n), a = (f ? ['m' + f, 'n' + f] : ['common', 'extra', 'late']).map(d => lies(d)?.M.get(n)).find(Boolean), wer = `${g} ${n}`, top = /^ship_(boat|canoe)$/.test(n) ? 1500 : 4000; zahl++; if (!e) { err(`${wer} fehlt in der Datei`); continue; } if (alles) console.log(`       ${wer} ${e.tri} Dreiecke`); if (e.tri > top * 1.03) err(`${wer}: ${e.tri} Dreiecke, erlaubt ${top}`); if (!e.farbe) err(`${wer}: keine Spielerfarbe`); if (!a) { hin(`${wer}: altes Modell nicht vorhanden, nicht verglichen`); continue; }
+      for (const t in a.t) if (!e.t[t]) err(`${wer}: Teil ${t} fehlt`); else if (weg(e.t[t], a.t[t]).some(v => v > .03)) err(`${wer}: Drehpunkt ${t} bei ${e.t[t].map(v => v.toFixed(2))}, alt ${a.t[t].map(v => v.toFixed(2))}`); for (const t in e.t) if (!a.t[t]) err(`${wer}: Teil ${t} gibt es beim alten Schiff nicht`); if (a.smoke !== e.smoke) err(`${wer}: ${e.smoke} Rauchstellen, alt ${a.smoke}`);
+      const w = [0, 2].map(i => (e.hi[i] - e.lo[i]) / (a.hi[i] - a.lo[i])), h = e.hi[1] / a.hi[1]; if (w.some(v => v < M[0] || v > M[1]) || h < M[2] || h > M[3]) err(`${wer}: Maße passen nicht, Breite ×${w[0].toFixed(2)} Länge ×${w[1].toFixed(2)} Höhe ×${h.toFixed(2)}`);
+    } }
+  if (Q.length) console.log(bad === vor ? 'ok    ' : 'FEHLER', `Schiffe: ${zahl} in ${Q.length} Dateien, ${Math.round(kb)} KB`);
+}
 export function pruef() {
   const listen = fs.existsSync(N) ? fs.readdirSync(N).filter(f => /^\d+[fbg]\.json$/.test(f)) : [], V = [...new Set(listen.map(f => parseInt(f)))].filter(f => !nur.length || nur.includes(f)).sort((a, b) => a - b); for (const f of nur) if (!V.includes(f)) err(`Volk ${f}: keine Liste in blender/neustil/`);
   const S = fs.readFileSync(new URL('js/stil_liste.js', B), 'utf8'), steht = (k, f) => new RegExp(`\\b${k} = \\[([^\\]]*)\\]`).exec(S)?.[1].split(',').map(s => s.trim()).includes(String(f));
@@ -38,6 +50,6 @@ export function pruef() {
       if (k !== 'g') { const neu = new Set(L), rest = (k === 'f' ? [...(alt[0]?.M.keys() || []), ...(alt[1]?.M.keys() || []), ...(alt[2]?.M.keys() || [])].filter(n => /^u_/.test(n)) : [...(alt[0]?.M.keys() || []), ...(alt[2]?.M.keys() || [])].filter(n => !/^(u_|p_|k_)/.test(n))).filter(n => !neu.has(n)); z.push(`${neu.size} ${k === 'f' ? 'Figuren' : 'Bauten'}${rest.length ? `, ${rest.length} noch alt` : ', alle neu'}`); if (rest.length) hin(`Volk ${f} noch alt: ${rest.join(' ')}`); } else z.push(`${L.length} Geräte`);
     } console.log(bad === vorher ? 'ok    ' : 'FEHLER', `Volk ${f}: ${z.join(' · ')}`);
   }
-  console.log(bad ? `STIL: ${bad} Fehler` : `STIL OK (${V.length} Völker${warn && !alles ? `, ${warn} offene Punkte mit --alles` : ''})`); return !bad;
+  schiffe(); console.log(bad ? `STIL: ${bad} Fehler` : `STIL OK (${V.length} Völker${warn && !alles ? `, ${warn} offene Punkte mit --alles` : ''})`); return !bad;
 }
 if (path.resolve(process.argv[1] || '') === new URL(import.meta.url).pathname) process.exit(pruef() ? 0 : 1);

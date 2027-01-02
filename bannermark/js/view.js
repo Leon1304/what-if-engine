@@ -80,7 +80,7 @@ export class View {
   model(t, p, id) { const P = this.W.P[p]; return unitModel(t, P?.up?.[t] || 0, id, P?.f ?? -1); }
   // Ausrüstung einer Truppe, je Bild einmal ermittelt
   gear(p, t, id) { const k = p + t; let g = this.grs.get(k); if (!g) this.grs.set(k, g = gear(this.W.P[p], t)); return id == null ? g : flagged(g, this.W.P[p], t, id); }
-  fig(n) { let f = this.figs.get(n); if (!f) { if (!LIB[n]) return null; f = new Figs(this.scene, n, { house: HOUSE.test(n), cap: 8, cast: !/^k_(plate|mail)/.test(n) && !flies(n) }); f.begin(); this.figs.set(n, f); } return f; }
+  fig(n) { let f = this.figs.get(n); if (!f) { if (!LIB[n]) return null; f = new Figs(this.scene, n, { house: HOUSE.test(n) || LIB[n].schiff, cap: 8, cast: !/^k_(plate|mail)/.test(n) && !flies(n) }); f.begin(); this.figs.set(n, f); } return f; }
   _torn(n) { const k = n + '!'; let f = this.figs.get(k); if (!f) { f = new Figs(this.scene, n, { house: true, ruin: true, cap: 4 }); f.begin(); this.figs.set(k, f); } return f; }
   put(n, m, c = WHITE, stain = 0, hide = 0, seed = 0) { this.fig(n)?.put(m, c, stain, hide, seed); }
   // Baum mit Laubkarten (eigene Stoffe je Teil)
