@@ -8,7 +8,7 @@ const num = m => m && +m.slice(1).find(v => v != null), sm = (a, b, v) => { v = 
 export function umbau(e) { if (!STIL.on) return; const f = num(FIGUR.exec(e.name)), h = num(HAUS.exec(e.name)); if (VOLK.has(f)) figur(e); else if (BAUTEN.has(h)) dach(e); }
 const MATS = ['v', 't', 'g'], pos = g => g.attributes.position.array, neu = g => { g.attributes.position.needsUpdate = true; g.computeBoundingSphere(); g.computeBoundingBox(); };
 // Zusammenhängende Körper eines Netzes: Punkte an derselben Stelle gehören zusammen (Farben trennen nicht). Gibt je Körper { v: Punkte, t: Dreiecke, lo, hi }
-function teile(g) {
+export function teile(g) {
   const p = pos(g), x = g.index.array, n = p.length / 3, up = new Int32Array(n), at = new Map(), root = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
   for (let i = 0; i < n; i++) { const k = `${Math.round(p[i * 3] * 2000)},${Math.round(p[i * 3 + 1] * 2000)},${Math.round(p[i * 3 + 2] * 2000)}`, j = at.get(k); up[i] = j ?? i; if (j == null) at.set(k, i); }
   for (let i = 0; i < x.length; i += 3) { const a = root(x[i]); up[root(x[i + 1])] = a; up[root(x[i + 2])] = a; }
@@ -78,6 +78,8 @@ export function geraet(e) { for (const t of [e, ...e.parts]) for (const m of MAT
 // Neue Gebäude (blender/stilbau.py): Schindeln sind leicht bläulich angelegt und bleiben ohne aufgelegtes Muster, Stoff (Banner, Schilde) behält sein Gewebe
 export function ziegel(e) { const c = e.t?.attributes.color.array; if (c) for (let i = 0; i < c.length; i += 4) if (c[i + 2] >= c[i]) c[i + 3] = 0;
   const d = e.v?.attributes.color.array; if (d) for (let i = 0; i < d.length; i += 4) { const M = Math.max(d[i], d[i + 1], d[i + 2]), s = M ? (M - Math.min(d[i], d[i + 1], d[i + 2])) / M : 0; if (M > 40 && s < .17) d[i + 3] = 0; else if (M > 60 && s < .42 && d[i] >= d[i + 1] && d[i + 1] > d[i + 2]) d[i + 3] = 12; } }      // Steine sind einzeln geformt und brauchen kein Foto, Putz bleibt Putz
+// Besondere Orte der Karten (blender/stilu_orte.py): Stoffe wie bei den Gebäuden, dazu Farbmarken (Gold, Bronze) und weiche Kanten: Quader, Polster und Felsen wirken rund statt geschnitten
+export function rund(e) { ziegel(e); for (const t of [e, ...e.parts]) { if (t !== e) ziegel({ v: t.v, t: t.t }); if (t.v) marken(t.v.attributes.color.array); for (const m of MATS) if (t[m]) t[m] = weich(t[m]); } }
 // Farbmarken aus blender/stil.py (M_GOLD … FELL_HELL: Rot ist 0; HAUT_OLIV … HAUT_TIEF: Blau ist 0): echte Farbe und Stoff (14 Metall, 18 Haut, 19 Fell). Sonst riete skinny (assets.js) bei Bronze Leder und bei dunkler Haut Holz
 const MARKE = [[[229, 170, 54, 14], [195, 141, 43, 14], [182, 101, 58, 14], [97, 63, 44, 19], [132, 129, 127, 19], [225, 212, 187, 19]], [[195, 134, 87, 18], [160, 102, 60, 18], [138, 82, 51, 18], [102, 60, 40, 18], [75, 46, 30, 18]]];
 function marken(c) { for (let i = 0; i < c.length; i += 4) { const r = c[i], g = c[i + 1], b = c[i + 2], f = r === 0 && g > 24 ? 0 : b === 0 && r > 24 && g > 0 ? 1 : 2; if (f > 1) continue; const h = f ? r : g, M = MARKE[f][Math.max(0, Math.min(MARKE[f].length - 1, Math.round((1 - (f ? g : b) / h) / .15)))]; for (let k = 0; k < 3; k++) c[i + k] = Math.min(255, M[k] * h / 180); c[i + 3] = M[3]; } }
