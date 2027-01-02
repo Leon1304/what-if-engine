@@ -44,10 +44,19 @@ def segel(k, A, B, C, D, sag=.16, n=4, c=T, c2=None):
     if c2 is None: haut(k, [[P(j / n, i / n) for j in range(n + 1)] for i in range(n + 1)], lambda i, j: tint(c, .92 + .1 * ((i + j) % 2)), m)
     else: [haut(k, [[P((s + j) / (n + 2), i / n) for j in (0, 1)] for i in range(n + 1)], c2 if s % 2 else c, 'v' if s % 2 else m) for s in range(n + 2)]
 def stangen(k, P, c=EICHE2, r=.032, knopf=GOLD): [(k.rod(c, (x + (x - x) , 0, z), (x, y + .1, z), r, 5), knopf and knauf(k, knopf, (x, y + .13, z), .05)) for x, y, z in P]
+def vordach(k, p, w=.8, d=.5, h=.75, c=0x6a4a30, rand=WEISS):
+    """Sonnentuch in Spielerfarbe vor einer Tür: helle Randstreifen, zwei Stangen; p = Boden an der Wand, h = Höhe an der Wand"""
+    with k.at(p):
+        H = h * .8; X = (-w / 2, -w / 2 + .09, w / 2 - .09, w / 2)
+        for i in range(3): m, f = ('t', ZIEGEL) if i == 1 else ('v', rand); haut(k, [[(X[i], h, 0), (X[i], (h + H) / 2 - .03, d / 2), (X[i], H, d), (X[i], H - .11, d + .03)], [(X[i + 1], h, 0), (X[i + 1], (h + H) / 2 - .03, d / 2), (X[i + 1], H, d), (X[i + 1], H - .11, d + .03)]][::-1], f, m)
+        [k.rod(c, (e * (w / 2 - .03), 0, d), (e * (w / 2 - .03), H + .04, d), .028, 5) for e in (1, -1)]; [knauf(k, GOLD, (e * (w / 2 - .03), H + .07, d), .04) for e in (1, -1)]
 def blatt(k, a, b, w=.4, c=0x6fa040, m='v', bogen=.16, falz=.22, beid=True, rippe=None, hoch=(0, 1, 0)):
     """Großes Blatt vom Stiel a zur Spitze b; falz = so weit hängen die Ränder"""
     a, b = Vector(a), Vector(b); d = b - a; L = d.length; U = Vector(hoch); s = d.cross(U).normalized(); W = (.16, .78, 1., .72, .03); M = [a + d * t + U * bogen * L * 4 * t * (1 - t) for t in (0, .25, .55, .82, 1)]
-    G = [[tuple(p + s * e * w / 2 * q - U * abs(e) * falz * w * q) for e in (-1, 0, 1)] for p, q in zip(M, W)]; haut(k, G, lambda i, j: tint(c, (.9 if j else 1.08) * (1 if i % 2 else .96)), m, beid); rippe and [k.beam(rippe, tuple(p + U * .01), tuple(q + U * .01), .028, .028, 0) for p, q in zip(M, M[1:-1])]
+    G = [[tuple(p + s * e * w / 2 * q - U * abs(e) * falz * w * q) for e in (-1, 0, 1)] for p, q in zip(M, W)]; F = lambda i, j: tint(c, (.9 if j else 1.08) * (1 if i % 2 else .96))
+    if m == 't' and w > .3: q = [tuple(Vector(x) * .28 + Vector(y) * .72) for x, y in zip(G[2], G[3])]; haut(k, G[:3] + [q], F, m, beid); haut(k, [q] + G[3:], WEISS, 'v', beid); rippe = rippe or WEISS      # Spielerfarbe: helle Spitze und Rippe, hebt sich auch in Grün vom Laub ab
+    else: haut(k, G, F, m, beid)
+    rippe and [k.beam(rippe, tuple(p + U * .01), tuple(q + U * .01), .028, .028, 0) for p, q in zip(M, M[1:-1])]
 def blattkranz(k, p, r0, r1, y0, y1, n=12, w=None, c=(0x6fa040,), m='v', ph=0., bogen=.16, spitze=0., rippe=None):
     """Ring aus Blättern von Radius r0/Höhe y0 nach außen r1/y1"""
     w = w or r1 * TAU / n * 1.25
@@ -74,7 +83,7 @@ def schnee(k, p, w, d, h, ry=0, over=.3, seite=.2, kurve=1.28, sag=.16, bis=.34,
     Z = d / 2 + over; L = w + 2 * seite + .04; H = lambda f: h * (1 - min(f, 1)) ** kurve; base = H((d / 2) / Z); Y = lambda x, f: H(f) - base + sag * (2 * x / L) ** 2 * (1 - f * .7); n = max(4, round(L / .34)); X = [-L / 2 + L * i / n for i in range(n + 1)]
     with k.at(p, ry):
         for s in seiten:
-            with k.at((0, 0, 0), s * PI): E = [bis * k.R(.55, 1.35) for _ in X]; haut(k, [[(x, Y(x, f * e) + q + .05, f * e * Z + (.02 if f == 1 else 0)) for x, e in zip(X, E)] for f, q in ((0, dick), (.5, dick), (.92, dick * .9), (1, -.01))], lambda i, j: tint(c, 1.02 if i < 2 else .93), beid=False)
+            with k.at((0, 0, 0), s * PI): E = [bis * k.R(.55, 1.35) for _ in X]; haut(k, [[(x, Y(x, f * e) + q + .05, f * e * Z + (.02 if f == 1 else 0)) for x, e in zip(X, E)] for f, q in ((0, dick), (.5, dick), (.92, dick * .9), (1, .035))], lambda i, j: tint(c, 1.02 if i < 2 else .93), beid=False)
         for e in (1, -1): x = e * L / 2; faces(k, [(x, Y(x, 0) - .02, 0), (x, Y(x, 0) + dick + .05, 0), (x, Y(x, bis * .5) + dick, bis * .5 * Z), (x, Y(x, bis * .5) - .02, bis * .5 * Z), (x, Y(x, bis * .5) + dick, -bis * .5 * Z), (x, Y(x, bis * .5) - .02, -bis * .5 * Z)], [(0, 1, 2, 3) if e < 0 else (3, 2, 1, 0), (5, 4, 1, 0) if e < 0 else (0, 1, 4, 5)], [tint(c, .95)] * 2)
 def schneehuegel(k, p, r=.4, h=.14, c=SCHNEE): dreh(k, [tint(c, .96), c], [(r, 0), (r * .8, h * .55), (r * .4, h * .95), (0, h)], 9, p=p)
 def eiszapfen(k, a, b, n=5, l=.2, c=0xcfe6f5): [dreh(k, c, [(.03, 0), (.018, -l * .5 * q), (0, -l * q)], 4, p=(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t)) for t, q in [((i + k.R(.2, .8)) / n, k.R(.5, 1.25)) for i in range(n)]]
