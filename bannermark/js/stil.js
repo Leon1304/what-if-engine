@@ -1,8 +1,8 @@
 // Neuer Bildstil (Probe): warmes Licht, ruhiges sattes Gras, großblättriges Laub, Dächer in Spielerfarbe, kräftigere Figuren. Nur Bild, keine Regeln.
-// ?stil=0 zeigt den alten Stil. Licht, Boden und Laub gelten für alle; Figuren und Dächer werden beim Laden umgebaut (assets.js ruft umbau), zunächst nur für die Völker in VOLK.
+// Die alten Modelle sind entfernt (sie stehen im Git-Verlauf vor diesem Umbau), der frühere Schalter ?stil=0 wirkt deshalb nicht mehr. Licht, Boden und Laub gelten für alle; Figuren und Dächer werden beim Laden umgebaut (assets.js ruft umbau), zunächst nur für die Völker in VOLK.
 import { FIGUREN, HAEUSER, GERAETE } from './stil_liste.js';      // geschrieben von tools/pack.mjs
 const q = typeof location === 'undefined' ? null : new URLSearchParams(location.search);
-export const STIL = { on: q?.get('stil') !== '0' }, VOLK = new Set(FIGUREN), BAUTEN = new Set(HAEUSER), GERAET = new Set(GERAETE);      // VOLK: neue Figuren, BAUTEN: neue Häuser und Dächer in Spielerfarbe
+export const STIL = { on: true }, VOLK = new Set(FIGUREN), BAUTEN = new Set(HAEUSER), GERAET = new Set(GERAETE);      // VOLK: neue Figuren, BAUTEN: neue Häuser und Dächer in Spielerfarbe
 const FIGUR = /^(?:hi_)?u_(?:\w+_)?[fv](\d+)(?:_1)?$/, HAUS = /^(?:fhome_(\d+)_|hall_\d_(\d+)$|uniq_(\d+)$|n(\d+)_(?!walls|gates))/;
 const num = m => m && +m.slice(1).find(v => v != null), sm = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
 export function umbau(e) { if (!STIL.on) return; const f = num(FIGUR.exec(e.name)), h = num(HAUS.exec(e.name)); if (VOLK.has(f)) figur(e); else if (BAUTEN.has(h)) dach(e); }
