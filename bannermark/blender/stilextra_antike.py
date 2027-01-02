@@ -69,6 +69,8 @@ def front(k, p, w, d=.8, h=1.3, n=4, c=MARMOR, deck=D_PLATTE_T, dh=None, art='do
         for i in range(stufen): k.box(tint(c, .95 - .04 * i), (0, i * .09, d / 2 + .06), (w + .3 - i * .14, .09, d + .36 - i * .16), b=0)
         y = stufen * .09; [saeule(k, (-w / 2 + .12 + (w - .24) * i / (n - 1), y, d - .08), h, r, art, c) for i in range(n)]; k.box(c, (0, y + h, d / 2 - .02), (w + .1, .16, d + .12), b=0); flach(k, T, (0, y + h + .035, d + .045), w + .02, .085, m='t'); t = tiefe or d
         f = dach(k, (0, y + h + .16, d + .04 - t / 2), t, w, dh, PI / 2, .14, .06, deck=deck, kurve=1, sag=0, giebel=feld, fach=False, rand=c, first=first or tint(c, .95)); rel(k, c, (0, y + h + .14, d + .04), w + .2, .07, .1, b=.01)
+        if feld == T:      # Giebelfeld und Firstband in Spielerfarbe (Dach selbst in eigener Farbe)
+            g = dh * (w / 2) / (w / 2 + .14); faces(k, [(-w * .46, y + h + .2, d + .055), (w * .46, y + h + .2, d + .055), (0, y + h + .16 + g * .93, d + .055)], [(0, 1, 2)], [rgb(T)], 't'); k.box(T, (0, y + h + .2 + f, d + .04 - t / 2), (.24, .1, t + .34), b=0, m='t')
         schild and wappen(k, (0, y + h + .2 + dh * .3, d + .08), schild, zeichen=zeichen)
         if akro: akro(k, (0, y + h + .16 + f, d + .06)); [akro(k, (e * (w / 2 + .1), y + h + .16, d + .06)) for e in (1, -1)]
         return y + h + .16 + f
