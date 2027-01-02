@@ -2,6 +2,7 @@
 // ihrem Stoff; eine Fläche bekommt den Stoff der ähnlichsten Grundfarbe (der Farbton zählt, Schatten und Streuung kaum). Was keiner nahe kommt, wird weiter geraten.
 // Bis zu vier Buchstaben: steile Fläche, Schräge, waagrechte Fläche, Boden (fehlt einer, gilt der davor); danach die Farben, dahinter wahlweise ein Muster für den Modellnamen.
 // Neue Grundfarbe im Blender-Skript → hier eintragen. Ältere Völker stehen nicht darin und bleiben, wie sie sind.
+import { STIL, BAUTEN } from './stil.js';
 const LAGE = { Q: 7, H: 8, M: 9, S: 10, Z: 11, P: 12, B: 21, G: 1, E: 2, N: 0 };      // Quader, Holz, Bruchstein, Stroh, Dachziegel, Putz (auch Schiefer, Blei, Lehmdach), Backstein (auch Lehmziegel), Gras, Erde, glatt
 const HAUS = /fhome_/;
 export const STOFF = {
@@ -59,6 +60,9 @@ for (const f in STOFF) STOFF[f].push(['N', [0xd9b04a]]);      // Gold (common.py
 // Farbe wie im Modell gespeichert: Wurzel der linearen Helligkeit (tools/pack.mjs)
 const lin = x => Math.sqrt(x > .04045 ? ((x + .055) / 1.055) ** 2.4 : x / 12.92), T = {};
 for (const f in STOFF) T[f] = STOFF[f].flatMap(([k, L, re]) => L.map(h => { const [r, g, b] = [16, 8, 0].map(s => lin((h >> s & 255) / 255) * 255), M = Math.max(r, g, b); return { r: r / M, g: g / M, b: b / M, M, h, re, k: [0, 1, 2, 3].map(i => LAGE[k[Math.min(i, k.length - 1)]]) }; }));
+// Hölzer des neuen Baukastens (blender/stilbau.py, stilbaukit.py): Balken, Bretter, Schindeln, Kisten und Flechtwerk der neuen Häuser. Die Tabellen oben kennen nur die Farben der alten Modelle; lag dort ein Ziegel oder Lehm am nächsten, wurde Eiche zu Backstein.
+// Gilt nur gegen Ziegel, und nur, wenn das Holz fast genau stimmt und keine Grundfarbe des Volkes besser passt
+const HOLZ = [0x6b4426, 0x85592f, 0x50321c, 0x8f6238, 0x8f6236, 0x7d5530, 0x9c6e42, 0xa87a4a, 0xa9743f, 0x9a6a3c, 0x7a4f2c, 0x8a5f38, 0x7a5230, 0x9a6e42, 0xa97a48, 0x8a5a30, 0x8a5a34, 0x6a4630, 0x5a3c26, 0xb08a52, 0x9a7542, 0xc29c62, 0xb98a4e, 0xc29458, 0xb98a5a].map(h => { const [r, g, b] = [16, 8, 0].map(s => lin((h >> s & 255) / 255) * 255), M = Math.max(r, g, b); return { r: r / M, g: g / M, b: b / M, M, h, k: [8, 8, 8, 8] }; });
 // Figuren, Schiffe und Schrott der Uhrwerker: Messing und Kupfer sind Metall, sonst riete skinny (assets.js) Stroh, Haut oder Leder. Lage 14 = Metall der Figuren
 export const BLECH = /^(?:hi_)?u_(?:\w*[fv]52(?:_1)?|sp60b_v60)$|^p_schrott$/, MESSING = new Set([0xa8752e, 0x8c5e28, 0xc08c3e, 0xd09c40, 0xecc872, 0x94692a, 0xbe6a3c, 0x93492c, 0xd98a58, 0x6ba894, 0x5d646e, 0x3a4048, 0xd9b04a]);
 export function blech(g, n) { const c = g.attributes.color.array; if (/sp60b/.test(n)) { for (let i = 3; i < c.length; i += 4) if (c[i] === 20) c[i] = 14; return; }      // Orgelgeschütz: Bronzerohre, kein Stroh
@@ -68,17 +72,18 @@ export const EDEL = /^(?:hi_)?u_\w*[fv]6[1-7](?:_1)?$/;
 export function edel(g, n, reiter) { const c = g.attributes.color.array, p = g.attributes.position.array, y = /_(?:sp64a|rider|scout|skirm)_[fv]64$/.test(n) ? reiter ? .9 : .54 : 9; for (let i = 0, j = 0; i < c.length; i += 4, j += 3) { const M = Math.max(c[i], c[i + 1], c[i + 2]), m = Math.min(c[i], c[i + 1], c[i + 2]); if (c[i + 3] === 20 && m < M * .4) c[i + 3] = 14; else if (reiter && c[i + 3] === 20 && (p[j + 1] < .52 || Math.abs(p[j + 2]) > .2)) c[i + 3] = 18; /* sandfarbenes Kamel: Fell (coat), kein Stroh */ else if (p[j + 1] > y && M < 165 && (c[i + 3] === 17 || c[i + 3] === 18)) c[i + 3] = 19; } }
 export const BAU = /^(?:hall_\d_|fhome_|uniq_|n|l[45]_(?:hall_2_|fhome_|n))(19|28|29|3\d|4\d|5\d|6[0-7])(?:_|$)/;
 /** Lage und Grundfarbe für die Farbe r, g, b (0–255) an einer Fläche mit Steigung ny in der Höhe y, sonst null */
-export function stoff(f, r, g, b, ny, y, n = '') {
+export function stoff(f, r, g, b, ny, y, n = '', neu = false) {
   const M = Math.max(r, g, b, 1); let best = null, d = .1; r /= M; g /= M; b /= M;
   for (const q of T[f] || []) { if (q.re && !q.re.test(n)) continue; const h = M / q.M, e = Math.abs(r - q.r) + Math.abs(g - q.g) + Math.abs(b - q.b) + (h > 1.06 ? (h - 1.06) * .6 : h < .45 ? (.45 - h) * .6 : 0) + Math.max(0, 1 - h) * .04 - (q.re ? .02 : 0); if (e < d) { d = e; best = q; } }
-  return best && [best.k[ny < .3 ? 0 : ny < .93 ? 1 : y > .2 ? 2 : 3], best.h];
+  const i = ny < .3 ? 0 : ny < .93 ? 1 : y > .2 ? 2 : 3; if (neu && d > .02 && best && (best.k[i] === 21 || best.k[i] === 11)) { d = Math.min(d, .02); for (const q of HOLZ) { const h = M / q.M, e = Math.abs(r - q.r) + Math.abs(g - q.g) + Math.abs(b - q.b) + (h > 1.15 ? h - 1.15 : 0); if (e < d) { d = e; best = q; } } }
+  return best && [best.k[i], best.h];
 }
 /** Setzt die Lage je Dreieck: Farbe und Steigung gelten für das ganze Dreieck. Der Shader liest die Lage der letzten Ecke (flat), daher wird das Dreieck so gedreht, dass dort eine freie oder passende Ecke steht */
-export function belege(g, f, n) {
+export function belege(g, f, n, neu = STIL.on && BAUTEN.has(+f)) {
   const p = g.attributes.position.array, c = g.attributes.color.array, I = g.index.array, N = p.length / 3, set = new Int16Array(N).fill(-1), was = c.slice();
   for (let i = 0; i < I.length; i += 3) {
     const v = [I[i], I[i + 1], I[i + 2]], [a, b, d] = v.map(q => q * 3), ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[d] - p[a], vy = p[d + 1] - p[a + 1], vz = p[d + 2] - p[a + 2], ny = uz * vx - ux * vz, A = Math.hypot(uy * vz - uz * vy, ny, ux * vy - uy * vx) || 1, m = k => (c[v[0] * 4 + k] + c[v[1] * 4 + k] + c[v[2] * 4 + k]) / 3;
-    const s = stoff(f, m(0), m(1), m(2), ny / A, Math.min(p[a + 1], p[b + 1], p[d + 1]), n), L = s ? s[0] : was[v[2] * 4 + 3]; let k = [2, 1, 0].find(k => set[v[k]] === L) ?? [2, 1, 0].find(k => set[v[k]] < 0) ?? 2;
+    const s = stoff(f, m(0), m(1), m(2), ny / A, Math.min(p[a + 1], p[b + 1], p[d + 1]), n, neu), L = s ? s[0] : was[v[2] * 4 + 3]; let k = [2, 1, 0].find(k => set[v[k]] === L) ?? [2, 1, 0].find(k => set[v[k]] < 0) ?? 2;
     if (set[v[k]] < 0) { set[v[k]] = L; c[v[k] * 4 + 3] = L; } for (let j = 0; j < 3; j++) I[i + j] = v[(k + 1 + j) % 3];
   }
 }
