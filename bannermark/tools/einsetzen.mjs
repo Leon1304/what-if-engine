@@ -20,7 +20,8 @@ for (const q of arg.filter(a => !a.startsWith('--'))) {
     const o = path.join(A, f), b = fs.readFileSync(o), z = b[0] === 31 && b[1] === 139, alt = await io.readBinary(roh(o)), R = alt.getRoot(), H = R.listScenes()[0], weg = new Set(L.map(bar)), vor = b.length, K0 = H.listChildren().length; let raus = 0;
     for (const n of H.listChildren()) if (weg.has(bar(n.getExtras().m || ''))) { const A0 = []; n.traverse(x => A0.push(x)); for (const x of A0) x.dispose(); raus++; }
     mergeDocuments(alt, neu); for (const s of R.listScenes().slice(1)) { for (const n of s.listChildren()) { s.removeChild(n); if (L.includes(n.getExtras().m)) H.addChild(n); } s.dispose(); } R.setDefaultScene(H);
-    await alt.transform(prune({ keepAttributes: true, keepExtras: true }), dedup({ propertyTypes: ['Material'] }), unpartition()); alt.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
+    { const da = new Set(); for (const n of H.listChildren()) n.traverse(x => da.add(x)); for (const n of R.listNodes()) if (!da.has(n)) n.dispose(); }      // Modelle, die in eine andere Datei gehören, nicht als Ballast mitschleppen
+    await alt.transform(prune({ keepAttributes: true, keepExtras: true }), dedup({ propertyTypes: ['Material'], keepUniqueNames: true }), unpartition()); alt.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
     const nach = H.listChildren().length; if (nach !== K0 - raus + L.length) throw new Error(`${f}: ${nach} Modelle statt ${K0 - raus + L.length}`); const d = Buffer.from(await io.writeBinary(alt)); ganz(o, z ? gzipSync(d, { level: 9 }) : d); console.log(`${f}: ${L.length} eingesetzt (${raus} alte heraus) ${vor >> 10} → ${fs.statSync(o).size >> 10} KB: ${L.join(' ').slice(0, 400)}`);
   });
 }
