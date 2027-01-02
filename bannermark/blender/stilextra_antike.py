@@ -169,7 +169,7 @@ def rundpferch(k, p, r=1.3, zaun=None, offen=0., weit=.5, n=14, h=.4, c=(0x8f623
         k.beam(c[0], (a[0], 0, a[1]), (a[0], h + .12, a[1]), .09, .09, 0); [k.beam(c[i], (a[0], y, a[1]), (b[0], y, b[1]), .05, .07, 0) for i, y in enumerate((h * .45, h * .95))]
     zaun or k.beam(c[0], (P[-1][0], 0, P[-1][1]), (P[-1][0], h + .12, P[-1][1]), .09, .09, 0)
 def strohdach(k, p, R, h, l=0., ry=0, n=18, rows=5, band=(2,), kurve=1.08, dick=.075, c=(0xe2c27c, 0xd2ae66, 0xecd092), innen=.72, zacken=True, krone=True):
-    """Dickes Reetdach aus Lagen: Kegel (l=0) oder Langdach mit runden Enden (l = halbe Firstlänge entlang x). band = Lagen in Spielerfarbe mit Zackenrand, R = Radius der Traufe"""
+    """Dickes Reetdach aus Lagen: Kegel (l=0) oder Langdach mit runden Enden (l = halbe Firstlänge entlang x). band = Lagen in Spielerfarbe mit Zackenrand, R = Radius der Traufe; band = {Lage: Farbe} färbt Lagen fest (Moos, dunkles Stroh) statt in Spielerfarbe"""
     H = n // 2; m = max(1, round(l * 2 / .5)) if l else 0
     def ring(f, o=0., za=0.):
         P = []
@@ -179,8 +179,8 @@ def strohdach(k, p, R, h, l=0., ry=0, n=18, rows=5, band=(2,), kurve=1.08, dick=
         N = len(P); return [(x * (1 + za * (i % 2) * .05), h * (1 - min(1, f)) ** kurve - max(0, f - 1) * h * 1. + o - za * (i % 2) * .05 * h, z * (1 + za * (i % 2) * .05)) for i, (x, z) in enumerate(P)]
     with k.at(p, ry):
         for j in range(rows):
-            f0, f1 = j / rows, (j + 1) / rows; t = j in band; A = ring(f0, dick * .25); B = ring(f1, dick, 1. if zacken and (t or j == rows - 1) else 0.); C = ring(f1, 0 if j == rows - 1 else dick * .2, 1. if zacken and (t or j == rows - 1) else 0.); N = len(A); q = lambda g: [(i, (i + 1) % N, N + (i + 1) % N, N + i) for i in range(N)]
-            faces(k, A + B, [f[::-1] for f in q(0)], [rgb(tint(ZIEGEL if t else c[(i * 7 + j * 3) % len(c)], k.R(.66, .8) if t else k.R(.94, 1.06))) for i in range(N)], 't' if t else 'v'); faces(k, B + C, [f[::-1] for f in q(0)], [rgb(tint(ZIEGEL, .5) if t else tint(c[1], .72))] * N, 't' if t else 'v')
+            f0, f1 = j / rows, (j + 1) / rows; fest = band.get(j) if isinstance(band, dict) else None; t = j in band and fest is None; A = ring(f0, dick * .25); B = ring(f1, dick, 1. if zacken and (t or j == rows - 1) else 0.); C = ring(f1, 0 if j == rows - 1 else dick * .2, 1. if zacken and (t or j == rows - 1) else 0.); N = len(A); q = lambda g: [(i, (i + 1) % N, N + (i + 1) % N, N + i) for i in range(N)]
+            faces(k, A + B, [f[::-1] for f in q(0)], [rgb(tint(ZIEGEL if t else fest if fest is not None else c[(i * 7 + j * 3) % len(c)], k.R(.66, .8) if t else k.R(.94, 1.06))) for i in range(N)], 't' if t else 'v'); faces(k, B + C, [f[::-1] for f in q(0)], [rgb(tint(ZIEGEL, .5) if t else tint(fest if fest is not None else c[1], .72))] * N, 't' if t else 'v')
         E, I = ring(1.0, 0), ring(innen, -.0); N = len(E); faces(k, E + [(x, -.02, z) for x, _, z in I], [(i, (i + 1) % N, N + (i + 1) % N, N + i) for i in range(N)], [rgb(0x6a5030)] * N)
         if l: rohr_ = [(-l - .06 + (2 * l + .12) * i / 6, h + dick * .5, 0) for i in range(7)]; [k.beam(c[i % 2], rohr_[i], rohr_[i + 1], .2, .16, 0) for i in range(6)]; [k.beam(0x7a5230, (x, h + dick * .2, -.13), (x, h + dick * .2 + .12, .13), .05, .05, 0) for x in [-l + 2 * l * i / 4 for i in range(5)]]
         elif krone: dreh(k, [c[1], c[0], c[2], c[1]], [(R * .13, h * .9), (R * .15, h + .03), (R * .07, h + .12), (R * .1, h + .26)], 9)
