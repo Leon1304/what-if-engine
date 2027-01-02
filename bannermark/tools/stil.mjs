@@ -29,6 +29,12 @@ function schiffe() {
     } }
   if (Q.length) console.log(bad === vor ? 'ok    ' : 'FEHLER', `Schiffe: ${zahl} in ${Q.length} Dateien, ${Math.round(kb)} KB`);
 }
+// Ausrüstung (sk.glb, Liste k.json): alle Namen fern und nah da, Schulterstücke an beiden Armen, je Teil und je voll ausgerüsteter Figur nur wenige Dreiecke in der Fernfassung
+function ausruestung() {
+  const q = new URL('k.json', N); if (!fs.existsSync(q)) return; const vor = bad, L = JSON.parse(fs.readFileSync(q, 'utf8')), o = lies('sk'), X = {}; if (!o) return err('sk.glb fehlt'); if (o.kb > 1536) err(`sk.glb ${Math.round(o.kb)} KB, erlaubt 1536`); if (!/RUESTUNG = 1/.test(fs.readFileSync(new URL('js/stil_liste.js', B), 'utf8'))) err('sk: fehlt in js/stil_liste.js (RUESTUNG), node tools/pack.mjs sk'); for (const t of o.lose) err(`sk: Teil ${t} liegt neben dem Modell statt darunter`);
+  for (const n of L) { for (const d of ['st_', 'sh_']) { const e = o.M.get(d + n); if (!e) { err(`sk ${d + n} fehlt in der Datei`); continue; } if (/^k_plate/.test(n) && !(e.t.armR && e.t.armL)) err(`sk ${d + n}: Schulterstück fehlt`); const g = /^k_ele/.test(n) ? [650, 1700] : [260, 860]; if (e.tri > g[+(d === 'sh_')]) err(`sk ${d + n}: ${e.tri} Dreiecke, erlaubt ${g[+(d === 'sh_')]}`); } const m = /^k_(?:plate|mail|rang)_(._\d)$/.exec(n); if (m) X[m[1]] = (X[m[1]] || 0) + (o.M.get('st_' + n)?.tri || 0); }
+  const top = Object.entries(X).sort((a, b) => b[1] - a[1])[0]; if (top[1] > 370) err(`sk: Stil und Stufe ${top[0]} zusammen ${top[1]} Dreiecke, erlaubt 370`); console.log(bad === vor ? 'ok    ' : 'FEHLER', `Ausrüstung: ${L.length} Teile, sk ${Math.round(o.kb)} KB, höchstens ${top[1]} Dreiecke je Mann (fern)`);
+}
 export function pruef() {
   const listen = fs.existsSync(N) ? fs.readdirSync(N).filter(f => /^\d+[fbg]\.json$/.test(f)) : [], V = [...new Set(listen.map(f => parseInt(f)))].filter(f => !nur.length || nur.includes(f)).sort((a, b) => a - b); for (const f of nur) if (!V.includes(f)) err(`Volk ${f}: keine Liste in blender/neustil/`);
   const S = fs.readFileSync(new URL('js/stil_liste.js', B), 'utf8'), steht = (k, f) => new RegExp(`\\b${k} = \\[([^\\]]*)\\]`).exec(S)?.[1].split(',').map(s => s.trim()).includes(String(f));
@@ -50,6 +56,6 @@ export function pruef() {
       if (k !== 'g') { const neu = new Set(L), rest = (k === 'f' ? [...(alt[0]?.M.keys() || []), ...(alt[1]?.M.keys() || []), ...(alt[2]?.M.keys() || [])].filter(n => /^u_/.test(n)) : [...(alt[0]?.M.keys() || []), ...(alt[2]?.M.keys() || [])].filter(n => !/^(u_|p_|k_)/.test(n))).filter(n => !neu.has(n)); z.push(`${neu.size} ${k === 'f' ? 'Figuren' : 'Bauten'}${rest.length ? `, ${rest.length} noch alt` : ', alle neu'}`); if (rest.length) hin(`Volk ${f} noch alt: ${rest.join(' ')}`); } else z.push(`${L.length} Geräte`);
     } console.log(bad === vorher ? 'ok    ' : 'FEHLER', `Volk ${f}: ${z.join(' · ')}`);
   }
-  schiffe(); console.log(bad ? `STIL: ${bad} Fehler` : `STIL OK (${V.length} Völker${warn && !alles ? `, ${warn} offene Punkte mit --alles` : ''})`); return !bad;
+  schiffe(); if (!nur.length) ausruestung(); console.log(bad ? `STIL: ${bad} Fehler` : `STIL OK (${V.length} Völker${warn && !alles ? `, ${warn} offene Punkte mit --alles` : ''})`); return !bad;
 }
 if (path.resolve(process.argv[1] || '') === new URL(import.meta.url).pathname) process.exit(pruef() ? 0 : 1);
