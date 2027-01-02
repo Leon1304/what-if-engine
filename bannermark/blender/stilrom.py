@@ -102,7 +102,7 @@ def adler(k):
     for s in (1, -1): platte(k, GOLD, [(0, -.03), (.03, -.02), (.06, -.005), (.085, .03), (.1, .085), (.065, .08), (.035, .06), (0, .03)] if s > 0 else [(0, -.03), (0, .03), (-.035, .06), (-.065, .08), (-.1, .085), (-.085, .03), (-.06, -.005), (-.03, -.02)], .013, (s * .012, .06, -.006), (0, -s * .25, 0), wolb=.005)
 def kranz(k):
     """Goldener Lorbeerkranz um einen Stern, fern nur der Stern"""
-    q(1, 0) and [platte(k, GOLD, [(0, -.046), (.023, 0), (0, .052), (-.023, 0)], .008, (math.sin(a) * .1, math.cos(a) * .1, 0), (0, 0, -a + 1.25)) for a in [i / 8 * TAU for i in range(8)]]; platte(k, GOLD, stern(q(.055, .1), 5)[::-1], .01, wolb=.004)
+    q(1, 0) and [platte(k, GOLD, [(0, -.046), (.023, 0), (0, .052), (-.023, 0)], .008, (math.sin(a) * .1, math.cos(a) * .1, 0), (0, 0, -a + 1.25)) for a in [i / 8 * TAU for i in range(8)]]; platte(k, GOLD, stern(.055, 5)[::-1], .01, wolb=.004) if FEIN[0] else S.faces(k, [(x, y, .008) for x, y in stern(.1, 5)[::-1]], [tuple(range(10))], [S.rgb(GOLD) if isinstance(GOLD, int) else GOLD])
 def vexillarius(k):
     """Feldzeichenträger im Löwenfell, Vexillum mit Kranz und Adler, kleiner Rundschild"""
     waffenrock(k, saum=q(GOLD, None)); muskel(k, BRONZE); streifen(k, WEISS, GOLD); gesicht(k, HAUT2, {1: 'kurz', 2: 'voll'}, 'breit', False); loewenkopf(k); umhang(k, 0xc08a3e, .26, kragen=False); sandalen(k, HAUT2, BRONZE)

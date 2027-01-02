@@ -95,6 +95,11 @@ mt = lambda c: 't' if c == T else 'v'
 def wichtig(k):
     """with wichtig(k): … – was hier gebaut wird, kürzt kuerzen() nie weg (Sehschlitz, Granate, Zeichen)"""
     a = getattr(k, 'schutz', 0); k.schutz = 1; yield; k.schutz = a
+fern = lambda k: SPAR[0] and not FEIN[0] and not getattr(k, '_grob', 0)      # Fernfassung einer Figur; _grob: Mannschaft, die nur mitfährt (2 = in der Nahfassung)
+@contextlib.contextmanager
+def fern_fest(k, immer=False):
+    """Wie wichtig(k), aber nur in der Fernfassung: Unterarm, Griff, Schaft, Spitze und Schneide bleiben stehen, sonst schwebt die Klinge vor der Hand. Stufe 2: auch mager() und grob() (stilextra_…) ziehen das Stück nicht zusammen. immer = auch bei der Mannschaft"""
+    a = getattr(k, 'schutz', 0); k.schutz = 2 if fern(k) or immer and SPAR[0] and not FEIN[0] and getattr(k, '_grob', 0) != 2 else a; yield; k.schutz = a
 def kuerzen(k, grenze):
     """Über der Obergrenze fallen die kleinsten Kleinteile weg (Schnallen, Nieten), nie Kopf und Hände. Gibt (vorher, nachher)"""
     n = t = sum(len(x) - 2 for _, F, _, _ in k.L.values() for x in F); weg = {}
@@ -197,7 +202,8 @@ def arm(k, s, E, H, c=T, haut=HAUT, hand=None, kurz=True, schiene=LED, w=.94, au
     """Kräftiger Arm: Schulter, Ärmel bis über den Ellbogen, Unterarm mit Armschiene, Faust"""
     e, h = Vector(E), Vector(H); d = h - e; A = e + d * .12; B = e + d * .84; m = mt(c); pu = lambda a, r1, r2: (*a, r1 * w, r2 * w)
     kugel(k, c, (-s * .004, .0, 0), (.056 * w, .05 * w, .058 * w), 16, m, (.95, 1.06)); rohr(k, c, halb([pu(tuple(e * .05), .05, .053), pu(tuple(e * .25), .0535, .0555), pu(tuple(e * .5), .052, .053), pu(tuple(e * .85), .045, .046), pu(tuple(A), .042, .042)]), 14, 3, m, (1.06, .8))
-    rohr(k, auf or LEIN, [pu(tuple(e + d * .06), .043, .043), pu(tuple(e + d * .1), .047, .047), pu(tuple(e + d * .2), .046, .046), pu(tuple(e + d * .24), .036, .036)][0 if FEIN[0] or not SPAR[0] else 1:], 14, 1, mt(auf or LEIN)); rohr(k, haut, [pu(tuple(e + d * .12), .034, .034), pu(tuple(e + d * .4), .037, .037), pu(tuple(e + d * .75), .029, .029), pu(H, .025, .025)][::1 if FEIN[0] or not SPAR[0] else 3], 12, 2, 'v', (.95, 1.03))
+    rohr(k, auf or LEIN, [pu(tuple(e + d * .06), .043, .043), pu(tuple(e + d * .1), .047, .047), pu(tuple(e + d * .2), .046, .046), pu(tuple(e + d * .24), .036, .036)][0 if FEIN[0] or not SPAR[0] else 1:], 14, 1, mt(auf or LEIN))
+    with fern_fest(k): rohr(k, haut, [pu(tuple(e + d * .12), .034, .034), pu(tuple(e + d * .4), .037, .037), pu(tuple(e + d * .75), .029, .029), pu(H, .025, .025)][::1 if FEIN[0] or not SPAR[0] else 3], 12, 2, 'v', (.95, 1.03), ends=(not fern(k),) * 2)
     if schiene: rohr(k, schiene, [pu(tuple(e + d * .4), .036, .036), pu(tuple(e + d * .43), .0415, .0415), pu(tuple(e + d * .8), .035, .035), pu(tuple(e + d * .84), .029, .029)], 12, 1, 'v', (.95, 1.1)); q(1, 0) and [rohr(k, tint(schiene, .6), [pu(tuple(e + d * t), .0405, .0405), pu(tuple(e + d * (t + .05)), .0398, .0398)], 12, 1) for t in (.5, .68)]
     faust(k, H, s, hand or haut); return H
 def schulter(k, s, c=STAHL, rand=None):
@@ -218,7 +224,9 @@ def umhang(k, c=T, l=.34, dy=0., kragen=True, w=.118, off=0.):
     A, B, D = (Vector(V[F[0][i]]) for i in (0, 1, 2)); F = [tuple(reversed(f)) for f in F] if (B - A).cross(D - A).z > 0 else F; faces(k, V, F, C, mt(c))
     if kragen: rohr(k, c, [(.03, .492 + dy, .088, .02, .018), (.088, .508 + dy, .05, .026, .024), (.094, .524 + dy, -.02, .026, .026), (.04, .534 + dy, -.066, .027, .027), (-.04, .534 + dy, -.066, .027, .027), (-.094, .524 + dy, -.02, .026, .026), (-.088, .508 + dy, .05, .026, .024), (-.03, .492 + dy, .088, .02, .018)], 12, 3, mt(c), up=(0, 1, 0)); kugel(k, GOLD, (0, .49 + dy, .1), (.016, .016, .009), 10)
 # ---------- Waffen ----------
-def schaft(k, H, L, tief, c=HOLZ, r=.0125, lehn=.1): a = Vector((H[0], H[1] - tief, H[2] - tief * lehn)); b = Vector((H[0], H[1] - tief + L, H[2] + (L - tief) * lehn)); rohr(k, c, [(*a, r, r), (*((a + b) / 2), r * 1.05, r * 1.05), (*b, r * .9, r * .9)], 8, 1, 'v', (.8, 1.1)); return b
+def schaft_(k, c, a, b, r):
+    with fern_fest(k, True): rohr(k, c, [(*a, r, r), (*((a + b) / 2), r * 1.05, r * 1.05), (*b, r * .9, r * .9)], 8, 1, 'v', (.8, 1.1))
+def schaft(k, H, L, tief, c=HOLZ, r=.0125, lehn=.1): a = Vector((H[0], H[1] - tief, H[2] - tief * lehn)); b = Vector((H[0], H[1] - tief + L, H[2] + (L - tief) * lehn)); schaft_(k, c, a, b, r); return b
 def speer(k, H, L=.92, tief=.27):
     b = schaft(k, H, L, tief)
     with k.at(tuple(b), 0, 1, .1), wichtig(k): dreh(k, STAHL2, [(.015, -.05), (.019, -.045), (.016, .01), (.01, .03)], 10); platte(k, STAHL, [(0, .155), (-.026, .05), (-.019, .018), (0, .005), (.019, .018), (.026, .05)], .014, wolb=.005, c2=0xf2f5f8); dreh(k, T, [(.0165, -.1), (.021, -.095), (.021, -.065), (.0165, -.06)], 10, 't')
@@ -234,7 +242,8 @@ def wappenschild(k, p, w, h, ry, rx=0.):
     with k.at(p, ry, 1, rx): platte(k, HOLZ2, [(x * 1.02, y * 1.01) for x, y in O], .012, (0, 0, -.015), wolb=.004); rohr(k, LED, [(-w * .7, 0, -.02, .012, .005), (0, 0, -.036, .012, .005), (w * .7, 0, -.02, .012, .005)], 6, 2, up=(0, 0, 1)); platte(k, GOLD, [(x * 1.09, y * 1.07) for x, y in O], .018, (0, 0, -.004), wolb=.012); platte(k, T, O, .016, (0, 0, .006), wolb=.022, m='t'); platte(k, GOLD, stern(w * .62)[::-1], .012, (0, h * .08, .027), wolb=.008)
 def bogen(k, H, L=.37):
     with k.at(H, 0, 1, 0, .2):
-        rohr(k, LED3, [(0, -L, -.1, .007, .006), (0, -L * .86, -.088, .01, .009), (0, -L * .5, -.018, .0165, .0125), (0, -.05, .02, .0145, .0145), (0, .05, .02, .0145, .0145), (0, L * .5, -.018, .0165, .0125), (0, L * .86, -.088, .01, .009), (0, L, -.1, .007, .006)], 9, 3, up=(1, 0, 0)); rohr(k, LED2, [(0, -.045, .021, .018, .018), (0, .045, .021, .018, .018)], 9, 1, up=(1, 0, 0)); rohr(k, 0xf2ead6, [(0, -L * .97, -.1, .0028, .0028), (0, L * .97, -.1, .0028, .0028)], 5, 1, up=(1, 0, 0)); [kugel(k, 0xf0e6cc, (0, e * L, -.1), .0115, 8) for e in (1, -1)]
+        with fern_fest(k): rohr(k, LED3, [(0, -L, -.1, .007, .006), (0, -L * .86, -.088, .01, .009), (0, -L * .5, -.018, .0165, .0125), (0, -.05, .02, .0145, .0145), (0, .05, .02, .0145, .0145), (0, L * .5, -.018, .0165, .0125), (0, L * .86, -.088, .01, .009), (0, L, -.1, .007, .006)], 9, 3, up=(1, 0, 0))
+        rohr(k, LED2, [(0, -.045, .021, .018, .018), (0, .045, .021, .018, .018)], 9, 1, up=(1, 0, 0)); rohr(k, 0xf2ead6, [(0, -L * .97, -.1, .0028, .0028), (0, L * .97, -.1, .0028, .0028)], 5, 1, up=(1, 0, 0)); [kugel(k, 0xf0e6cc, (0, e * L, -.1), .0115, 8) for e in (1, -1)]
 def armbrust(k, H):
     with k.at((H[0] - .03, H[1] + .035, H[2] - .02), .1):
         rohr(k, HOLZ2, [(0, -.03, -.13, .014, .032), (0, -.012, -.06, .016, .024), (0, 0, .05, .018, .02), (0, .002, .25, .016, .017)], 10, 2, up=(0, 1, 0)); rohr(k, STAHL, [(-.2, .008, .11, .007, .006), (-.13, .008, .185, .013, .009), (0, .008, .225, .016, .012), (.13, .008, .185, .013, .009), (.2, .008, .11, .007, .006)], 9, 3, 'v', up=(0, 1, 0)); [rohr(k, 0xf2ead6, [(s * .2, .01, .11, .003, .003), (0, .024, .02, .003, .003)], 5, 1) for s in (1, -1)]; rohr(k, HOLZ, [(0, .026, .02, .005, .005), (0, .026, .25, .005, .005)], 6, 1); platte(k, STAHL, [(0, .035), (-.011, 0), (.011, 0)][::1], .008, (0, .026, .25), (PI / 2, 0, 0)); rohr(k, LED, [(0, .002, .2, .021, .021), (0, .002, .228, .021, .021)], 9, 1)

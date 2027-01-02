@@ -284,8 +284,9 @@ def grob(k, nah=0, fern=.045, fein=None):
     from stil import FEIN
     alt = FEIN[0]; z = nah if alt else fern; n0 = {c: (len(x[0]), len(x[1])) for c, x in k.L.items()}; m = len(vars(k).setdefault('stuecke', []))
     if fein is False: FEIN[0] = False
+    vor = getattr(k, '_grob', 0); k._grob = vor or (2 if alt else 1)
     try: yield k
-    finally: FEIN[0] = alt
+    finally: FEIN[0] = alt; k._grob = vor
     z and verschmelzen(k, z, m, n0, 0 if alt else .075)
 def mager(fn, nah=1., fern=1.):
     """FIG = {n: mager(f) …}: liegt eine Figur über der Obergrenze, verschmelzen erst nahe Punkte in kleinen Schritten, statt dass kuerzen() ganze Teile wegwirft. nah, fern = Anteil der Grenze, auf den gespart wird (wenn sonst die Datei zu groß würde)"""
@@ -296,17 +297,22 @@ def mager(fn, nah=1., fern=1.):
             if summe() <= GRENZE[FEIN[0]]['leg2' in k.L] * (nah if FEIN[0] else fern): break
             verschmelzen(k, z, weg=0 if FEIN[0] or z < .03 else z * 1.6)
     return g
+def schlank(P):
+    """Gerades, dünnes Stück (Schaft, Stiel, Pfeil), auch wenn es schräg liegt"""
+    c = [sum(x) / len(P) for x in zip(*P)]; A = max(P, key=lambda p: math.dist(p, c)); B = max(P, key=lambda p: math.dist(p, A)); l = math.dist(A, B); return l > .12 and all(math.dist(p, A) ** 2 - (sum((x - a) * (b - a) for x, a, b in zip(p, A, B)) / l) ** 2 < .032 ** 2 for p in P)
 def verschmelzen(k, z, m=0, n0={}, weg=0):
     """Punkte jedes Stücks ab Nummer m auf ein Raster der Weite z zusammenziehen; dünne Stücke, geschützte Zeichen und Beine bleiben. weg = kleinere Stücke ganz weglassen"""
+    from stil import FEIN
     neu, k.stuecke[m:] = k.stuecke[m:], []
     for cur in {s[0] for s in neu}:
         v, f, col, mat = k.L[cur]; v0, f0 = n0.get(cur, (0, 0)); D = 2 if cur.startswith(('leg', 'wheel')) else 0; NV, NF, NC, NM, G, W = [], [], [], [], {}, {}
         for c, a, n, gr, d, fest in neu:
             if c != cur or not n: continue
-            U = sorted({i for g in f[a:a + n] for i in g}); e = sorted(max(v[i][j] for i in U) - min(v[i][j] for i in U) for j in range(3)); duenn = D or e[1] < z * 1.3 or fest and z < .04; b = len(NF); seen = set()
-            if e[2] < weg and not D and not (fest and z < .04): continue
+            U = sorted({i for g in f[a:a + n] for i in g}); e = sorted(max(v[i][j] for i in U) - min(v[i][j] for i in U) for j in range(3)); duenn = D or not m and not FEIN[0] and cur.startswith('arm') and schlank([v[i] for i in U]) or e[1] < z * 1.3 or fest and z < .04 or fest == 2; b = len(NF); seen = set()
+            if e[2] < weg and not D and not (fest and z < .04 or fest == 2): continue
+            eigen = (a,) if not m and not FEIN[0] and cur.startswith('arm') else ()      # fern: Vorder- und Rückseite eines Fahnentuchs bleiben getrennt, sonst fehlt eine
             for i in U:
-                key = ('einzeln', i) if duenn else tuple(round(x / z) for x in v[i])
+                key = ('einzeln', i) if duenn else eigen + tuple(round(x / z) for x in v[i])
                 if key not in G: G[key] = [len(G), [0, 0, 0], 0]
                 g = G[key]; W[i] = g[0]; g[1] = [x + y for x, y in zip(g[1], v[i])]; g[2] += 1
             for g, cc, mm in zip(f[a:a + n], col[a:a + n], mat[a:a + n]):
@@ -328,7 +334,9 @@ def leute(k, p, ry, koerper, haltung, r=None, l=None, s=.9, hoch=.22, lebend='',
             with k.at((q_ * K.SX, K.SHO, 0)): h = K.arm(k, q_, E, H, **kw); f and f(k, h)
     for n, q_, (E, H), f in A:
         if n not in lebend: continue
-        with grob(k, 0, .05, False), k.part('arm' + n, (P0[0] + q_ * K.SX * s * math.cos(ry), P0[1] + K.SHO * s, P0[2] - q_ * K.SX * s * math.sin(ry))), k.at((0, 0, 0), ry, s): h = K.arm(k, q_, E, H, **kw); f and f(k, h)
+        with grob(k, 0, .05, False), k.part('arm' + n, (P0[0] + q_ * K.SX * s * math.cos(ry), P0[1] + K.SHO * s, P0[2] - q_ * K.SX * s * math.sin(ry))), k.at((0, 0, 0), ry, s):
+            if k._grob == 1: k._grob = 0      # fern: der bewegliche Arm behält Unterarm und Waffe (fern_fest)
+            h = K.arm(k, q_, E, H, **kw); f and f(k, h)
 def ohren_fest(k):
     """Nach elefant(k, …): die Ohren (dort armR/armL) an den Kopf hängen, damit armR/armL für die Mannschaft frei sind (Drehpunkte wie beim alten Modell)"""
     v, f, c, m = k.L['head']; h = k.parts['head']['p']

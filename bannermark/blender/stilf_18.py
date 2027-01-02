@@ -24,7 +24,8 @@ def hoernerhelm(k, c=M_BRONZE):
 def sichelschwert(k, H, L=.4, c=M_BRONZE):
     """Chepesch: gerader Schaft, dann die Sichel nach vorn gewölbt"""
     with k.at(H, 0, 1, .62):
-        griff(k, LED2, M_GOLD, .05); rohr(k, c, [(0, .04, 0, .013, .016), (0, L * .42, 0, .011, .014)], 7, 1)
+        griff(k, LED2, M_GOLD, .05)
+        with fern_fest(k): rohr(k, c, [(0, .04, 0, .013, .016), (0, L * .42, 0, .011, .014)], 7, 1)
         with k.at((0, 0, 0), -PI / 2): platte(k, c, [(x * L, y * L) for x, y in ((-.03, .36), (.03, .36), (.09, .46), (.24, .58), (.32, .74), (.28, .92), (.16, 1.04), (.05, 1.08), (.03, 1.02), (.12, .94), (.17, .82), (.16, .68), (.08, .56), (-.03, .46))], .02, wolb=.003, c2=tint(c, 1.5))
 def schurzbeine(k, haut, reif=M_GOLD): sandalen(k, haut, None) if reif is None else barfuss(k, haut, reif=reif)
 # ---------- Fußvolk ----------

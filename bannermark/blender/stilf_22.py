@@ -54,7 +54,7 @@ def leopard(k):
         for i in range(8): ruecken(k, lambda k: dreh(k, 0x4a2f20, [(.02, 0), (0, .006)], 7, p=(-.07 + .047 * (i % 4), .1 - .13 * (i // 4) - .03 * (i % 2), .012), r=(PI / 2, 0, 0)))
 def fluegel(k, hoch=1., n=9):
     """Zwei gebogene Holzrahmen mit Federn, am Rückenpanzer befestigt; schlagen nach oben und vorn über die Schultern"""
-    n = q(n, 5)
+    n = q(n, 4)
     for e in (1, -1):
         P = [(e * .07, .2, -.17), (e * .105, .45, -.215), (e * .14, .68, -.225), (e * .16, .88 * hoch, -.18), (e * .15, 1.03 * hoch, -.07), (e * .13, 1.08 * hoch, .05)]; f = lambda t: (lambda i, u: tuple(a + (b - a) * u for a, b in zip(P[i], P[i + 1])))(min(4, int(t * 5)), t * 5 - min(4, int(t * 5)))
         with wichtig(k): rohr(k, KARM, [(*p, .015, .015) for p in (P if q(1, 0) else P[::2] + P[-1:])], q(6, 4), q(2, 1)); kugel(k, M_GOLD, P[-1], .022, 6)

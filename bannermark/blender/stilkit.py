@@ -541,34 +541,42 @@ def scutum(k, p, w=.95, h=.235, ry=-.3, rx=0., R=.178, oval=False):
         dreh(k, [GOLD, GOLD, STAHL, STAHL, STAHL], [(.058, .002), (.058, .01), (.043, .013), (.036, .034), (.018, .047), (0, .05)], 18, r=(PI / 2, 0, 0), g=(.9, 1.2))
 def gladius(k, H, L=.27, c=GOLD, an=.72):
     with k.at(H, 0, 1, an):
-        with k.at((0, 0, 0), PI / 2): platte(k, STAHL, [(0, L + .07), (-.022, L + .015), (-.019, L * .6), (-.023, .055), (.023, .055), (.019, L * .6), (.022, L + .015)], .013, wolb=.004, c2=0xf2f5f8); platte(k, c, [(-.036, .038), (.036, .038), (.036, .058), (-.036, .058)], .03)
-        rohr(k, HOLZ2, [(0, -.045, 0, .013, .013), (0, 0, 0, .0155, .0155), (0, .04, 0, .013, .013)], 9, 2); kugel(k, c, (0, -.058, 0), .021, 10)
+        with k.at((0, 0, 0), PI / 2), fern_fest(k): platte(k, STAHL, [(0, L + .07), (-.022, L + .015), (-.019, L * .6), (-.023, .055), (.023, .055), (.019, L * .6), (.022, L + .015)], .013, wolb=.004, c2=0xf2f5f8); platte(k, c, [(-.036, .038), (.036, .038), (.036, .058), (-.036, .058)], .03)
+        with fern_fest(k): rohr(k, HOLZ2, [(0, -.045, 0, .013, .013), (0, 0, 0, .0155, .0155), (0, .04, 0, .013, .013)], 9, 2)
+        kugel(k, c, (0, -.058, 0), .021, 10)
 def hasta(k, H, L=1.06, tief=.3):
     b = schaft(k, H, L, tief, HOLZ, .0135)
-    with k.at(tuple(b), 0, 1, .1): dreh(k, GOLD, [(.014, -.05), (.02, -.045), (.017, .01), (.01, .03)], 10); platte(k, STAHL, [(0, .2), (-.02, .11), (-.03, .05), (-.016, .012), (.016, .012), (.03, .05), (.02, .11)], .015, wolb=.005, c2=0xf2f5f8); dreh(k, T, [(.016, -.12), (.0215, -.115), (.0215, -.07), (.016, -.065)], 10, 't')
+    with k.at(tuple(b), 0, 1, .1):
+        dreh(k, GOLD, [(.014, -.05), (.02, -.045), (.017, .01), (.01, .03)], 10)
+        with fern_fest(k): platte(k, STAHL, [(0, .2), (-.02, .11), (-.03, .05), (-.016, .012), (.016, .012), (.03, .05), (.02, .11)], .015, wolb=.005, c2=0xf2f5f8)
+        dreh(k, T, [(.016, -.12), (.0215, -.115), (.0215, -.07), (.016, -.065)], 10, 't')
 # ====================================================================== Waffen: alle (k, H), H = Mitte der Faust; im Arm-Teil aufrufen. Ruhelage zeigt nach oben, pose.js dreht
-def griff(k, c=LED2, knauf=None, l=.045, r=.0145): rohr(k, c, [(0, -l, 0, r * .9, r * .9), (0, 0, 0, r * 1.05, r * 1.05), (0, .04, 0, r * .9, r * .9)], 8, 1); knauf and kugel(k, knauf, (0, -l - .012, 0), .019, 9)
+def griff(k, c=LED2, knauf=None, l=.045, r=.0145):
+    with fern_fest(k): rohr(k, c, [(0, -l, 0, r * .9, r * .9), (0, 0, 0, r * 1.05, r * 1.05), (0, .04, 0, r * .9, r * .9)], 8, 1)
+    knauf and kugel(k, knauf, (0, -l - .012, 0), .019, 9)
 KLINGEN = {'gerade': [(0, 1.), (-.05, .93), (-.062, .2), (.062, .2), (.05, .93)], 'breit': [(0, 1.), (-.1, .84), (-.072, .5), (-.085, .2), (.085, .2), (.072, .5), (.1, .84)], 'blatt': [(0, 1.), (-.06, .88), (-.105, .66), (-.05, .36), (-.06, .2), (.06, .2), (.05, .36), (.105, .66), (.06, .88)], 'saebel': [(-.24, 1.), (-.1, .8), (-.03, .5), (-.035, .2), (.045, .2), (.055, .5), (-.01, .78), (-.13, .95)], 'krumm': [(-.42, .98), (-.2, .84), (-.02, .55), (-.03, .2), (.05, .2), (.1, .55), (-.02, .82), (-.2, .96)], 'sichel': [(-.1, 1.), (.04, .96), (.16, .78), (.1, .58), (-.03, .5), (-.04, .2), (.04, .2), (.03, .44), (.2, .54), (.27, .78), (.14, 1.02)], 'katana': [(-.12, 1.), (-.05, .7), (-.03, .2), (.035, .2), (.02, .7), (-.06, .97)], 'hauer': [(-.03, 1.), (-.12, .86), (-.14, .7), (-.04, .45), (-.04, .2), (.05, .2), (.05, .96)], 'degen': [(0, 1.), (-.018, .95), (-.024, .2), (.024, .2), (.018, .95)], 'dolch': [(0, 1.), (-.12, .6), (-.13, .25), (.13, .25), (.12, .6)]}
 def schwert(k, H, L=.42, art='gerade', c=STAHL, parier=None, griff_=LED2, an=.72, dick=.014, seite=1):
     """Hiebwaffe: art aus KLINGEN (gerade breit blatt saebel krumm sichel katana hauer degen dolch), L = Länge ab Faust, an = Neigung nach vorn (.72 bleibt im Blickfeld und geht nicht durch den Kopf)"""
     z = parier or GOLD
     with k.at(H, 0, 1, an):
         griff(k, griff_, z if art not in ('katana', 'krumm') else None, .06 if art != 'katana' else .09)
-        with k.at((0, 0, 0), PI / 2 * seite): platte(k, c, [(x * L, y * L) for x, y in KLINGEN[art]], dick, wolb=.004, c2=0xf2f5f8 if c == STAHL else tint(c, 1.3)); art == 'katana' and rohr(k, z, [(0, .046, 0, .03, .026), (0, .056, 0, .03, .026)], 10, 1); art not in ('katana', 'dolch') and platte(k, z, [(-.045, .04), (.045, .04), (.05, .056), (-.05, .056)], .024)
+        with k.at((0, 0, 0), PI / 2 * seite), fern_fest(k): platte(k, c, [(x * L, y * L) for x, y in KLINGEN[art]], dick, wolb=.004, c2=0xf2f5f8 if c == STAHL else tint(c, 1.3)); art == 'katana' and rohr(k, z, [(0, .046, 0, .03, .026), (0, .056, 0, .03, .026)], 10, 1); art not in ('katana', 'dolch') and platte(k, z, [(-.045, .04), (.045, .04), (.05, .056), (-.05, .056)], .024)
         if art in ('saebel', 'degen', 'krumm'): rohr(k, z, [(0, -.055, .0, .006, .006), (0, -.03, .04, .006, .01), (0, .03, .04, .006, .01), (0, .05, .01, .006, .006)], 6, 2, up=(1, 0, 0))      # Bügel vor den Fingern
 def zweihaender(k, H, L=.66, c=STAHL): schwert(k, H, L, 'gerade', c, None, LED2, .5, .016)
 AEXTE = {'bart': [(-.02, .05), (-.02, -.035), (.06, -.05), (.1, -.12), (.15, -.06), (.155, .03), (.13, .09), (.06, .045)], 'breit': [(-.02, .05), (-.02, -.05), (.05, -.05), (.12, -.13), (.17, -.05), (.17, .05), (.12, .13), (.05, .05)], 'tomahawk': [(-.05, .02), (-.05, -.015), (.02, -.02), (.08, -.05), (.1, .0), (.095, .05), (.02, .025)], 'bardiche': [(-.018, .12), (-.018, -.1), (.02, -.1), (.05, -.2), (.1, -.1), (.12, .05), (.1, .17), (.04, .24), (.03, .12)], 'hacke': [(-.02, .03), (-.02, -.02), (.06, -.02), (.16, -.07), (.1, .02)]}
 def axt(k, H, L=.34, art='bart', c=STAHL, stiel=HOLZ, an=.55, doppel=False, s=1., tief=.1, band=T):
     """Axt: art bart | breit | tomahawk | bardiche | hacke, doppel = zweite Schneide"""
     with k.at(H, 0, 1, an):
-        rohr(k, stiel, [(0, -tief, 0, .0125, .0125), (0, L * .5, 0, .0145, .0145), (0, L + .03, 0, .013, .013)], 8, 1, 'v', (.8, 1.1)); band and rohr(k, band, [(0, L - .1, 0, .017, .017), (0, L - .075, 0, .0175, .0175)], 8, 1, mt(band))
-        with k.at((0, L, 0), -PI / 2): [platte(k, c, [(x * e * s, y * s) for x, y in AEXTE[art]], .018, wolb=.003, c2=0xf2f5f8 if c == STAHL else tint(c, 1.3)) for e in ((1, -1) if doppel else (1,))]
+        with fern_fest(k): rohr(k, stiel, [(0, -tief, 0, .0125, .0125), (0, L * .5, 0, .0145, .0145), (0, L + .03, 0, .013, .013)], 8, 1, 'v', (.8, 1.1))
+        band and rohr(k, band, [(0, L - .1, 0, .017, .017), (0, L - .075, 0, .0175, .0175)], 8, 1, mt(band))
+        with k.at((0, L, 0), -PI / 2), fern_fest(k): [platte(k, c, [(x * e * s, y * s) for x, y in AEXTE[art]], .018, wolb=.003, c2=0xf2f5f8 if c == STAHL else tint(c, 1.3)) for e in ((1, -1) if doppel else (1,))]
 def keule(k, H, L=.3, art='kolben', c=STAHL2, stiel=HOLZ, an=.6, tief=.08):
     """Schlagwaffe: kolben (Flügel) | stachel (Morgenstern) | stein | knauf (Iwisa) | macuahuitl (Obsidian) | kanabo | hammer | kriegsflegel"""
     with k.at(H, 0, 1, an):
         if art == 'macuahuitl': platte(k, stiel, [(-.02, -.07), (.02, -.07), (.022, .08), (.05, .12), (.055, L + .1), (-.055, L + .1), (-.05, .12), (-.022, .08)], .03, r=(0, PI / 2, 0)); [platte(k, 0x2a2a33, [(-.013, 0), (.013, 0), (.016, .032), (-.016, .032)], .012, (0, .135 + i * (L - .05) / 4, s * .056), (0, 0, 0)) for i in range(5) for s in (1, -1)]; platte(k, T, [(-.02, -.022), (.02, -.022), (.02, .022), (-.02, .022)], .036, (0, .17, 0), (0, PI / 2, 0), m='t'); return
         if art == 'kanabo': dreh(k, [stiel, LED2, c, c], [(.012, -tief), (.015, .05), (.018, .1), (.036, L + .12), (0, L + .135)], 8, g=(.9, 1.2)); [kugel(k, STAHL, (math.sin(a) * (.02 + .004 * j), .14 + j * .05, math.cos(a) * (.02 + .004 * j)), .008, 5) for j in range(q(5, 2)) for a in [(i + .5 * (j % 2)) / 4 * TAU for i in range(4)]]; return
-        rohr(k, stiel, [(0, -tief, 0, .0125, .0125), (0, L, 0, .0135, .0135)], 8, 1, 'v', (.8, 1.1)); rohr(k, LED2, [(0, -.035, 0, .0165, .0165), (0, .045, 0, .0165, .0165)], 8, 1)
+        with fern_fest(k): rohr(k, stiel, [(0, -tief, 0, .0125, .0125), (0, L, 0, .0135, .0135)], 8, 1, 'v', (.8, 1.1))
+        rohr(k, LED2, [(0, -.035, 0, .0165, .0165), (0, .045, 0, .0165, .0165)], 8, 1)
         if art == 'kolben': dreh(k, c, [(.016, L - .03), (.022, L), (.018, L + .06), (0, L + .085)], 10); [platte(k, tint(c, 1.15), [(.01, -.035), (.05, -.008), (.05, .018), (.01, .045)], .012, (0, L + .02, 0), (0, a, 0)) for a in [i / 6 * TAU for i in range(6)]]
         if art == 'stachel': kugel(k, c, (0, L + .03, 0), .044, 12); [dreh(k, tint(c, 1.3), [(.011, .036), (0, .068)], 5, p=(0, L + .03, 0), r=(a, b, 0)) for a, b in ((0, 0), (1.57, 0), (1.57, 1.57), (1.57, 3.14), (1.57, 4.71), (.8, .8), (.8, 2.4), (.8, 3.9), (.8, 5.5))]
         if art == 'stein': kugel(k, c, (0, L + .01, 0), (.036, .04, .058), 9); rohr(k, LED, [(0, L - .02, 0, .038, .026), (0, L + .04, 0, .038, .026)], 8, 1)
@@ -584,10 +592,12 @@ def stange(k, H, art='blatt', L=.92, tief=.27, c=STAHL, holz=HOLZ, r=.0125, band
     with k.at(tuple(b), 0, 1, lehn):
         dreh(k, STAHL2 if c == STAHL else tint(c, .8), [(r * 1.15, -.05), (r * 1.5, -.045), (r * 1.3, .01), (r * .8, .03)], 9); hell = 0xf2f5f8 if c == STAHL else tint(c, 1.3)
         if art in ('dreizack', 'gabel'):
+          with fern_fest(k):
             rohr(k, c, [(-.072, .05, 0, .008, .008), (-.045, .015, 0, .01, .01), (0, .004, 0, .012, .012), (.045, .015, 0, .01, .01), (.072, .05, 0, .008, .008)], 7, 2); [(rohr(k, c, [(x, .02 if not x else .045, 0, .009, .009), (x, h, 0, .0075, .0075)], 7, 1), platte(k, c, [(0, .07), (-.02, .0), (0, .012), (.02, 0)], .012, (x, h - .012, 0), wolb=.003, c2=hell)) for x, h in (((-.072, .15), (0, .19), (.072, .15)) if art == 'dreizack' else ((-.072, .17), (.072, .17)))]
         elif art in ('naginata', 'glefe', 'guandao', 'sense', 'bardiche'):
-            with k.at((0, 0, 0), -PI / 2): platte(k, c, [(x * s, y * s) for x, y in SPITZEN[art]], .015, wolb=.004, c2=hell)
-        else: platte(k, c, [(x * s, y * s) for x, y in SPITZEN[art]], .015, wolb=.005, c2=hell)
+            with k.at((0, 0, 0), -PI / 2), fern_fest(k): platte(k, c, [(x * s, y * s) for x, y in SPITZEN[art]], .015, wolb=.004, c2=hell)
+        else:
+          with fern_fest(k): platte(k, c, [(x * s, y * s) for x, y in SPITZEN[art]], .015, wolb=.005, c2=hell)
         band and dreh(k, band, [(r * 1.35, -.11), (r * 1.75, -.105), (r * 1.75, -.07), (r * 1.35, -.065)], 9, mt(band)); quaste and rohr(k, quaste, [(0, -.03, 0, .014, .014), (0, -.055, 0, .03, .03), (0, -.1, .004, .034, .034), (0, -.135, .008, .02, .02)], 11, 2, mt(quaste), (1.1, .75), fold=lambda t, h: 1 + .12 * t * math.cos(h * 5))
 def wimpel(k, b, c=T, l=.2, h=.1, an=.1):
     """Lanzenwimpel an der Stangenspitze b, weht nach hinten"""
@@ -596,8 +606,11 @@ def wurfspeere(k, H, n=3, L=.7): [stange(k, (H[0] + (i - 1) * .016, H[1] + .01 *
 def sarissa(k, H): stange(k, H, 'blatt', 1.35, .36, r=.014, holz=HOLZ2)
 def rueckbogen(k, H, L=.31, c=ROT, horn=GOLD, z=0.):
     """Kurzer Reflexbogen (Steppe, Orient): Enden schwingen nach vorn"""
-    with k.at(H, 0, 1, 0, .2): rohr(k, c, [(0, -L, .0, .006, .006), (0, -L * .92, -.055, .009, .008), (0, -L * .65, -.055, .0155, .012), (0, -L * .32, .012, .0165, .0135), (0, 0, -.006, .0145, .0145), (0, L * .32, .012, .0165, .0135), (0, L * .65, -.055, .0155, .012), (0, L * .92, -.055, .009, .008), (0, L, .0, .006, .006)], 9, 3, up=(1, 0, 0)); rohr(k, WEISS, [(0, -L * .92, -.06, .0028, .0028), (0, L * .92, -.06, .0028, .0028)], 5, 1, up=(1, 0, 0)); [kugel(k, horn, (0, e * L, .004), .011, 8) for e in (1, -1)]; rohr(k, horn, [(0, -.032, -.004, .018, .018), (0, .032, -.004, .018, .018)], 9, 1, up=(1, 0, 0))
-def pfeil(k, H, feder=WEISS): rohr(k, HOLZ, [(H[0] + .01, H[1], H[2] - .03, .005, .005), (H[0] - .2, H[1] + .014, H[2] + .28, .005, .005)], 6, 1)      # aufgelegter Pfeil in der rechten Hand, zum Bogen links
+    with k.at(H, 0, 1, 0, .2):
+        with fern_fest(k): rohr(k, c, [(0, -L, .0, .006, .006), (0, -L * .92, -.055, .009, .008), (0, -L * .65, -.055, .0155, .012), (0, -L * .32, .012, .0165, .0135), (0, 0, -.006, .0145, .0145), (0, L * .32, .012, .0165, .0135), (0, L * .65, -.055, .0155, .012), (0, L * .92, -.055, .009, .008), (0, L, .0, .006, .006)], 9, 3, up=(1, 0, 0))
+        rohr(k, WEISS, [(0, -L * .92, -.06, .0028, .0028), (0, L * .92, -.06, .0028, .0028)], 5, 1, up=(1, 0, 0)); [kugel(k, horn, (0, e * L, .004), .011, 8) for e in (1, -1)]; rohr(k, horn, [(0, -.032, -.004, .018, .018), (0, .032, -.004, .018, .018)], 9, 1, up=(1, 0, 0))
+def pfeil(k, H, feder=WEISS):
+    with fern_fest(k): rohr(k, HOLZ, [(H[0] + .01, H[1], H[2] - .03, .005, .005), (H[0] - .2, H[1] + .014, H[2] + .28, .005, .005)], 6, 1)      # aufgelegter Pfeil in der rechten Hand, zum Bogen links
 GEWEHR = dict(muskete=(.56, .0125, .7), buechse=(.5, .0155, .62), karabiner=(.36, .0125, .7), jezail=(.66, .0105, .55), lunte=(.5, .0165, .62), repetier=(.46, .013, .5), donner=(.34, .0135, .6), fernrohr=(.56, .013, .7))
 def gewehr(k, H, art='muskete', holz=HOLZ2, z=None, lauf=LAUF, bajonett=False, L=None):
     """Feuerwaffe in der Haltung GEWEHR_R: muskete | buechse (kurz, dick) | karabiner | jezail (lang, geschwungener Kolben) | lunte (Luntenschloss) | repetier (Messingkasten, Bügel) | donner (Trichter) | fernrohr. z = Beschlagfarbe"""
